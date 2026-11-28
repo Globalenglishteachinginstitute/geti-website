@@ -10017,7 +10017,6 @@ html+=
 '</div>'+
 (certificateDetails.description?'<p class="verify-confirmation">'+escapeHTML(certificateDetails.description)+'</p>':'')+
 buildVerifiedCertificateSection(c,certificateDetails,i)+
-getiVerifiedDocumentButtons(c,certificateDetails)+
 '<footer class="verify-record-foot"><span>Verified in the official GETI certificate register</span><span>Global English Teaching Institute (GETI)</span></footer>'+
 '</div>'+
 '</article>';
@@ -10114,31 +10113,6 @@ return "https://getienglish.com/?verify="+encodeURIComponent(String(id||""));
 function isTourGuideVerifiedCertificate(c,details){
 var text=[c&&c.certificate,c&&c.type,c&&c.exam,c&&c.program,details&&details.title,details&&details.description].join(" ").toUpperCase();
 return /TOUR\s*GUIDE|TOUR\s*GUIDING|GUIDE\s*FORMATION|PROFESSIONAL\s*GUIDE/.test(text);
-}
-
-
-function getiVerifiedDocumentButtons(c,details){
-  const payload=encodeURIComponent(JSON.stringify({id:String(c.id||''),name:String(c.name||''),program:String(details.title||c.certificate||''),type:String(c.type||''),hours:String(getVerifiedCertificateHours(c,details)||''),date:String(c.issue_date||c.issued_at||''),nationality:String(c.nationality||'')})).replace(/'/g,'%27');
-  return '<section class="geti-verified-downloads" style="margin:20px 0;display:flex;flex-wrap:wrap;gap:12px" data-record="'+escapeHTML(payload)+'"><button type="button" class="btn btn-gold" onclick="getiDownloadVerifiedDocument(this,\'transcript\')">Download Transcript (PDF)</button><button type="button" class="btn btn-gold" onclick="getiDownloadVerifiedDocument(this,\'recommendation\')">Download Letter of Recommendation (PDF)</button><p role="status" style="flex-basis:100%;margin:0;font-size:13px">Documents generated from verified certificate information. Detailed grades and individual recommendations require their original records.</p></section>';
-}
-async function getiDownloadVerifiedDocument(button,kind){
- const section=button.closest('.geti-verified-downloads'), status=section.querySelector('[role=status]');
- button.disabled=true;
- try{
-  const r=JSON.parse(decodeURIComponent(section.dataset.record));
-  if(!r.id||!r.name)throw Error('Certificate record incomplete.');
-  if(!window.jspdf?.jsPDF)await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js';script.onload=resolve;script.onerror=()=>reject(Error('PDF library unavailable.'));document.head.append(script);});
-  const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4'});
-  const transcript=kind==='transcript';
-  pdf.setDrawColor(30,48,78);pdf.rect(12,12,186,273);pdf.setTextColor(30,48,78);pdf.setFont('helvetica','bold');pdf.setFontSize(17);pdf.text('GLOBAL ENGLISH TEACHING INSTITUTE',105,29,{align:'center'});
-  pdf.setFontSize(15);pdf.text(transcript?'ACADEMIC COMPLETION RECORD':'CERTIFICATE-BASED REFERENCE LETTER',105,42,{align:'center'});
-  pdf.setFont('helvetica','normal');pdf.setFontSize(11);pdf.text('Generated from the verified GETI certificate register',105,51,{align:'center'});
-  let y=68;function line(label,value){if(!value)return;pdf.setFont('helvetica','bold');pdf.text(label,23,y);pdf.setFont('helvetica','normal');const lines=pdf.splitTextToSize(String(value),112);pdf.text(lines,73,y);y+=Math.max(10,lines.length*5+4);}
-  line('Certificate holder',r.name);line('Certificate ID',r.id);line('Program',r.program);line('Duration',r.hours?r.hours+' hours':'');line('Issue date',r.date);line('Certificate type',r.type);
-  y+=8;const body=transcript?'The GETI certificate register confirms the award listed above. Detailed subject marks, grades and GPA are not available in this verification record. This completion record is not a substitute for the original academic transcript.':'To whom it may concern: The GETI certificate register confirms that the named holder was awarded the certificate listed above. This reference may be used as evidence of that recorded qualification. It does not constitute an individual academic or professional endorsement or a signed recommendation.';
-  pdf.text(pdf.splitTextToSize(body,164),23,y);y+=45;pdf.setFontSize(10);pdf.textWithLink('Verify certificate: '+r.id,23,y,{url:'https://getienglish.com/?verify='+encodeURIComponent(r.id)});
-  pdf.save((transcript?'GETI-Completion-Record-':'GETI-Certificate-Reference-')+r.id.replace(/[^a-zA-Z0-9-]/g,'')+'.pdf');status.textContent='PDF downloaded. Generated from certificate information only.';
- }catch(e){status.textContent='Download unavailable: '+e.message;}finally{button.disabled=false;}
 }
 
 function buildVerifiedCertificateSection(c,details,index){
