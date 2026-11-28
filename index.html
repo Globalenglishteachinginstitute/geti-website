@@ -16776,6 +16776,20 @@ async function loadMyResults(session){
         });
         if(!Array.isArray(data.results))throw new Error('Invalid examination history response');
         const results=data.results.filter(r=>r&&typeof r==='object');
+        // Recover previously issued certificate IDs from the authenticated certificate list.
+        // Never submit locally stored scores or generate IDs in the browser.
+        if(results.some(r=>String(r.status||'').trim().toUpperCase()==='PASSED'&&!/^GETI-CERT\d+$/i.test(String(r.certificate_id||r.certificateId||'').trim()))){
+            try{
+                const certData=await getiFetchJson(GETI_EXAM_FUNCTION,{method:'POST',headers:{'Content-Type':'application/json','apikey':GETI_SUPABASE_KEY,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({action:'get_my_certificates'})});
+                const certs=Array.isArray(certData.certificates)?certData.certificates:[];
+                for(const r of results){
+                    const candidate=String(r.candidate_id||r.candidateId||r.id||'').trim();
+                    if(!candidate||String(r.status||'').trim().toUpperCase()!=='PASSED'||/^GETI-CERT\d+$/i.test(String(r.certificate_id||r.certificateId||'').trim()))continue;
+                    const ids=[...new Set(certs.filter(c=>c&&String(c.candidate_id||c.candidateId||'').trim()===candidate).flatMap(c=>[c.certificate_id,c.certificateId,c.id]).map(v=>String(v||'').trim().toUpperCase()).filter(v=>/^GETI-CERT\d+$/.test(v)))];
+                    if(ids.length===1)r.certificate_id=ids[0];
+                }
+            }catch(error){console.warn('GETI certificate history recovery unavailable',error);}
+        }
         renderMyResults(results,session.user);
         getiShowLocalMissingResults(results,session.user);
     }catch(error){
@@ -16821,7 +16835,7 @@ function renderMyResults(results,user){
         const resultDate=result.completed_at||result.created_at||result.date;
         const date=resultDate&&Number.isFinite(Date.parse(resultDate))?new Date(resultDate).toLocaleDateString("en-GB",{year:"numeric",month:"long",day:"2-digit"}):"Not available";
         html+='<article class="myresult-card '+(passed?'passed':'failed')+'"><div class="myresult-card-head"><h3>'+escapeHTML(result.program||result.exam||"GETI Examination")+'</h3><span class="myresult-status '+(passed?'passed':'failed')+'">'+(passed?'PASSED':pending?'PENDING REVIEW':'NOT PASSED')+'</span></div>'+
-            '<div class="myresult-meta"><span>Duration<strong>'+escapeHTML(duration?(duration+(/hours?|hrs?|h$/i.test(duration)?'':' Hours')):'Not recorded')+'</strong></span><span>Final Score<strong>'+escapeHTML(String(result.percentage??'—'))+(result.percentage==null?'':'%')+'</strong></span><span>Candidate ID<strong>'+escapeHTML(result.candidate_id||"")+'</strong></span>'+(result.certificate_id?'<span>Certificate ID<strong>'+escapeHTML(result.certificate_id)+'</strong></span>':'')+'<span>Completion Date<strong>'+escapeHTML(date)+'</strong></span></div>'+(passed?'<div class="geti-passed-mail-action"><button type="button" class="geti-passed-email-retry" data-geti-candidate="'+escapeHTML(result.candidate_id||'')+'" onclick="getiRetryPassedEmail(this)">RESEND PASSED EMAIL</button><p class="geti-passed-mail-note" aria-live="polite">Email is sent from certificate@getienglish.com after a verified PASSED result. Use resend if you did not receive it. Check spam first.</p></div>':'')+'</article>';
+            '<div class="myresult-meta"><span>Duration<strong>'+escapeHTML(duration?(duration+(/hours?|hrs?|h$/i.test(duration)?'':' Hours')):'Not recorded')+'</strong></span><span>Final Score<strong>'+escapeHTML(String(result.percentage??'—'))+(result.percentage==null?'':'%')+'</strong></span><span>Candidate ID<strong>'+escapeHTML(result.candidate_id||result.candidateId||result.id||'Not recorded')+'</strong></span>'+(result.certificate_id?'<span>Certificate ID<strong>'+escapeHTML(result.certificate_id)+'</strong></span>':'')+'<span>Completion Date<strong>'+escapeHTML(date)+'</strong></span></div>'+(passed?'<div class="geti-passed-mail-action"><button type="button" class="geti-passed-email-retry" data-geti-candidate="'+escapeHTML(result.candidate_id||result.candidateId||result.id||'')+'" onclick="getiRetryPassedEmail(this)">RESEND PASSED EMAIL</button><p class="geti-passed-mail-note" aria-live="polite">Email is sent from certificate@getienglish.com after a verified PASSED result. Use resend if you did not receive it. Check spam first.</p></div>':'')+'</article>';
     });
     body.innerHTML=html+'</div>';
     const cards=body.querySelectorAll('.myresult-card');
@@ -16837,8 +16851,10 @@ function renderMyResults(results,user){
     applyFilter('all');
     results.forEach(function(raw,index){
         const card=cards[index];if(!card)return;
-        const candidate=String(raw.candidate_id||raw.id||'');
-        const record=Object.assign({},raw,{id:candidate,candidate_id:candidate,name:raw.name||raw.full_name||'',program:raw.program||raw.exam||'GETI Examination',hours:getiRecordedExamHours(raw),date:raw.date||raw.completed_at||raw.created_at,historyReadOnly:true,certificate_id:String(raw.certificate_id||raw.certificateId||'').trim().toUpperCase(),status:String(raw.status||'').trim().toUpperCase()});
+        const candidate=String(raw.candidate_id||raw.candidateId||raw.id||'');
+        const record=Object.assign({},raw,{id:candidate,candidate_id:candidate,name:raw.name||raw.full_name||raw.fullName||user?.user_metadata?.full_name||'',program:raw.program||raw.exam||raw.examTitle||'GETI Examination',hours:getiRecordedExamHours(raw),date:raw.date||raw.completed_at||raw.created_at,historyReadOnly:true,certificate_id:String(raw.certificate_id||raw.certificateId||'').trim().toUpperCase(),status:String(raw.status||'').trim().toUpperCase()});
+        if(typeof record.subjects==='string'){try{record.subjects=JSON.parse(record.subjects);}catch(e){record.subjects=[];}}
+        if(!Array.isArray(record.subjects))record.subjects=[];
         const host=document.createElement('div');host.id='geti-my-result-documents-'+index;host.className='geti-my-result-documents';host.style.cssText='min-width:0;max-width:100%;';
         const bar=document.createElement('div');bar.className='geti-history-document-bar';
         bar.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid #c5d0df';
@@ -16846,9 +16862,10 @@ function renderMyResults(results,user){
         const passed=String(raw.status||'').trim().toUpperCase()==='PASSED';
         host.hidden=true;card.append(bar,note,host);
         function ensure(){
+            if(passed&&!/^GETI-CERT\d+$/i.test(record.certificate_id)){note.textContent='PASSED result confirmed. Official certificate ID is missing from the server. Refresh results or contact GETI Administration to recover the issued ID.';return false;}
             host.hidden=false;
             if(host.dataset.loaded==='yes')return true;
-            if(!candidate||typeof window.getiAppendExamTranscript!=='function'){note.textContent='Academic documents temporarily unavailable. Please refresh.';return false;}
+            if(typeof window.getiAppendExamTranscript!=='function'){note.textContent='Academic documents temporarily unavailable. Please refresh.';return false;}
             try{host.replaceChildren();window.getiAppendExamTranscript(host.id,record);if(!host.querySelector('.geti-tr-preview'))throw Error('Transcript unavailable');host.dataset.loaded='yes';return true;}
             catch(error){note.textContent='Unable to load documents. Please try again.';return false;}
         }
@@ -16856,7 +16873,7 @@ function renderMyResults(results,user){
         function use(selector,download){if(!ensure())return;const target=host.querySelector(selector);if(!target){note.textContent='This document is not available for this result.';return;}note.textContent='';if(download){if(target.disabled){note.textContent=target.textContent+' — please contact GETI if needed.';return;}target.click();}else{target.scrollIntoView({block:'nearest'});if(selector==='.geti-lor-service')target.querySelector('button')?.click();}}
         action('VIEW TRANSCRIPT',()=>use('.geti-tr-preview',false));
         action('DOWNLOAD TRANSCRIPT (PDF)',()=>use('.geti-tr-actions button',true));
-        if(passed){action('VIEW LETTER OF RECOMMENDATION',()=>use('.geti-lor-service',false));action('DOWNLOAD RECOMMENDATION (PDF)',()=>use('.geti-lor-service button:nth-of-type(2)',true));}
+        if(passed){action('VIEW LETTER OF RECOMMENDATION',()=>use('.geti-lor-service',false));action('DOWNLOAD RECOMMENDATION (PDF)',()=>use('.geti-lor-service button:nth-of-type(2)',true));if(!/^GETI-CERT\d+$/i.test(record.certificate_id)){note.textContent='Official certificate ID missing. Refresh results to recover an existing ID.';action('REFRESH OFFICIAL DOCUMENTS',()=>openMyResult());}}
 
     });
 }
@@ -28974,7 +28991,7 @@ module.exports = QRCode;
     const certLink=passed&&certificate&&/^GETI-CERT\d+$/i.test(certificate)
       ? 'https://getienglish.com/?verify='+encodeURIComponent(certificate):'';
     const transcriptId=!passed&&!provisional?'':String(r.transcript_id||r.transcriptId||(certificate&&/^GETI-CERT\d+$/i.test(certificate)?'GETI-TR-'+certificate.slice(9):candidate?'GETI-TR-'+candidate+'-'+(valid?date.getTime():'UNDATED'):'Not assigned'));
-    const qr=certLink?'<div class="geti-tr-qr"><a href="'+htmlEscape(certLink)+'" target="_blank" rel="noopener"><img alt="GETI verification QR code" width="94" height="94" loading="eager" src="'+getiLocalQr(certLink)+'"></a><span class="geti-tr-qr-label">Scan to Verify</span>'+(!/^GETI-CERT\d+$/i.test(certificate)?'<span class="geti-tr-qr-note">Certificate verification requires an officially issued certificate ID.</span>':'')+'</div>':'<div class="geti-tr-qr"><span class="geti-tr-qr-label">'+(passed?'Certificate ID pending':'')+'</span></div>';
+    const qr=certLink?'<div class="geti-tr-qr"><a href="'+htmlEscape(certLink)+'" target="_blank" rel="noopener"><img alt="GETI verification QR code" width="94" height="94" loading="eager" src="'+getiLocalQr(certLink)+'"></a><span class="geti-tr-qr-label">Scan to Verify</span>'+(!/^GETI-CERT\d+$/i.test(certificate)?'<span class="geti-tr-qr-note">Certificate verification requires an officially issued certificate ID.</span>':'')+'</div>':'<div class="geti-tr-qr"><span class="geti-tr-qr-label">'+(passed?'Certificate verification ID not recorded':'')+'</span></div>';
     const mention=v=>v>=90?'Excellence':v>=80?'Very Good':v>=70?'Good':v>=60?'Satisfactory':'Needs Improvement';
     const rows=subjects.map(function(s){const d=rowData(s);return '<tr><td>'+htmlEscape(d.name)+'</td><td>'+fmt(d.pct)+'</td><td>'+htmlEscape(d.grade)+'</td><td>'+gpa(d.pct)+'</td><td>'+mention(d.pct)+'</td></tr>';}).join('')||'<tr><td colspan="5">Subject details not available</td></tr>';
     const state=provisional?'PENDING REVIEW':passed?'PASSED':'FAILED';
@@ -29052,7 +29069,7 @@ module.exports = QRCode;
       const original=panel.querySelector('.geti-academic-transcript');
       if(!original)throw new Error('Transcript unavailable');
       const issued=String(record.status||'').toUpperCase()==='PENDING REVIEW'?'':record.historyReadOnly?(/^GETI-CERT\d+$/i.test(String(record.certificate_id||record.certificateId||''))?String(record.certificate_id||record.certificateId).toUpperCase():''):resolveTranscriptId(record);
-      if(String(record.status||'').toUpperCase()==='PASSED'&&!issued)throw new Error('Waiting for official certificate ID.');
+      if(String(record.status||'').trim().toUpperCase()==='PASSED'&&!issued)throw new Error('Official certificate ID is not recorded. Refresh your results.');
       await Promise.all([
         loadPdfLibrary('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',()=>typeof window.html2canvas==='function'),
         loadPdfLibrary('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js',()=>!!window.jspdf?.jsPDF)
@@ -29165,7 +29182,7 @@ module.exports = QRCode;
         page=null;await openLetter();
         if(!page)throw Error('Recommendation preview unavailable.');
         if(page.querySelectorAll('.geti-lor-sign img[src]:not([src=""])').length!==2)throw Error('Signature images missing.');
-        const issued=true;
+        if(!/^GETI-CERT\d+$/i.test(String(record.certificate_id||record.certificateId||'').trim()))throw Error('Official certificate ID is not recorded. Refresh your results.');
         status.textContent='Generating recommendation PDF…';
         await Promise.all([loadPdfLibrary('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',()=>typeof window.html2canvas==='function'),loadPdfLibrary('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js',()=>!!window.jspdf?.jsPDF)]);
         await document.fonts?.ready;
