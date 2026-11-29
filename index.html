@@ -7966,6 +7966,7 @@ dialog.geti-collab-centered input{max-width:100%!important;box-sizing:border-box
 <style id="geti-result-filter-css">
 .geti-result-filter-wrap{padding:12px;margin:10px 0;background:#f3f7fc;border:1px solid #c5d0df;border-radius:10px;color:#17355e}.geti-result-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin:12px 0}.geti-result-filter{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-width:0;padding:12px 5px;border:1px solid #b5c8db;border-radius:9px;background:#fff;color:#17355e;cursor:pointer;font:inherit;transition:background .15s,border-color .15s}.geti-result-filter span{font-size:12px;font-weight:700}.geti-result-filter strong{font-size:28px;line-height:1.15}.geti-result-filter[data-result-filter="passed"] strong{color:#177446}.geti-result-filter[data-result-filter="failed"] strong{color:#b52834}.geti-result-filter[aria-pressed="true"]{background:#17355e;color:white;border-color:#17355e;box-shadow:0 2px 7px #17355e33}.geti-result-filter[aria-pressed="true"] strong{color:white}.geti-result-filter:focus-visible{outline:3px solid #bf8b2d;outline-offset:2px}.geti-result-filter-status{margin:8px 0 0;font-size:12px}.myresult-card[hidden]{display:none!important}
 </style>
+<style id="geti-manual-exam-scroll">.exam-protected, #geti30ExamPanel, .expert-exam-panel { overflow-anchor: none; }</style>
 </head>
 
 <body translate="no" class="notranslate">
@@ -11891,10 +11892,10 @@ function showQuestion(){
 
     panel.classList.add("exam-protected");
 
-    panel.scrollIntoView({
-        behavior:"smooth",
-        block:"start"
-    });
+    /* Manual scrolling only during examinations. */
+
+
+
 
 }
 
@@ -12359,9 +12360,9 @@ function showFinalResult(timeExpired){
 
     }
 
-    panel.scrollIntoView({
-        behavior:"smooth"
-    });
+    /* Manual scrolling only during examinations. */
+
+
 
 }
 
@@ -14240,7 +14241,7 @@ function showGeti30Question(){
     }
 
     updateGeti30Timer();
-    panel.scrollIntoView({behavior:"smooth",block:"start"});
+    /* Manual scrolling only during examinations. */
 }
 
 function selectGeti30Answer(answer){
@@ -14377,7 +14378,7 @@ function showGetiSpeakingPrompt(){
       '<div style="text-align:center;margin-top:16px"><button class="btn btn-gold" onclick="submitGetiSpeakingAnswer()">SUBMIT SPEAKING ANSWER</button></div>'+
       '</div>';
     updateGeti30Timer();
-    panel.scrollIntoView({behavior:"smooth",block:"start"});
+    /* Manual scrolling only during examinations. */
     setTimeout(speakGetiCurrentPrompt,450);
 }
 
@@ -18187,10 +18188,10 @@ function showGeti30FinalResult(){
     // by the registration check above; the result page itself provides the admin email action.
     showGeti30ActualResult();
 
-    document.getElementById("geti30ExamPanel").scrollIntoView({
-        behavior:"smooth",
-        block:"start"
-    });
+    /* Manual scrolling only during examinations. */
+
+
+
 }
 
 function showGeti30ActualResult(){
@@ -18230,10 +18231,10 @@ function showGeti30ActualResult(){
         syncNote+action+
         '</div>';
 
-    document.getElementById("geti30ExamPanel").scrollIntoView({
-        behavior:"smooth",
-        block:"start"
-    });
+    /* Manual scrolling only during examinations. */
+
+
+
 }
 
 function restartGetiExamRegistration(){
@@ -20995,7 +20996,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
       content+
       '<div class="exam-controls"><button class="next-btn" type="button" onclick="nextProficiencyQuestion()">'+(n===60?"CONTINUE TO WRITING":"NEXT QUESTION")+'</button></div>'+
       '</div>';
-    if(item.type==="listen"){const input=document.getElementById("pExamAnswer");if(input)input.focus();}
+    if(item.type==="listen"){const input=document.getElementById("pExamAnswer");if(input)input.focus({preventScroll:true});}
     if(item.type==="listen"||item.type==="pronounce")setTimeout(function(){if(pState&&pState.active&&pState.index===n-1)pSpeak(item.audio);},250);
   }
 
@@ -21329,7 +21330,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
 
     if(item.type==="listen"){
       const input=document.getElementById("expertAnswer");
-      if(input) input.focus();
+      if(input) input.focus({preventScroll:true});
     }
     if(item.type==="listen"||item.type==="pronounce"){
       setTimeout(function(){
