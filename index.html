@@ -16748,22 +16748,6 @@ function getiLocalMissingResults(results,user){
     }
     return missing.sort((a,b)=>(Date.parse(b.completed_at||b.created_at||b.date)||0)-(Date.parse(a.completed_at||a.created_at||a.date)||0));
 }
-function getiShowLocalMissingResults(results,user){
-    const missing=getiLocalMissingResults(results,user);
-    const body=document.getElementById('myResultBody');
-    if(!body||!missing.length)return;
-    const section=document.createElement('section');section.className='myresult-list';
-    const heading=document.createElement('h3');heading.textContent='Additional results on this device ('+missing.length+')';section.append(heading);
-    const note=document.createElement('p');note.className='myresult-private-note';note.textContent='These locally recorded results have not been confirmed by the server. Official documents are available only for server-confirmed records. Refresh or contact GETI support if they remain missing.';section.append(note);
-    for(const r of missing){
-        const card=document.createElement('article');card.className='myresult-card';
-        const title=document.createElement('h3');title.textContent=r.program||r.exam||r.examTitle||'GETI Examination';card.append(title);
-        const detail=document.createElement('p');detail.textContent='Local result: '+String(r.status||'')+' | Score: '+String(r.percentage??'Not recorded')+(r.percentage==null?'':'%')+' | '+String(getiRecordedExamHours(r)||'Not recorded')+' hours';card.append(detail);
-        const date=document.createElement('p');date.textContent='Candidate ID: '+String(r.candidate_id||r.id)+' | Date: '+String(r.completed_at||r.created_at||r.date||'Not recorded');card.append(date);section.append(card);
-    }
-    body.append(section);
-}
-
 async function loadMyResults(session){
     const body=document.getElementById("myResultBody");
     body.innerHTML='<div class="myresult-empty">Loading your private examination results...</div>';
@@ -16778,7 +16762,6 @@ async function loadMyResults(session){
         if(!Array.isArray(data.results))throw new Error('Invalid examination history response');
         const results=data.results.filter(r=>r&&typeof r==='object');
         renderMyResults(results,session.user);
-        getiShowLocalMissingResults(results,session.user);
     }catch(error){
         if(error.status===429 || /rate.limit/i.test(String(error.message||error))){body.innerHTML='<div class="myresult-empty">Session requests are temporarily rate limited. Please retry after the cooldown. Your account has not been logged out.<button class="myresult-refresh" onclick="openMyResult()">TRY AGAIN</button></div>';return;}
         if(error.status>=500 || /jwt.*future|future.*jwt|clock skew|timeout|network|fetch|temporar/i.test(String(error.message||error))){body.innerHTML='<div class="myresult-empty">Unable to retrieve results. '+escapeHTML(String(error.status?'HTTP '+error.status+' — ':'')+String(error.message||error))+'<br>Your account has not been logged out.<button class="myresult-refresh" onclick="openMyResult()">TRY AGAIN</button></div>';return;}
