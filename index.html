@@ -8073,7 +8073,7 @@ dialog.geti-collab-centered input{max-width:100%!important;box-sizing:border-box
       <div class="geti-live-stats-grid" id="getiLiveCertificateStats" aria-live="polite">
         <article class="geti-live-stat-card">
           <span class="geti-live-stat-icon" aria-hidden="true">✓</span>
-          <strong id="getiLiveHolderCount">39,998</strong>
+          <strong id="getiLiveHolderCount">40,020</strong>
           <small>Certificate Holders</small>
         </article>
         <article class="geti-live-stat-card">
@@ -18562,6 +18562,25 @@ function baamCertificateJsonp(action,payload){
    GETI Certificate Centers = fixed at 26 by request.
 ========================================================= */
 var getiPublicStatsTimer=null;
+var getiHolderStatsBusy=false;
+
+async function refreshGetiHolderCount(){
+    var holder=document.getElementById("getiLiveHolderCount");
+    if(!holder||getiHolderStatsBusy)return;
+    getiHolderStatsBusy=true;
+    try{
+        var data=await baamCertificateJsonp("next_certificate_id",{});
+        if(!data||data.success===false)throw new Error("Sheet ID unavailable");
+        var match=String(data.id||data.next_id||"").match(/(\d+)\s*$/);
+        if(!match||Number(match[1])<1)throw new Error("Invalid next certificate ID");
+        var total=Number(match[1])-1;
+        holder.textContent=getiFormatStatNumber(total);
+        holder.dataset.liveSheetId="true";
+        var grid=document.getElementById("getiLiveCertificateStats");
+        if(grid)grid.dataset.sheetRecords=String(total);
+    }catch(err){console.warn("GETI holder count refresh unavailable:",err);}
+    finally{getiHolderStatsBusy=false;}
+}
 
 function getiFormatStatNumber(value){
     try{return Number(value||0).toLocaleString('en-US');}catch(e){return String(value||0);}
@@ -18588,16 +18607,16 @@ async function loadGetiPublicCertificateStats(){
 
         var holderTotal=records.length;
         var countryTotal=Object.keys(nationalities).length;
-        if(holder)holder.textContent=getiFormatStatNumber(holderTotal);
+        if(holder && !holder.dataset.liveSheetId)holder.textContent=getiFormatStatNumber(holderTotal);
         if(country)country.textContent=getiFormatStatNumber(countryTotal);
         if(grid){
-            grid.dataset.sheetRecords=String(holderTotal);
+            if(!holder||!holder.dataset.liveSheetId)grid.dataset.sheetRecords=String(holderTotal);
             grid.dataset.sheetCountries=String(countryTotal);
         }
     }catch(err){
         console.warn('GETI public certificate statistics unavailable:',err);
         /* Keep the startup fallback figures visible until live data becomes available. */
-        if(holder && !holder.textContent.trim()) holder.textContent='396635628';
+        if(holder && !holder.textContent.trim()) holder.textContent='40,020';
         if(country && !country.textContent.trim()) country.textContent='150';
     }finally{
         if(grid)grid.classList.remove('loading');
@@ -18605,6 +18624,9 @@ async function loadGetiPublicCertificateStats(){
 }
 
 document.addEventListener('DOMContentLoaded',function(){
+    refreshGetiHolderCount();
+    setInterval(refreshGetiHolderCount,5000);
+    document.addEventListener("visibilitychange",function(){if(!document.hidden)refreshGetiHolderCount();});
     loadGetiPublicCertificateStats();
     if(getiPublicStatsTimer)clearInterval(getiPublicStatsTimer);
     getiPublicStatsTimer=setInterval(loadGetiPublicCertificateStats,60000);
@@ -18789,6 +18811,7 @@ async function registerBaamCertificate(){
         updateBaamCertificateBulkCount();
         setTimeout(refreshBaamCertificateNextId,700);
         setTimeout(loadGetiPublicCertificateStats,900);
+        refreshGetiHolderCount();
 
     }catch(err){
         if(status)status.innerHTML='<div class="error">'+escapeHTML(err.message||"Unable to save the certificates in Google Sheet.")+'</div>';
@@ -21703,7 +21726,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
                     });
                 }catch(e){}
                 updateIssuedCertificateUI(record);
-                try{if(typeof loadGetiPublicCertificateStats==="function")setTimeout(loadGetiPublicCertificateStats,800);}catch(e){}
+                try{if(typeof loadGetiPublicCertificateStats==="function")setTimeout(loadGetiPublicCertificateStats,800);if(typeof refreshGetiHolderCount==="function")refreshGetiHolderCount();}catch(e){}
                 return certificateId;
             }catch(err){
                 console.error("GETI automatic certificate issuance failed:",err);
