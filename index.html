@@ -18209,7 +18209,7 @@ function showGeti30ActualResult(){
         ? '<div class="geti-final-certificate-action"><a href="mailto:admin@getienglish.com?subject=GETI%20Passed%20Examination%20Support" class="btn btn-gold geti-result-cert-btn">admin@getienglish.com</a></div>'
         : '<div class="geti-final-certificate-action"><button class="btn btn-gold geti-result-cert-btn" onclick="restartGetiExamRegistration()">RESTART FULL EXAM — NEW QUESTIONS</button></div>';
     const finalDisplayStatus=status;
-    const syncNote='<div class="geti-sync-note">The attempt is recorded.</div>';
+    const syncNote='<div class="geti-sync-note">Synchronizing the examination result with GETI. Official documents appear after server confirmation.</div>';
 
     document.getElementById("geti30ExamPanel").innerHTML=
         '<div class="result-box">'+
@@ -21611,23 +21611,19 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
 
     async function rawSaveResult(record){
         const session=await getiRegistrationSession(record.email);
-        return await getiFetchJson(GETI_EXAM_FUNCTION,{
-            method:"POST",
+        const controller=new AbortController();
+        const timer=setTimeout(()=>controller.abort(),45000);
+        try{return await getiFetchJson(GETI_EXAM_FUNCTION,{
+            method:"POST",signal:controller.signal,
             headers:{"Content-Type":"application/json","apikey":GETI_SUPABASE_KEY,"Authorization":"Bearer "+session.access_token},
-            body:JSON.stringify({
-                action:"save_result",
-                result:{
-                    candidate_id:record.id||record.candidate_id,
-                    name:record.name,email:record.email,nationality:record.nationality,country:record.country,
-                    phone:record.phone,institution:record.institution,
-                    program:record.exam||record.program, exam_hours:record.exam_hours||record.hours||record.examHours||record.duration_hours||null,
-                    percentage:record.percentage,
-                    pass_mark:record.passMark||record.pass_mark||90,
-                    status:record.status,
-                    subjects:record.subjects
-                }
-            })
-        });
+            body:JSON.stringify({action:"save_result",result:{
+                candidate_id:record.id||record.candidate_id,
+                name:record.name,email:record.email,nationality:record.nationality,country:record.country,
+                phone:record.phone,institution:record.institution,
+                program:record.exam||record.program,exam_hours:record.exam_hours||record.hours||record.examHours||record.duration_hours||null,
+                percentage:record.percentage,status:record.status,subjects:record.subjects
+            }})
+        });}finally{clearTimeout(timer);}
     }
 
     async function attachCertificate(candidateId,certificateId){
@@ -21741,15 +21737,37 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
         const job=(async()=>{
             try{
                 const response=await rawSaveResult(record);
-                if(!response||response.success===false||response.error)throw new Error(response?.error||'Server did not confirm the result');
-                const session=await getiRegistrationSession(record.email);
-                const history=await getiFetchJson(GETI_EXAM_FUNCTION,{method:'POST',headers:{'Content-Type':'application/json','apikey':GETI_SUPABASE_KEY,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({action:'get_my_results'})});
-                const saved=Array.isArray(history.results)&&history.results.find(r=>norm(r.candidate_id)===key);
-                if(!saved)throw new Error('Result not yet visible in your private account');
-                if(saved.certificate_id)record.certificate_id=saved.certificate_id;
+                if(!response||response.success!==true||response.error)throw new Error(response?.error||'Server did not confirm the result');
+                const returnedKey=norm(response.result?.candidate_id);
+                if(!returnedKey || (returnedKey!==key&&!response.already_passed))throw new Error('Server returned a different candidate');
+                // An authenticated successful save is authoritative. Do not make it depend on a second network request.
+                let saved=response.result;
+                if(returnedKey!==key||!Array.isArray(saved.subjects)){
+                    const session=await getiRegistrationSession(record.email);
+                    const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),15000);
+                    try{const history=await getiFetchJson(GETI_EXAM_FUNCTION,{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json','apikey':GETI_SUPABASE_KEY,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({action:'get_my_results'})});
+                    saved=Array.isArray(history.results)&&history.results.find(r=>norm(r.candidate_id)===returnedKey);}finally{clearTimeout(timer);}
+                }
+                if(!saved||!['PASSED','FAILED'].includes(String(saved.status).toUpperCase()))throw new Error('Confirmed record incomplete');
+                const cert=String(saved.certificate_id||response.certificate_id||'').trim().toUpperCase();
+                if(String(saved.status).toUpperCase()==='PASSED'&&!/^GETI-CERT\d+$/.test(cert)){
+                    showSync('Result saved. Official Certificate ID pending; automatic synchronization will retry.',true);
+                    return false;
+                }
+                if(returnedKey!==key){showSync('This examination was already passed. Your official result is available in My Results.',false);return response;}
+                const confirmed={...record,...saved,id:returnedKey,candidate_id:returnedKey,certificate_id:String(saved.status).toUpperCase()==='PASSED'?cert:null,exam:saved.program||record.exam,date:saved.created_at||record.date,historyReadOnly:true,serverConfirmed:true};
+                Object.assign(record,confirmed);
+                for(const panelId of ['examPanel','geti30ExamPanel']){
+                    const panel=document.getElementById(panelId);
+                    if(panel?.querySelector('.result-box')?.textContent.includes(key)&&typeof window.getiAppendExamTranscript==='function'){
+                        window.getiAppendExamTranscript(panelId,confirmed);
+                        if(confirmed.certificate_id&&typeof window.getiRefreshTranscriptCertificate==='function')window.getiRefreshTranscriptCertificate(key,confirmed.certificate_id);
+                    }
+                }
                 showSync('Result saved in My Results.',false);
-                if(document.getElementById('myResultOverlay')?.classList.contains('show'))await loadMyResults(session);
-                if(String(saved.status||'').toUpperCase()==='PASSED')issueCertificateForPassed(record,{result:saved}).catch(console.error);
+                if(document.getElementById('myResultOverlay')?.classList.contains('show')){
+                    try{await loadMyResults(await getiRegistrationSession(record.email));}catch(e){console.warn('GETI history refresh:',e);}
+                }
                 return response;
             }catch(err){
                 console.error('GETI result synchronization:',err);
@@ -28976,7 +28994,7 @@ module.exports = QRCode;
     const certLink=passed&&certificate&&/^GETI-CERT\d+$/i.test(certificate)
       ? 'https://getienglish.com/?verify='+encodeURIComponent(certificate):'';
     const transcriptId=!passed&&!provisional?'':String(r.transcript_id||r.transcriptId||(certificate&&/^GETI-CERT\d+$/i.test(certificate)?'GETI-TR-'+certificate.slice(9):candidate?'GETI-TR-'+candidate+'-'+(valid?date.getTime():'UNDATED'):'Not assigned'));
-    const qr=certLink?'<div class="geti-tr-qr"><a href="'+htmlEscape(certLink)+'" target="_blank" rel="noopener"><img alt="GETI verification QR code" width="94" height="94" loading="eager" src="'+getiLocalQr(certLink)+'"></a><span class="geti-tr-qr-label">Scan to Verify</span>'+(!/^GETI-CERT\d+$/i.test(certificate)?'<span class="geti-tr-qr-note">Certificate verification requires an officially issued certificate ID.</span>':'')+'</div>':'<div class="geti-tr-qr"><span class="geti-tr-qr-label">'+(passed?'Certificate ID pending':'')+'</span></div>';
+    const qr=certLink?'<div class="geti-tr-qr"><a href="'+htmlEscape(certLink)+'" target="_blank" rel="noopener"><img alt="GETI verification QR code" style="display:block!important;visibility:visible!important;opacity:1!important;width:25mm!important;height:25mm!important;max-width:none!important;object-fit:contain;background:#fff" width="94" height="94" loading="eager" src="'+getiLocalQr(certLink)+'"></a><span class="geti-tr-qr-label">Scan to Verify</span>'+(!/^GETI-CERT\d+$/i.test(certificate)?'<span class="geti-tr-qr-note">Certificate verification requires an officially issued certificate ID.</span>':'')+'</div>':'<div class="geti-tr-qr"><span class="geti-tr-qr-label">'+(passed?'Certificate ID pending':'')+'</span></div>';
     const mention=v=>v>=90?'Excellence':v>=80?'Very Good':v>=70?'Good':v>=60?'Satisfactory':'Needs Improvement';
     const rows=subjects.map(function(s){const d=rowData(s);return '<tr><td>'+htmlEscape(d.name)+'</td><td>'+fmt(d.pct)+'</td><td>'+htmlEscape(d.grade)+'</td><td>'+gpa(d.pct)+'</td><td>'+mention(d.pct)+'</td></tr>';}).join('')||'<tr><td colspan="5">Subject details not available</td></tr>';
     const state=provisional?'PENDING REVIEW':passed?'PASSED':'FAILED';
@@ -29065,6 +29083,7 @@ module.exports = QRCode;
       host.className='geti-pdf-export';host.append(clone);document.body.appendChild(host);
       // Inline the verification QR so the exported canvas cannot silently omit it.
       const qr=clone.querySelector('.geti-tr-qr img');
+      if(issued && String(record.status||'').trim().toUpperCase()==='PASSED' && !qr)throw new Error('Verification QR missing; refresh the official result and retry.');
       if(qr){const link=qr.closest('a')?.href;if(!link)throw new Error('Verification link missing');qr.src=getiLocalQr(link);}
       await Promise.all(Array.from(clone.querySelectorAll('img')).map(async img=>{await img.decode();if(!img.naturalWidth)throw new Error('Transcript image unavailable');}));
       if(document.fonts?.ready)await document.fonts.ready;
@@ -29075,7 +29094,7 @@ module.exports = QRCode;
       pdf.addImage(canvas.toDataURL('image/png'),'PNG',x,y,w,h,undefined,'SLOW');
       if(pdf.getNumberOfPages()!==1)throw new Error('Transcript must fit on one A4 page.');
       const link=qr?.closest('a')?.href;
-      if(link){const a=qr.getBoundingClientRect(),b=clone.getBoundingClientRect();const qx=x+(a.left-b.left)*w/b.width,qy=y+(a.top-b.top)*h/b.height;pdf.link(qx,qy,25,25,{url:link});}
+      if(link){const a=qr.getBoundingClientRect(),b=clone.getBoundingClientRect();const qx=x+(a.left+a.width/2-b.left)*w/b.width-12.5,qy=y+(a.top+a.height/2-b.top)*h/b.height-12.5;pdf.addImage(getiLocalQr(link),'PNG',qx,qy,25,25);pdf.link(qx,qy,25,25,{url:link});}
       const filename=String(issued||record.id||record.candidate_id||'GETI').replace(/[^a-zA-Z0-9_-]/g,'_');
       if(automatic)return pdf.output('blob');
       pdf.save(String(record.status||'').trim().toUpperCase()==='PASSED'?'GETI_Transcript_'+filename+'.pdf':'GETI_Transcript.pdf');
@@ -29136,7 +29155,7 @@ module.exports = QRCode;
         return String(value).split(pattern).map((part,i)=>i%2?'<strong class="lor-person-name" style="font-weight:700!important;color:#000!important">'+esc(part)+'</strong>':esc(part)).join('');
       }
       const paragraphs=[`On behalf of the Global English Teaching Institute (GETI), we are pleased to recommend ${name} for academic and professional opportunities relevant to the candidate’s demonstrated competencies. The candidate successfully completed the ${program} examination${hours?' ('+hours+(/hours?$/i.test(hours)?'':' Hours')+')':''}, as documented in the examination record.`,validScore?`The candidate achieved an overall score of ${score}%, a grade of ${score>=90?'A+':score>=80?'A':score>=70?'B':score>=60?'C':'F'}, and a GPA of ${gpa(score)}/4.0, with the academic distinction of ${mention}. These results provide a documented indication of the candidate’s achievement in the areas assessed by the examination.`:'The examination record indicates a passing result.',`This academic achievement represents a meaningful foundation for continued learning and professional development. The competencies assessed through the examination may support further studies, specialized training, and responsibilities relevant to the candidate’s field of qualification.`,issued&&data.verified_achievement?String(data.verified_achievement):'',`In consideration of the recorded examination results, we recommend ${name} for appropriate educational, training, and employment opportunities. We encourage prospective institutions and employers to consider this academic record alongside their own admission or recruitment requirements.`, `We extend our best wishes to the candidate in future academic and professional endeavors. For further information concerning the recorded results or document verification, please consult the GETI verification service at getienglish.com.`,`Yours faithfully,`];
-      scroll.innerHTML=`<article class="geti-lor-page geti-lor-professional"><header class="lor-new-head"><div class="lor-new-brand"><img class="lor-new-logo" alt="GETI official logo" src="${esc(logo)}"><div class="lor-brand-name">GLOBAL ENGLISH TEACHING INSTITUTE</div><div class="lor-brand-sub">English Language Education • Academic Assessment • Professional Development</div><div class="lor-brand-office">OFFICE OF ACADEMIC AFFAIRS AND CERTIFICATION</div></div><div class="lor-new-heading"><h1>LETTER OF RECOMMENDATION</h1><div class="lor-new-kicker">${issued?'Academic and Professional Recommendation':'Academic and Professional Recommendation'}</div><div class="lor-new-recognition">In Recognition of Academic Excellence, Language Proficiency and Professional Competence</div><div class="lor-new-records">${issued?'GENERATED FROM THE PASSED EXAMINATION RECORD':''}</div><div class="lor-new-values">Excellence • Integrity • Knowledge • Professionalism</div><div class="lor-new-site">www.getienglish.com</div></div></header><div class="lor-new-date">${esc(examDate==='—'?'Exam date not recorded':examDate)}</div><div class="lor-new-intro">To Whom It May Concern:</div><h2 class="lor-new-name">${esc(name)}</h2><div class="lor-new-meta">Student ID: ${esc(data.student_id||candidate)}${hours?' • Duration: '+esc(hours+(/hours?$/i.test(hours)?'':' Hours')):''}</div><section class="lor-new-letter">${paragraphs.filter(Boolean).map(t=>'<p>'+boldPersonNames(t,name)+'</p>').join('')}</section><div class="lor-new-signatures"><div class="geti-lor-sign"><div class="lor-new-signspace">${left?'<img alt="Academic Director signature" src="'+esc(left)+'" class="'+(issued?'lor-issued-signature':'lor-specimen-signature')+'">'+(issued?'':'<span class="lor-specimen-label">SPECIMEN — NOT VALID</span>'):''}</div><div class="lor-new-sigline"><strong>Moushi Amzara</strong><br>Academic Director</div></div><div class="geti-lor-qr">${qrSource?'<a href="'+esc(link)+'"><img alt="Certificate verification QR code" src="'+esc(qrSource)+'"></a><span class="geti-lor-qr-label">Scan to Verify Certificate</span>':'<span class="geti-lor-qr-label">Certificate ID pending</span>'}</div><div class="geti-lor-sign"><div class="lor-new-signspace">${right?'<img alt="Head of Certification signature" src="'+esc(right)+'" class="'+(issued?'lor-issued-signature':'lor-specimen-signature')+'">'+(issued?'':'<span class="lor-specimen-label">SPECIMEN — NOT VALID</span>'):''}</div><div class="lor-new-sigline"><strong>White Amzhou</strong><br>Head of Certification</div></div></div><footer class="geti-lor-footer lor-new-legal">GETI — GLOBAL ENGLISH TEACHING INSTITUTE<br>Academic and professional recommendation • getienglish.com${issued?'<br>Exam certificate: '+esc(cert||'Not yet recorded'):'<br>Not an official recommendation. Pending review.'}</footer></article>`;
+      scroll.innerHTML=`<article class="geti-lor-page geti-lor-professional"><header class="lor-new-head"><div class="lor-new-brand"><img class="lor-new-logo" alt="GETI official logo" src="${esc(logo)}"><div class="lor-brand-name">GLOBAL ENGLISH TEACHING INSTITUTE</div><div class="lor-brand-sub">English Language Education • Academic Assessment • Professional Development</div><div class="lor-brand-office">OFFICE OF ACADEMIC AFFAIRS AND CERTIFICATION</div></div><div class="lor-new-heading"><h1>LETTER OF RECOMMENDATION</h1><div class="lor-new-kicker">${issued?'Academic and Professional Recommendation':'Academic and Professional Recommendation'}</div><div class="lor-new-recognition">In Recognition of Academic Excellence, Language Proficiency and Professional Competence</div><div class="lor-new-records">${issued?'GENERATED FROM THE PASSED EXAMINATION RECORD':''}</div><div class="lor-new-values">Excellence • Integrity • Knowledge • Professionalism</div><div class="lor-new-site">www.getienglish.com</div></div></header><div class="lor-new-date">${esc(examDate==='—'?'Exam date not recorded':examDate)}</div><div class="lor-new-intro">To Whom It May Concern:</div><h2 class="lor-new-name">${esc(name)}</h2><div class="lor-new-meta">Student ID: ${esc(data.student_id||candidate)}${hours?' • Duration: '+esc(hours+(/hours?$/i.test(hours)?'':' Hours')):''}</div><section class="lor-new-letter">${paragraphs.filter(Boolean).map(t=>'<p>'+boldPersonNames(t,name)+'</p>').join('')}</section><div class="lor-new-signatures"><div class="geti-lor-sign"><div class="lor-new-signspace">${left?'<img alt="Academic Director signature" src="'+esc(left)+'" class="'+(issued?'lor-issued-signature':'lor-specimen-signature')+'">'+(issued?'':'<span class="lor-specimen-label">SPECIMEN — NOT VALID</span>'):''}</div><div class="lor-new-sigline"><strong>Moushi Amzara</strong><br>Academic Director</div></div><div class="geti-lor-qr">${qrSource?'<a href="'+esc(link)+'"><img alt="Certificate verification QR code" style="display:block!important;visibility:visible!important;opacity:1!important;width:25mm!important;height:25mm!important;max-width:none!important;object-fit:contain;background:#fff" loading="eager" src="'+esc(qrSource)+'"></a><span class="geti-lor-qr-label">Scan to Verify Certificate</span>':'<span class="geti-lor-qr-label">Certificate ID pending</span>'}</div><div class="geti-lor-sign"><div class="lor-new-signspace">${right?'<img alt="Head of Certification signature" src="'+esc(right)+'" class="'+(issued?'lor-issued-signature':'lor-specimen-signature')+'">'+(issued?'':'<span class="lor-specimen-label">SPECIMEN — NOT VALID</span>'):''}</div><div class="lor-new-sigline"><strong>White Amzhou</strong><br>Head of Certification</div></div></div><footer class="geti-lor-footer lor-new-legal">GETI — GLOBAL ENGLISH TEACHING INSTITUTE<br>Academic and professional recommendation • getienglish.com${issued?'<br>Exam certificate: '+esc(cert||'Not yet recorded'):'<br>Not an official recommendation. Pending review.'}</footer></article>`;
       page=scroll.firstElementChild;scroll.hidden=false;requestAnimationFrame(()=>{const ok=fit(page);download.disabled=exportingLetter;download.textContent=issued?'DOWNLOAD RECOMMENDATION LETTER (PDF)':'DOWNLOAD DRAFT RECOMMENDATION (PDF)';print.disabled=exportingLetter||!ok;verify.disabled=!qrSource;if(issued&&!qrSource)status.textContent='Recommendation available; certificate verification QR not yet recorded.';});
     }
     function fit(el){
@@ -29175,6 +29194,7 @@ module.exports = QRCode;
         const clone=page.cloneNode(true);
         host=document.createElement('div');host.style.cssText='position:absolute;left:-10000px;top:0;width:210mm;background:white';host.append(clone);document.body.append(host);
         const qr=clone.querySelector('.geti-lor-qr img');let qrLink='';
+        if(/^GETI-CERT\d+$/i.test(String(record.certificate_id||record.certificateId||'').trim()) && !qr)throw Error('Verification QR missing; refresh the official result and retry.');
         if(qr){
           qrLink=qr.closest('a')?.href||'';if(!qrLink)throw Error('Verification link missing');qr.src=getiLocalQr(qrLink);
         }
@@ -29184,7 +29204,7 @@ module.exports = QRCode;
         const pdf=new window.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true});
         pdf.addImage(canvas.toDataURL('image/png'),'PNG',0,0,210,297,undefined,'SLOW');
         if(pdf.getNumberOfPages()!==1)throw Error('Recommendation must fit on one A4 page.');
-        if(qr&&qrLink){const a=qr.getBoundingClientRect(),b=clone.getBoundingClientRect();pdf.link((a.left-b.left)*210/b.width,(a.top-b.top)*297/b.height,25,25,{url:qrLink});}
+        if(qr&&qrLink){const a=qr.getBoundingClientRect(),b=clone.getBoundingClientRect();const qx=(a.left+a.width/2-b.left)*210/b.width-12.5,qy=(a.top+a.height/2-b.top)*297/b.height-12.5;pdf.addImage(getiLocalQr(qrLink),'PNG',qx,qy,25,25);pdf.link(qx,qy,25,25,{url:qrLink});}
         if(wantPrint&&printWindow){pdf.autoPrint();printWindow.location.href=pdf.output('bloburl');}
         else {const filename='GETI-Recommendation-'+String(record.certificate_id||record.certificateId||candidate||'PASSED').replace(/[^a-zA-Z0-9_-]/g,'_')+'.pdf';const blob=pdf.output('blob');const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=filename;link.textContent='DOWNLOAD PDF AGAIN';link.style.cssText='display:block;margin:12px 0;text-decoration:underline';service.querySelector('.geti-lor-file-link')?.remove();link.className='geti-lor-file-link';service.append(link);link.click();setTimeout(()=>{URL.revokeObjectURL(url);link.remove();},300000);}
         status.textContent='Recommendation PDF generated successfully.';
@@ -29196,6 +29216,11 @@ module.exports = QRCode;
   function appendTranscript(panelId,record){
     const panel=document.getElementById(panelId);
     if(!panel||!record)return;
+    if(!record.historyReadOnly&&!record.serverConfirmed){
+      panel.querySelectorAll('.geti-tr-preview,.geti-academic-transcript,.geti-tr-actions,.geti-lor-service,.geti-final-certificate-contact').forEach(e=>e.remove());
+      if(record.email&&String(record.status||'').match(/^(PASSED|FAILED)$/i)&&typeof window.saveGetiResultToSupabase==='function')window.saveGetiResultToSupabase(record);
+      return;
+    }
     transcriptRecords.set(panelId,record);
     const issued=String(record.status||'').toUpperCase()==='PENDING REVIEW'?'':record.historyReadOnly?(/^GETI-CERT\d+$/i.test(String(record.certificate_id||record.certificateId||''))?String(record.certificate_id||record.certificateId).toUpperCase():''):resolveTranscriptId(record);
     if(issued&&String(record.status||'').toUpperCase()==='PASSED')record.certificate_id=issued;
@@ -29221,6 +29246,7 @@ module.exports = QRCode;
       contact.append(link);panel.append(contact);
     }
 
+    if(record.serverConfirmed&&issued&&String(record.status||'').toUpperCase()==='PASSED')panel.querySelector('.geti-lor-service button')?.click();
     updateTranscriptFit(page,actions);
     if(document.fonts?.ready)document.fonts.ready.then(()=>{if(page.isConnected)updateTranscriptFit(page,actions);});
     if(!record.historyReadOnly&&!pending&&issued&&String(record.status||'').toUpperCase()==='PASSED'){
@@ -29239,7 +29265,7 @@ module.exports = QRCode;
       const actual=scores.reduce((sum,s)=>sum+number(s.score),0);
       const pct=max>0?Math.round(actual/max*100):0;
       const selectedProgram=String(student.program||examState.program||'GETI Examination');
-      return {id:student.id,name:student.name,program:selectedProgram,
+      return {id:student.id,name:student.name,email:student.email,program:selectedProgram,
         percentage:pct,status:pct>=90?'PASSED':'FAILED',subjects:scores,date:new Date().toISOString()};
     }catch(e){return null;}
   }
@@ -29348,5 +29374,30 @@ window.addEventListener('online',start);
 .geti-lor-professional .lor-new-heading .lor-new-kicker{margin-top:1.5mm!important}
 .geti-lor-professional .lor-new-date{margin:3mm 0 2mm!important}
 </style><style id="geti-lor-bold-person-names">.geti-lor-professional .lor-new-name,.geti-lor-professional .lor-new-sigline strong,.geti-lor-professional .lor-new-letter strong{font-weight:700!important;color:#000!important}</style><style id="geti-lor-person-bold">.geti-lor-professional .lor-new-letter strong.lor-person-name,.geti-lor-professional .lor-new-name,.geti-lor-professional .lor-new-sigline strong{font-weight:700!important;color:#000!important;font-family:"Times New Roman",Times,serif!important}</style><script id="geti-exam-nationality-select">(function(){const countries=[["Afghanistan", "Afghan"], ["Albania", "Albanian"], ["Algeria", "Algerian"], ["American Samoa", "American Samoan"], ["Andorra", "Andorra national"], ["Angola", "Angolan"], ["Anguilla", "Anguillian"], ["Antarctica", "Antarctica national"], ["Antigua and Barbuda", "Antiguan,Barbudan"], ["Argentina", "Argentinean"], ["Armenia", "Armenian"], ["Aruba", "Aruban"], ["Australia", "Australian"], ["Austria", "Austrian"], ["Azerbaijan", "Azerbaijani"], ["Bahamas", "Bahamian"], ["Bahrain", "Bahraini"], ["Bangladesh", "Bangladeshi"], ["Barbados", "Barbadian"], ["Belarus", "Belarusian"], ["Belgium", "Belgian"], ["Belize", "Belizean"], ["Benin", "Beninese"], ["Bermuda", "Bermudian"], ["Bhutan", "Bhutanese"], ["Bolivia", "Bolivian"], ["Bonaire, Sint Eustatius and Saba", "Bonaire, Sint Eustatius and Saba national"], ["Bosnia and Herzegovina", "Bosnian,Herzegovinian"], ["Botswana", "Motswana"], ["Bouvet Island", "Bouvet Island national"], ["Brazil", "Brazilian"], ["British Indian Ocean Territory", "Indian"], ["Brunei Darussalam", "Bruneian"], ["Bulgaria", "Bulgarian"], ["Burkina Faso", "Burkinabe"], ["Burundi", "Burundian"], ["Cabo Verde", "Cape Verdian"], ["Cambodia", "Cambodian"], ["Cameroon", "Cameroonian"], ["Canada", "Canadian"], ["Cayman Islands", "Caymanian"], ["Central African Republic", "Central African"], ["Chad", "Chadian"], ["Chile", "Chilean"], ["China", "Chinese"], ["Christmas Island", "Christmas Island"], ["Cocos (Keeling) Islands", "Cocos Islander"], ["Colombia", "Colombian"], ["Comoros", "Comoran"], ["Congo", "Congolese (Republic of the Congo)"], ["Congo, The Democratic Republic of the", "Congolese (DR Congo)"], ["Cook Islands", "Cook Islander"], ["Costa Rica", "Costa Rican"], ["Croatia", "Croatian"], ["Cuba", "Cuban"], ["Cura\u00e7ao", "Cura\u00e7ao national"], ["Cyprus", "Cypriot"], ["Czechia", "Czech"], ["C\u00f4te d'Ivoire", "Ivorian"], ["Denmark", "Danish"], ["Djibouti", "Djibouti"], ["Dominica", "Dominican"], ["Dominican Republic", "Dominican"], ["Ecuador", "Ecuadorean"], ["Egypt", "Egyptian"], ["El Salvador", "Salvadoran"], ["Equatorial Guinea", "Equatorial Guinean"], ["Eritrea", "Eritrean"], ["Estonia", "Estonian"], ["Eswatini", "Swazi"], ["Ethiopia", "Ethiopian"], ["Falkland Islands (Malvinas)", "Falkland Islander"], ["Faroe Islands", "Faroese"], ["Fiji", "Fijian"], ["Finland", "Finnish"], ["France", "French"], ["French Guiana", "French Guiana national"], ["French Polynesia", "French Polynesian"], ["French Southern Territories", "French"], ["Gabon", "Gabonese"], ["Gambia", "Gambian"], ["Georgia", "Georgian"], ["Germany", "German"], ["Ghana", "Ghanaian"], ["Gibraltar", "Gibraltar"], ["Greece", "Greek"], ["Greenland", "Greenlandic"], ["Grenada", "Grenadian"], ["Guadeloupe", "Guadeloupian"], ["Guam", "Guamanian"], ["Guatemala", "Guatemalan"], ["Guernsey", "Channel Islander"], ["Guinea", "Guinean"], ["Guinea-Bissau", "Guinea-Bissauan"], ["Guyana", "Guyanese"], ["Haiti", "Haitian"], ["Heard Island and McDonald Islands", "Heard and McDonald Islander"], ["Holy See (Vatican City State)", "Vatican citizen"], ["Honduras", "Honduran"], ["Hong Kong", "Chinese"], ["Hungary", "Hungarian"], ["Iceland", "Icelander"], ["India", "Indian"], ["Indonesia", "Indonesian"], ["Iran", "Iranian"], ["Iraq", "Iraqi"], ["Ireland", "Irish"], ["Isle of Man", "Manx"], ["Israel", "Israeli"], ["Italy", "Italian"], ["Jamaica", "Jamaican"], ["Japan", "Japanese"], ["Jersey", "Channel Islander"], ["Jordan", "Jordanian"], ["Kazakhstan", "Kazakhstani"], ["Kenya", "Kenyan"], ["Kiribati", "I-Kiribati"], ["Kosovo", "Kosovar"], ["Kuwait", "Kuwaiti"], ["Kyrgyzstan", "Kirghiz"], ["Laos", "Laotian"], ["Latvia", "Latvian"], ["Lebanon", "Lebanese"], ["Lesotho", "Mosotho"], ["Liberia", "Liberian"], ["Libya", "Libyan"], ["Liechtenstein", "Liechtensteiner"], ["Lithuania", "Lithuanian"], ["Luxembourg", "Luxembourger"], ["Macao", "Chinese"], ["Madagascar", "Malagasy"], ["Malawi", "Malawian"], ["Malaysia", "Malaysian"], ["Maldives", "Maldivan"], ["Mali", "Malian"], ["Malta", "Maltese"], ["Marshall Islands", "Marshallese"], ["Martinique", "French"], ["Mauritania", "Mauritanian"], ["Mauritius", "Mauritian"], ["Mayotte", "French"], ["Mexico", "Mexican"], ["Micronesia, Federated States of", "Micronesian"], ["Moldova", "Moldovan"], ["Monaco", "Monegasque"], ["Mongolia", "Mongolian"], ["Montenegro", "Montenegrin"], ["Montserrat", "Montserratian"], ["Morocco", "Moroccan"], ["Mozambique", "Mozambican"], ["Myanmar", "Burmese"], ["Namibia", "Namibian"], ["Nauru", "Nauruan"], ["Nepal", "Nepalese"], ["Netherlands", "Dutch"], ["New Caledonia", "New Caledonian"], ["New Zealand", "New Zealander"], ["Nicaragua", "Nicaraguan"], ["Niger", "Nigerien"], ["Nigeria", "Nigerian"], ["Niue", "Niuean"], ["Norfolk Island", "Norfolk Islander"], ["North Korea", "North Korean"], ["North Macedonia", "Macedonian"], ["Northern Mariana Islands", "American"], ["Norway", "Norwegian"], ["Oman", "Omani"], ["Pakistan", "Pakistani"], ["Palau", "Palauan"], ["Palestine, State of", "Palestinian"], ["Panama", "Panamanian"], ["Papua New Guinea", "Papua New Guinean"], ["Paraguay", "Paraguayan"], ["Peru", "Peruvian"], ["Philippines", "Filipino"], ["Pitcairn", "Pitcairn Islander"], ["Poland", "Polish"], ["Portugal", "Portuguese"], ["Puerto Rico", "Puerto Rican"], ["Qatar", "Qatari"], ["Romania", "Romanian"], ["Russian Federation", "Russian"], ["Rwanda", "Rwandan"], ["R\u00e9union", "French"], ["Saint Barth\u00e9lemy", "Saint Barth\u00e9lemy national"], ["Saint Helena, Ascension and Tristan da Cunha", "Saint Helenian"], ["Saint Kitts and Nevis", "Kittian and Nevisian"], ["Saint Lucia", "Saint Lucian"], ["Saint Martin (French part)", "Saint Martin (French part) national"], ["Saint Pierre and Miquelon", "French"], ["Saint Vincent and the Grenadines", "Saint Vincentian"], ["Samoa", "Samoan"], ["San Marino", "Sammarinese"], ["Sao Tome and Principe", "Sao Tomean"], ["Saudi Arabia", "Saudi Arabian"], ["Senegal", "Senegalese"], ["Serbia", "Serbian"], ["Seychelles", "Seychellois"], ["Sierra Leone", "Sierra Leonean"], ["Singapore", "Singaporean"], ["Sint Maarten (Dutch part)", "Sint Maarten (Dutch part) national"], ["Slovakia", "Slovak"], ["Slovenia", "Slovene"], ["Solomon Islands", "Solomon Islander"], ["Somalia", "Somali"], ["South Africa", "South African"], ["South Georgia and the South Sandwich Islands", "South Georgia and the South Sandwich Islander"], ["South Korea", "South Korean"], ["South Sudan", "South Sudanese"], ["Spain", "Spanish"], ["Sri Lanka", "Sri Lankan"], ["Sudan", "Sudanese"], ["Suriname", "Surinamer"], ["Svalbard and Jan Mayen", "Norwegian"], ["Sweden", "Swedish"], ["Switzerland", "Swiss"], ["Syria", "Syrian"], ["Taiwan", "Taiwanese"], ["Tajikistan", "Tadzhik"], ["Tanzania", "Tanzanian"], ["Thailand", "Thai"], ["Timor-Leste", "Timorese"], ["Togo", "Togolese"], ["Tokelau", "Tokelauan"], ["Tonga", "Tongan"], ["Trinidad and Tobago", "Trinidadian"], ["Tunisia", "Tunisian"], ["Turkmenistan", "Turkmen"], ["Turks and Caicos Islands", "Turks and Caicos Islands national"], ["Tuvalu", "Tuvaluan"], ["T\u00fcrkiye", "Turkish"], ["Uganda", "Ugandan"], ["Ukraine", "Ukrainian"], ["United Arab Emirates", "Emirati"], ["United Kingdom", "British"], ["United States", "American"], ["United States Minor Outlying Islands", "United States Minor Outlying Islands national"], ["Uruguay", "Uruguayan"], ["Uzbekistan", "Uzbekistani"], ["Vanuatu", "Ni-Vanuatu"], ["Venezuela", "Venezuelan"], ["Vietnam", "Vietnamese"], ["Virgin Islands, British", "Virgin Islands, British national"], ["Virgin Islands, U.S.", "Virgin Islands, U.S. national"], ["Wallis and Futuna", "Wallis and Futuna Islander"], ["Western Sahara", "Sahrawi"], ["Yemen", "Yemeni"], ["Zambia", "Zambian"], ["Zimbabwe", "Zimbabwean"], ["\u00c5land Islands", "\u00c5land Islands national"]];function setup(prefix){const c=document.getElementById(prefix+'Country'),n=document.getElementById(prefix+'Nationality');if(!c||!n||c.dataset.nationalityReady)return;const make=(old,items,label)=>{const el=document.createElement('select');el.id=old.id;el.className=old.className;el.required=true;el.add(new Option(label,''));for(const item of items)el.add(new Option(item,item));if(old.value&&items.includes(old.value))el.value=old.value;old.replaceWith(el);return el;};const country=make(c,countries.map(x=>x[0]),'Select country');const nationality=make(n,[...new Set(countries.map(x=>x[1]))].sort(),'Select nationality');country.dataset.nationalityReady='1';country.addEventListener('change',()=>{nationality.value=countries.find(x=>x[0]===country.value)?.[1]||'';});if(country.value&&!nationality.value)country.dispatchEvent(new Event('change'));}function extra(prefix){const jobs=['Student','Teacher / Educator','English Teacher','Translator','Interpreter','Accountant','Auditor','Administrator','Manager','Entrepreneur','Business Owner','Sales Representative','Customer Service Representative','Tour Guide','Hotel Staff','Healthcare Worker','Nurse','Doctor','Engineer','Technician','Software Developer','IT Specialist','Driver','Farmer','Civil Servant','Researcher','Unemployed','Other'];const languages=['Malagasy','English','French','German','Spanish','Arabic','Chinese (Mandarin)','Hindi','Italian','Japanese','Korean','Portuguese','Russian','Swahili','Turkish','Other'];const cities={'Madagascar':['Antananarivo','Toamasina','Antsirabe','Mahajanga','Fianarantsoa','Toliara','Antsiranana','Taolagnaro (Fort-Dauphin)','Sambava','Maroantsetra','Morondava','Ambatondrazaka','Nosy Be','Manakara','Mananjary','Ambositra','Ihosy','Farafangana','Vohemar'],'France':['Paris','Lyon','Marseille','Toulouse','Nice','Bordeaux','Lille'],'Germany':['Berlin','Hamburg','Munich','Frankfurt','Cologne'],'United States':['New York','Los Angeles','Chicago','Houston','Washington, DC'],'South Africa':['Johannesburg','Cape Town','Pretoria','Durban'],'India':['New Delhi','Mumbai','Bengaluru','Chennai','Kolkata']};function choices(suffix,items,label){const input=document.getElementById(prefix+suffix);if(!input||input.dataset.getiChoices)return;input.dataset.getiChoices='1';const list=document.createElement('datalist');list.id=prefix+suffix+'Choices';input.setAttribute('list',list.id);input.placeholder=label;input.after(list);function fill(values){list.replaceChildren(...values.map(v=>new Option(v,v)));}fill(items);return {input,fill};}choices('Job',jobs,'Choose or enter occupation');choices('Language',languages,'Choose or enter language');const city=choices('City',[],'Choose or enter city');const country=document.getElementById(prefix+'Country');if(city&&country){const update=()=>city.fill(cities[country.value]||[]);country.addEventListener('change',update);update();}}function run(){for(const prefix of ['reg','g30','pExam','expert']){setup(prefix);extra(prefix);}}new MutationObserver(run).observe(document.body,{childList:true,subtree:true});run();})();</script><style id="geti-lor-transcript-signature-match">.geti-lor-professional .lor-new-signatures{gap:7mm!important;grid-template-columns:1fr 25mm 1fr!important;align-items:end!important}.geti-lor-professional .geti-lor-sign{font:11pt Arial,sans-serif!important;color:#000!important;background:#fff!important}.geti-lor-professional .lor-new-signspace{height:23mm!important;display:flex!important;align-items:flex-end!important;justify-content:center!important;background:#fff!important}.geti-lor-professional .lor-new-signspace img{width:52mm!important;height:21mm!important;max-width:100%!important;max-height:21mm!important;object-fit:contain!important;opacity:1!important;visibility:visible!important;display:block!important}.geti-lor-professional .lor-new-sigline{border-top:.3mm solid #000!important;background:#fff!important}.geti-lor-professional .lor-new-sigline strong{font-size:13pt!important}.geti-lor-professional .lor-specimen-label{bottom:0!important;font-size:7pt!important}</style>
+<script id="geti-persistent-auto-result-sync">
+(function(){
+'use strict';
+const store='GETI_PENDING_RESULT_SYNC_V1';
+const original=window.saveGetiResultToSupabase;
+if(typeof original!=='function')return;
+const inflight=new Map(), memory=new Map();
+const keyOf=r=>String(r?.id||r?.candidate_id||'').trim();
+const emailOf=r=>String(r?.email||'').trim().toLowerCase();
+function read(){try{const a=JSON.parse(localStorage.getItem(store)||'[]');if(Array.isArray(a))for(const r of a)if(keyOf(r)&&!memory.has(keyOf(r)))memory.set(keyOf(r),r);}catch(e){}}
+function persist(){try{localStorage.setItem(store,JSON.stringify([...memory.values()]));}catch(e){console.warn('GETI pending result storage unavailable',e);}}
+function remember(r){read();const k=keyOf(r);if(!k||!emailOf(r)||!['PASSED','FAILED'].includes(String(r.status||'').toUpperCase())||!Array.isArray(r.subjects)||!r.subjects.length)return false;memory.set(k,JSON.parse(JSON.stringify(r)));persist();return true;}
+function clear(k){read();memory.delete(k);persist();}
+function notice(k,msg){for(const id of ['examPanel','geti30ExamPanel']){const b=document.getElementById(id)?.querySelector('.result-box');if(!b||!b.textContent.includes(k))continue;let n=b.querySelector('.geti-result-sync-status');if(!n){n=document.createElement('div');n.className='geti-result-sync-status';n.setAttribute('role','status');b.append(n);}n.textContent=msg;}}
+let timer=null, delay=5000, draining=false;
+function schedule(){if(timer||!memory.size||!navigator.onLine)return;timer=setTimeout(()=>{timer=null;void drain();},delay);}
+async function submit(r){const k=keyOf(r);if(inflight.has(k))return inflight.get(k);const p=(async()=>{try{if(!navigator.onLine){notice(k,'Result queued. It will synchronize automatically when online.');return false;}await getiRegistrationSession(emailOf(r));notice(k,'Saving result automatically…');const response=await original.call(window,r);if(response&&response.success===true&&!response.error){const returned=String(response.result?.candidate_id||'');if(returned===k||response.already_passed===true){clear(k);delay=5000;return response;}}notice(k,'Result not yet confirmed. Automatic synchronization will retry.');return false;}catch(e){notice(k,'Result pending. Sign in to the same account and reconnect to synchronize automatically.');return false;}})().finally(()=>{inflight.delete(k);schedule();});inflight.set(k,p);return p;}
+window.saveGetiResultToSupabase=function(r){if(!remember(r))return Promise.resolve(false);return submit(r);};
+async function drain(){if(draining||!navigator.onLine)return;draining=true;try{read();const res=await GETI_SB.auth.getSession();const email=emailOf(res?.data?.session?.user);if(email){for(const r of [...memory.values()])if(emailOf(r)===email)await submit(r);}}catch(e){}finally{draining=false;delay=Math.min(delay*2,120000);schedule();}}
+function wake(){if(timer){clearTimeout(timer);timer=null;}delay=5000;void drain();}
+window.addEventListener('online',wake);window.addEventListener('pageshow',wake);document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake();});
+try{GETI_SB.auth.onAuthStateChange((event)=>{if(['SIGNED_IN','TOKEN_REFRESHED','INITIAL_SESSION'].includes(event))setTimeout(wake,0);});}catch(e){}
+read();wake();
+})();
+</script>
 </body>
 </html>
