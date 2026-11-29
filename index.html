@@ -21514,26 +21514,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
     if(window.__GETI_AUTO_PASS_CERT_LOCK__)return;
     window.__GETI_AUTO_PASS_CERT_LOCK__=true;
 
-    const issuePromises={};
-
     function norm(v){return String(v||"").trim();}
-    function certExamName(record){
-        let name=norm(record.exam||record.program||record.subject||"GETI Examination");
-        const rawHours=norm(record.hours||record.examHours||record.exam_hours);
-        const hoursMatch=rawHours.match(/\d{1,4}/);
-        const hours=hoursMatch?hoursMatch[0]:"";
-
-        if(hours){
-            const hasHours=new RegExp("\\b"+hours+"\\s*(?:-|\\s)?\\s*(?:hours?|hrs?)\\b","i").test(name);
-            const hasCodeHours=new RegExp("\\b(?:TEFL|TESOL|TESL|TEYL)\\s*[-:]?\\s*"+hours+"\\b","i").test(name);
-            if(!hasHours && !hasCodeHours){
-                name += " "+hours+" Hours";
-            }
-        }
-
-        if(name && !/exam/i.test(name) && !/\bhour/i.test(name))name += " Exam";
-        return name;
-    }
 
     /* Registration is mirrored immediately to the official ExamResults Google Sheet. */
     window.saveGetiRegistrationToGoogleSheet=function(registrationResult,registration){
@@ -21650,20 +21631,6 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
         });}finally{clearTimeout(timer);}
     }
 
-    async function attachCertificate(candidateId,certificateId){
-        return await getiFetchJson(GETI_EXAM_FUNCTION,{
-            method:"POST",
-            headers:{"Content-Type":"application/json","apikey":GETI_SUPABASE_KEY},
-            body:JSON.stringify({action:"attach_certificate_id",candidate_id:candidateId,certificate_id:certificateId})
-        });
-    }
-
-    function extractCertificateId(data){
-        data=data||{};
-        const first=Array.isArray(data.records)&&data.records.length?data.records[0]:null;
-        return [first&&first.certificate_id,first&&first.certificateId,first&&first.id,data.certificate_id,data.certificateId,data.first_id,data.id].map(v=>norm(v).toUpperCase()).find(v=>/^GETI-CERT\d+$/.test(v))||"";
-    }
-
     function updateIssuedCertificateUI(record){
         const id=norm(record&&record.certificate_id);
         const candidate=norm(record&&(record.id||record.candidate_id));
@@ -21686,62 +21653,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
         });
     }
 
-    async function issueCertificateForPassed(record,saveResponse){
-        const candidateId=norm(record.id||record.candidate_id);
-        if(!candidateId||String(record.status||"").toUpperCase()!=="PASSED")return null;
-        if(/^GETI-CERT\d+$/i.test(norm(record.certificate_id))){updateIssuedCertificateUI(record);return record.certificate_id;}
-        const existing=norm(saveResponse&&((saveResponse.result&&saveResponse.result.certificate_id)||saveResponse.certificate_id));
-        if(/^GETI-CERT\d+$/i.test(existing)){record.certificate_id=existing;updateIssuedCertificateUI(record);window.saveGetiResultToGoogleSheet(record);return existing;}
-        if(issuePromises[candidateId])return issuePromises[candidateId];
-
-        updateIssuedCertificateUI(record);
-        issuePromises[candidateId]=(async function(){
-            try{
-                if(typeof baamCertificateJsonp!=="function")throw new Error("Google Sheet certificate service is unavailable.");
-                /* Existing Google Apps Script registerCertificatesBulk_ accepts
-                   name, nationality and certificate. Exam hours are already
-                   embedded in certificate by certExamName(record), so the GS
-                   certificateDetails_() stores the correct hour-based certificate text. */
-                const certData=await baamCertificateJsonp("register_certificates_bulk",{
-                    recordsJSON:JSON.stringify([{
-                        name:norm(record.name),
-                        nationality:norm(record.nationality),
-                        certificate:certExamName(record)
-                    }])
-                });
-                if(!certData||certData.success===false)throw new Error((certData&&certData.message)||"Certificate registration failed.");
-                const certificateId=extractCertificateId(certData);
-                if(!certificateId)throw new Error("Google Sheet did not return a Certificate ID.");
-                record.certificate_id=certificateId;
-                updateIssuedCertificateUI(record);
-                try{await attachCertificate(candidateId,certificateId);}catch(e){console.warn("Certificate ID saved in Google Sheet but Supabase link failed:",e);}
-                try{window.saveGetiResultToGoogleSheet(record);}catch(e){}
-                try{
-                    const lists=["GETI_EXAM_RECORDS","GETI_30_EXAM_RECORDS","GETI_PROFICIENCY_EXAM_RECORDS"];
-                    lists.forEach(function(key){
-                        let arr=[];try{arr=JSON.parse(localStorage.getItem(key)||"[]")||[];}catch(e){}
-                        let changed=false;
-                        arr.forEach(function(x){if(norm(x.id||x.candidate_id)===candidateId){x.certificate_id=certificateId;changed=true;}});
-                        if(changed)localStorage.setItem(key,JSON.stringify(arr));
-                    });
-                }catch(e){}
-                updateIssuedCertificateUI(record);
-                try{if(typeof loadGetiPublicCertificateStats==="function")setTimeout(loadGetiPublicCertificateStats,800);if(typeof refreshGetiHolderCount==="function")refreshGetiHolderCount();}catch(e){}
-                return certificateId;
-            }catch(err){
-                console.error("GETI automatic certificate issuance failed:",err);
-                const panels=[document.getElementById("examPanel"),document.getElementById("geti30ExamPanel")];
-                panels.forEach(function(panel){
-                    const row=panel&&panel.querySelector(".geti-auto-issued-certificate-id");
-                    if(row)row.innerHTML='Official Certificate ID: <strong>Pending synchronization</strong>';
-                });
-                return null;
-            }finally{delete issuePromises[candidateId];}
-        })();
-        return issuePromises[candidateId];
-    }
-
-    /* Result save now returns server data and, on PASS, automatically issues the next Google Sheet Certificate ID. */
+    /* Result save: accept only the ID acknowledged by the authoritative Google Sheet webhook. */
     const resultSyncJobs=new Map();
     window.saveGetiResultToSupabase=function(record){
         const key=norm(record&&(record.id||record.candidate_id));
@@ -21773,12 +21685,15 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
                     saved=Array.isArray(history.results)&&history.results.find(r=>norm(r.candidate_id)===returnedKey);}finally{clearTimeout(timer);}
                 }
                 if(!saved||!['PASSED','FAILED'].includes(String(saved.status).toUpperCase()))throw new Error('Confirmed record incomplete');
-                const cert=String(saved.certificate_id||response.certificate_id||'').trim().toUpperCase();
-                if(String(saved.status).toUpperCase()==='PASSED'&&!/^GETI-CERT\d+$/.test(cert)){
-                    showSync('Result saved. Official Certificate ID pending; automatic synchronization will retry.',true);
+                if(returnedKey!==key){showSync('This examination was already passed. Your official result is available in My Results.',false);return response;}
+                const sheet=response.google_sheets_sync;
+                const passed=String(saved.status).toUpperCase()==='PASSED';
+                // A database-issued ID or a browser POST is not proof of Sheet issuance.
+                const cert=passed ? String(sheet?.certificate_id||'').trim().toUpperCase() : '';
+                if(passed && (sheet?.synced!==true || String(sheet?.candidate_id||'').trim()!==returnedKey || !/^GETI-CERT\d{6,}$/.test(cert))){
+                    showSync('Result saved. Official Google Sheet certificate pending; automatic synchronization will retry.',true);
                     return false;
                 }
-                if(returnedKey!==key){showSync('This examination was already passed. Your official result is available in My Results.',false);return response;}
                 const confirmed={...record,...saved,id:returnedKey,candidate_id:returnedKey,certificate_id:String(saved.status).toUpperCase()==='PASSED'?cert:null,exam:saved.program||record.exam,date:saved.created_at||record.date,historyReadOnly:true,serverConfirmed:true};
                 Object.assign(record,confirmed);
                 for(const panelId of ['examPanel','geti30ExamPanel']){
@@ -21788,20 +21703,10 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
                         if(confirmed.certificate_id&&typeof window.getiRefreshTranscriptCertificate==='function')window.getiRefreshTranscriptCertificate(key,confirmed.certificate_id);
                     }
                 }
-                // Keep one certificate issuer (Supabase). Never create another certificate in Sheets.
-                // Send the official result to the existing legacy Sheet endpoint only if
-                // the server explicitly reports that its authenticated webhook is not configured.
-                // An ambiguous webhook failure is not retried through a different writer.
                 if (confirmed.status==='PASSED' && confirmed.certificate_id) {
-                    const sheet=response.google_sheets_sync;
-                    if(sheet?.synced===true){
-                        showSync('Result saved in My Results. Google Sheets synchronization confirmed.',false);
-                    } else if(sheet?.configured===false && typeof window.getiMirrorConfirmedResult==='function') {
-                        const dispatched=await window.getiMirrorConfirmedResult(confirmed);
-                        showSync(dispatched?'Result saved in My Results. Google Sheets request sent; confirmation pending.':'Result saved in My Results. Google Sheets synchronization pending.',false);
-                    } else {
-                        showSync('Result saved in My Results. Google Sheets synchronization not yet confirmed.',false);
-                    }
+                    updateIssuedCertificateUI(confirmed);
+                    showSync('Result saved in My Results. Certificate registered in Google Sheet.',false);
+                    try { if(typeof refreshGetiHolderCount==='function') void refreshGetiHolderCount(); } catch(e){}
                 } else {
                     showSync('Result saved in My Results.',false);
                 }
@@ -29417,28 +29322,8 @@ window.addEventListener('online',start);
 <script id="geti-restore-confirmed-sheet-mirror">
 (function(){
   'use strict';
-  const original=window.saveGetiResultToGoogleSheet;
-  const sent=new Map();
-  // Exam engines used to call saveExam before Supabase validated the result.
-  // Keep those calls inert: the official record is mirrored after server confirmation only.
+  // Only the authenticated examination server may request Sheet certificate issuance.
   window.saveGetiResultToGoogleSheet=function(){return Promise.resolve(false);};
-  window.getiMirrorConfirmedResult=async function(record){
-    if(typeof original!=='function'||!record||record.serverConfirmed!==true||record.status!=='PASSED')return false;
-    const candidate=String(record.candidate_id||record.id||'').trim();
-    const cert=String(record.certificate_id||'').trim().toUpperCase();
-    if(!candidate||!/^GETI-CERT\d+$/.test(cert))return false;
-    const key=candidate+'|'+cert;
-    if(sent.has(key))return sent.get(key);
-    const storageKey='GETI_SHEET_DISPATCH_'+key;
-    try{if(localStorage.getItem(storageKey)==='1')return true;}catch(e){}
-    // The legacy Apps Script saveExam transport has an opaque/no-cors response.
-    // A dispatch is not proof of sheet insertion. Do not send the same record repeatedly.
-    const task=Promise.resolve().then(()=>original.call(window,{...record,id:candidate,candidate_id:candidate,certificate_id:cert})).then(ok=>{
-      if(ok===true){try{localStorage.setItem(storageKey,'1');}catch(e){}return true;}
-      sent.delete(key);return false;
-    }).catch(()=>{sent.delete(key);return false;});
-    sent.set(key,task);return task;
-  };
 })();
 </script>
 <script id="geti-persistent-auto-result-sync">
