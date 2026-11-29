@@ -10375,8 +10375,9 @@ win.onload=function(){setTimeout(function(){win.print();},400);};
     if(pending.has(candidate))return pending.get(candidate);
     const job=(async()=>{
       try{
+        const session=await getiRegistrationSession(record.email);
         const data=await getiFetchJson(GETI_EXAM_FUNCTION,{
-          method:'POST',headers:{'Content-Type':'application/json','apikey':GETI_SUPABASE_KEY},
+          method:'POST',headers:{'Content-Type':'application/json','apikey':GETI_SUPABASE_KEY,'Authorization':'Bearer '+session.access_token},
           body:JSON.stringify({action:'save_result',result:{
             candidate_id:candidate,name:record.name,email:record.email,
             nationality:record.nationality,country:record.country,phone:record.phone,
@@ -16821,7 +16822,7 @@ function renderMyResults(results,user){
         const resultDate=result.completed_at||result.created_at||result.date;
         const date=resultDate&&Number.isFinite(Date.parse(resultDate))?new Date(resultDate).toLocaleDateString("en-GB",{year:"numeric",month:"long",day:"2-digit"}):"Not available";
         html+='<article class="myresult-card '+(passed?'passed':'failed')+'"><div class="myresult-card-head"><h3>'+escapeHTML(result.program||result.exam||"GETI Examination")+'</h3><span class="myresult-status '+(passed?'passed':'failed')+'">'+(passed?'PASSED':pending?'PENDING REVIEW':'NOT PASSED')+'</span></div>'+
-            '<div class="myresult-meta"><span>Duration<strong>'+escapeHTML(duration?(duration+(/hours?|hrs?|h$/i.test(duration)?'':' Hours')):'Not recorded')+'</strong></span><span>Final Score<strong>'+escapeHTML(String(result.percentage??'—'))+(result.percentage==null?'':'%')+'</strong></span><span>Candidate ID<strong>'+escapeHTML(result.candidate_id||"")+'</strong></span>'+(result.certificate_id?'<span>Certificate ID<strong>'+escapeHTML(result.certificate_id)+'</strong></span>':'')+'<span>Completion Date<strong>'+escapeHTML(date)+'</strong></span></div>'+(passed?'<div class="geti-passed-mail-action"><button type="button" class="geti-passed-email-retry" data-geti-candidate="'+escapeHTML(result.candidate_id||'')+'" onclick="getiRetryPassedEmail(this)">RESEND PASSED EMAIL</button><p class="geti-passed-mail-note" aria-live="polite">Email is sent from certificate@getienglish.com after a verified PASSED result. Use resend if you did not receive it. Check spam first.</p></div>':'')+'</article>';
+            '<div class="myresult-meta"><span>Duration<strong>'+escapeHTML(duration?(duration+(/hours?|hrs?|h$/i.test(duration)?'':' Hours')):'Not recorded')+'</strong></span><span>Final Score<strong>'+escapeHTML(String(result.percentage??'—'))+(result.percentage==null?'':'%')+'</strong></span><span>Candidate ID<strong>'+escapeHTML(result.candidate_id||"")+'</strong></span>'+(result.certificate_id?'<span>Certificate ID<strong>'+escapeHTML(result.certificate_id)+'</strong></span>':'')+'<span>Completion Date<strong>'+escapeHTML(date)+'</strong></span></div>'+(passed?'<div class="geti-passed-mail-action"><button type="button" class="geti-passed-email-retry" data-geti-candidate="'+escapeHTML(result.candidate_id||'')+'" onclick="getiRetryPassedEmail(this)">RESEND PASSED EMAIL</button><p class="geti-passed-mail-note" aria-live="polite">Email is sent from certificate@getienglish.com after a verified PASSED result. Use resend if you did not receive it. Check spam first.</p></div>':'')+(!['PENDING REVIEW','PENDING ACADEMIC REVIEW'].includes(state)?'<div class="geti-history-document-bar" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid #c5d0df"><button type="button" class="myresult-refresh" data-geti-doc="transcript-view">VIEW TRANSCRIPT</button><button type="button" class="myresult-refresh" data-geti-doc="transcript-download">DOWNLOAD TRANSCRIPT (PDF)</button>'+(passed?'<button type="button" class="myresult-refresh" data-geti-doc="recommendation-view">VIEW LETTER OF RECOMMENDATION</button><button type="button" class="myresult-refresh" data-geti-doc="recommendation-download">DOWNLOAD RECOMMENDATION (PDF)</button>':'')+'</div>':'')+'</article>';
     });
     body.innerHTML=html+'</div>';
     const cards=body.querySelectorAll('.myresult-card');
@@ -16838,25 +16839,24 @@ function renderMyResults(results,user){
     results.forEach(function(raw,index){
         const card=cards[index];if(!card)return;
         const candidate=String(raw.candidate_id||raw.id||'');
+        const state=String(raw.status||'').trim().toUpperCase();
+        if(state==='PENDING REVIEW'||state==='PENDING ACADEMIC REVIEW')return;
         const record=Object.assign({},raw,{id:candidate,candidate_id:candidate,name:raw.name||raw.full_name||'',program:raw.program||raw.exam||'GETI Examination',hours:getiRecordedExamHours(raw),date:raw.date||raw.completed_at||raw.created_at,historyReadOnly:true,certificate_id:String(raw.certificate_id||raw.certificateId||'').trim().toUpperCase(),status:String(raw.status||'').trim().toUpperCase()});
         const host=document.createElement('div');host.id='geti-my-result-documents-'+index;host.className='geti-my-result-documents';host.style.cssText='min-width:0;max-width:100%;';
-        const bar=document.createElement('div');bar.className='geti-history-document-bar';
-        bar.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid #c5d0df';
+        const bar=card.querySelector('.geti-history-document-bar');if(!bar)return;
         const note=document.createElement('p');note.style.cssText='font-size:12px;color:#50637a;margin:8px 0';note.setAttribute('role','status');
         const passed=String(raw.status||'').trim().toUpperCase()==='PASSED';
-        host.hidden=true;card.append(bar,note,host);
+        host.hidden=true;host.style.display='none';card.append(note,host);
         function ensure(){
-            host.hidden=false;
+            host.hidden=false;host.style.display='block';
             if(host.dataset.loaded==='yes')return true;
-            if(!candidate||typeof window.getiAppendExamTranscript!=='function'){note.textContent='Academic documents temporarily unavailable. Please refresh.';return false;}
+            if(typeof window.getiAppendExamTranscript!=='function'){note.textContent='Academic documents temporarily unavailable. Please refresh.';return false;}
             try{host.replaceChildren();window.getiAppendExamTranscript(host.id,record);if(!host.querySelector('.geti-tr-preview'))throw Error('Transcript unavailable');host.dataset.loaded='yes';return true;}
             catch(error){note.textContent='Unable to load documents. Please try again.';return false;}
         }
-        function action(label,fn){const btn=document.createElement('button');btn.type='button';btn.className='myresult-refresh';btn.style.cssText='margin:0;flex:1 1 180px';btn.textContent=label;btn.addEventListener('click',fn);bar.append(btn);}
-        function use(selector,download){if(!ensure())return;const target=host.querySelector(selector);if(!target){note.textContent='This document is not available for this result.';return;}note.textContent='';if(download){if(target.disabled){note.textContent=target.textContent+' — please contact GETI if needed.';return;}target.click();}else{target.scrollIntoView({block:'nearest'});if(selector==='.geti-lor-service')target.querySelector('button')?.click();}}
-        action('VIEW TRANSCRIPT',()=>use('.geti-tr-preview',false));
-        action('DOWNLOAD TRANSCRIPT (PDF)',()=>use('.geti-tr-actions button',true));
-        if(passed){action('VIEW LETTER OF RECOMMENDATION',()=>use('.geti-lor-service',false));action('DOWNLOAD RECOMMENDATION (PDF)',()=>use('.geti-lor-service button:nth-of-type(2)',true));}
+        function use(selector,download){if(!ensure())return;const target=host.querySelector(selector);if(!target){note.textContent='This document is not available for this result.';return;}note.textContent='';if(download){if(target.disabled){note.textContent='Document is preparing. Please retry.';return;}target.click();}else{target.scrollIntoView({block:'nearest'});if(selector==='.geti-lor-service')target.querySelector('button')?.click();}}
+        const actions={ 'transcript-view':()=>use('.geti-tr-preview',false), 'transcript-download':()=>use('.geti-tr-actions button',true), 'recommendation-view':()=>use('.geti-lor-service',false), 'recommendation-download':()=>use('.geti-lor-service button[data-geti-lor-download]',true) };
+        bar.querySelectorAll('button[data-geti-doc]').forEach(btn=>{btn.style.cssText='margin:0;flex:1 1 180px';btn.addEventListener('click',actions[btn.dataset.getiDoc]);});
 
     });
 }
@@ -18011,13 +18011,15 @@ async function submitGeti30Registration(){
 
 async function saveGetiResultToSupabase(record){
     try{
+        const session=await getiRegistrationSession(record.email);
         await getiFetchJson(
             GETI_EXAM_FUNCTION,
             {
                 method:"POST",
                 headers:{
                     "Content-Type":"application/json",
-                    "apikey":GETI_SUPABASE_KEY
+                    "apikey":GETI_SUPABASE_KEY,
+                    "Authorization":"Bearer "+session.access_token
                 },
                 body:JSON.stringify({
                     action:"save_result",
@@ -21625,9 +21627,10 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
     };
 
     async function rawSaveResult(record){
+        const session=await getiRegistrationSession(record.email);
         return await getiFetchJson(GETI_EXAM_FUNCTION,{
             method:"POST",
-            headers:{"Content-Type":"application/json","apikey":GETI_SUPABASE_KEY},
+            headers:{"Content-Type":"application/json","apikey":GETI_SUPABASE_KEY,"Authorization":"Bearer "+session.access_token},
             body:JSON.stringify({
                 action:"save_result",
                 result:{
@@ -21736,26 +21739,42 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
     }
 
     /* Result save now returns server data and, on PASS, automatically issues the next Google Sheet Certificate ID. */
-    window.saveGetiResultToSupabase=async function(record){
-        let response=false;
-        try{
-            response=await rawSaveResult(record);
-        }catch(err){
-            console.error("GETI Supabase result sync failed:",err);
-        }
-
-        /* Google Sheet Certificate ID assignment is independent from Supabase.
-           PASSED still goes to the existing Google Apps Script even if Supabase
-           is temporarily unavailable. */
-        if(String(record.status||"").toUpperCase()==="PASSED"){
-            try{
-                issueCertificateForPassed(record,response);
-            }catch(err){
-                console.error("GETI automatic Google Sheet certificate issuance failed:",err);
+    const resultSyncJobs=new Map();
+    window.saveGetiResultToSupabase=function(record){
+        const key=norm(record&&(record.id||record.candidate_id));
+        if(!key)return Promise.resolve(false);
+        if(resultSyncJobs.has(key))return resultSyncJobs.get(key);
+        function showSync(message, retry){
+            for(const panelId of ['geti30ExamPanel','examPanel']){
+                const box=document.getElementById(panelId)?.querySelector('.result-box');
+                if(!box||!box.textContent.includes(key))continue;
+                let node=box.querySelector('.geti-result-sync-status');
+                if(!node){node=document.createElement('div');node.className='geti-result-sync-status';node.setAttribute('role','status');box.append(node);}
+                node.textContent=message;
+                const btn=document.createElement('button');btn.type='button';btn.textContent=retry?'RETRY RESULT SYNC':'VIEW MY RESULTS';
+                btn.onclick=()=>retry?window.saveGetiResultToSupabase(record):window.openMyResult();node.append(document.createElement('br'),btn);
             }
         }
-
-        return response;
+        const job=(async()=>{
+            try{
+                const response=await rawSaveResult(record);
+                if(!response||response.success===false||response.error)throw new Error(response?.error||'Server did not confirm the result');
+                const session=await getiRegistrationSession(record.email);
+                const history=await getiFetchJson(GETI_EXAM_FUNCTION,{method:'POST',headers:{'Content-Type':'application/json','apikey':GETI_SUPABASE_KEY,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({action:'get_my_results'})});
+                const saved=Array.isArray(history.results)&&history.results.find(r=>norm(r.candidate_id)===key);
+                if(!saved)throw new Error('Result not yet visible in your private account');
+                if(saved.certificate_id)record.certificate_id=saved.certificate_id;
+                showSync('Result saved in My Results.',false);
+                if(document.getElementById('myResultOverlay')?.classList.contains('show'))await loadMyResults(session);
+                if(String(saved.status||'').toUpperCase()==='PASSED')issueCertificateForPassed(record,{result:saved}).catch(console.error);
+                return response;
+            }catch(err){
+                console.error('GETI result synchronization:',err);
+                showSync('Result synchronization not confirmed: '+String(err.message||err),true);
+                return false;
+            }
+        })().finally(()=>resultSyncJobs.delete(key));
+        resultSyncJobs.set(key,job);return job;
     };
 
     /* The older examination engine now also uses Supabase, so permanent same-exam pass locking applies to every exam engine. */
@@ -29042,7 +29061,7 @@ module.exports = QRCode;
     let warning=actions.querySelector('.geti-tr-layout-warning');
     if(!fit){if(!warning){warning=document.createElement('div');warning.className='geti-tr-layout-warning';warning.setAttribute('role','alert');actions.append(warning);}warning.textContent='Layout warning: the transcript cannot fit one A4 page at readable size. PDF export is unavailable.';}
     else warning?.remove();
-    const button=actions.querySelector('button');if(button&&!button.textContent.includes('WAITING'))button.disabled=!fit;
+    const button=actions.querySelector('button');if(button&&!button.textContent.includes('GENERATING'))button.disabled=false;
     return fit;
   }
   async function downloadTranscript(panel,record,button,automatic=false){
@@ -29052,7 +29071,8 @@ module.exports = QRCode;
       const original=panel.querySelector('.geti-academic-transcript');
       if(!original)throw new Error('Transcript unavailable');
       const issued=String(record.status||'').toUpperCase()==='PENDING REVIEW'?'':record.historyReadOnly?(/^GETI-CERT\d+$/i.test(String(record.certificate_id||record.certificateId||''))?String(record.certificate_id||record.certificateId).toUpperCase():''):resolveTranscriptId(record);
-      if(String(record.status||'').toUpperCase()==='PASSED'&&!issued)throw new Error('Waiting for official certificate ID.');
+      // Manual transcript export does not require a certificate ID; email still does.
+      if(automatic&&!issued)throw new Error('Official certificate ID required for automatic email.');
       await Promise.all([
         loadPdfLibrary('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',()=>typeof window.html2canvas==='function'),
         loadPdfLibrary('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js',()=>!!window.jspdf?.jsPDF)
@@ -29107,7 +29127,7 @@ module.exports = QRCode;
     const button=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;service.append(b);return b;};
     const view=button('VIEW RECOMMENDATION LETTER',()=>openLetter());
     const scroll=document.createElement('div');scroll.className='geti-lor-scroll';scroll.hidden=true;service.append(scroll);
-    const download=button('DOWNLOAD RECOMMENDATION LETTER (PDF)',()=>exportLetter(false));
+    const download=button('DOWNLOAD RECOMMENDATION LETTER (PDF)',()=>exportLetter(false));download.dataset.getiLorDownload='true';
     const print=button('PRINT LETTER',()=>exportLetter(true));print.disabled=true;
     const verify=button('VERIFY EXAM CERTIFICATE',()=>{const cert=String(record.certificate_id||record.certificateId||'').trim();if(/^GETI-CERT\d+$/i.test(cert))window.open('https://getienglish.com/?verify='+encodeURIComponent(cert),'_blank','noopener');});verify.disabled=true;
     let official=null,page=null;const esc=v=>htmlEscape(String(v??'—'));const date=v=>{const d=new Date(v);return v&&!isNaN(d)?d.toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'}):'—';};
@@ -29203,8 +29223,8 @@ module.exports = QRCode;
     const page=container.firstElementChild;const preview=document.createElement('div');preview.className='geti-tr-preview';preview.append(page);panel.append(preview);
     const actions=document.createElement('div');actions.className='geti-tr-actions';
     const pending=String(record.status||'').toUpperCase()==='PASSED'&&!/^GETI-CERT\d+$/i.test(String(record.certificate_id||record.certificateId||''));
-    actions.innerHTML=pending?'<button type="button" disabled>WAITING FOR OFFICIAL CERTIFICATE ID</button>':'<button type="button">DOWNLOAD TRANSCRIPT (PDF)</button>';
-    if(!pending){const button=actions.querySelector("button");button.addEventListener("click",()=>downloadTranscript(panel,record,button));}
+    actions.innerHTML='<button type="button">DOWNLOAD TRANSCRIPT (PDF)</button>';
+    {const button=actions.querySelector("button");button.addEventListener("click",()=>downloadTranscript(panel,record,button));}
     preview.insertAdjacentElement('afterend',actions);
     appendRecommendation(panel,record,page,actions);
     panel.querySelectorAll('.geti-final-certificate-contact').forEach(e=>e.remove());
