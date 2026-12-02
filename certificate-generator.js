@@ -9,7 +9,7 @@ const API='https://script.google.com/macros/s/AKfycbzQ_YczGnSdh4GJZ73XTt8LfrUtdj
 const clean=v=>String(v??'').trim().replace(/\s+/g,' ');
 const hour=v=>{const m=clean(v).match(/^(\d{1,3})(?:\s*hours?)?$/i);return m?Number(m[1]):0};
 const loadImage=async src=>{const img=new Image();img.src=src;await img.decode();return img};
-async function verifiedData(record){
+async function verifiedData(record, expectedProgram){
  const id=clean(record.sheetVerifiedCertificate).toUpperCase();
  if(!/^GETI-CERT\d+$/.test(id)||clean(record.status).toUpperCase()!=='PASSED'||!(record.serverConfirmed||record.historyReadOnly))throw Error('Verified passing examination and issued certificate required.');
  const score=Number(record.percentage??record.score??record.final_score);
@@ -23,7 +23,12 @@ async function verifiedData(record){
  const matches=Array.isArray(rows)?rows.filter(r=>clean(r.id).toUpperCase()===id):[];
  if(matches.length!==1)throw Error('Official certificate not found or ambiguous.');
  const r=matches[0], program=clean([r.certificate,r.type,r.program].filter(Boolean).join(' '));
- if(!/\bTEFL\b|TEACHING ENGLISH AS A FOREIGN/i.test(program)||/\bTESOL\b/i.test(program))throw Error('Not a TEFL certificate.');
+ const isTesol=/\bTESOL\b|TEACHING ENGLISH TO SPEAKERS/i.test(program);
+ const isTefl=/\bTEFL\b|TEACHING ENGLISH AS A FOREIGN/i.test(program);
+ if(isTesol===isTefl || (expectedProgram==='TESOL'?!isTesol:!isTefl))throw Error('Certificate program mismatch.');
+ if(/REVOKED|CANCELLED|VOID|SUSPENDED/i.test(clean(r.status)))throw Error('Certificate is not active.');
+ const registryScore=r.percentage??r.score??r.final_score;
+ if(registryScore!=null && (!Number.isFinite(Number(registryScore))||Number(registryScore)<90||Number(registryScore)>100))throw Error('Registry score is not eligible.');
  const explicit=hour(r.hours??r.course_hours??r.training_hours??r.duration_hours??r.program_hours);
  const parsed=program.match(/\b(\d{1,3})\s*-?\s*HOURS?\b/i);
  const registryHours=explicit||Number(parsed?.[1]);
@@ -41,25 +46,26 @@ function fit(ctx,text,x,y,max,size,family,color,align='center'){
  if(ctx.measureText(text).width>max)throw Error('Certificate field too long.');
  ctx.fillText(text,x,y);
 }
-async function render(record,{qrDataUrl,jsPDF}={}){
- const v=await verifiedData(record);
+async function render(record,{qrDataUrl,jsPDF}={},program='TEFL'){
+ const v=await verifiedData(record,program);
  if(typeof qrDataUrl!=='function'||typeof jsPDF!=='function')throw Error('PDF or local QR library unavailable.');
- const [bg,qr]=await Promise.all([loadImage('/tefl-template.jpg'),loadImage(qrDataUrl(v.link))]);
+ const [bg,qr]=await Promise.all([loadImage('/geti-'+program.toLowerCase()+'-original.png'),loadImage(qrDataUrl(v.link))]);
  const c=document.createElement('canvas');c.width=3508;c.height=2480;
  const ctx=c.getContext('2d');ctx.scale(c.width/1448,c.height/1024);
  ctx.drawImage(bg,0,0,1448,1024);
- fit(ctx,v.name.toUpperCase(),744,428,735,53,'bold Times New Roman, serif','#004aa4');
- fit(ctx,String(v.hours),405,502,45,21,'Arial, sans-serif','#111','right');
- ctx.fillStyle='#fff';ctx.fillRect(691,693,150,150);ctx.imageSmoothingEnabled=false;ctx.drawImage(qr,697,699,138,138);ctx.imageSmoothingEnabled=true;
- fit(ctx,v.id,807,905,210,25,'bold Arial, sans-serif','#111');
- fit(ctx,v.date,392,931,165,12,'Times New Roman, serif','#111','left');
- // The supplied template contains a fixed 168 in its footer. Cover only that number.
- ctx.fillStyle='#202578';ctx.fillRect(493,950,19,12);
- fit(ctx,String(v.hours),502,960,19,10,'bold Times New Roman, serif','#fff');
+ const layout=program==='TESOL'?{name:[23,28.3,54,9],hours:[20.4,59,23,2.8],id:[20.4,67,30,2.8],date:[20.4,63,30,2.8],qr:[8.8,56.5,11.2]}:{name:[24,35.4,53,8],hours:[24.25,48.7,11,3.35],id:[46.1,83.2,24,3],date:[46,87.1,27,3],qr:[45.05,68.25,10.3]};
+ function field(value,box,size,color){const [x,y,w,h]=box;fit(ctx,value,(x+w/2)*14.48,(y+h*.72)*10.24,w*14.48,size,'bold Arial, sans-serif',color);}
+ field(v.name.toUpperCase(),layout.name,53,program==='TESOL'?'#182b52':'#0750a4');
+ field(v.hours+' Hours',layout.hours,23,'#111');
+ field(v.id,layout.id,25,'#111');
+ field(v.date,layout.date,20,'#111');
+ const [qx,qy,qw]=layout.qr, x=qx*14.48,y=qy*10.24,w=qw*14.48;
+ ctx.fillStyle='#fff';ctx.fillRect(x,y,w,w);ctx.imageSmoothingEnabled=false;ctx.drawImage(qr,x+4,y+4,w-8,w-8);ctx.imageSmoothingEnabled=true;
  const pdf=new jsPDF({orientation:'landscape',unit:'mm',format:'a4',compress:true});
  pdf.addImage(c.toDataURL('image/png'),'PNG',0,0,297,210);
- pdf.link(691*297/1448,693*210/1024,150*297/1448,150*210/1024,{url:v.link});
- return {blob:pdf.output('blob'),filename:v.id+'-TEFL-'+v.hours+'H.pdf'};
+ pdf.link(x*297/1448,y*210/1024,w*297/1448,w*210/1024,{url:v.link});
+ return {blob:pdf.output('blob'),filename:v.id+'-'+program+'-'+v.hours+'H.pdf'};
 }
-global.GETITeflCertificate=Object.freeze({render});
+global.GETITeflCertificate=Object.freeze({render:(record,options)=>render(record,options,'TEFL')});
+global.GETITesolCertificate=Object.freeze({render:(record,options)=>render(record,options,'TESOL')});
 })(window);
