@@ -16802,7 +16802,7 @@ function renderMyResults(results,user){
         const resultDate=result.completed_at||result.created_at||result.date;
         const date=resultDate&&Number.isFinite(Date.parse(resultDate))?new Date(resultDate).toLocaleDateString("en-GB",{year:"numeric",month:"long",day:"2-digit"}):"Not available";
         html+='<article class="myresult-card '+(passed?'passed':'failed')+'"><div class="myresult-card-head"><h3>'+escapeHTML(result.program||result.exam||"GETI Examination")+'</h3><span class="myresult-status '+(passed?'passed':'failed')+'">'+(passed?'PASSED':pending?'PENDING REVIEW':'NOT PASSED')+'</span></div>'+
-            '<div class="myresult-meta"><span>Duration<strong>'+escapeHTML(duration?(duration+(/hours?|hrs?|h$/i.test(duration)?'':' Hours')):'Not recorded')+'</strong></span><span>Final Score<strong>'+escapeHTML(String(result.percentage??'—'))+(result.percentage==null?'':'%')+'</strong></span><span>Candidate ID<strong>'+escapeHTML(result.candidate_id||"")+'</strong></span>'+(result.certificate_id?'<span>Certificate ID<strong>'+escapeHTML(result.certificate_id)+'</strong></span>':'')+'<span>Completion Date<strong>'+escapeHTML(date)+'</strong></span></div>'+(passed?'<div class="geti-passed-mail-action"><button type="button" class="geti-passed-email-retry" data-geti-candidate="'+escapeHTML(result.candidate_id||'')+'" onclick="getiRetryPassedEmail(this)">RESEND PASSED EMAIL</button><p class="geti-passed-mail-note" aria-live="polite">Email is sent from certificate@getienglish.com after a verified PASSED result. Use resend if you did not receive it. Check spam first.</p></div>':'')+(!['PENDING REVIEW','PENDING ACADEMIC REVIEW'].includes(state)?'<div class="geti-history-document-bar" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid #c5d0df"><button type="button" class="myresult-refresh" data-geti-doc="transcript-view">VIEW TRANSCRIPT</button><button type="button" class="myresult-refresh" data-geti-doc="transcript-download">DOWNLOAD TRANSCRIPT (PDF)</button>'+(passed?'<button type="button" class="myresult-refresh" data-geti-doc="recommendation-view">VIEW LETTER OF RECOMMENDATION</button><button type="button" class="myresult-refresh" data-geti-doc="recommendation-download">DOWNLOAD RECOMMENDATION (PDF)</button>':'')+'</div>':'')+'</article>';
+            '<div class="myresult-meta"><span>Duration<strong>'+escapeHTML(duration?(duration+(/hours?|hrs?|h$/i.test(duration)?'':' Hours')):'Not recorded')+'</strong></span><span>Final Score<strong>'+escapeHTML(String(result.percentage??'—'))+(result.percentage==null?'':'%')+'</strong></span><span>Candidate ID<strong>'+escapeHTML(result.candidate_id||"")+'</strong></span>'+(result.certificate_id?'<span>Certificate ID<strong>'+escapeHTML(result.certificate_id)+'</strong></span>':'')+'<span>Completion Date<strong>'+escapeHTML(date)+'</strong></span></div>'+(passed?'<div class="geti-passed-mail-action"><button type="button" class="geti-passed-email-retry" data-geti-candidate="'+escapeHTML(result.candidate_id||'')+'" onclick="getiRetryPassedEmail(this)">RESEND PASSED EMAIL</button><p class="geti-passed-mail-note" aria-live="polite">Email is sent from certificate@getienglish.com after a verified PASSED result. Use resend if you did not receive it. Check spam first.</p></div>':'')+(!['PENDING REVIEW','PENDING ACADEMIC REVIEW'].includes(state)?'<div class="geti-history-document-bar" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid #c5d0df"><button type="button" class="myresult-refresh" data-geti-doc="transcript-view">VIEW TRANSCRIPT</button><button type="button" class="myresult-refresh" data-geti-doc="transcript-download">DOWNLOAD TRANSCRIPT (PDF)</button>'+(passed?'<button type="button" class="myresult-refresh" data-geti-doc="recommendation-view">VIEW LETTER OF RECOMMENDATION</button><button type="button" class="myresult-refresh" data-geti-doc="recommendation-download">DOWNLOAD RECOMMENDATION (PDF)</button>':'')+(passed&&/TEFL/i.test(String(result.program||result.exam||''))?'<button type="button" class="myresult-refresh" data-geti-doc="tefl-view">VIEW TEFL CERTIFICATE</button><button type="button" class="myresult-refresh" data-geti-doc="tefl-download">DOWNLOAD TEFL CERTIFICATE (PDF)</button>':'')+'</div>':'')+'</article>';
     });
     body.innerHTML=html+'</div>';
     const cards=body.querySelectorAll('.myresult-card');
@@ -16851,7 +16851,8 @@ function renderMyResults(results,user){
             catch(error){note.textContent='Unable to load documents. Please try again.';return false;}
         }
         async function use(selector,download){if(!await ensure())return;const target=host.querySelector(selector);if(!target){note.textContent='This document is not available for this result.';return;}note.textContent=passed&&!record.sheetVerifiedCertificate?'Certificate verification pending. Documents available without official QR.':'';if(download){if(target.disabled){note.textContent='Document is preparing. Please retry.';return;}target.click();}else{target.scrollIntoView({block:'nearest'});if(selector==='.geti-lor-service')target.querySelector('button')?.click();}}
-        const actions={ 'transcript-view':()=>use('.geti-tr-preview',false), 'transcript-download':()=>use('.geti-tr-actions button',true), 'recommendation-view':()=>use('.geti-lor-service',false), 'recommendation-download':()=>use('.geti-lor-service button[data-geti-lor-download]',true) };
+        async function useTefl(download){host.hidden=false;host.style.display='block';if(!host.querySelector('.geti-tefl-result-service'))await window.getiAppendTeflResultCertificate(host,record);else await host._getiTeflReady;const service=host.querySelector('.geti-tefl-result-service');const target=service?.querySelector(download?'button[data-tefl-download]':'button[data-tefl-view]');if(target){if(download)target.click();else {const frame=service.querySelector('iframe');if(frame)frame.style.display='block';service.scrollIntoView({block:'nearest'});}}else if(service)service.scrollIntoView({block:'nearest'});}
+        const actions={ 'tefl-view':()=>useTefl(false),'tefl-download':()=>useTefl(true), 'transcript-view':()=>use('.geti-tr-preview',false), 'transcript-download':()=>use('.geti-tr-actions button',true), 'recommendation-view':()=>use('.geti-lor-service',false), 'recommendation-download':()=>use('.geti-lor-service button[data-geti-lor-download]',true) };
         bar.querySelectorAll('button[data-geti-doc]').forEach(btn=>{btn.style.cssText='margin:0;flex:1 1 180px';btn.addEventListener('click',actions[btn.dataset.getiDoc]);});
 
     });
@@ -29211,7 +29212,7 @@ module.exports = QRCode;
     {const button=actions.querySelector("button");button.addEventListener("click",()=>downloadTranscript(panel,record,button));}
     preview.insertAdjacentElement('afterend',actions);
     appendRecommendation(panel,record,page,actions);
-    window.getiAppendTeflResultCertificate(panel,record);
+    panel._getiTeflReady=window.getiAppendTeflResultCertificate(panel,record);
     panel.querySelectorAll('.geti-final-certificate-contact').forEach(e=>e.remove());
     if(String(record.status||'').trim().toUpperCase()==='PASSED'&&!/^(120|20)-Hour TEFL$/i.test(String(record.program||record.examTitle||record.exam||'').trim())){
       const contact=document.createElement('div');contact.className='geti-final-certificate-contact';
@@ -29389,9 +29390,9 @@ function getiClassicTeflDocument(c,details){
  const doc=new DOMParser().parseFromString(GETI_CLASSIC_TEFL_HTML,'text/html');
  const put=(id,v)=>doc.getElementById(id).textContent=String(v||'Not recorded');
  put('student',c.name); put('certificate',c.id); put('candidate',c.candidate_id||c.candidateId);
- put('issued',getVerifiedCertificateIssueDate(c)); put('completed',c.completion_date||c.completed_at||c.completed_date);
+ put('issued',getVerifiedCertificateIssueDate(c)); put('completed',c.completion_date||c.completed_at||c.completed_date||getVerifiedCertificateIssueDate(c));
  const hours=getVerifiedCertificateHours(c,details); put('hours',(hours?hours+' HOURS · ':'')+'PASSED');
- const qr=doc.createElement('img'); qr.alt='Certificate verification QR'; qr.crossOrigin='anonymous'; qr.src='https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=0&data='+encodeURIComponent(verifiedCertificateUrl(c.id)); doc.querySelector('.qr').appendChild(qr);
+ const qr=doc.createElement('img'); qr.alt='Certificate verification QR'; qr.crossOrigin='anonymous'; qr.src='https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=0&data='+encodeURIComponent(verifiedCertificateUrl(c.id)); doc.querySelector('.qr').replaceChildren(qr);
  return '<!doctype html>'+doc.documentElement.outerHTML;
 }
 function getiClassicTeflPreview(c,details,index){
@@ -29406,24 +29407,24 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
  const status=document.createElement('p');status.setAttribute('role','status');status.textContent='Checking official certificate…';section.append(status);
  try{
  const {data}=await GETI_SB.auth.getSession();const session=data?.session;if(!session)throw Error('Please sign in.');
- const response=await fetch('https://syawyulrelrhjprnxdyn.supabase.co/functions/v1/geti-tefl-html-certificates',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token},body:'{}'});
+ const response=await fetch('https://syawyulrelrhjprnxdyn.supabase.co/functions/v1/geti-tefl-html-certificates',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token,'apikey':GETI_SUPABASE_KEY},body:'{}'});
  if(!response.ok)throw Error('Official certificate lookup unavailable.');
  const result=await response.json();const candidate=String(record.candidate_id||record.id||'');const cert=(result.certificates||[]).find(c=>String(c.candidate_id)===candidate||String(c.certificate_id)===String(record.sheetVerifiedCertificate||record.certificate_id||''));
  if(!cert)throw Error('Official certificate not yet available.');if(!section.isConnected)return;
- const html=getiClassicTeflDocument(cert,{title:cert.program});
+ const html=getiClassicTeflDocument({...cert,id:cert.certificate_id},{title:cert.program});
  const frame=document.createElement('iframe');frame.title='TEFL Certificate';frame.style.cssText='width:100%;height:1140px;border:0;display:none';frame.setAttribute('sandbox','allow-same-origin');frame.srcdoc=html;
  const btn=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='btn btn-gold';b.textContent=label;b.onclick=fn;section.append(b);return b;};
- btn('VIEW CERTIFICATE',()=>{frame.style.display=frame.style.display==='none'?'block':'none';});
+ btn('VIEW CERTIFICATE',()=>{frame.style.display=frame.style.display==='none'?'block':'none';}).dataset.teflView='true';
  const download=btn('DOWNLOAD CERTIFICATE (PDF)',async()=>{download.disabled=true;try{
  status.textContent='Generating certificate PDF…';
  const load=(url,test)=>test()?Promise.resolve():new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src=url;sc.onload=resolve;sc.onerror=reject;document.head.append(sc);});
  await Promise.all([load('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',()=>!!window.html2canvas),load('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js',()=>!!window.jspdf)]);
  const doc=frame.contentDocument;const sheet=doc?.querySelector('.sheet');if(!sheet)throw Error('Certificate not loaded.');
- await doc.fonts.ready;await Promise.all([...sheet.images].map(img=>img.decode()));
+ frame.style.display='block';await doc.fonts.ready;await Promise.all([...sheet.querySelectorAll('img')].map(img=>img.decode()));
  const canvas=await window.html2canvas(sheet,{scale:2,useCORS:true,backgroundColor:'#ffffff',windowWidth:794,windowHeight:1123});
  const pdf=new window.jspdf.jsPDF('p','mm','a4');pdf.addImage(canvas.toDataURL('image/png'),'PNG',0,0,210,297);pdf.save('GETI-TEFL-'+cert.certificate_id+'.pdf');status.textContent='Certificate PDF generated.';
  }catch(e){status.textContent='PDF unavailable: '+(e.message||e);}finally{download.disabled=false;}});
- section.append(frame);frame.style.display='block';status.textContent='Official TEFL certificate available.';
+ download.dataset.teflDownload='true';section.append(frame);frame.style.display='block';status.textContent='Official TEFL certificate available.';
  }catch(e){status.textContent=e.message||'Certificate unavailable.';}
 };
 </script></body>
