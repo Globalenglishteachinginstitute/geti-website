@@ -9334,9 +9334,6 @@ dialog.geti-collab-centered input{max-width:100%!important;box-sizing:border-box
 
 <section id="getiMyCertificatePdfSection" class="geti-my-certificate-pdf-section" style="display:none" aria-live="polite">
   <div class="container">
-    <div class="geti-certificate-success-message">
-      Congratulations on passing your exam! 🎉 We are proud of your achievement. You may take another exam if you wish. Please download your certificate soon, as it may be deleted after a few days.
-    </div>
     <div id="getiMyCertificatePdfList" class="geti-my-certificate-pdf-list"></div>
   </div>
 </section>
@@ -22651,17 +22648,9 @@ body:not(.geti-second-area-open) #verify #verifyResult:not(:empty){display:block
           '</div>';
         }).join("");
         return '<article class="geti-certificate-pdf-group">'+
-          '<div class="geti-certificate-congrats">Congratulations for passing '+esc(g.program)+'.</div>'+
           '<div class="geti-certificate-docs">'+docs+'</div>'+
         '</article>';
       }).join("");
-      for(const c of tefl){
-        const article=document.createElement("article");article.className="geti-certificate-pdf-group";
-        const heading=document.createElement("div");heading.className="geti-certificate-congrats";heading.textContent="Congratulations for passing "+c.program+".";article.appendChild(heading);
-        list.appendChild(article);
-        window.getiRenderOfficialTefl(article,c);
-
-      }
       section.style.display="";
     }catch(e){lastSignature="";section.style.display="";list.textContent="Certificate unavailable: "+(e.message||e)}
   };
@@ -29407,7 +29396,7 @@ window.getiRenderOfficialTefl=function(section,cert){
  const html=getiClassicTeflDocument({...cert,id},{title:cert.program});
  const frame=document.createElement('iframe');frame.title='TEFL Certificate';frame.style.cssText='width:100%;height:1140px;border:0;display:none';frame.setAttribute('sandbox','allow-same-origin');
  const ready=new Promise((resolve,reject)=>{frame.addEventListener('load',resolve,{once:true});frame.addEventListener('error',reject,{once:true});});frame.srcdoc=html;
- const btn=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='btn btn-gold';b.textContent=label;b.onclick=fn;section.append(b);return b;};
+ const btn=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='btn btn-gold';b.textContent=label;b.onclick=fn;b.hidden=true;section.append(b);return b;};
  btn('VIEW CERTIFICATE',()=>{frame.style.display=frame.style.display==='none'?'block':'none';}).dataset.teflView='1';
  const exportPdf=async(wantPrint)=>{let host=null;const popup=wantPrint?window.open('about:blank','_blank'):null;download.disabled=print.disabled=true;try{
  status.textContent='Generating certificate PDF…';
@@ -29418,19 +29407,46 @@ window.getiRenderOfficialTefl=function(section,cert){
  // Render in a visible, off-screen iframe, retaining the original template CSS.
  host=document.createElement('iframe');host.style.cssText='position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0';host.setAttribute('sandbox','allow-same-origin');const loaded=new Promise(resolve=>host.addEventListener('load',resolve,{once:true}));host.srcdoc=html;document.body.append(host);await loaded;
  const hd=host.contentDocument;hd.querySelector('.toolbar')?.remove();await hd.fonts?.ready;const page=hd.querySelector('.sheet');await Promise.all([...page.querySelectorAll('img')].map(img=>img.decode()));
- const canvas=await window.html2canvas(page,{scale:2,useCORS:true,backgroundColor:'#ffffff',windowWidth:794,windowHeight:1123});
- const pdf=new window.jspdf.jsPDF('p','mm','a4');pdf.addImage(canvas.toDataURL('image/png'),'PNG',0,0,210,297);const qr=page.querySelector('.qr img');if(qr){const a=qr.getBoundingClientRect(),b=page.getBoundingClientRect(),link=qr.closest('a').href;const x=(a.left-b.left)*210/b.width,y=(a.top-b.top)*297/b.height,w=a.width*210/b.width,h=a.height*297/b.height;pdf.addImage(qr.src,'PNG',x,y,w,h);pdf.link(x,y,w,h,{url:link});}
+ const bounds=page.getBoundingClientRect();
+ if(!bounds.width||!bounds.height)throw Error('Certificate page has no printable dimensions.');
+ // Capture the exact certificate sheet as displayed by the original HTML/CSS.
+ // Measure its real rendered dimensions so the PDF page uses the same aspect ratio.
+ const captureWidth=bounds.width;
+ const captureHeight=bounds.height;
+ const canvas=await window.html2canvas(page,{
+   scale:4,
+   useCORS:true,
+   allowTaint:false,
+   backgroundColor:null,
+   windowWidth:Math.ceil(captureWidth),
+   windowHeight:Math.ceil(captureHeight),
+   width:captureWidth,
+   height:captureHeight,
+   scrollX:0,
+   scrollY:0,
+   imageTimeout:30000,
+   logging:false
+ });
+ if(!canvas.width||!canvas.height)throw Error('Certificate rendering failed.');
+ // Convert CSS pixels to physical millimetres without changing proportions.
+ const mmPerCssPixel=25.4/96;
+ const pageWidthMm=captureWidth*mmPerCssPixel;
+ const pageHeightMm=captureHeight*mmPerCssPixel;
+ const pdf=new window.jspdf.jsPDF('p','mm',[pageWidthMm,pageHeightMm],true);
+ pdf.setProperties({title:'GETI TEFL Certificate '+id,subject:'Official GETI TEFL Certificate',creator:'Global English Teaching Institute'});
+ // One full-page image: no reflow, crop, repositioning, extra QR overlay, or stretching.
+ pdf.addImage(canvas.toDataURL('image/png'),'PNG',0,0,pageWidthMm,pageHeightMm,undefined,'NONE');
  if(wantPrint&&popup){pdf.autoPrint();popup.location.href=pdf.output('bloburl');}else pdf.save('GETI-TEFL-'+id+'.pdf');status.textContent='Certificate PDF generated.';
  }catch(e){popup?.close();status.textContent='PDF unavailable: '+(e.message||e);}finally{host?.remove();download.disabled=print.disabled=false;}};
- const download=btn('DOWNLOAD CERTIFICATE (PDF)',()=>exportPdf(false));download.dataset.teflDownload='1';const print=btn('PRINT CERTIFICATE',()=>exportPdf(true));btn('VERIFY CERTIFICATE',()=>window.open(verifiedCertificateUrl(id),'_blank','noopener'));section.append(frame);status.textContent='Official TEFL certificate available.';
+ const download=btn('DOWNLOAD CERTIFICATE (PDF)',()=>exportPdf(false));download.dataset.teflDownload='1';const print=btn('PRINT CERTIFICATE',()=>exportPdf(true));btn('VERIFY CERTIFICATE',()=>window.open(verifiedCertificateUrl(id),'_blank','noopener'));section.append(frame);status.textContent='';
  }catch(e){status.textContent=e.message||'Certificate unavailable.';}
 };
 window.getiAppendTeflResultCertificate=async function(panel,record){
  panel.querySelectorAll('.geti-tefl-result-service').forEach(x=>x.remove());
  if(String(record.status||'').trim().toUpperCase()!=='PASSED'||!/\bTEFL\b/i.test([record.program,record.examTitle,record.exam].filter(Boolean).join(' ')))return;
  const section=document.createElement('section');section.className='geti-lor-service geti-tefl-result-service';panel.append(section);
- const heading=document.createElement('h3');heading.textContent='TEFL CERTIFICATE';section.append(heading);
- const status=document.createElement('p');status.setAttribute('role','status');section.append(status);
+ const heading=document.createElement('h3');heading.textContent='TEFL CERTIFICATE';heading.hidden=true;section.append(heading);
+ const status=document.createElement('p');status.setAttribute('role','status');status.hidden=true;section.append(status);
  const lookup=async()=>{status.textContent='Checking official certificate…';try{
  const {data}=await getiReadSession();const session=data?.session;if(!session?.access_token)throw Error('Please sign in.');
  const response=await fetch(GETI_SUPABASE_URL+'/functions/v1/geti-tefl-html-certificates',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token,'apikey':GETI_SUPABASE_KEY},body:'{}'});
