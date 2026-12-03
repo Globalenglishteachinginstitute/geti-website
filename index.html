@@ -10334,12 +10334,44 @@ loadScript('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.
 loadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js',function(){return !!(window.jspdf&&window.jspdf.jsPDF);})
 ]);
 await document.fonts.ready;
-var captureTarget=getiCertificateCaptureTarget(target);
-var canvas=await window.html2canvas(captureTarget,{scale:2,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',logging:false,windowWidth:captureTarget.scrollWidth,windowHeight:captureTarget.scrollHeight});
-var image=canvas.toDataURL('image/jpeg',0.96);
 var isTesolOriginal=target.classList.contains('tesol-original-certificate');
-var pdf=new window.jspdf.jsPDF({orientation:isTesolOriginal?'portrait':'landscape',unit:'mm',format:'a4'});
-var pageW=isTesolOriginal?210:297,pageH=isTesolOriginal?297:210,ratio=Math.min(pageW/canvas.width,pageH/canvas.height),w=canvas.width*ratio,h=canvas.height*ratio;
+var captureTarget;
+if(isTesolOriginal){
+  var tesolFrame=target.querySelector('iframe.geti-tesol-original-frame');
+  if(!tesolFrame)throw new Error('The original TESOL certificate frame is missing.');
+  // Match the reliable TEFL export flow: wait for the source document, fonts and artwork before capture.
+  var tesolDoc=tesolFrame.contentDocument;
+  if(!tesolDoc||!tesolDoc.querySelector('.sheet')){
+    await new Promise(function(resolve,reject){
+      var timer=setTimeout(function(){reject(new Error('TESOL certificate is still loading. Please try Download again.'));},20000);
+      tesolFrame.addEventListener('load',function(){clearTimeout(timer);resolve();},{once:true});
+    });
+    tesolDoc=tesolFrame.contentDocument;
+  }
+  if(!tesolDoc)throw new Error('TESOL certificate document could not be opened.');
+  if(tesolDoc.fonts&&tesolDoc.fonts.ready)await tesolDoc.fonts.ready;
+  captureTarget=tesolDoc.querySelector('.sheet');
+  if(!captureTarget)throw new Error('The original TESOL certificate page was not found.');
+  await Promise.all(Array.from(captureTarget.querySelectorAll('img')).map(function(img){
+    if(img.complete&&img.naturalWidth>0)return Promise.resolve();
+    return new Promise(function(resolve,reject){
+      img.addEventListener('load',resolve,{once:true});
+      img.addEventListener('error',function(){reject(new Error('A TESOL logo or signature image could not be loaded.'));},{once:true});
+    });
+  }));
+}else{
+  captureTarget=getiCertificateCaptureTarget(target);
+}
+var canvas=await window.html2canvas(captureTarget,{
+  scale:3,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',logging:false,
+  windowWidth:captureTarget.scrollWidth||captureTarget.offsetWidth,
+  windowHeight:captureTarget.scrollHeight||captureTarget.offsetHeight,
+  scrollX:0,scrollY:0
+});
+var image=canvas.toDataURL('image/jpeg',0.98);
+var isTeflPortrait=target.classList.contains('tefl-cert')||target.classList.contains('geti-tefl-certificate');
+var pdf=new window.jspdf.jsPDF({orientation:isTeflPortrait?'portrait':'landscape',unit:'mm',format:'a4'});
+var pageW=isTeflPortrait?210:297,pageH=isTeflPortrait?297:210,ratio=Math.min(pageW/canvas.width,pageH/canvas.height),w=canvas.width*ratio,h=canvas.height*ratio;
 pdf.addImage(image,'JPEG',(pageW-w)/2,(pageH-h)/2,w,h);
 var id=String(record&&(record.certificate_id||record.id)||'GETI-CERTIFICATE').replace(/[^a-z0-9_-]/gi,'_');
 if(printMode){pdf.autoPrint();var url=pdf.output('bloburl');printWindow.location.href=url;}
