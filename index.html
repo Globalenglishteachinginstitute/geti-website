@@ -9799,11 +9799,14 @@ All rights reserved.
    SUPABASE - OFFICIAL CERTIFICATE VERIFICATION
 ========================================================= */
 
+/* Legacy Google Apps Script endpoint used by BAAM certificate registration,
+   live holder statistics, and JSONP actions. Keep this separate from Supabase. */
 var API_URL =
-"https://syawyulrelrhjprnxdyn.supabase.co/functions/v1/geti-verify-certificate";
+"https://script.google.com/macros/s/AKfycbzQ_YczGnSdh4GJZ73XTt8LfrUtdjJFAlUZGUx3Chhlk-0Es3rskQkun5LgrZYhkKRF/exec";
 
-/* Optional separate public verification deployment (do not change the write API). */
-window.GETI_VERIFY_API_URL = API_URL;
+/* Supabase is used only for official certificate verification by ID/name. */
+window.GETI_VERIFY_API_URL =
+"https://syawyulrelrhjprnxdyn.supabase.co/functions/v1/geti-verify-certificate";
 
 var verifyType="id";
 
@@ -9831,6 +9834,14 @@ return "verifyIdInput";
 
 function getiGetVerifyValue(type){
 var input=document.getElementById(getiVerifyTypeToInputId(type));
+/* The live homepage uses one universal search box (verifyInput).
+   Keep compatibility with the legacy separate-field IDs as well. */
+if(!input && type==="id") input=document.getElementById("verifyInput");
+if(!input && type==="name"){
+var universal=document.getElementById("verifyInput");
+var universalValue=String(universal&&universal.value||"").trim();
+if(universalValue && !/^GETI-CERT\d+$/i.test(universalValue)) input=universal;
+}
 return String(input&&input.value||"").trim();
 }
 
@@ -9891,6 +9902,9 @@ window.getiVerifiedSheetCertificate = async function(record, hint){
 
 
 function getiDetectVerifyType(){
+var universal=document.getElementById("verifyInput");
+var universalValue=String(universal&&universal.value||"").trim();
+if(universalValue) return /^GETI-CERT\d+$/i.test(universalValue) ? "id" : "name";
 var idValue=getiGetVerifyValue('id');
 var nameValue=getiGetVerifyValue('name');
 var countryValue=getiGetVerifyValue('nationality');
@@ -9925,7 +9939,8 @@ displayVerificationResults({success:true,results:records,query:value});
 function getiLiveCertificateSearch(value,type){
 clearTimeout(getiVerificationLiveTimer);
 var box=document.getElementById("verifyResult");
-var activeType=(type==="name"||type==="nationality"||type==="id")?type:'id';
+var activeType=(type==="name"||type==="nationality"||type==="id")?type:
+  (/^GETI-CERT\d+$/i.test(String(value||"").trim())?"id":"name");
 setVerifyType(activeType);
 if(!String(value||"").trim()){++getiVerificationSerial;if(box)box.innerHTML="";return;}
 getiVerificationLiveTimer=setTimeout(function(){verifyCertificate(activeType);},420);
@@ -10217,7 +10232,7 @@ return '<section class="verified-certificate-section">'+controls+
 '</div><p class="certificate-protection-note">Contact us if you need the original certificate version, official digital file, further verification assistance, or additional document support services.</p></section>';
 }
 var controls=getiCertificateActionBar(index,c.id);
-var genericTitle=String(details&&details.title||c.program||c.exam||c.type||"Professional Training Program").trim();
+var genericSourceTitle=String(c.exam||c.program||details&&details.title||c.type||"").trim(); var genericTitle=String((c.exam_name&&/\bEXAM\b/i.test(String(c.exam_name))?c.exam_name:null)||(/\bEXAM\b/i.test(String(c.exam||""))?c.exam:null)||details&&details.title||c.program||c.exam_name||c.exam||c.type||"Professional Training Program").trim();
 var genericDescription=String(details&&details.description||c.certificate||"").trim();
 var genericHours=getVerifiedCertificateHours(c,details);
 var genericDate=getVerifiedCertificateIssueDate(c);
@@ -10230,7 +10245,10 @@ else if(/COMPUTER|INFORMATION TECHNOLOGY|DIGITAL|CODING|PROGRAMMING|CYBER|DATA/.
 else if(/HEALTH|NURSING|MEDICAL|FIRST AID|CARE/.test(genericText))genericPalette={a:"#17645f",b:"#b9d9ce",pale:"#eef7f4"};
 else if(/TOUR|TRAVEL|HOSPITALITY|HOTEL|CULINARY|FOOD/.test(genericText))genericPalette={a:"#6b4528",b:"#d4ad72",pale:"#f8f1e7"};
 else if(/FRENCH|LANGUAGE|ENGLISH|COMMUNICATION|TRANSLATION/.test(genericText))genericPalette={a:"#263f78",b:"#b8a6d8",pale:"#f2eff8"};
-var genericLegal=genericDescription||("This certificate confirms that the holder has successfully completed the "+genericTitle+" program offered by the Global English Teaching Institute (GETI), and has met the applicable course and assessment requirements. The certificate may be verified using the unique Certificate ID and QR code shown on this document.");
+var genericIsExam=/\bEXAM\b/i.test([genericTitle,c.exam,c.type,c.program,c.certificate,c.exam_id,c.exam_name].join(" "));
+var genericLegal=genericDescription&&genericDescription!==genericTitle?genericDescription:(genericIsExam
+  ?"This certificate is awarded in recognition of successful completion of the prescribed examination and assessment requirements administered by the Global English Teaching Institute (GETI). It confirms that the candidate has demonstrated the knowledge and competencies assessed in the examination. The certificate may be verified using the unique Certificate ID and QR code shown on this document."
+  :"This certificate confirms that the holder has successfully completed the "+genericTitle+" program offered by the Global English Teaching Institute (GETI), and has met the applicable course and assessment requirements. The certificate may be verified using the unique Certificate ID and QR code shown on this document.");
 var universalIndex=String(index).replace(/\\/g,"\\\\").replace(/'/g,"\\'");
 var universalControls='<div class="verified-certificate-toolbar"><strong>Verified Digital Certificate</strong><div class="geti-universal-actions"><button type="button" onclick="document.getElementById(\'verifiedCertificate'+universalIndex+'\')?.scrollIntoView({behavior:\'smooth\',block:\'center\'})">VIEW CERTIFICATE</button><button type="button" onclick="getiDownloadUniversalCertificate(\''+universalIndex+'\',false)">DOWNLOAD CERTIFICATE (PDF)</button><button type="button" onclick="getiDownloadUniversalCertificate(\''+universalIndex+'\',true)">PRINT CERTIFICATE</button><button type="button" onclick="getiDownloadUniversalCertificateImage(\''+universalIndex+'\')">DOWNLOAD IMAGE (PNG)</button><button type="button" onclick="window.open(\''+escapeHTML(genericVerifyUrl)+'\',\'_blank\',\'noopener\')">VERIFY CERTIFICATE</button></div></div>';
 return '<section class="verified-certificate-section">'+universalControls+
@@ -10238,12 +10256,12 @@ return '<section class="verified-certificate-section">'+universalControls+
 '<div aria-hidden="true" style="position:absolute;inset:18px;border:1px solid '+genericPalette.b+';pointer-events:none"></div>'+
 '<div aria-hidden="true" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:86px;font-weight:bold;letter-spacing:8px;color:'+genericPalette.a+';opacity:.045;white-space:nowrap;pointer-events:none">GETI</div>'+
 '<div style="position:relative;z-index:1;font:700 13px Arial,sans-serif;letter-spacing:4px;color:'+genericPalette.a+';text-transform:uppercase">GLOBAL ENGLISH TEACHING INSTITUTE</div>'+
-'<div style="position:relative;z-index:1;margin-top:10px;font:700 34px Georgia,serif;letter-spacing:3px;color:'+genericPalette.a+'">CERTIFICATE OF COMPLETION</div>'+
+'<div style="position:relative;z-index:1;margin-top:10px;font:700 34px Georgia,serif;letter-spacing:3px;color:'+genericPalette.a+'">'+(genericIsExam?"CERTIFICATE OF ACHIEVEMENT":"CERTIFICATE OF COMPLETION")+'</div>'+
 '<div style="position:relative;z-index:1;margin:10px auto 18px;width:180px;border-top:3px solid '+genericPalette.b+'"></div>'+
 '<div style="position:relative;z-index:1;font:italic 17px Georgia,serif;color:#333">This certificate is proudly presented to</div>'+
 '<div style="position:relative;z-index:1;margin:20px auto 12px;font:bold clamp(27px,4vw,43px) Georgia,serif;color:#111;overflow-wrap:anywhere">'+escapeHTML(c.name||"Certificate Holder")+'</div>'+
 '<div style="position:relative;z-index:1;margin:0 auto 12px;width:68%;border-top:1px solid '+genericPalette.b+'"></div>'+
-'<div style="position:relative;z-index:1;font:16px Arial,sans-serif;color:#333">for successfully completing the program</div>'+
+'<div style="position:relative;z-index:1;font:16px Arial,sans-serif;color:#333">'+(genericIsExam?"for successfully passing the examination":"for successfully completing the program")+'</div>'+
 '<div style="position:relative;z-index:1;margin:12px auto 8px;font:bold 25px Georgia,serif;color:'+genericPalette.a+';max-width:85%;overflow-wrap:anywhere">'+escapeHTML(genericTitle)+'</div>'+
 '<div style="position:relative;z-index:1;margin:8px auto 0;max-width:78%;font:14px/1.55 Arial,sans-serif;color:#333">'+escapeHTML(genericLegal)+'</div>'+
 '<div style="position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:18px;margin:26px 24px 0;text-align:left;font:12px Arial,sans-serif;color:#222">'+
@@ -10397,23 +10415,52 @@ window.getiDownloadUniversalCertificate=async function(index,printMode){
   var buttons=target.parentElement&&target.parentElement.querySelectorAll(".geti-universal-actions button");
   if(buttons)buttons.forEach(function(b){b.disabled=true;});
   var status=target.parentElement&&target.parentElement.querySelector(".certificate-protection-note");
+  var id=String(record&&(record.certificate_id||record.id)||"GETI-CERTIFICATE").replace(/[^a-z0-9_-]/gi,"_");
   try{
-    if(status)status.textContent="Preparing the original certificate for PDF…";
-    var sourceHtml=window.getiBuildExactPrintHtml(target);
-    var isTefl=/\bTEFL\b/i.test(String(record&&(record.program||record.exam)||""));
-    var orientation=isTefl?"portrait":"landscape";
-    var id=String(record&&(record.certificate_id||record.id)||"GETI-CERTIFICATE").replace(/[^a-z0-9_-]/gi,"_");
-    await window.getiPrintExactCertificate(sourceHtml,orientation,"GETI-"+id+".pdf");
-    if(status)status.textContent="Print dialog opened. Choose “Save as PDF” to download the unchanged certificate.";
+    if(printMode){
+      if(status)status.textContent="Preparing the certificate for printing…";
+      var sourceHtml=window.getiBuildExactPrintHtml(target);
+      await window.getiPrintExactCertificate(sourceHtml,"landscape","GETI-"+id+".pdf");
+      if(status)status.textContent="Print dialog opened. Choose “Save as PDF” if you want a PDF copy.";
+      return true;
+    }
+    if(status)status.textContent="Generating your PDF certificate…";
+    function loadScript(src,ready){
+      return new Promise(function(resolve,reject){
+        if(ready()){resolve();return;}
+        var existing=document.querySelector('script[src="'+src+'"]');
+        if(existing){existing.addEventListener("load",resolve,{once:true});existing.addEventListener("error",function(){reject(new Error("PDF library could not be loaded."));},{once:true});return;}
+        var script=document.createElement("script");script.src=src;script.onload=resolve;
+        script.onerror=function(){reject(new Error("PDF library could not be loaded."));};
+        document.head.appendChild(script);
+      });
+    }
+    await loadScript("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js",function(){return typeof window.html2canvas==="function";});
+    await loadScript("https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",function(){return !!(window.jspdf&&window.jspdf.jsPDF);});
+    if(document.fonts&&document.fonts.ready)await document.fonts.ready;
+    var captureTarget=getiCertificateCaptureTarget(target);
+    var canvas=await window.html2canvas(captureTarget,{
+      scale:2,useCORS:true,allowTaint:false,backgroundColor:"#ffffff",logging:false,
+      windowWidth:captureTarget.scrollWidth,windowHeight:captureTarget.scrollHeight,scrollX:0,scrollY:0
+    });
+    var image=canvas.toDataURL("image/jpeg",0.96);
+    var JsPDF=window.jspdf.jsPDF;
+    var pdf=new JsPDF({orientation:"landscape",unit:"mm",format:"a4",compress:true});
+    var pageW=pdf.internal.pageSize.getWidth(),pageH=pdf.internal.pageSize.getHeight();
+    var ratio=Math.min(pageW/canvas.width,pageH/canvas.height);
+    var w=canvas.width*ratio,h=canvas.height*ratio;
+    pdf.addImage(image,"JPEG",(pageW-w)/2,(pageH-h)/2,w,h,undefined,"FAST");
+    pdf.save("GETI-"+id+".pdf");
+    if(status)status.textContent="PDF certificate downloaded successfully.";
     return true;
   }catch(error){
-    if(status)status.textContent="Unable to prepare certificate: "+(error&&error.message||"Please try again.");
-    alert("Certificate PDF could not be prepared: "+(error&&error.message||"Please try again."));
+    if(status)status.textContent="Unable to prepare PDF: "+(error&&error.message||"Please try again.");
+    alert("Certificate PDF download failed: "+(error&&error.message||"Please try again."));
     return false;
   }finally{
     if(buttons)buttons.forEach(function(b){b.disabled=false;});
   }
-};;
+};
 
 function toggleVerifiedCertificate(index){
 var certificate=document.getElementById("verifiedCertificate"+index);
