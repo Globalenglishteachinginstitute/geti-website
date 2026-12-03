@@ -29398,19 +29398,21 @@ window.getiRenderOfficialTefl=function(section,cert){
  const ready=new Promise((resolve,reject)=>{frame.addEventListener('load',resolve,{once:true});frame.addEventListener('error',reject,{once:true});});frame.srcdoc=html;
  const btn=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='btn btn-gold';b.textContent=label;b.onclick=fn;b.hidden=true;section.append(b);return b;};
  btn('VIEW CERTIFICATE',()=>{frame.style.display=frame.style.display==='none'?'block':'none';}).dataset.teflView='1';
- const exportPdf=async(wantPrint)=>{let host=null;const popup=wantPrint?window.open('about:blank','_blank'):null;download.disabled=print.disabled=true;try{
+ const exportPdf=async(wantPrint)=>{const popup=wantPrint?window.open('about:blank','_blank'):null;const wasHidden=frame.style.display==='none';download.disabled=print.disabled=true;try{
  status.textContent='Generating certificate PDF…';
  const load=(url,test)=>test()?Promise.resolve():new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src=url;sc.onload=resolve;sc.onerror=()=>reject(Error('PDF library unavailable'));document.head.append(sc);});
  await Promise.all([load('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',()=>!!window.html2canvas),load('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js',()=>!!window.jspdf?.jsPDF)]);
  await ready;
- const doc=frame.contentDocument;const sheet=doc?.querySelector('.sheet');if(!sheet)throw Error('Certificate not loaded.');
- // Render in a visible, off-screen iframe, retaining the original template CSS.
- host=document.createElement('iframe');host.style.cssText='position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0';host.setAttribute('sandbox','allow-same-origin');const loaded=new Promise(resolve=>host.addEventListener('load',resolve,{once:true}));host.srcdoc=html;document.body.append(host);await loaded;
- const hd=host.contentDocument;hd.querySelector('.toolbar')?.remove();await hd.fonts?.ready;const page=hd.querySelector('.sheet');await Promise.all([...page.querySelectorAll('img')].map(img=>img.decode()));
+ // Export the very same iframe document used by VIEW CERTIFICATE.
+ // Do not create a second iframe or use a different viewport: that can trigger
+ // different responsive CSS and shift the certificate elements in the PDF.
+ if(wasHidden)frame.style.display='block';
+ await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+ const doc=frame.contentDocument;const page=doc?.querySelector('.sheet');if(!page)throw Error('Certificate not loaded.');
+ await doc.fonts?.ready;
+ await Promise.all([...page.querySelectorAll('img')].map(img=>img.decode()));
  const bounds=page.getBoundingClientRect();
  if(!bounds.width||!bounds.height)throw Error('Certificate page has no printable dimensions.');
- // Capture the exact certificate sheet as displayed by the original HTML/CSS.
- // Measure its real rendered dimensions so the PDF page uses the same aspect ratio.
  const captureWidth=bounds.width;
  const captureHeight=bounds.height;
  const canvas=await window.html2canvas(page,{
@@ -29418,8 +29420,8 @@ window.getiRenderOfficialTefl=function(section,cert){
    useCORS:true,
    allowTaint:false,
    backgroundColor:null,
-   windowWidth:Math.ceil(captureWidth),
-   windowHeight:Math.ceil(captureHeight),
+   windowWidth:Math.ceil(doc.documentElement.clientWidth||captureWidth),
+   windowHeight:Math.ceil(doc.documentElement.clientHeight||captureHeight),
    width:captureWidth,
    height:captureHeight,
    scrollX:0,
@@ -29428,16 +29430,16 @@ window.getiRenderOfficialTefl=function(section,cert){
    logging:false
  });
  if(!canvas.width||!canvas.height)throw Error('Certificate rendering failed.');
- // Convert CSS pixels to physical millimetres without changing proportions.
+ // Use the exact measured aspect ratio of the on-screen certificate sheet.
  const mmPerCssPixel=25.4/96;
  const pageWidthMm=captureWidth*mmPerCssPixel;
  const pageHeightMm=captureHeight*mmPerCssPixel;
  const pdf=new window.jspdf.jsPDF('p','mm',[pageWidthMm,pageHeightMm],true);
  pdf.setProperties({title:'GETI TEFL Certificate '+id,subject:'Official GETI TEFL Certificate',creator:'Global English Teaching Institute'});
- // One full-page image: no reflow, crop, repositioning, extra QR overlay, or stretching.
+ // A single full-sheet capture preserves the on-screen layout without rebuilding it.
  pdf.addImage(canvas.toDataURL('image/png'),'PNG',0,0,pageWidthMm,pageHeightMm,undefined,'NONE');
  if(wantPrint&&popup){pdf.autoPrint();popup.location.href=pdf.output('bloburl');}else pdf.save('GETI-TEFL-'+id+'.pdf');status.textContent='Certificate PDF generated.';
- }catch(e){popup?.close();status.textContent='PDF unavailable: '+(e.message||e);}finally{host?.remove();download.disabled=print.disabled=false;}};
+ }catch(e){popup?.close();status.textContent='PDF unavailable: '+(e.message||e);}finally{if(wasHidden)frame.style.display='none';download.disabled=print.disabled=false;}};
  const download=btn('DOWNLOAD CERTIFICATE (PDF)',()=>exportPdf(false));download.dataset.teflDownload='1';const print=btn('PRINT CERTIFICATE',()=>exportPdf(true));btn('VERIFY CERTIFICATE',()=>window.open(verifiedCertificateUrl(id),'_blank','noopener'));section.append(frame);status.textContent='';
  }catch(e){status.textContent=e.message||'Certificate unavailable.';}
 };
