@@ -10322,7 +10322,7 @@ window.getiPrintExactCertificate=async function(sourceHtml,orientation,filename)
     "html,body{margin:0!important;padding:0!important;background:#fff!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}"+
     "*,*::before,*::after{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}"+
     ".toolbar,.verified-certificate-toolbar,.geti-universal-actions,button{display:none!important}"+
-    "@media print{html,body{margin:0!important;padding:0!important;background:#fff!important}.sheet{box-shadow:none!important;margin:0 auto!important;break-inside:avoid!important;page-break-inside:avoid!important}}";
+    "@media print{html,body{width:210mm!important;min-width:210mm!important;margin:0!important;padding:0!important;background:#fff!important}.sheet{width:210mm!important;height:297mm!important;max-width:210mm!important;max-height:297mm!important;box-sizing:border-box!important;box-shadow:none!important;margin:0 auto!important;overflow:hidden!important;break-inside:avoid!important;page-break-inside:avoid!important}}";
   (doc.head||doc.documentElement).appendChild(style);
 
   // Wait for external stylesheets and fonts before opening the native print dialog.
@@ -10417,6 +10417,19 @@ window.getiDownloadUniversalCertificate=async function(index,printMode){
   var status=target.parentElement&&target.parentElement.querySelector(".certificate-protection-note");
   var id=String(record&&(record.certificate_id||record.id)||"GETI-CERTIFICATE").replace(/[^a-z0-9_-]/gi,"_");
   try{
+    // All certificate types use the same native Chromium print-to-PDF workflow
+    // as TEFL, except TESOL, whose original dedicated export workflow is preserved.
+    if(!target.classList.contains("tesol-original-certificate")){
+      if(status)status.textContent=printMode
+        ?"Preparing the original certificate for printing…"
+        :"Preparing the original A4 certificate for PDF…";
+      var nativeHtml=window.getiBuildExactPrintHtml(target);
+      await window.getiPrintExactCertificate(nativeHtml,"portrait","GETI-"+id+".pdf");
+      if(status)status.textContent=printMode
+        ?"Print dialog opened. Choose your printer or Save as PDF."
+        :"PDF dialog opened. Choose “Save as PDF” to save the original certificate.";
+      return true;
+    }
     if(printMode){
       if(status)status.textContent="Preparing the certificate for printing…";
       var sourceHtml=window.getiBuildExactPrintHtml(target);
@@ -10424,7 +10437,7 @@ window.getiDownloadUniversalCertificate=async function(index,printMode){
       if(status)status.textContent="Print dialog opened. Choose “Save as PDF” if you want a PDF copy.";
       return true;
     }
-    if(status)status.textContent="Generating your PDF certificate…";
+    if(status)status.textContent="Preparing a fixed-layout PDF certificate…";
     function loadScript(src,ready){
       return new Promise(function(resolve,reject){
         if(ready()){resolve();return;}
@@ -10437,22 +10450,56 @@ window.getiDownloadUniversalCertificate=async function(index,printMode){
     }
     await loadScript("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js",function(){return typeof window.html2canvas==="function";});
     await loadScript("https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",function(){return !!(window.jspdf&&window.jspdf.jsPDF);});
-    if(document.fonts&&document.fonts.ready)await document.fonts.ready;
-    var captureTarget=getiCertificateCaptureTarget(target);
-    var canvas=await window.html2canvas(captureTarget,{
-      scale:2,useCORS:true,allowTaint:false,backgroundColor:"#ffffff",logging:false,
-      windowWidth:captureTarget.scrollWidth,windowHeight:captureTarget.scrollHeight,scrollX:0,scrollY:0
-    });
-    var image=canvas.toDataURL("image/jpeg",0.96);
-    var JsPDF=window.jspdf.jsPDF;
-    var pdf=new JsPDF({orientation:"landscape",unit:"mm",format:"a4",compress:true});
-    var pageW=pdf.internal.pageSize.getWidth(),pageH=pdf.internal.pageSize.getHeight();
-    var ratio=Math.min(pageW/canvas.width,pageH/canvas.height);
-    var w=canvas.width*ratio,h=canvas.height*ratio;
-    pdf.addImage(image,"JPEG",(pageW-w)/2,(pageH-h)/2,w,h,undefined,"FAST");
-    pdf.save("GETI-"+id+".pdf");
-    if(status)status.textContent="PDF certificate downloaded successfully.";
-    return true;
+
+    /* Render the certificate in a fixed desktop viewport so responsive/mobile
+       styles, browser zoom and the surrounding page cannot alter the PDF layout. */
+    var sourceHtml=window.getiBuildExactPrintHtml(target);
+    var renderFrame=document.createElement("iframe");
+    renderFrame.setAttribute("aria-hidden","true");
+    renderFrame.style.cssText="position:fixed;left:-10000px;top:0;width:2000px;height:1600px;border:0;visibility:hidden;background:#fff;";
+    document.body.appendChild(renderFrame);
+    try{
+      await new Promise(function(resolve,reject){
+        renderFrame.addEventListener("load",resolve,{once:true});
+        renderFrame.addEventListener("error",function(){reject(new Error("Certificate layout could not be prepared."));},{once:true});
+        renderFrame.srcdoc=sourceHtml;
+      });
+      var renderDoc=renderFrame.contentDocument;
+      if(!renderDoc||!renderDoc.body)throw new Error("Certificate layout is unavailable.");
+      await Promise.all(Array.from(renderDoc.querySelectorAll('link[rel="stylesheet"]')).map(function(link){
+        if(link.sheet)return Promise.resolve();
+        return new Promise(function(resolve){link.addEventListener("load",resolve,{once:true});link.addEventListener("error",resolve,{once:true});});
+      }));
+      if(renderDoc.fonts&&renderDoc.fonts.ready)await renderDoc.fonts.ready;
+      await Promise.all(Array.from(renderDoc.images||[]).map(function(img){
+        if(img.complete&&img.naturalWidth>0)return Promise.resolve();
+        if(img.complete&&img.naturalWidth===0)return Promise.reject(new Error("A certificate image, logo or QR code failed to load."));
+        return new Promise(function(resolve,reject){
+          img.addEventListener("load",resolve,{once:true});
+          img.addEventListener("error",function(){reject(new Error("A certificate image, logo or QR code failed to load."));},{once:true});
+        });
+      }));
+      var captureTarget=renderDoc.querySelector(".sheet")||renderDoc.querySelector(".geti-universal-certificate")||renderDoc.body.firstElementChild;
+      if(!captureTarget)throw new Error("Certificate content was not found.");
+      var canvas=await window.html2canvas(captureTarget,{
+        scale:3,useCORS:true,allowTaint:false,backgroundColor:"#ffffff",logging:false,
+        windowWidth:2000,windowHeight:1600,scrollX:0,scrollY:0
+      });
+      if(!canvas.width||!canvas.height)throw new Error("The certificate image is empty.");
+      var image=canvas.toDataURL("image/png");
+      var JsPDF=window.jspdf.jsPDF;
+      var orientation=canvas.width>=canvas.height?"landscape":"portrait";
+      var pdf=new JsPDF({orientation:orientation,unit:"mm",format:"a4",compress:true});
+      var pageW=pdf.internal.pageSize.getWidth(),pageH=pdf.internal.pageSize.getHeight();
+      var ratio=Math.min(pageW/canvas.width,pageH/canvas.height);
+      var w=canvas.width*ratio,h=canvas.height*ratio;
+      pdf.addImage(image,"PNG",(pageW-w)/2,(pageH-h)/2,w,h,undefined,"FAST");
+      pdf.save("GETI-"+id+".pdf");
+      if(status)status.textContent="PDF certificate downloaded successfully. Original proportions preserved.";
+      return true;
+    }finally{
+      if(renderFrame.parentNode)renderFrame.remove();
+    }
   }catch(error){
     if(status)status.textContent="Unable to prepare PDF: "+(error&&error.message||"Please try again.");
     alert("Certificate PDF download failed: "+(error&&error.message||"Please try again."));
@@ -10705,9 +10752,14 @@ win.onload=function(){setTimeout(function(){win.print();},400);};
     }
     var id=String(record.id||record.candidate_id||'').trim();
     if(!id)return Promise.resolve(false);
-    var percentage=Number(record.percentage);
-    if(!Number.isFinite(percentage)||percentage!==100){
-      console.warn('GETI: only a verified 100% PASSED result is eligible for PASSED sync.');
+    // GETI's official exam pass mark is 90%, not 100%.
+    // Accept only a valid score in the certified 90–100% range.
+    var rawPercentage=record.percentage;
+    var percentage=typeof rawPercentage==='number'
+      ? rawPercentage
+      : Number(String(rawPercentage==null?'':rawPercentage).trim().replace(/%$/,''));
+    if(!Number.isFinite(percentage)||percentage<90||percentage>100){
+      console.warn('GETI: only a verified PASSED result with a score from 90% to 100% is eligible for PASSED sync.');
       return Promise.resolve(false);
     }
     var key=[id,String(record.exam||record.program||''),String(record.certificate_id||'')].join('|');
@@ -29663,22 +29715,53 @@ window.getiRenderOfficialTefl=function(section,cert){
  const btn=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='btn btn-gold';b.textContent=label;b.onclick=fn;section.append(b);return b;};
  btn('VIEW CERTIFICATE',()=>{frame.style.display=frame.style.display==='none'?'block':'none';}).dataset.teflView='1';
  const exportPdf=async(wantPrint)=>{
-  download.disabled=true;print.disabled=true;
-  try{
-    status.textContent="Preparing the original TEFL certificate for PDF…";
-    await ready;
-    const sourceDoc=frame.contentDocument;
-    if(!sourceDoc||!sourceDoc.querySelector(".sheet"))throw Error("The original TEFL certificate is still loading.");
-    const sourceHtml=sourceDoc.documentElement.outerHTML;
-    await window.getiPrintExactCertificate(sourceHtml,"portrait","GETI-TEFL-"+id+".pdf");
-    status.textContent="Print dialog opened. Choose “Save as PDF” to download the unchanged TEFL certificate.";
-  }catch(e){
-    status.textContent="PDF unavailable: "+(e.message||e);
-    alert("TEFL certificate PDF could not be prepared: "+(e.message||e));
-  }finally{
-    download.disabled=false;print.disabled=false;
-  }
-};
+   let popup=null;
+   download.disabled=print.disabled=true;
+   try{
+     status.textContent='Preparing original A4 certificate for PDF…';
+     // Match the proven reference implementation: open the original HTML/CSS
+     // in a clean print window and let Chromium's native print engine create PDF.
+     popup=window.open('about:blank','_blank','width=1200,height=850');
+     if(!popup)throw Error('Allow pop-ups for this site to print the certificate.');
+     const printCss=`<style id="geti-native-certificate-print">
+       @page{size:A4 portrait;margin:0}
+       html,body{width:210mm!important;min-width:210mm!important;margin:0!important;padding:0!important;background:#fff!important}
+       .toolbar{display:none!important}
+       .sheet{width:210mm!important;height:297mm!important;margin:0!important;box-shadow:none!important;transform:none!important;break-after:avoid!important;page-break-after:avoid!important}
+       *,*::before,*::after{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+       img{break-inside:avoid!important;page-break-inside:avoid!important}
+     </style>`;
+     const printHtml=html.replace('</head>',printCss+'</head>');
+     popup.document.open();
+     popup.document.write(printHtml);
+     popup.document.close();
+     const printDoc=popup.document;
+     if(printDoc.readyState!=='complete')await new Promise(resolve=>popup.addEventListener('load',resolve,{once:true}));
+     await printDoc.fonts?.ready;
+     await Promise.all([...printDoc.images].map(async img=>{
+       if(!img.complete||!img.naturalWidth)await img.decode();
+       if(!img.naturalWidth)throw Error('A certificate image (logo, watermark, signature or QR) did not load.');
+     }));
+     const sheet=printDoc.querySelector('.sheet');
+     if(!sheet)throw Error('Original certificate sheet not found.');
+     const rect=sheet.getBoundingClientRect();
+     if(Math.abs(rect.width-793.7)>3||Math.abs(rect.height-1122.5)>3)
+       throw Error('Certificate is not rendering at the original A4 dimensions.');
+     await new Promise(resolve=>popup.requestAnimationFrame(()=>popup.requestAnimationFrame(resolve)));
+     popup.document.title='GETI TEFL Certificate '+id;
+     popup.focus();
+     popup.print();
+     status.textContent=wantPrint
+       ?'Print dialog opened. Choose your printer or Save as PDF.'
+       :'PDF dialog opened. Choose “Save as PDF” to save the original A4 certificate.';
+   }catch(e){
+     if(popup&&!popup.closed)popup.close();
+     status.textContent='PDF unavailable: '+(e.message||e);
+     alert('TEFL certificate PDF could not be prepared: '+(e.message||e));
+   }finally{
+     download.disabled=print.disabled=false;
+   }
+ };
  const download=btn('DOWNLOAD CERTIFICATE (PDF)',()=>exportPdf(false));download.dataset.teflDownload='1';const print=btn('PRINT CERTIFICATE',()=>exportPdf(true));btn('DOWNLOAD IMAGE (PNG)',async()=>{
  let imageFrame=null;
  try{
