@@ -10112,6 +10112,7 @@ function getiCertificateActionBar(index,id){
 var n=String(index).replace(/\\/g,"\\\\").replace(/'/g,"\\'");
 var verify=verifiedCertificateUrl(id);
 return '<div class="verified-certificate-toolbar"><strong>Verified Digital Certificate</strong><div class="geti-universal-actions">'+
+'<button type="button" onclick="document.getElementById(\'verifiedCertificate'+n+'\')?.scrollIntoView({behavior:\'smooth\',block:\'center\'})">VIEW CERTIFICATE</button>'+
 '<button type="button" onclick="getiDownloadUniversalCertificate(\''+n+'\',false)">DOWNLOAD CERTIFICATE (PDF)</button>'+
 '<button type="button" onclick="getiDownloadUniversalCertificate(\''+n+'\',true)">PRINT CERTIFICATE</button>'+
 '<button type="button" onclick="getiDownloadUniversalCertificateImage(\''+n+'\')">DOWNLOAD IMAGE (PNG)</button>'+
@@ -10265,7 +10266,7 @@ else if(/TOUR|TRAVEL|HOSPITALITY|HOTEL|CULINARY|FOOD/.test(genericText))genericP
 else if(/FRENCH|LANGUAGE|ENGLISH|COMMUNICATION|TRANSLATION/.test(genericText))genericPalette={a:"#263f78",b:"#b8a6d8",pale:"#f2eff8"};
 var genericLegal=genericDescription||("This certificate confirms that the holder has successfully completed the "+genericTitle+" program offered by the Global English Teaching Institute (GETI), and has met the applicable course and assessment requirements. The certificate may be verified using the unique Certificate ID and QR code shown on this document.");
 var universalIndex=String(index).replace(/\\/g,"\\\\").replace(/'/g,"\\'");
-var universalControls='<div class="verified-certificate-toolbar"><strong>Verified Digital Certificate</strong><div class="geti-universal-actions"><button type="button" onclick="getiDownloadUniversalCertificate(\''+universalIndex+'\',false)">DOWNLOAD CERTIFICATE (PDF)</button><button type="button" onclick="getiDownloadUniversalCertificate(\''+universalIndex+'\',true)">PRINT CERTIFICATE</button><button type="button" onclick="getiDownloadUniversalCertificateImage(\''+universalIndex+'\')">DOWNLOAD IMAGE (PNG)</button><button type="button" onclick="window.open(\''+escapeHTML(genericVerifyUrl)+'\',\'_blank\',\'noopener\')">VERIFY CERTIFICATE</button></div></div>';
+var universalControls='<div class="verified-certificate-toolbar"><strong>Verified Digital Certificate</strong><div class="geti-universal-actions"><button type="button" onclick="document.getElementById(\'verifiedCertificate'+universalIndex+'\')?.scrollIntoView({behavior:\'smooth\',block:\'center\'})">VIEW CERTIFICATE</button><button type="button" onclick="getiDownloadUniversalCertificate(\''+universalIndex+'\',false)">DOWNLOAD CERTIFICATE (PDF)</button><button type="button" onclick="getiDownloadUniversalCertificate(\''+universalIndex+'\',true)">PRINT CERTIFICATE</button><button type="button" onclick="getiDownloadUniversalCertificateImage(\''+universalIndex+'\')">DOWNLOAD IMAGE (PNG)</button><button type="button" onclick="window.open(\''+escapeHTML(genericVerifyUrl)+'\',\'_blank\',\'noopener\')">VERIFY CERTIFICATE</button></div></div>';
 return '<section class="verified-certificate-section">'+universalControls+
 '<div id="verifiedCertificate'+index+'" class="verified-certificate-preview geti-universal-certificate" oncontextmenu="return false" ondragstart="return false" oncopy="return false" style="position:relative;box-sizing:border-box;width:100%;max-width:1120px;min-height:620px;margin:18px auto;padding:38px 48px;background:linear-gradient(135deg,'+genericPalette.pale+' 0%,#fff 48%,'+genericPalette.pale+' 100%);border:12px double '+genericPalette.b+';outline:2px solid '+genericPalette.a+';outline-offset:-22px;color:#171717;text-align:center;overflow:hidden;font-family:Georgia,serif">'+
 '<div aria-hidden="true" style="position:absolute;inset:18px;border:1px solid '+genericPalette.b+';pointer-events:none"></div>'+
@@ -10340,6 +10341,9 @@ window.getiDownloadUniversalCertificate=async function(index,printMode){
 var target=document.getElementById('verifiedCertificate'+index);
 var record=window.getiVerifiedCertificateResults&&window.getiVerifiedCertificateResults[Number(index)];
 if(!target||!target.classList.contains('geti-universal-certificate')){alert('Certificate preview is not available.');return false;}
+// Open the print tab synchronously inside the click handler so browser popup blockers do not block it.
+var printWindow=printMode?window.open('about:blank','_blank'):null;
+if(printMode&&!printWindow){alert('Please allow pop-ups to print the certificate.');return false;}
 var buttons=target.parentElement&&target.parentElement.querySelectorAll('.geti-universal-actions button');
 if(buttons)buttons.forEach(function(b){b.disabled=true;});
 var status=target.parentElement&&target.parentElement.querySelector('.certificate-protection-note');
@@ -10357,11 +10361,11 @@ var pdf=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
 var pageW=297,pageH=210,ratio=Math.min(pageW/canvas.width,pageH/canvas.height),w=canvas.width*ratio,h=canvas.height*ratio;
 pdf.addImage(image,'JPEG',(pageW-w)/2,(pageH-h)/2,w,h);
 var id=String(record&&(record.certificate_id||record.id)||'GETI-CERTIFICATE').replace(/[^a-z0-9_-]/gi,'_');
-if(printMode){pdf.autoPrint();var url=pdf.output('bloburl');var win=window.open(url,'_blank');if(!win)throw new Error('Allow pop-ups to print the certificate.');}
+if(printMode){pdf.autoPrint();var url=pdf.output('bloburl');printWindow.location.href=url;}
 else{pdf.save('GETI-'+id+'.pdf');}
 if(status)status.textContent=printMode?'Print-ready certificate opened.':'Certificate PDF downloaded successfully.';
 return true;
-}catch(error){if(status)status.textContent='Unable to prepare certificate: '+(error&&error.message||'Please try again.');alert('Certificate action failed: '+(error&&error.message||'Please try again.'));return false;}
+}catch(error){if(printWindow&&!printWindow.closed)printWindow.close();if(status)status.textContent='Unable to prepare certificate: '+(error&&error.message||'Please try again.');alert('Certificate action failed: '+(error&&error.message||'Please try again.'));return false;}
 finally{if(buttons)buttons.forEach(function(b){b.disabled=false;});}
 };
 
@@ -11754,38 +11758,26 @@ async function submitRegistration(){
    AUTOMATIC ID
 ========================================================= */
 
-function createCandidateID(program){
-
-    let prefix=
-        program==="TEFL"
-        ? "GETI-TEFL-"
-        : "GETI-TESOL-";
-
-    let records=getExamRecords();
-
-    let number=records.length+1;
-
-    let id;
-
-    do{
-
-        id=
-            prefix+
-            String(number).padStart(6,"0");
-
-        number++;
-
-    }while(
-        records.some(function(r){
-
-            return r.id===id;
-
-        })
-    );
-
-    return id;
-
+function createGetiShortCandidateID(records){
+  const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const used=new Set((Array.isArray(records)?records:[]).map(function(r){
+    return String(r&&(r.id||r.candidate_id)||"").trim().toUpperCase();
+  }));
+  for(let attempt=0;attempt<100;attempt++){
+    const bytes=new Uint8Array(7);
+    if(window.crypto&&typeof window.crypto.getRandomValues==="function"){
+      window.crypto.getRandomValues(bytes);
+    }else{
+      for(let i=0;i<bytes.length;i++)bytes[i]=Math.floor(Math.random()*256);
+    }
+    let suffix="M";
+    for(let i=0;i<bytes.length;i++)suffix+=alphabet[bytes[i]%alphabet.length];
+    const id="GETI-REG-"+suffix;
+    if(!used.has(id))return id;
+  }
+  throw new Error("Unable to create a unique GETI Candidate ID. Please try again.");
 }
+function createCandidateID(program){ const records=getExamRecords(); return createGetiShortCandidateID(records); }
 
 function startExamTimer(){
 
@@ -13476,17 +13468,7 @@ function submitGeti30Registration(){
     showGeti30Question();
 }
 
-function createGeti30CandidateID(examName){
-    const key="GETI_30_EXAM_RECORDS";
-    let records=[];
-    try{ records=JSON.parse(localStorage.getItem(key)) || []; }catch(e){}
-    const slug=examName.replace(/ Exam$/,"")
-        .replace(/[^A-Za-z0-9]+/g,"")
-        .toUpperCase()
-        .slice(0,10);
-    let n=records.length+1;
-    return "GETI-"+slug+"-"+String(n).padStart(6,"0");
-}
+function createGeti30CandidateID(examName){ const key="GETI_30_EXAM_RECORDS"; let records=[]; try{ records=JSON.parse(localStorage.getItem(key)) || []; }catch(e){} return createGetiShortCandidateID(records); }
 
 function geti30HashString(text){
     let h=2166136261;
@@ -17915,18 +17897,7 @@ async function getiCheckExamEmail(email,examTitle){
     }
 }
 
-function createGeti30CandidateID(examName){
-    const slug=String(examName||"EXAM")
-        .replace(/ Exam$/i,"")
-        .replace(/[^A-Za-z0-9]+/g,"")
-        .toUpperCase()
-        .slice(0,10);
-
-    const stamp=String(Date.now()).slice(-8);
-    const rnd=String(Math.floor(Math.random()*90)+10);
-
-    return "GETI-"+slug+"-"+stamp+rnd;
-}
+function createGeti30CandidateID(examName){ const key="GETI_30_EXAM_RECORDS"; let records=[]; try{ records=JSON.parse(localStorage.getItem(key)) || []; }catch(e){} return createGetiShortCandidateID(records); }
 
 async function submitGeti30Registration(){
     const name=document.getElementById("g30Name").value.trim();
@@ -22745,7 +22716,8 @@ body:not(.geti-second-area-open) #verify #verifyResult:not(:empty){display:block
             '<iframe class="geti-certificate-pdf-frame" src="'+esc(url)+'#toolbar=1&navpanes=0" title="'+esc(file)+'"></iframe>'+
             
             '<div class="geti-certificate-pdf-download-wrap">'+
-              '<button type="button" class="geti-certificate-pdf-download" onclick="getiDownloadCertificatePdf(\''+esc(download)+'\',\''+esc(file)+'\')"><span class="geti-certificate-download-arrow">↓</span><span>DOWNLOAD PDF</span></button>'+
+              '<button type="button" class="geti-certificate-pdf-download" onclick="window.open(\''+esc(url)+'\',\'_blank\',\'noopener\')"><span>VIEW CERTIFICATE</span></button>'+
+              '<button type="button" class="geti-certificate-pdf-download" onclick="getiDownloadCertificatePdf(\''+esc(download)+'\',\''+esc(file)+'\')"><span class="geti-certificate-download-arrow">↓</span><span>DOWNLOAD CERTIFICATE (PDF)</span></button>'+
             '</div>'+
           '</div>';
         }).join("");
