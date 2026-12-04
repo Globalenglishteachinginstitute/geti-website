@@ -29480,46 +29480,7 @@ function getiClassicTeflDocument(c,details){
 
  const rawProgram=String(c.program||c.certificate||details?.title||'GETI Examination').trim();
  const program=rawProgram.replace(/\s+(?:EXAM(?:INATION)?|CERTIFICATE)$/i,'').trim()||'GETI Examination';
- const displayProgram=program.replace(/^\d{1,4}\s*[- ]?\s*hours?\s*/i,'').trim()||program;
- const tefl=/\bTEFL\b/i.test(program);
- const tesol=/\bTESOL\b/i.test(program);
- const teaching=/\b(?:TEFL|TESOL|TEYL|TESL|TEAL|TOEFL)\b/i.test(program);
- const hourMatch=rawProgram.match(/\b(\d{1,4})\s*[- ]?\s*hours?\b/i)||String(c.exam_hours||'').match(/\b(\d{1,4})\s*[- ]?\s*hours?\b/i);
- const hours=hourMatch?Number(hourMatch[1]):(/^\d{1,4}$/.test(String(c.exam_hours||'').trim())?Number(c.exam_hours):null);
-
- doc.title='GETI | '+displayProgram+' Certificate';
- const official=[...doc.querySelectorAll('b')].find(el=>/OFFICIAL\s+TEFL\s+CERTIFICATE/i.test(el.textContent));
- if(official&&!tefl)official.textContent='OFFICIAL '+displayProgram.toUpperCase()+' CERTIFICATE';
- const h1=doc.querySelector('h1');if(h1)h1.textContent=tefl?'TEFL Certificate':tesol?'TESOL Certificate':'Professional Certificate';
- const eyebrow=doc.querySelector('.eyebrow');if(eyebrow)eyebrow.textContent=teaching?'PROFESSIONAL TRAINING':'PROFESSIONAL EXAMINATION';
- const intro=doc.querySelectorAll('.intro')[1];if(intro&&!tefl)intro.textContent=teaching?'has successfully completed the professional training program in':'has successfully completed and passed the examination in';
- const courseNodes=[...doc.querySelectorAll('.course')];
- if(courseNodes.length&&!tefl){
-   let courseLabel=displayProgram;
-   if(tesol)courseLabel='Teaching English to Speakers of Other Languages (TESOL)';
-   else if(/\bTEYL\b/i.test(program))courseLabel='Teaching English to Young Learners (TEYL)';
-   else if(/\bTESL\b/i.test(program))courseLabel='Teaching English as a Second Language (TESL)';
-   else if(/\bTEAL\b/i.test(program))courseLabel='Teaching English as an Additional Language (TEAL)';
-   courseNodes[0].textContent=courseLabel;
-   courseNodes.slice(1).forEach(el=>el.remove());
-   courseNodes[0].style.cssText+=';text-align:left;max-width:100%;overflow-wrap:break-word';
-   const subtitle=doc.querySelector('.header-center b + span');if(subtitle)subtitle.textContent=courseLabel.replace(/\s*\([^)]*\)$/, '');
- }
- const desc=doc.querySelector('.desc');
- if(desc&&!tefl)desc.textContent=teaching
-   ?'This certificate is awarded in recognition of the successful fulfillment of the prescribed training requirements and assessments, demonstrating professional knowledge and competence in the stated field.'
-   :'This certificate is awarded in recognition of the successful completion of the prescribed examination requirements and achievement of the required passing standard.';
- const hoursEl=doc.getElementById('hours')||doc.querySelector('.hours');
- if(hoursEl){
-   if(hours&&hours>0){hoursEl.hidden=false;hoursEl.textContent=hours+' HOURS · PASSED';}
-   else hoursEl.remove();
- }
-
- const link=verifiedCertificateUrl(String(c.id||'').trim().toUpperCase());
- const qr=doc.createElement('img');qr.alt='Scan to Verify';qr.src=window.getiSharedDocumentQr(link);
- qr.style.cssText='width:100%;height:100%;object-fit:contain;background:#fff';
- const a=doc.createElement('a');a.href=link;a.target='_blank';a.rel='noopener noreferrer';a.style.cssText='display:block;width:100%;height:100%';a.append(qr);
- const qrSlot=doc.querySelector('.footer .qr')||doc.querySelector('.qr');if(qrSlot)qrSlot.replaceChildren(a);
+ const displayProgram=program.replace(/\b\d{1,4}\s*[- ]?\s*hours?\b/gi,'').replace(/^[\s–—-]+|[\s–—-]+$/g,'').replace(/\s+/g,' ').trim()||program;
  const paletteRules = [
    {name:"HUMAN RESOURCES MANAGEMENT", re:/\b(?:HUMAN RESOURCES(?: MANAGEMENT)?)\b/i, hue:244},
    {name:"HOSPITALITY MANAGEMENT", re:/\b(?:HOSPITALITY(?: MANAGEMENT)?)\b/i, hue:345},
@@ -29562,10 +29523,49 @@ function getiClassicTeflDocument(c,details){
  ];
  const colourKey=String(program).normalize('NFKC').toUpperCase().replace(/&/g,' AND ').replace(/[^A-Z0-9]+/g,' ').trim();
  const colourRule=paletteRules.find(p=>p.re.test(colourKey));
+ const examKey=colourRule?.name||'';
+ const tefl=examKey==='TEFL';
+ const tesol=examKey==='TESOL';
+ const teaching=['TEFL','TESOL','TESL','TEAL','TEYL','TOEFL PREPARATION','CLASSROOM MANAGEMENT','TEACHING ENGLISH TO ADULTS'].includes(examKey);
+ const hourMatch=rawProgram.match(/\b(\d{1,4})\s*[- ]?\s*hours?\b/i)||String(c.exam_hours||'').match(/\b(\d{1,4})\s*[- ]?\s*hours?\b/i);
+ const hours=hourMatch?Number(hourMatch[1]):(/^\d{1,4}$/.test(String(c.exam_hours||'').trim())?Number(c.exam_hours):null);
+
+ doc.title='GETI | '+displayProgram+' Certificate';
+ const official=[...doc.querySelectorAll('b')].find(el=>/OFFICIAL\s+TEFL\s+CERTIFICATE/i.test(el.textContent));
+ if(official&&!tefl)official.textContent='OFFICIAL '+displayProgram.toUpperCase()+' CERTIFICATE';
+ const h1=doc.querySelector('h1');if(h1)h1.textContent=tefl?'TEFL Certificate':tesol?'TESOL Certificate':'Professional Certificate';
+ const eyebrow=doc.querySelector('.eyebrow');if(eyebrow)eyebrow.textContent=teaching?'PROFESSIONAL TRAINING':'PROFESSIONAL EXAMINATION';
+ const intro=doc.querySelectorAll('.intro')[1];if(intro&&!tefl)intro.textContent=teaching?'has successfully completed the professional training program in':'has successfully completed and passed the examination in';
+ const courseNodes=[...doc.querySelectorAll('.course')];
+ if(courseNodes.length&&!tefl){
+   let courseLabel=displayProgram;
+   if(tesol)courseLabel='Teaching English to Speakers of Other Languages (TESOL)';
+   else if(examKey==='TEYL')courseLabel='Teaching English to Young Learners (TEYL)';
+   else if(examKey==='TESL')courseLabel='Teaching English as a Second Language (TESL)';
+   else if(examKey==='TEAL')courseLabel='Teaching English as an Additional Language (TEAL)';
+   courseNodes[0].textContent=courseLabel;
+   courseNodes.slice(1).forEach(el=>el.remove());
+   courseNodes[0].style.cssText+=';text-align:left;max-width:100%;overflow-wrap:break-word';
+   const subtitle=doc.querySelector('.header-center b + span');if(subtitle)subtitle.textContent=courseLabel.replace(/\s*\([^)]*\)$/, '');
+ }
+ const desc=doc.querySelector('.desc');
+ if(desc&&!tefl)desc.textContent=teaching
+   ?'This certificate is awarded in recognition of the successful fulfillment of the prescribed training requirements and assessments, demonstrating professional knowledge and competence in the stated field.'
+   :'This certificate is awarded in recognition of the successful completion of the prescribed examination requirements and achievement of the required passing standard.';
+ const hoursEl=doc.getElementById('hours')||doc.querySelector('.hours');
+ if(hoursEl){
+   if(hours&&hours>0){hoursEl.hidden=false;hoursEl.textContent=hours+' HOURS · PASSED';}
+   else hoursEl.remove();
+ }
+
+ const link=verifiedCertificateUrl(String(c.id||'').trim().toUpperCase());
+ const qr=doc.createElement('img');qr.alt='Scan to Verify';qr.src=window.getiSharedDocumentQr(link);
+ qr.style.cssText='width:100%;height:100%;object-fit:contain;background:#fff';
+ const a=doc.createElement('a');a.href=link;a.target='_blank';a.rel='noopener noreferrer';a.style.cssText='display:block;width:100%;height:100%';a.append(qr);
+ const qrSlot=doc.querySelector('.footer .qr')||doc.querySelector('.qr');if(qrSlot)qrSlot.replaceChildren(a);
  // Use the same official programme classification for wording and colours.
  const teachingKeys=new Set(['TEFL','TESOL','TESL','TEAL','TEYL','TOEFL PREPARATION','CLASSROOM MANAGEMENT','TEACHING ENGLISH TO ADULTS']);
  const wordingByExam={"HUMAN RESOURCES MANAGEMENT": ["Human Resources Management", "human resources management"], "HOSPITALITY MANAGEMENT": ["Hospitality Management", "hospitality operations and management"], "HOTEL MANAGEMENT": ["Hotel Management", "hotel operations and management"], "TOUR GUIDE FORMATION": ["Tour Guide Formation", "tour guiding"], "WAITER & WAITRESS FUNDAMENTALS": ["Waiter and Waitress Fundamentals", "food and beverage service fundamentals"], "LOGISTICS & SUPPLY CHAIN": ["Logistics and Supply Chain", "logistics and supply chain management"], "INTERNATIONAL BUSINESS": ["International Business", "international business"], "INTERNATIONAL CUISINE": ["International Cuisine", "international culinary knowledge"], "BUSINESS COMMUNICATION": ["Business Communication", "business communication"], "DIGITAL COMMUNICATION": ["Digital Communication", "digital communication"], "BUSINESS ENGLISH": ["Business English", "English for professional and business contexts"], "CALL CENTER ENGLISH": ["Call Center English", "English communication in call center contexts"], "ENGLISH PROFICIENCY": ["English Proficiency", "English language skills"], "COMPUTER SCIENCE": ["Computer Science", "computer science"], "MICROSOFT OFFICE": ["Microsoft Office", "Microsoft Office applications"], "LEADERSHIP": ["Leadership", "leadership principles"], "ENTREPRENEURSHIP": ["Entrepreneurship", "entrepreneurship"], "TOURISM": ["Tourism", "tourism"], "MARKETING": ["Marketing", "marketing principles"], "CUSTOMER SERVICE": ["Customer Service", "customer service"], "PUBLIC RELATIONS": ["Public Relations", "public relations"], "FINANCE": ["Finance", "finance"], "ACCOUNTING": ["Accounting", "accounting"], "ADMINISTRATIVE LAW": ["Administrative Law", "administrative law"], "OFFICE ADMINISTRATION": ["Office Administration", "office administration"], "ENVIRONMENTAL SCIENCE": ["Environmental Science", "environmental science"], "MANAGEMENT": ["Management", "management principles"], "PROJECT MANAGEMENT": ["Project Management", "project management"], "EXPERT": ["Expert", "English language skills assessed in the Expert examination"], "A2": ["A2 English", "English language skills assessed at A2 level"]};
- const examKey=colourRule?.name||'';
  if(!teachingKeys.has(examKey)&&!teaching){
    const cleanTitle=displayProgram.replace(/\b\d{1,4}\s*[- ]?hours?\b/gi,'').replace(/\b(?:exam(?:ination)?|certificate)\b/gi,'').replace(/^[\s–—-]+|[\s–—-]+$/g,'').replace(/\s+/g,' ').trim()||'GETI Examination';
    const [label,field]=wordingByExam[examKey]||[cleanTitle,cleanTitle];
