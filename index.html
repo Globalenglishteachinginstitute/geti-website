@@ -9950,7 +9950,7 @@ function getiVerificationRequest(type,value,serial){
     element.src=endpoint+common+'&callback='+encodeURIComponent(callback)+'&_t='+Date.now();
     document.head.appendChild(element);
   });
-  var json=fetch(endpoint+common+'&_t='+Date.now(),{method:'GET',redirect:'follow',cache:'no-store',signal:AbortSignal.timeout?AbortSignal.timeout(12000):undefined})
+  var json=fetch(endpoint+common+'&_t='+Date.now(),{method:'GET',redirect:'follow',cache:'no-store',signal:typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function'?AbortSignal.timeout(12000):undefined})
     .then(function(res){if(!res.ok)throw new Error('Verification HTTP '+res.status);return res.text()})
     .then(normalized);
   return new Promise(function(resolve,reject){
@@ -10017,9 +10017,22 @@ if(!String(value||"").trim()){++getiVerificationSerial;if(box)box.innerHTML="";r
 getiVerificationLiveTimer=setTimeout(function(){verifyCertificate(activeType);},420);
 }
 
+function getiVerificationUnavailable(record){
+  if(!record || typeof record!=='object')return true;
+  var negative=/^(?:ineligible|not eligible|not yet eligible|pending(?: approval| verification| admin approval)?|not issued|not yet issued|failed|revoked|rejected|invalid|cancelled|canceled)$/i;
+  return record.eligible===false || record.is_eligible===false ||
+    [record.status,record.certificate_status,record.eligibility,record.verification_status].some(function(v){return negative.test(String(v||'').trim().replace(/[_-]+/g,' '));});
+}
+function getiVerificationNoRecord(data){
+  if(!data || typeof data!=='object')return false;
+  var message=String(data.message||data.error||data.status||'').trim().replace(/[_-]+/g,' ');
+  return /^(?:ineligible|not eligible|certificate not (?:yet )?(?:available|issued|found)|no (?:matching )?(?:certificate|record|result)s?(?: found)?|not found|pending(?: admin approval| verification| approval)?|(?:candidate|student|user|holder) (?:is )?(?:ineligible|not eligible))[.!]?$/i.test(message);
+}
 function displayVerificationResults(data){
 
 var box=document.getElementById("verifyResult");
+if(!box)return;
+window.getiVerifiedCertificateResults=[];
 
 if(!data){
 
@@ -10041,7 +10054,7 @@ return;
 
 }
 
-var results=data.results||[];
+var results=Array.isArray(data.results)?data.results.filter(function(r){return !getiVerificationUnavailable(r);}):[];
 
 /* GETI: one-letter NAME/NATIONALITY searches return every matching record. */
 if((verifyType==="name"||verifyType==="nationality")&&results.length>1){
@@ -10056,7 +10069,7 @@ window.getiVerifiedCertificateResults=results;
 if(results.length===0){
 
 box.innerHTML=
-'<div class="error">❌ No certificate found.</div>';
+'<div role="status">No certificate found. If your certificate has not yet been issued, please contact GETI Administration.</div>';
 
 return;
 
@@ -20852,27 +20865,37 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
    el.textContent='';var div=document.createElement('div');div.className=klass||'error';div.textContent=message;el.appendChild(div);
  }
  window.verifyCertificate=async function(){
-   clearTimeout(timer);var q=query(),my=++serial;
+   clearTimeout(timer);var q=query(),my=++serial;window.getiVerifiedCertificateResults=[];
    if(!q){show('Please enter a Certificate ID or certificate holder name.');return;}
    show('Searching the official GETI certificate register…','success');
    var probableId=/^(GETI|CERT)[-\s\d]/i.test(q)||/^[A-Z0-9-]{8,}$/i.test(q);
    var types=probableId?['id','name']:['name','id'];
-   var matches=[],errors=[];
+   var matches=[],errors=[],completed=false,unavailable=false;
    for(var i=0;i<types.length;i++){
      try{
        var res=await getiVerificationRequest(types[i],q,my);
        if(my!==serial)return;
        var data=res&&res.data;
+       if(getiVerificationNoRecord(data) && data.success!==true){completed=true;unavailable=true;continue;}
        if(!data||data.success!==true||!Array.isArray(data.results)){
          errors.push((data&&(data.message||data.error))||'The server returned an unexpected response.');continue;
        }
-       if(data.results.length){matches=data.results;window.verifyType=types[i];break;}
+       completed=true;
+       if(data.results.length){
+         var valid=data.results.filter(function(r){return !getiVerificationUnavailable(r);});
+         if(valid.length){matches=valid;window.verifyType=types[i];break;}
+         unavailable=true;
+       }
      }catch(err){errors.push(err&&err.message||String(err));}
    }
    if(my!==serial)return;
-   if(!matches.length&&errors.length){
+   if(!matches.length&&!completed&&errors.length){
      show('Connection problems. Please check your connection and try using mobile data or Wi-Fi.');
      return;
+   }
+   if(!matches.length&&unavailable){
+     window.getiVerifiedCertificateResults=[];
+     show('Certificate Not Yet Available. Please contact GETI Administration.','verification-notice');return;
    }
    var seen=Object.create(null);
    matches=matches.filter(function(r){
@@ -20888,8 +20911,8 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
    }
  };
  window.getiLiveCertificateSearch=function(v){
-   clearTimeout(timer);
-   if(!clean(v)){++serial;var el=document.getElementById('verifyResult');if(el)el.textContent='';return;}
+   clearTimeout(timer);++serial;window.getiVerifiedCertificateResults=[];
+   if(!clean(v)){var el=document.getElementById('verifyResult');if(el)el.textContent='';return;}
    timer=setTimeout(function(){window.verifyCertificate();},600);
  };
 })();
