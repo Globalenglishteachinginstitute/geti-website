@@ -8192,6 +8192,68 @@ dialog.geti-collab-centered input{max-width:100%!important;box-sizing:border-box
       <article><b>◉</b><strong>Student Support</strong><span>Account, results and certificate assistance</span></article>
     </section>
 
+    <!-- GETI Stories: upload MP4 files to videos/ and list them in videos/stories.json. -->
+    <section id="getiHomeIntroVideo" aria-label="GETI Stories" hidden>
+      <style>
+        #getiHomeIntroVideo[hidden],#getiHomeIntroVideo [hidden]{display:none!important}
+        #getiHomeIntroVideo{box-sizing:border-box;width:100%;max-width:880px;margin:18px auto;padding:0 16px;color:#082e5d}
+        #getiHomeIntroVideo .story-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+        #getiHomeIntroVideo h2{margin:0;font-size:1.15rem;line-height:1.4}
+        #getiHomeIntroVideo .story-nav{display:flex;gap:8px}
+        #getiHomeIntroVideo .story-nav button{width:36px;height:36px;border:1px solid #cbd5e1;border-radius:50%;background:#fff;color:#082e5d;font-size:20px;cursor:pointer}
+        #getiHomeIntroVideo .story-nav button:disabled{opacity:.35;cursor:default}
+        #getiHomeIntroVideo .story-track{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;padding:4px 2px 10px;scrollbar-width:thin;touch-action:pan-x pan-y}
+        #getiHomeIntroVideo .story-card{flex:0 0 clamp(116px,25vw,156px);min-width:0;scroll-snap-align:start;border:2px solid #c49a35;border-radius:16px;background:#111827;overflow:hidden;position:relative;aspect-ratio:9/16}
+        #getiHomeIntroVideo .story-card video{display:block;width:100%;height:100%;object-fit:contain;background:#111827;border:0;border-radius:0}
+        #getiHomeIntroVideo .story-label{position:absolute;top:0;left:0;right:0;padding:8px;background:linear-gradient(#000b,transparent);color:white;font-size:12px;font-weight:700;pointer-events:none;overflow-wrap:anywhere}
+        @media(prefers-reduced-motion:reduce){#getiHomeIntroVideo .story-track{scroll-behavior:auto}}
+      </style>
+      <div class="story-head"><h2>GETI Stories</h2><div class="story-nav"><button type="button" data-story-prev aria-label="Scroll stories left" disabled>‹</button><button type="button" data-story-next aria-label="Scroll stories right" disabled>›</button></div></div>
+      <div class="story-track" tabindex="0" role="region" aria-label="Video stories, scroll left or right"></div>
+      <script>
+      (function(){
+        const section=document.getElementById('getiHomeIntroVideo');
+        const track=section.querySelector('.story-track'),prev=section.querySelector('[data-story-prev]'),next=section.querySelector('[data-story-next]');
+        const update=()=>{section.hidden=!track.querySelector('.story-card:not([hidden])');prev.disabled=track.scrollLeft<=2;next.disabled=track.scrollLeft+track.clientWidth>=track.scrollWidth-2;};
+        const move=dir=>{const card=track.querySelector('.story-card:not([hidden])');if(card)track.scrollBy({left:dir*(card.getBoundingClientRect().width+12)*Math.max(1,Math.floor(track.clientWidth/(card.getBoundingClientRect().width+12))),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});};
+        prev.addEventListener('click',()=>move(-1));next.addEventListener('click',()=>move(1));track.addEventListener('scroll',update,{passive:true});window.addEventListener('resize',update);
+        track.addEventListener('keydown',e=>{if(e.target!==track)return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();move(e.key==='ArrowLeft'?-1:1);}});
+        // Start playback as soon as a story is ready, regardless of vertical viewport visibility.
+        let active=null, autoplayBlocked=false;
+        function startStory(video){
+          if(!video)return;
+          if(active!==video){if(active)active.pause();active=video;}
+          autoplayBlocked=false;
+          if(video.paused){video.muted=true;video.play().catch(()=>{if(active===video)autoplayBlocked=true;});}
+        }
+        function firstReady(){return track.querySelector('.story-card:not([hidden]) video');}
+        function selectHorizontalStory(){
+          const bounds=track.getBoundingClientRect();
+          if(bounds.width<=0)return;
+          const visible=[...track.querySelectorAll('.story-card:not([hidden]) video')].filter(v=>{
+            const r=v.getBoundingClientRect();
+            return r.width>0&&Math.max(0,Math.min(r.right,bounds.right)-Math.max(r.left,bounds.left))/r.width>=0.6;
+          });
+          if(visible.length&&!visible.includes(active))startStory(visible[0]);
+        }
+        track.addEventListener('scroll',selectHorizontalStory,{passive:true});
+        document.addEventListener('visibilitychange',()=>{if(!document.hidden&&autoplayBlocked)startStory(active||firstReady());});
+        document.addEventListener('pointerdown',()=>{if(autoplayBlocked)startStory(active||firstReady());},{passive:true});
+        function add(item){
+          if(!item||typeof item.file!=='string'||!/^[a-zA-Z0-9][a-zA-Z0-9_.-]*\.mp4$/i.test(item.file))return;
+          const card=document.createElement('div');card.className='story-card';card.hidden=true;track.append(card);
+          const video=document.createElement('video');video.controls=true;video.playsInline=true;video.muted=true;video.defaultMuted=true;video.loop=true;video.preload='auto';video.setAttribute('muted','');video.setAttribute('playsinline','');video.setAttribute('aria-label',String(item.title||'GETI Story'));
+          const label=document.createElement('div');label.className='story-label';label.textContent=String(item.title||'GETI Story');
+          video.addEventListener('play',()=>{active=video;autoplayBlocked=false;track.querySelectorAll('video').forEach(v=>{if(v!==video)v.pause();});});
+          video.addEventListener('loadedmetadata',()=>{card.hidden=false;update();if(!active)startStory(firstReady());},{once:true});
+          video.addEventListener('error',()=>{if(active===video){active=null;autoplayBlocked=false;}card.remove();update();if(!active)startStory(firstReady());});
+          card.append(video,label);video.src='./videos/'+encodeURIComponent(item.file);video.load();
+        }
+        fetch('./videos/stories.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('No stories list');return r.json();}).then(list=>{if(!Array.isArray(list))throw Error('Invalid stories list');list.slice(0,30).forEach(add);}).catch(()=>add({file:'home-intro.mp4',title:'Discover GETI'}));
+      })();
+      </script>
+    </section>
+
     <section class="geti-home-v2-level">
       <div><span class="geti-home-v2-stars">★★★★★</span><h2>What’s Your English Level?</h2><p>Use GETI examinations to evaluate your knowledge and continue with the right learning pathway.</p></div>
       <button type="button" class="geti-home-v2-gold" onclick="enterGetiPortal('exam')">Take an Exam</button>
@@ -29307,6 +29369,7 @@ module.exports = QRCode;
       if(record.email&&String(record.status||'').match(/^(PASSED|FAILED)$/i)&&typeof window.saveGetiResultToSupabase==='function')window.saveGetiResultToSupabase(record);
       return;
     }
+    panel.querySelectorAll('.geti-exam-result-certificate,.geti-my-exam-certificate-actions').forEach(e=>e.remove());
     const isMalagasy=window.getiIsMalagasyCandidate(record);
     if(String(record.status||'').toUpperCase()==='PASSED' && isMalagasy && !window.getiValidCertificateId(record.sheetVerifiedCertificate||record.certificate_id||record.certificateId)){
       let note=panel.querySelector('.geti-sheet-verification-note');
@@ -29331,15 +29394,28 @@ module.exports = QRCode;
     const page=container.firstElementChild;const preview=document.createElement('div');preview.className='geti-tr-preview';preview.append(page);panel.append(preview);
     const actions=document.createElement('div');actions.className='geti-tr-actions';
     const pending=String(record.status||'').toUpperCase()==='PASSED'&&!/^GETI-CERT\d+$/i.test(String(record.certificate_id||record.certificateId||''));
-    actions.innerHTML='<button type="button">DOWNLOAD TRANSCRIPT (PDF)</button>';
-    {const button=actions.querySelector("button");button.addEventListener("click",()=>downloadTranscript(panel,record,button));}
+    actions.innerHTML='<button type="button" data-geti-transcript-view>VIEW TRANSCRIPT</button><button type="button" data-geti-transcript-download>DOWNLOAD TRANSCRIPT (PDF)</button>';
+    actions.querySelector('[data-geti-transcript-view]').onclick=()=>{preview.hidden=false;preview.scrollIntoView({block:'nearest'});};
+    {const button=actions.querySelector("[data-geti-transcript-download]");button.addEventListener("click",()=>downloadTranscript(panel,record,button));}
     preview.insertAdjacentElement('afterend',actions);
     appendRecommendation(panel,record,page,actions);
-    if(!record.historyReadOnly&&String(record.status||'').trim().toUpperCase()==='PASSED')panel._getiTeflReady=window.getiAppendTeflResultCertificate(panel,record);
+    if(String(record.status||'').trim().toUpperCase()==='PASSED' && typeof window.getiAppendTeflResultCertificate==='function'){
+      // The final My Exam result panel must show the certificate service alongside
+      // transcript and recommendation, including server-confirmed history records.
+      // A visible copy is used here; My Results keeps its own separate document controls.
+      const examCertificateRecord={...record,historyReadOnly:false};
+      panel._getiExamCertificateRecord=examCertificateRecord;
+      panel._getiTeflReady=window.getiAppendTeflResultCertificate(panel,examCertificateRecord);
+
+      // Reuse official certificate controls, without duplicate actions.
+      panel.querySelectorAll('.geti-my-exam-certificate-actions').forEach(e=>e.remove());
+      const certificateSection=panel.querySelector('.geti-exam-result-certificate');
+      if(certificateSection)preview.before(certificateSection);
+    }
     panel.querySelectorAll('.geti-final-certificate-contact').forEach(e=>e.remove());
     panel.querySelectorAll('.geti-final-certificate-contact').forEach(e=>e.remove());
 
-    if(!record.historyReadOnly&&record.serverConfirmed&&issued&&String(record.status||'').toUpperCase()==='PASSED')panel.querySelector('.geti-recommendation-service button[data-geti-lor-view]')?.click();
+    if(String(record.status||'').toUpperCase()==='PASSED')panel.querySelector('.geti-recommendation-service button[data-geti-lor-view]')?.click();
     updateTranscriptFit(page,actions);
     if(document.fonts?.ready)document.fonts.ready.then(()=>{if(page.isConnected)updateTranscriptFit(page,actions);});
     if(!record.historyReadOnly&&!pending&&issued&&String(record.status||'').toUpperCase()==='PASSED'){
@@ -29721,7 +29797,7 @@ window.getiRenderOfficialExam=function(section,cert){
   frame.style.cssText='width:100%;height:1180px;border:0;display:none;background:#e9eef5';
   frame.setAttribute('sandbox','allow-same-origin');frame.srcdoc=html;
   const btn=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='btn btn-gold';b.textContent=label;b.onclick=fn;section.append(b);return b;};
-  btn('VIEW CERTIFICATE',()=>{frame.style.display=frame.style.display==='none'?'block':'none';if(frame.style.display==='block')frame.scrollIntoView({block:'nearest'});}).dataset.examView='1';
+  btn('VIEW CERTIFICATE',()=>{frame.style.display='block';frame.scrollIntoView({block:'nearest'});}).dataset.examView='1';
   const exportPdf=async(wantPrint)=>{
    let popup=null;
    download.disabled=print.disabled=true;
@@ -29824,12 +29900,12 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
    if(!section.isConnected)return;
    status.remove();retry.remove();window.getiRenderOfficialExam(section,cert);
    if(!record.historyReadOnly){const frame=section.querySelector('iframe');if(frame)frame.style.display='block';}
-  }catch(e){status.textContent=e.message||'Certificate unavailable.';retry.disabled=false;}
+  }catch(e){status.textContent=window.getiIsMalagasyCandidate(record)&&!window.getiValidCertificateId(record.sheetVerifiedCertificate||record.certificate_id||record.certificateId)?'Certificate pending GETI Admin approval. '+(e.message||''):e.message||'Certificate unavailable.';retry.disabled=false;}
  };
  const retry=document.createElement('button');retry.type='button';retry.textContent=window.getiIsMalagasyCandidate(record)&&!window.getiValidCertificateId(record.sheetVerifiedCertificate||record.certificate_id||record.certificateId)?'CHECK ADMIN APPROVAL':'RETRY CERTIFICATE';retry.onclick=()=>{retry.disabled=true;lookup();};section.append(retry);
  if(window.getiIsMalagasyCandidate(record)&&!window.getiValidCertificateId(record.sheetVerifiedCertificate||record.certificate_id||record.certificateId)){
    status.textContent='Admin validation required for Malagasy candidates. Your certificate will become available here after GETI Admin approves and registers it. Your transcript and recommendation are not affected.';
-   retry.disabled=false;
+   retry.disabled=true;await lookup();
  }else{retry.disabled=true;await lookup();}
 };
 </script></body>
