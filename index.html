@@ -16916,6 +16916,9 @@ function renderMyResults(results,user){
             let service=host.querySelector('.geti-exam-result-certificate');
             if(!service){
                 if(typeof window.getiAppendTeflResultCertificate!=='function'){note.textContent='Certificate renderer is unavailable. Please refresh the page.';return;}
+                // My Results is historyReadOnly, so appendTranscript intentionally
+                // does not create a certificate there. Create it explicitly after
+                // the authenticated result and official certificate ID are verified.
                 host._getiExamCertificateReady=window.getiAppendTeflResultCertificate(host,record);
                 await host._getiExamCertificateReady;
                 service=host.querySelector('.geti-exam-result-certificate');
@@ -29491,29 +29494,30 @@ function getiClassicTeflDocument(c,details){
    {name:"HOSPITALITY MANAGEMENT", re:/\b(?:HOSPITALITY(?: MANAGEMENT)?)\b/i, hue:345},
    {name:"HOTEL MANAGEMENT", re:/\b(?:HOTEL MANAGEMENT)\b/i, hue:37},
    {name:"PROJECT MANAGEMENT", re:/\b(?:PROJECT MANAGEMENT)\b/i, hue:28},
-   {name:"CLASSROOM MANAGEMENT", re:/\b(?:CLASSROOM MANAGEMENT)\b/i, hue:77},
-   {name:"TOUR GUIDE FORMATION", re:/\b(?:TOUR GUIDE(?: FORMATION)?|TOUR GUIDING)\b/i, hue:174},
-   {name:"TEACHING ENGLISH TO ADULTS", re:/\b(?:TEACHING ENGLISH TO ADULTS)\b/i, hue:93},
+   {name:"CLASSROOM MANAGEMENT", re:/\b(?:CLASSROOM MANAGEMENT)\b/i, hue:85},
+   {name:"TOUR GUIDE FORMATION", re:/\b(?:TOUR GUIDE(?: FORMATION)?|TOUR GUIDING)\b/i, hue:168},
+   {name:"TEACHING ENGLISH TO ADULTS", re:/\b(?:TEACHING ENGLISH TO ADULTS)\b/i, hue:102},
    {name:"WAITER & WAITRESS FUNDAMENTALS", re:/\b(?:WAITER (?:AND )?WAITRESS(?: FUNDAMENTALS)?)\b/i, hue:12},
    {name:"LOGISTICS & SUPPLY CHAIN", re:/\b(?:LOGISTICS(?: AND SUPPLY CHAIN)?|SUPPLY CHAIN)\b/i, hue:46},
    {name:"INTERNATIONAL BUSINESS", re:/\b(?:INTERNATIONAL BUSINESS)\b/i, hue:232},
-   {name:"INTERNATIONAL CUISINE", re:/\b(?:INTERNATIONAL CUISINE)\b/i, hue:19},
-   {name:"BUSINESS COMMUNICATION", re:/\b(?:BUSINESS COMMUNICATION)\b/i, hue:207},
+   {name:"INTERNATIONAL CUISINE", re:/\b(?:INTERNATIONAL CUISINE)\b/i, hue:17},
+   {name:"BUSINESS COMMUNICATION", re:/\b(?:BUSINESS COMMUNICATION)\b/i, hue:236},
    {name:"DIGITAL COMMUNICATION", re:/\b(?:DIGITAL COMMUNICATION)\b/i, hue:193},
-   {name:"BUSINESS ENGLISH", re:/\b(?:BUSINESS ENGLISH)\b/i, hue:288},
-   {name:"CALL CENTER ENGLISH", re:/\b(?:CALL CENT(?:ER|RE)(?: ENGLISH)?)\b/i, hue:201},
-   {name:"ENGLISH PROFICIENCY", re:/\b(?:ENGLISH (?:PROFICIENCY|ACHIEVEMENT))\b/i, hue:253},
+   {name:"BUSINESS ENGLISH", re:/\b(?:BUSINESS ENGLISH)\b/i, hue:287},
+   {name:"CALL CENTER ENGLISH", re:/\b(?:CALL CENT(?:ER|RE)(?: ENGLISH)?)\b/i, hue:202},
+   {name:"ENGLISH PROFICIENCY", re:/\b(?:ENGLISH (?:PROFICIENCY|ACHIEVEMENT))\b/i, hue:270},
    {name:"TOEFL PREPARATION", re:/\b(?:TOEFL(?: PREPARATION)?)\b/i, hue:214},
    {name:"TESOL", re:/\b(?:TESOL|TEACHING ENGLISH TO SPEAKERS OF OTHER LANGUAGES)\b/i, hue:151},
-   {name:"TESL", re:/\b(?:TESL|TEACHING ENGLISH AS A SECOND LANGUAGE)\b/i, hue:335},
-   {name:"TEAL", re:/\b(?:TEAL|TEACHING ENGLISH AS AN ADDITIONAL LANGUAGE)\b/i, hue:270},
-   {name:"TEYL", re:/\b(?:TEYL|TEACHING ENGLISH TO YOUNG LEARNERS)\b/i, hue:184},
+   {name:"TESL", re:/\b(?:TESL|TEACHING ENGLISH AS A SECOND LANGUAGE)\b/i, hue:338},
+   {name:"TEAL", re:/\b(?:TEAL|TEACHING ENGLISH AS AN ADDITIONAL LANGUAGE)\b/i, hue:253},
+   {name:"TEYL", re:/\b(?:TEYL|TEACHING ENGLISH TO YOUNG LEARNERS)\b/i, hue:185},
    {name:"TEFL", re:/\b(?:TEFL|TEACHING ENGLISH AS (?:A )?FOREIGN LANGUAGE)\b/i, hue:218},
-   {name:"COMPUTER SCIENCE", re:/\b(?:COMPUTER SCIENCE)\b/i, hue:224},
+   {name:"COMPUTER SCIENCE", re:/\b(?:COMPUTER SCIENCE)\b/i, hue:50},
    {name:"MICROSOFT OFFICE", re:/\b(?:MICROSOFT OFFICE)\b/i, hue:3},
-   {name:"LEADERSHIP", re:/\b(?:LEADERSHIP)\b/i, hue:326},
-   {name:"ENTREPRENEURSHIP", re:/\b(?:ENTREPRENEURSHIP)\b/i, hue:33},
-   {name:"TOURISM", re:/\b(?:TOURISM)\b/i, hue:161},
+   {name:"LEADERSHIP", re:/\b(?:LEADERSHIP)\b/i, hue:321},
+   {name:"ENTREPRENEURSHIP", re:/\b(?:ENTREPRENEURSHIP)\b/i, hue:68},
+   {name:"TOURISM", re:/\b(?:TOURISM)\b/i, hue:135},
+   {name:"DIGITAL MARKETING", re:/\b(?:DIGITAL MARKETING)\b/i, hue:304},
    {name:"MARKETING", re:/\b(?:MARKETING)\b/i, hue:311},
    {name:"CUSTOMER SERVICE", re:/\b(?:CUSTOMER SERVICE)\b/i, hue:167},
    {name:"PUBLIC RELATIONS", re:/\b(?:PUBLIC RELATIONS)\b/i, hue:294},
@@ -29521,9 +29525,10 @@ function getiClassicTeflDocument(c,details){
    {name:"ACCOUNTING", re:/\b(?:ACCOUNTING)\b/i, hue:56},
    {name:"ADMINISTRATIVE LAW", re:/\b(?:ADMINISTRATIVE LAW)\b/i, hue:105},
    {name:"OFFICE ADMINISTRATION", re:/\b(?:OFFICE ADMINISTRATION)\b/i, hue:67},
+   {name:"EDUCATIONAL PSYCHOLOGY", re:/\b(?:EDUCATIONAL PSYCHOLOGY)\b/i, hue:119},
    {name:"ENVIRONMENTAL SCIENCE", re:/\b(?:ENVIRONMENTAL SCIENCE)\b/i, hue:120},
-   {name:"MANAGEMENT", re:/\b(?:MANAGEMENT)\b/i, hue:238},
-   {name:"EXPERT", re:/\b(?:EXPERT)\b/i, hue:42},
+   {name:"MANAGEMENT", re:/\b(?:MANAGEMENT)\b/i, hue:0},
+   {name:"EXPERT", re:/\b(?:EXPERT)\b/i, hue:34},
    {name:"A2", re:/\b(?:A2)\b/i, hue:303},
  ];
  const colourKey=String(program).normalize('NFKC').toUpperCase().replace(/&/g,' AND ').replace(/[^A-Z0-9]+/g,' ').trim();
