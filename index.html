@@ -10128,6 +10128,7 @@ return /TOUR\s*GUIDE|TOUR\s*GUIDING|GUIDE\s*FORMATION|PROFESSIONAL\s*GUIDE/.test
 }
 
 function buildVerifiedCertificateSection(c,details,index){
+if(typeof getiClassicTeflDocument==='function')return getiClassicTeflPreview(c,details,index);
 if(isTesolVerifiedCertificate(c,details)){
 var controls='<div class="verified-certificate-toolbar"><strong>Verified Digital Certificate</strong></div>';
 var verifyUrl=verifiedCertificateUrl(c.id),
@@ -21771,15 +21772,23 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
                 if(returnedKey!==key){showSync('This examination was already passed. Your official result is available in My Results.',false);return response;}
                 const sheet=response.google_sheets_sync;
                 const passed=String(saved.status).toUpperCase()==='PASSED';
-                // A database-issued ID or a browser POST is not proof of Sheet issuance.
-                let cert=passed && sheet?.synced===true ? String(sheet.certificate_id||response.certificate_id||'').trim().toUpperCase() : '';
-                // geti-exam v41 returns the Sheet-issued ID at the top level; candidate ownership is checked above.
-                if(passed && (sheet?.synced!==true || (sheet?.candidate_id && norm(sheet.candidate_id)!==returnedKey) || !/^GETI-CERT\d{6,}$/.test(cert))){
-                    showSync('Result saved. Official Google Sheet certificate pending; automatic synchronization will retry.',true);
-                    return false;
+                const malagasy=window.getiIsMalagasyCandidate({...record,...saved});
+                let cert='';
+                if(passed && malagasy){
+                    cert=sheet?.synced===true ? String(sheet.certificate_id||response.certificate_id||saved.certificate_id||'').trim().toUpperCase() : '';
+                    if(cert && /^GETI-CERT\d{6,12}$/.test(cert)){
+                        cert=await window.getiVerifiedSheetCertificate({...record,...saved},cert);
+                    }else{
+                        cert='';
+                    }
+                }else if(passed){
+                    cert=String(response.certificate_id||saved.certificate_id||'').trim().toUpperCase();
+                    if(!/^GETI-CERT\d{6,12}$/.test(cert)){
+                        showSync('Result saved, but automatic certificate issuance is still pending. Please refresh My Results or contact GETI support.',true);
+                        return false;
+                    }
                 }
-                if(passed) cert=await window.getiVerifiedSheetCertificate({...record,...saved},cert);
-                const confirmed={...record,...saved,id:returnedKey,candidate_id:returnedKey,certificate_id:String(saved.status).toUpperCase()==='PASSED'?cert:null,exam:saved.program||record.exam,date:saved.created_at||record.date,historyReadOnly:true,serverConfirmed:true,sheetVerifiedCertificate:passed?cert:null};
+                const confirmed={...record,...saved,id:returnedKey,candidate_id:returnedKey,certificate_id:passed?cert:null,exam:saved.program||record.exam,date:saved.created_at||record.date,historyReadOnly:true,serverConfirmed:true,sheetVerifiedCertificate:passed&&cert?cert:null,certificate_source:passed?(malagasy?(cert?'ADMIN_APPROVED':'ADMIN_REVIEW'):'SUPABASE_AUTO'):null};
                 Object.assign(record,confirmed);
                 for(const panelId of ['examPanel','geti30ExamPanel']){
                     const panel=document.getElementById(panelId);
@@ -21790,8 +21799,10 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
                 }
                 if (confirmed.status==='PASSED' && confirmed.certificate_id) {
                     updateIssuedCertificateUI(confirmed);
-                    showSync('Result saved in My Results. Certificate registered in Google Sheet.',false);
+                    showSync(confirmed.certificate_source==='SUPABASE_AUTO'?'Result saved. Your certificate is available automatically in My Results.':'Result saved. Your certificate has been approved and registered.',false);
                     try { if(typeof refreshGetiHolderCount==='function') void refreshGetiHolderCount(); } catch(e){}
+                } else if(confirmed.status==='PASSED' && window.getiIsMalagasyCandidate(confirmed)){
+                    showSync('Result saved. Your certificate is pending GETI Admin validation. Your transcript and recommendation are available in My Results.',false);
                 } else {
                     showSync('Result saved in My Results.',false);
                 }
@@ -29241,6 +29252,14 @@ module.exports = QRCode;
     }
   }
 
+  window.getiIsMalagasyCandidate=function(record){
+    const value=String(record?.nationality||record?.country||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+    return !value || /^(malagasy|malgache|madagascar|madagasikara)$/.test(value);
+  }
+  window.getiValidCertificateId=function(value){
+    return /^GETI-CERT\d{6,12}$/i.test(String(value||'').trim());
+  }
+
   function appendTranscript(panelId,record){
     const panel=document.getElementById(panelId);
     if(!panel||!record)return;
@@ -29249,15 +29268,20 @@ module.exports = QRCode;
       if(record.email&&String(record.status||'').match(/^(PASSED|FAILED)$/i)&&typeof window.saveGetiResultToSupabase==='function')window.saveGetiResultToSupabase(record);
       return;
     }
-    if(String(record.status||'').toUpperCase()==='PASSED' && !record.sheetVerifiedCertificate){
-      panel.querySelectorAll('.geti-tr-preview,.geti-academic-transcript,.geti-tr-actions,.geti-lor-service,.geti-final-certificate-contact').forEach(e=>e.remove());
+    const isMalagasy=window.getiIsMalagasyCandidate(record);
+    if(String(record.status||'').toUpperCase()==='PASSED' && isMalagasy && !window.getiValidCertificateId(record.sheetVerifiedCertificate||record.certificate_id||record.certificateId)){
       let note=panel.querySelector('.geti-sheet-verification-note');
       if(!note){note=document.createElement('p');note.className='geti-sheet-verification-note';note.setAttribute('role','status');panel.append(note);}
-      note.textContent='Official certificate verification pending.';
-      // Allow documents for a confirmed passing result, without claiming certificate verification.
+      note.textContent='Your result is PASSED. Your certificate is awaiting GETI Admin validation. The transcript and recommendation remain available.';
       record.certificate_id='';record.certificateId='';
+    } else if(String(record.status||'').toUpperCase()==='PASSED' && window.getiValidCertificateId(record.certificate_id||record.certificateId)){
+      // A non-Malagasy ID is issued by Supabase automatically. A Malagasy ID is
+      // persisted only after the official Admin-controlled register approves it.
+      record.sheetVerifiedCertificate=record.certificate_id||record.certificateId;
+      panel.querySelector('.geti-sheet-verification-note')?.remove();
+    } else if(String(record.status||'').toUpperCase()!=='PASSED'){
+      panel.querySelector('.geti-sheet-verification-note')?.remove();
     }
-    if(record.sheetVerifiedCertificate || String(record.status||'').toUpperCase()!=='PASSED')panel.querySelector('.geti-sheet-verification-note')?.remove();
     transcriptRecords.set(panelId,record);
     const issued=String(record.status||'').toUpperCase()==='PASSED'?String(record.sheetVerifiedCertificate||''):'';
     if(issued&&String(record.status||'').toUpperCase()==='PASSED')record.certificate_id=issued;
@@ -29272,7 +29296,7 @@ module.exports = QRCode;
     {const button=actions.querySelector("button");button.addEventListener("click",()=>downloadTranscript(panel,record,button));}
     preview.insertAdjacentElement('afterend',actions);
     appendRecommendation(panel,record,page,actions);
-    if(!record.historyReadOnly)panel._getiTeflReady=window.getiAppendTeflResultCertificate(panel,record);
+    if(!record.historyReadOnly&&String(record.status||'').trim().toUpperCase()==='PASSED')panel._getiTeflReady=window.getiAppendTeflResultCertificate(panel,record);
     panel.querySelectorAll('.geti-final-certificate-contact').forEach(e=>e.remove());
     panel.querySelectorAll('.geti-final-certificate-contact').forEach(e=>e.remove());
 
@@ -29497,42 +29521,107 @@ function getiClassicTeflDocument(c,details){
  const a=doc.createElement('a');a.href=link;a.target='_blank';a.rel='noopener noreferrer';a.style.cssText='display:block;width:100%;height:100%';a.append(qr);
  const qrSlot=doc.querySelector('.footer .qr')||doc.querySelector('.qr');if(qrSlot)qrSlot.replaceChildren(a);
  const paletteRules = [
-   {re:/\bTEFL\b/i, c:['#102b59','#2364ce','#164ca4','#123b7c','#2364ce','#edf4ff','#174ca4','#9db2d0','#2364ce']},
-   {re:/\bTESOL\b/i, c:['#064b3b','#15966b','#087b58','#075b46','#15966b','#e8f7ef','#087b58','#9acbb2','#15966b']},
-   {re:/\bTEYL\b/i, c:['#075b68','#13a7b5','#087d8d','#075b68','#13a7b5','#e5f8fa','#087d8d','#9bd8dd','#13a7b5']},
-   {re:/\bTESL\b/i, c:['#641d32','#a63d57','#8a2943','#641d32','#a63d57','#faedf1','#8a2943','#d8a6b3','#a63d57']},
-   {re:/\bTEAL\b/i, c:['#42216d','#8054c7','#623b9b','#42216d','#8054c7','#f1ebfa','#623b9b','#c1addf','#8054c7']},
-   {re:/TOEFL/i, c:['#153a67','#4c78b8','#315f9b','#153a67','#4c78b8','#edf3fb','#315f9b','#b5c8e1','#4c78b8']},
-   {re:/ENGLISH PROFICIENCY|ENGLISH ACHIEVEMENT/i, c:['#34305f','#7770bd','#514c91','#34305f','#7770bd','#f0effa','#514c91','#c5c1e4','#7770bd']},
-   {re:/EXPERT/i, c:['#343a40','#a77b27','#72551d','#343a40','#a77b27','#f7f1e5','#72551d','#d7c18f','#a77b27']},
-   {re:/BUSINESS ENGLISH/i, c:['#44245f','#9560b9','#70418f','#44245f','#9560b9','#f4edf8','#70418f','#cdb4dd','#9560b9']},
-   {re:/CALL CENTER/i, c:['#123e52','#3199b5','#176b86','#123e52','#3199b5','#eaf6fa','#176b86','#a7d3df','#3199b5']},
-   {re:/COMPUTER SCIENCE/i, c:['#24364a','#4e91ad','#356c86','#24364a','#4e91ad','#eaf2f6','#356c86','#b1ccd8','#4e91ad']},
-   {re:/MICROSOFT OFFICE/i, c:['#7a2525','#c45b46','#963b32','#7a2525','#c45b46','#faefec','#963b32','#dfb4ac','#c45b46']},
-   {re:/MANAGEMENT/i, c:['#172f4d','#738ba7','#3d5c7e','#172f4d','#738ba7','#edf1f5','#3d5c7e','#bdc9d6','#738ba7']},
-   {re:/LEADERSHIP/i, c:['#4b2439','#a66a83','#75435a','#4b2439','#a66a83','#f7edf1','#75435a','#d7b5c2','#a66a83']},
-   {re:/ENTREPRENEURSHIP/i, c:['#713b16','#d18a36','#a45c1d','#713b16','#d18a36','#fbf2e7','#a45c1d','#e3c49e','#d18a36']},
-   {re:/TOUR GUIDE|TOURISM/i, c:['#14544d','#3b9b83','#237363','#14544d','#3b9b83','#eaf6f1','#237363','#b0d9cc','#3b9b83']},
-   {re:/HOSPITALITY|HOTEL MANAGEMENT/i, c:['#652b3c','#b17b58','#87485a','#652b3c','#b17b58','#f8efeb','#87485a','#d7b8a7','#b17b58']},
-   {re:/MARKETING/i, c:['#6b245e','#b65c9c','#8e397b','#6b245e','#b65c9c','#f8edf5','#8e397b','#ddb7d2','#b65c9c']},
-   {re:/BUSINESS COMMUNICATION/i, c:['#1c3974','#6486c4','#385d9c','#1c3974','#6486c4','#edf2fb','#385d9c','#b9c9e5','#6486c4']},
-   {re:/CUSTOMER SERVICE/i, c:['#14544b','#3e9b8d','#26766a','#14544b','#3e9b8d','#eaf6f3','#26766a','#b0d9d0','#3e9b8d']},
-   {re:/PUBLIC RELATIONS/i, c:['#4c285d','#9a70ad','#704486','#4c285d','#9a70ad','#f3eef7','#704486','#ccb9d8','#9a70ad']},
-   {re:/PROJECT MANAGEMENT/i, c:['#263d59','#c18a35','#795b27','#263d59','#c18a35','#f7f1e5','#795b27','#ddc89f','#c18a35']},
-   {re:/FINANCE/i, c:['#164c3a','#7ca88b','#326f53','#164c3a','#7ca88b','#edf5ef','#326f53','#bdd5c4','#7ca88b']},
-   {re:/ACCOUNTING/i, c:['#34503c','#b08a42','#6d5a2b','#34503c','#b08a42','#f6f2e8','#6d5a2b','#d8c79e','#b08a42']},
-   {re:/LOGISTICS|SUPPLY CHAIN/i, c:['#39434e','#b07b35','#79602f','#39434e','#b07b35','#f4f0e8','#79602f','#d6c29e','#b07b35']},
-   {re:/HUMAN RESOURCES/i, c:['#283b68','#7a80bd','#4c5892','#283b68','#7a80bd','#eff0f8','#4c5892','#c2c5df','#7a80bd']},
-   {re:/ADMINISTRATIVE LAW|OFFICE ADMINISTRATION/i, c:['#244b40','#8b9c6b','#536c4a','#244b40','#8b9c6b','#f0f3e9','#536c4a','#c9d1b4','#8b9c6b']},
-   {re:/ENVIRONMENTAL SCIENCE/i, c:['#22533b','#6a9d55','#3c7749','#22533b','#6a9d55','#edf5e9','#3c7749','#c0d7b4','#6a9d55']},
-   {re:/INTERNATIONAL BUSINESS/i, c:['#253b66','#b18b45','#75602f','#253b66','#b18b45','#f5f1e8','#75602f','#d8c79f','#b18b45']},
-   {re:/INTERNATIONAL CUISINE/i, c:['#783c24','#c48a4a','#995d32','#783c24','#c48a4a','#faf1e8','#995d32','#dfc3a2','#c48a4a']}
+   {name:"HUMAN RESOURCES MANAGEMENT", re:/\b(?:HUMAN RESOURCES(?: MANAGEMENT)?)\b/i, hue:244},
+   {name:"HOSPITALITY MANAGEMENT", re:/\b(?:HOSPITALITY(?: MANAGEMENT)?)\b/i, hue:345},
+   {name:"HOTEL MANAGEMENT", re:/\b(?:HOTEL MANAGEMENT)\b/i, hue:37},
+   {name:"PROJECT MANAGEMENT", re:/\b(?:PROJECT MANAGEMENT)\b/i, hue:28},
+   {name:"CLASSROOM MANAGEMENT", re:/\b(?:CLASSROOM MANAGEMENT)\b/i, hue:77},
+   {name:"TOUR GUIDE FORMATION", re:/\b(?:TOUR GUIDE(?: FORMATION)?|TOUR GUIDING)\b/i, hue:174},
+   {name:"TEACHING ENGLISH TO ADULTS", re:/\b(?:TEACHING ENGLISH TO ADULTS)\b/i, hue:93},
+   {name:"WAITER & WAITRESS FUNDAMENTALS", re:/\b(?:WAITER (?:AND )?WAITRESS(?: FUNDAMENTALS)?)\b/i, hue:12},
+   {name:"LOGISTICS & SUPPLY CHAIN", re:/\b(?:LOGISTICS(?: AND SUPPLY CHAIN)?|SUPPLY CHAIN)\b/i, hue:46},
+   {name:"INTERNATIONAL BUSINESS", re:/\b(?:INTERNATIONAL BUSINESS)\b/i, hue:232},
+   {name:"INTERNATIONAL CUISINE", re:/\b(?:INTERNATIONAL CUISINE)\b/i, hue:19},
+   {name:"BUSINESS COMMUNICATION", re:/\b(?:BUSINESS COMMUNICATION)\b/i, hue:207},
+   {name:"DIGITAL COMMUNICATION", re:/\b(?:DIGITAL COMMUNICATION)\b/i, hue:193},
+   {name:"BUSINESS ENGLISH", re:/\b(?:BUSINESS ENGLISH)\b/i, hue:288},
+   {name:"CALL CENTER ENGLISH", re:/\b(?:CALL CENT(?:ER|RE)(?: ENGLISH)?)\b/i, hue:201},
+   {name:"ENGLISH PROFICIENCY", re:/\b(?:ENGLISH (?:PROFICIENCY|ACHIEVEMENT))\b/i, hue:253},
+   {name:"TOEFL PREPARATION", re:/\b(?:TOEFL(?: PREPARATION)?)\b/i, hue:214},
+   {name:"TESOL", re:/\b(?:TESOL|TEACHING ENGLISH TO SPEAKERS OF OTHER LANGUAGES)\b/i, hue:151},
+   {name:"TESL", re:/\b(?:TESL|TEACHING ENGLISH AS A SECOND LANGUAGE)\b/i, hue:335},
+   {name:"TEAL", re:/\b(?:TEAL|TEACHING ENGLISH AS AN ADDITIONAL LANGUAGE)\b/i, hue:270},
+   {name:"TEYL", re:/\b(?:TEYL|TEACHING ENGLISH TO YOUNG LEARNERS)\b/i, hue:184},
+   {name:"TEFL", re:/\b(?:TEFL|TEACHING ENGLISH AS (?:A )?FOREIGN LANGUAGE)\b/i, hue:218},
+   {name:"COMPUTER SCIENCE", re:/\b(?:COMPUTER SCIENCE)\b/i, hue:224},
+   {name:"MICROSOFT OFFICE", re:/\b(?:MICROSOFT OFFICE)\b/i, hue:3},
+   {name:"LEADERSHIP", re:/\b(?:LEADERSHIP)\b/i, hue:326},
+   {name:"ENTREPRENEURSHIP", re:/\b(?:ENTREPRENEURSHIP)\b/i, hue:33},
+   {name:"TOURISM", re:/\b(?:TOURISM)\b/i, hue:161},
+   {name:"MARKETING", re:/\b(?:MARKETING)\b/i, hue:311},
+   {name:"CUSTOMER SERVICE", re:/\b(?:CUSTOMER SERVICE)\b/i, hue:167},
+   {name:"PUBLIC RELATIONS", re:/\b(?:PUBLIC RELATIONS)\b/i, hue:294},
+   {name:"FINANCE", re:/\b(?:FINANCE)\b/i, hue:135},
+   {name:"ACCOUNTING", re:/\b(?:ACCOUNTING)\b/i, hue:56},
+   {name:"ADMINISTRATIVE LAW", re:/\b(?:ADMINISTRATIVE LAW)\b/i, hue:105},
+   {name:"OFFICE ADMINISTRATION", re:/\b(?:OFFICE ADMINISTRATION)\b/i, hue:67},
+   {name:"ENVIRONMENTAL SCIENCE", re:/\b(?:ENVIRONMENTAL SCIENCE)\b/i, hue:120},
+   {name:"MANAGEMENT", re:/\b(?:MANAGEMENT)\b/i, hue:238},
+   {name:"EXPERT", re:/\b(?:EXPERT)\b/i, hue:42},
+   {name:"A2", re:/\b(?:A2)\b/i, hue:303},
  ];
- let palette=paletteRules.find(p=>p.re.test(program))?.c;
- if(!palette){
-   const hue=[...program].reduce((n,ch)=>(n*31+ch.charCodeAt(0))>>>0,7)%360;
-   palette=[`hsl(${hue} 42% 25%)`,`hsl(${hue} 48% 48%)`,`hsl(${hue} 45% 36%)`,`hsl(${hue} 42% 25%)`,`hsl(${hue} 48% 48%)`,`hsl(${hue} 55% 96%)`,`hsl(${hue} 45% 36%)`,`hsl(${hue} 35% 78%)`,`hsl(${hue} 48% 48%)`];
+ const colourKey=String(program).normalize('NFKC').toUpperCase().replace(/&/g,' AND ').replace(/[^A-Z0-9]+/g,' ').trim();
+ const colourRule=paletteRules.find(p=>p.re.test(colourKey));
+ // Use the same official programme classification for wording and colours.
+ const teachingKeys=new Set(['TEFL','TESOL','TESL','TEAL','TEYL','TOEFL PREPARATION','CLASSROOM MANAGEMENT','TEACHING ENGLISH TO ADULTS']);
+ const wordingByExam={"HUMAN RESOURCES MANAGEMENT": ["Human Resources Management", "human resources management"], "HOSPITALITY MANAGEMENT": ["Hospitality Management", "hospitality operations and management"], "HOTEL MANAGEMENT": ["Hotel Management", "hotel operations and management"], "TOUR GUIDE FORMATION": ["Tour Guide Formation", "tour guiding"], "WAITER & WAITRESS FUNDAMENTALS": ["Waiter and Waitress Fundamentals", "food and beverage service fundamentals"], "LOGISTICS & SUPPLY CHAIN": ["Logistics and Supply Chain", "logistics and supply chain management"], "INTERNATIONAL BUSINESS": ["International Business", "international business"], "INTERNATIONAL CUISINE": ["International Cuisine", "international culinary knowledge"], "BUSINESS COMMUNICATION": ["Business Communication", "business communication"], "DIGITAL COMMUNICATION": ["Digital Communication", "digital communication"], "BUSINESS ENGLISH": ["Business English", "English for professional and business contexts"], "CALL CENTER ENGLISH": ["Call Center English", "English communication in call center contexts"], "ENGLISH PROFICIENCY": ["English Proficiency", "English language skills"], "COMPUTER SCIENCE": ["Computer Science", "computer science"], "MICROSOFT OFFICE": ["Microsoft Office", "Microsoft Office applications"], "LEADERSHIP": ["Leadership", "leadership principles"], "ENTREPRENEURSHIP": ["Entrepreneurship", "entrepreneurship"], "TOURISM": ["Tourism", "tourism"], "MARKETING": ["Marketing", "marketing principles"], "CUSTOMER SERVICE": ["Customer Service", "customer service"], "PUBLIC RELATIONS": ["Public Relations", "public relations"], "FINANCE": ["Finance", "finance"], "ACCOUNTING": ["Accounting", "accounting"], "ADMINISTRATIVE LAW": ["Administrative Law", "administrative law"], "OFFICE ADMINISTRATION": ["Office Administration", "office administration"], "ENVIRONMENTAL SCIENCE": ["Environmental Science", "environmental science"], "MANAGEMENT": ["Management", "management principles"], "PROJECT MANAGEMENT": ["Project Management", "project management"], "EXPERT": ["Expert", "English language skills assessed in the Expert examination"], "A2": ["A2 English", "English language skills assessed at A2 level"]};
+ const examKey=colourRule?.name||'';
+ if(!teachingKeys.has(examKey)&&!teaching){
+   const cleanTitle=displayProgram.replace(/\b\d{1,4}\s*[- ]?hours?\b/gi,'').replace(/\b(?:exam(?:ination)?|certificate)\b/gi,'').replace(/^[\s–—-]+|[\s–—-]+$/g,'').replace(/\s+/g,' ').trim()||'GETI Examination';
+   const [label,field]=wordingByExam[examKey]||[cleanTitle,cleanTitle];
+   const languageExam=['EXPERT','ENGLISH PROFICIENCY','A2','BUSINESS ENGLISH','CALL CENTER ENGLISH'].includes(examKey);
+   const header=doc.querySelector('.header-center');
+   if(header){
+     const headerByExam={
+       'HUMAN RESOURCES MANAGEMENT':'Human Resources and Personnel Management',
+       'HOSPITALITY MANAGEMENT':'Hospitality Operations and Services',
+       'HOTEL MANAGEMENT':'Hotel Operations and Services',
+       'TOUR GUIDE FORMATION':'Tour Guiding Knowledge and Skills',
+       'WAITER & WAITRESS FUNDAMENTALS':'Food and Beverage Service Fundamentals',
+       'LOGISTICS & SUPPLY CHAIN':'Logistics and Supply Chain Operations',
+       'INTERNATIONAL BUSINESS':'International Business Principles',
+       'INTERNATIONAL CUISINE':'International Culinary Knowledge',
+       'BUSINESS COMMUNICATION':'Workplace Communication Skills',
+       'DIGITAL COMMUNICATION':'Digital Communication Skills',
+       'BUSINESS ENGLISH':'English for Business Communication',
+       'CALL CENTER ENGLISH':'English for Call Center Communication',
+       'ENGLISH PROFICIENCY':'English Language Proficiency Assessment',
+       'COMPUTER SCIENCE':'Computing Knowledge and Principles',
+       'MICROSOFT OFFICE':'Office Productivity Applications',
+       'LEADERSHIP':'Leadership Knowledge and Principles',
+       'ENTREPRENEURSHIP':'Business Creation and Entrepreneurship',
+       'TOURISM':'Tourism Knowledge and Services',
+       'MARKETING':'Marketing Knowledge and Principles',
+       'CUSTOMER SERVICE':'Customer Service Knowledge and Skills',
+       'PUBLIC RELATIONS':'Public Relations and Communication',
+       'FINANCE':'Financial Knowledge and Principles',
+       'ACCOUNTING':'Accounting Knowledge and Principles',
+       'ADMINISTRATIVE LAW':'Administrative Law Knowledge',
+       'OFFICE ADMINISTRATION':'Office Administration and Operations',
+       'ENVIRONMENTAL SCIENCE':'Environmental Knowledge and Principles',
+       'MANAGEMENT':'Management Knowledge and Principles',
+       'PROJECT MANAGEMENT':'Project Planning and Management',
+       'EXPERT':'Expert English Language Assessment',
+       'A2':'A2 English Language Assessment'
+     };
+     const ems=header.querySelectorAll('em');
+     if(ems[0])ems[0].textContent=languageExam?'English Language Assessment and Certification':'Professional Examination and Certification';
+     if(ems[1])ems[1].textContent=headerByExam[examKey]||'Assessment of Knowledge and Skills';
+   }
+   if(official)official.textContent='OFFICIAL '+label.toUpperCase()+' CERTIFICATE';
+   if(h1)h1.textContent=languageExam?'English Language Certificate':'Professional Certificate';
+   if(eyebrow)eyebrow.textContent=languageExam?'ENGLISH LANGUAGE ASSESSMENT':'PROFESSIONAL EXAMINATION';
+   if(intro)intro.textContent='has successfully completed and passed the examination in';
+   if(courseNodes[0])courseNodes[0].textContent=label;
+   const subtitle=doc.querySelector('.header-center b + span');if(subtitle)subtitle.textContent=label;
+   if(desc)desc.textContent='This certificate is awarded in recognition of successful completion of the prescribed examination requirements and attainment of the required passing standard in '+field+'.';
+   doc.title='GETI | '+label+' Certificate';
  }
+ const hue=colourRule?colourRule.hue:([...colourKey].reduce((n,ch)=>(n*31+ch.charCodeAt(0))>>>0,7)%360);
+ const sat=colourRule?.name==='EXPERT'?48:colourRule?.name==='MANAGEMENT'?34:64;
+ const palette=colourRule?.name==='TEFL'?['#102b59','#2364ce','#164ca4','#123b7c','#2364ce','#edf4ff','#174ca4','#9db2d0','#2364ce']:
+   colourRule?.name==='TESOL'?['#064b3b','#15966b','#087b58','#075b46','#15966b','#e8f7ef','#087b58','#9acbb2','#15966b']:
+   [`hsl(${hue} ${sat}% 23%)`,`hsl(${hue} ${sat}% 47%)`,`hsl(${hue} ${sat}% 33%)`,`hsl(${hue} ${sat}% 25%)`,`hsl(${hue} ${sat}% 47%)`,`hsl(${hue} 42% 91%)`,`hsl(${hue} ${sat}% 34%)`,`hsl(${hue} 32% 72%)`,`hsl(${hue} ${sat}% 41%)`];
  const [railA,railB,logo,h1Color,accent,hoursBg,hoursBorder,qrBorder,eyebrowColor]=palette;
  const colorStyle=doc.createElement('style');colorStyle.id='geti-exam-specific-certificate-colors';
  colorStyle.textContent=`
@@ -29543,8 +29632,8 @@ function getiClassicTeflDocument(c,details){
  .name{color:${logo}!important}
  .hours{background:${hoursBg}!important;border-left-color:${hoursBorder}!important;color:${railA}!important}
  .signature{border-bottom-color:${accent}!important}
- .qr{border-color:${qrBorder}!important}
- .watermark{filter:none!important;opacity:.07!important}
+ .qr{border:0!important;outline:0!important;box-shadow:none!important}
+ .watermark{filter:${tefl?'none':`grayscale(100%) sepia(100%) hue-rotate(${hue-45}deg) saturate(240%)`}!important;opacity:.07!important}
  `;
  doc.head.appendChild(colorStyle);
  // Apply each programme palette to the certificate paper and its academic details,
@@ -29562,7 +29651,7 @@ function getiClassicTeflDocument(c,details){
  .intro,.desc,.footer,.auth-note{color:#263b54!important}
  .hours{background:${hoursBg}!important;border-left:3px solid ${hoursBorder}!important;color:${railA}!important}
  .signature{border-bottom-color:${accent}!important}
- .qr{border-color:${qrBorder}!important}
+ .qr{border:0!important;outline:0!important;box-shadow:none!important}
  .sample{color:${eyebrowColor}!important}
  .watermark{opacity:.07!important;left:23mm;top:92mm;width:175mm;height:155mm;object-fit:contain}
  @media print{.sheet{background:linear-gradient(90deg,#faf8f0 0%,#faf8f0 61%,${tefl?'#e1e9f8':hoursBg} 61%,${tefl?'#e1e9f8':hoursBg} 100%)!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}}
@@ -29573,11 +29662,11 @@ function getiClassicTeflDocument(c,details){
  // its own programme wording and colour palette, but no longer switches layout.
  layout.textContent='@page{size:A4 portrait;margin:0}.sheet{width:210mm;height:297mm;padding:15mm 19mm 16mm 29mm;box-sizing:border-box}.sheet .watermark{max-width:100%;max-height:100%;object-fit:contain}';
  doc.head.appendChild(layout);
- const qrPosition=doc.createElement('style');qrPosition.textContent='.sheet .footer .qr{position:absolute;right:19mm;bottom:12mm;transform:none;width:25mm!important;height:25mm!important;box-sizing:border-box;} .sheet .footer .qr img{width:100%;height:100%;object-fit:contain;} .sheet .footer{padding-right:30mm;} .course{text-align:left;}';doc.head.appendChild(qrPosition);
+ const qrPosition=doc.createElement('style');qrPosition.textContent='.sheet .footer .qr{position:absolute;right:19mm;bottom:12mm;transform:none;width:25mm!important;height:25mm!important;box-sizing:border-box;border:0!important;outline:0!important;box-shadow:none!important;} .sheet .footer .qr a,.sheet .footer .qr img{border:0!important;outline:0!important;box-shadow:none!important;} .sheet .footer .qr img{width:100%;height:100%;object-fit:contain;} .sheet .footer{padding-right:30mm;} .course{text-align:left;}';doc.head.appendChild(qrPosition);
  return '<!doctype html>'+doc.documentElement.outerHTML;
 }
 function getiClassicTeflPreview(c,details,index){
- return '<section class="verified-certificate-section"><div class="verified-certificate-toolbar"><strong>Verified Digital Certificate</strong></div><iframe title="GETI TEFL Certificate" id="verifiedCertificate'+index+'" sandbox="allow-scripts allow-modals" style="display:block;width:100%;height:1180px;border:0;background:#e9eef5" srcdoc="'+escapeHTML(getiClassicTeflDocument(c,details))+'"></iframe></section>';
+ return '<section class="verified-certificate-section"><div class="verified-certificate-toolbar"><strong>Verified Digital Certificate</strong></div><iframe title="GETI Official Certificate" id="verifiedCertificate'+index+'" sandbox="allow-scripts allow-modals" style="display:block;width:100%;height:1180px;border:0;background:#e9eef5" srcdoc="'+escapeHTML(getiClassicTeflDocument(c,details))+'"></iframe></section>';
 }
 
 window.getiRenderOfficialExam=function(section,cert){
@@ -29692,10 +29781,15 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
    if(norm(cert.name)!==norm(record.name||record.full_name))throw Error('The certificate holder name does not match the verified result.');
    if(norm(cert.certificate_id||cert.id)!==norm(record.sheetVerifiedCertificate||record.certificate_id||record.certificateId||cert.certificate_id||cert.id))throw Error('Certificate ID verification mismatch.');
    if(!section.isConnected)return;
-   status.remove();window.getiRenderOfficialExam(section,cert);
+   status.remove();retry.remove();window.getiRenderOfficialExam(section,cert);
+   if(!record.historyReadOnly){const frame=section.querySelector('iframe');if(frame)frame.style.display='block';}
   }catch(e){status.textContent=e.message||'Certificate unavailable.';retry.disabled=false;}
  };
- const retry=document.createElement('button');retry.type='button';retry.textContent='RETRY CERTIFICATE';retry.onclick=()=>{retry.disabled=true;lookup();};section.append(retry);retry.disabled=true;await lookup();
+ const retry=document.createElement('button');retry.type='button';retry.textContent=window.getiIsMalagasyCandidate(record)&&!window.getiValidCertificateId(record.sheetVerifiedCertificate||record.certificate_id||record.certificateId)?'CHECK ADMIN APPROVAL':'RETRY CERTIFICATE';retry.onclick=()=>{retry.disabled=true;lookup();};section.append(retry);
+ if(window.getiIsMalagasyCandidate(record)&&!window.getiValidCertificateId(record.sheetVerifiedCertificate||record.certificate_id||record.certificateId)){
+   status.textContent='Admin validation required for Malagasy candidates. Your certificate will become available here after GETI Admin approves and registers it. Your transcript and recommendation are not affected.';
+   retry.disabled=false;
+ }else{retry.disabled=true;await lookup();}
 };
 </script></body>
 </html>
