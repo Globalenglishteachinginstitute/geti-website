@@ -10428,102 +10428,7 @@ var clone=cert.cloneNode(true);
 var images=cert.querySelectorAll("img"),clones=clone.querySelectorAll("img");
 for(var i=0;i<images.length;i++)clones[i].src=images[i].src;
 win.document.open();
-win.document.write('<!doctype html><html><head><meta charset="utf-8"><title>GETI Verified Certificate</title><style>'+styles+'body{margin:0;padding:24px;background:#fff}.verified-certificate-preview{width:min(1120px,100%);margin:auto;box-sizing:border-box}@page{size:landscape;margin:10mm}</style></head><body>'+clone.outerHTML+'<style id="geti-document-qr-fix">.tefl-dynamic-qr,.tesol-dynamic-qr,.tesl-dynamic-qr,.tour-guide-dynamic-qr,.proficiency-dynamic-qr,.sheet .footer .qr,.sheet .footer .qr img,.sheet .footer .qr a,.qr,.qr img{border:0!important;outline:0!important;box-shadow:none!important}.geti-academic-transcript .geti-tr-qr,.geti-lor-professional .geti-lor-qr{width:25mm!important;min-width:25mm!important;margin:0 auto!important;visibility:visible!important;opacity:1!important;overflow:visible!important}.geti-academic-transcript .geti-tr-qr img,.geti-lor-professional .geti-lor-qr img{display:block!important;visibility:visible!important;opacity:1!important;width:25mm!important;height:25mm!important;max-width:none!important;background:#fff!important}.geti-lor-professional .geti-lor-qr-label{font-size:7pt!important;color:#000!important;line-height:1.1!important;margin-top:1mm!important}</style><script id="geti-admin-exam-100-bypass">
-/* Admin-only examination test override.
-   The bypass is enabled only for a confirmed, authenticated Supabase session
-   belonging to admin@getienglish.com. Student accounts retain normal grading. */
-(function(){
-  'use strict';
-  const ADMIN_EMAIL='admin@getienglish.com';
-  async function isAuthenticatedGetiAdmin(){
-    try{
-      let session=null;
-      if(typeof getiReadSession==='function'){
-        const result=await getiReadSession();
-        session=result&&result.data&&result.data.session||null;
-      }else if(window.GETI_SB&&window.GETI_SB.auth){
-        const result=await window.GETI_SB.auth.getSession();
-        session=result&&result.data&&result.data.session||null;
-      }
-      const user=session&&session.user;
-      return !!(session&&session.access_token&&user&&user.id&&user.email_confirmed_at&&
-        String(user.email||'').trim().toLowerCase()===ADMIN_EMAIL);
-    }catch(error){
-      console.warn('GETI admin exam override: authentication check unavailable.',error);
-      return false;
-    }
-  }
-  function forceClassicExamTo100(){
-    let state=null;try{state=examState;}catch(error){}
-    if(!state)return;
-    const scores=Array.isArray(state.subjectScores)?state.subjectScores:[];
-    scores.forEach(function(item){
-      if(!item)return;
-      const total=Number(item.total)||15;
-      item.total=total;item.score=total;item.percentage=100;item.grade='A';
-    });
-    state.subjectScores=scores;
-  }
-  function forceModernExamTo100(){
-    let state=null;try{state=geti30State;}catch(error){}
-    if(!state)return;
-    const scores=Array.isArray(state.subjectScores)?state.subjectScores:[];
-    scores.forEach(function(item){
-      if(!item)return;
-      const total=Number(item.total)||15;
-      item.total=total;item.score=total;item.percentage=100;item.grade='A';
-    });
-    state.subjectScores=scores;
-    if(state.speakingResult){
-      state.speakingResult.percentage=100;
-      (state.speakingResult.answers||[]).forEach(function(answer){
-        answer.score=100;
-        if(answer.details)answer.details.percentage=100;
-      });
-    }
-  }
-  if(typeof window.showFinalResult==='function'){
-    const originalClassic=window.showFinalResult;
-    window.showFinalResult=async function(){
-      if(await isAuthenticatedGetiAdmin())forceClassicExamTo100();
-      return originalClassic.apply(this,arguments);
-    };
-  }
-  if(typeof window.showGeti30FinalResult==='function'){
-    const originalModern=window.showGeti30FinalResult;
-    window.showGeti30FinalResult=async function(){
-      if(await isAuthenticatedGetiAdmin())forceModernExamTo100();
-      return originalModern.apply(this,arguments);
-    };
-  }
-  /* The English Proficiency and Expert flows include a writing-review stage.
-     For the authenticated administrator test account only, bypass that stage
-     and display a completed 100% PASSED test result. */
-  if(typeof window.getiShortWriting==='function'){
-    const originalWriting=window.getiShortWriting;
-    window.getiShortWriting=async function(panel,record){
-      if(!(await isAuthenticatedGetiAdmin()))return originalWriting.apply(this,arguments);
-      record=record||{};
-      record.percentage=100;record.status='PASSED';record.passMark=100;
-      record.totalQuestions=Number(record.totalQuestions)||60;
-      record.totalScore=record.totalQuestions;
-      record.admin_test_override=true;
-      record.admin_test_account=ADMIN_EMAIL;
-      record.subjects=(Array.isArray(record.subjects)?record.subjects:[]).map(function(item){
-        const total=Number(item&&item.total)||12;
-        return Object.assign({},item,{total:total,score:total,percentage:100,grade:'A'});
-      });
-      try{if(typeof window.saveGetiResultToSupabase==='function')await window.saveGetiResultToSupabase(record);}catch(error){console.warn('GETI admin test result Supabase sync:',error);}
-      try{if(typeof window.saveGetiResultToGoogleSheet==='function')await window.saveGetiResultToGoogleSheet(record);}catch(error){console.warn('GETI admin test result Google Sheet sync:',error);}
-      if(panel){
-        panel.innerHTML='<div class="result-box"><h2>ADMIN TEST EXAMINATION RESULT</h2><p><strong>'+String(record.name||'GETI Administrator').replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];})+'</strong></p><p>Candidate ID: <strong>'+String(record.id||'—').replace(/[&<>"']/g,'')+'</strong></p><p>Exam: <strong>'+String(record.exam||'GETI Examination').replace(/[&<>"']/g,'')+'</strong></p><div class="final-score">100%</div><h2 class="pass">PASSED</h2><div class="exam-message">Administrator test account: automatic 100% pass override applied.</div></div>';
-      }
-      return record;
-    };
-  }
-})();
-</script>
-</body></html>');
+win.document.write('<!doctype html><html><head><meta charset="utf-8"><title>GETI Verified Certificate</title><style>'+styles+'body{margin:0;padding:24px;background:#fff}.verified-certificate-preview{width:min(1120px,100%);margin:auto;box-sizing:border-box}@page{size:landscape;margin:10mm}</style></head><body>'+clone.outerHTML+'<style id="geti-document-qr-fix">.tefl-dynamic-qr,.tesol-dynamic-qr,.tesl-dynamic-qr,.tour-guide-dynamic-qr,.proficiency-dynamic-qr,.sheet .footer .qr,.sheet .footer .qr img,.sheet .footer .qr a,.qr,.qr img{border:0!important;outline:0!important;box-shadow:none!important}.geti-academic-transcript .geti-tr-qr,.geti-lor-professional .geti-lor-qr{width:25mm!important;min-width:25mm!important;margin:0 auto!important;visibility:visible!important;opacity:1!important;overflow:visible!important}.geti-academic-transcript .geti-tr-qr img,.geti-lor-professional .geti-lor-qr img{display:block!important;visibility:visible!important;opacity:1!important;width:25mm!important;height:25mm!important;max-width:none!important;background:#fff!important}.geti-lor-professional .geti-lor-qr-label{font-size:7pt!important;color:#000!important;line-height:1.1!important;margin-top:1mm!important}</style></body></html>');
 win.document.close();
 win.onload=function(){setTimeout(function(){win.print();},400);};
 }
@@ -29981,6 +29886,101 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
  function active(){return Array.from(document.querySelectorAll(selector)).some(el=>el.getClientRects().length>0);}
  document.addEventListener('keydown',function(e){if(active()&&(e.ctrlKey||e.metaKey)&&['p','s'].includes(String(e.key).toLowerCase())){e.preventDefault();e.stopImmediatePropagation();}},true);
  for(const type of ['contextmenu','dragstart','copy'])document.addEventListener(type,function(e){if(e.target.closest&&e.target.closest(selector))e.preventDefault();},true);
+})();
+</script>
+<script id="geti-admin-exam-100-bypass">
+/* Admin-only examination test override.
+   The bypass is enabled only for a confirmed, authenticated Supabase session
+   belonging to admin@getienglish.com. Student accounts retain normal grading. */
+(function(){
+  'use strict';
+  const ADMIN_EMAIL='admin@getienglish.com';
+  async function isAuthenticatedGetiAdmin(){
+    try{
+      let session=null;
+      if(typeof getiReadSession==='function'){
+        const result=await getiReadSession();
+        session=result&&result.data&&result.data.session||null;
+      }else if(window.GETI_SB&&window.GETI_SB.auth){
+        const result=await window.GETI_SB.auth.getSession();
+        session=result&&result.data&&result.data.session||null;
+      }
+      const user=session&&session.user;
+      return !!(session&&session.access_token&&user&&user.id&&user.email_confirmed_at&&
+        String(user.email||'').trim().toLowerCase()===ADMIN_EMAIL);
+    }catch(error){
+      console.warn('GETI admin exam override: authentication check unavailable.',error);
+      return false;
+    }
+  }
+  function forceClassicExamTo100(){
+    let state=null;try{state=examState;}catch(error){}
+    if(!state)return;
+    const scores=Array.isArray(state.subjectScores)?state.subjectScores:[];
+    scores.forEach(function(item){
+      if(!item)return;
+      const total=Number(item.total)||15;
+      item.total=total;item.score=total;item.percentage=100;item.grade='A';
+    });
+    state.subjectScores=scores;
+  }
+  function forceModernExamTo100(){
+    let state=null;try{state=geti30State;}catch(error){}
+    if(!state)return;
+    const scores=Array.isArray(state.subjectScores)?state.subjectScores:[];
+    scores.forEach(function(item){
+      if(!item)return;
+      const total=Number(item.total)||15;
+      item.total=total;item.score=total;item.percentage=100;item.grade='A';
+    });
+    state.subjectScores=scores;
+    if(state.speakingResult){
+      state.speakingResult.percentage=100;
+      (state.speakingResult.answers||[]).forEach(function(answer){
+        answer.score=100;
+        if(answer.details)answer.details.percentage=100;
+      });
+    }
+  }
+  if(typeof window.showFinalResult==='function'){
+    const originalClassic=window.showFinalResult;
+    window.showFinalResult=async function(){
+      if(await isAuthenticatedGetiAdmin())forceClassicExamTo100();
+      return originalClassic.apply(this,arguments);
+    };
+  }
+  if(typeof window.showGeti30FinalResult==='function'){
+    const originalModern=window.showGeti30FinalResult;
+    window.showGeti30FinalResult=async function(){
+      if(await isAuthenticatedGetiAdmin())forceModernExamTo100();
+      return originalModern.apply(this,arguments);
+    };
+  }
+  /* The English Proficiency and Expert flows include a writing-review stage.
+     For the authenticated administrator test account only, bypass that stage
+     and display a completed 100% PASSED test result. */
+  if(typeof window.getiShortWriting==='function'){
+    const originalWriting=window.getiShortWriting;
+    window.getiShortWriting=async function(panel,record){
+      if(!(await isAuthenticatedGetiAdmin()))return originalWriting.apply(this,arguments);
+      record=record||{};
+      record.percentage=100;record.status='PASSED';record.passMark=100;
+      record.totalQuestions=Number(record.totalQuestions)||60;
+      record.totalScore=record.totalQuestions;
+      record.admin_test_override=true;
+      record.admin_test_account=ADMIN_EMAIL;
+      record.subjects=(Array.isArray(record.subjects)?record.subjects:[]).map(function(item){
+        const total=Number(item&&item.total)||12;
+        return Object.assign({},item,{total:total,score:total,percentage:100,grade:'A'});
+      });
+      try{if(typeof window.saveGetiResultToSupabase==='function')await window.saveGetiResultToSupabase(record);}catch(error){console.warn('GETI admin test result Supabase sync:',error);}
+      try{if(typeof window.saveGetiResultToGoogleSheet==='function')await window.saveGetiResultToGoogleSheet(record);}catch(error){console.warn('GETI admin test result Google Sheet sync:',error);}
+      if(panel){
+        panel.innerHTML='<div class="result-box"><h2>ADMIN TEST EXAMINATION RESULT</h2><p><strong>'+String(record.name||'GETI Administrator').replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];})+'</strong></p><p>Candidate ID: <strong>'+String(record.id||'—').replace(/[&<>"']/g,'')+'</strong></p><p>Exam: <strong>'+String(record.exam||'GETI Examination').replace(/[&<>"']/g,'')+'</strong></p><div class="final-score">100%</div><h2 class="pass">PASSED</h2><div class="exam-message">Administrator test account: automatic 100% pass override applied.</div></div>';
+      }
+      return record;
+    };
+  }
 })();
 </script>
 </body>
