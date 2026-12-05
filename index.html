@@ -9997,47 +9997,50 @@ var getiVerificationLiveTimer=null;
 /* GETI certificate verification: accepts JSONP or CORS-enabled JSON endpoints.
    Only official server records can ever produce a verified result. */
 function getiVerificationRequest(type,value,serial){
-  var endpoint=String(window.GETI_VERIFY_API_URL||API_URL||'').trim();
+  const cleanValue=String(value||'').trim();
+  if(type==='id'){
+    const endpoint='https://syawyulrelrhjprnxdyn.supabase.co/functions/v1/geti-certificate-verify';
+    const publicKey=(typeof GETI_SUPABASE_KEY!=='undefined')?GETI_SUPABASE_KEY:'';
+    return fetch(endpoint,{
+      method:'POST',
+      headers:{'Content-Type':'application/json','apikey':publicKey},
+      body:JSON.stringify({type:'id',value:cleanValue}),
+      cache:'no-store'
+    }).then(async function(res){
+      const text=await res.text();
+      let payload;
+      try{payload=JSON.parse(text)}catch(e){throw new Error('The official GETI certificate register returned an unreadable response.');}
+      if(!res.ok||payload?.success!==true||!Array.isArray(payload.results)){
+        throw new Error(payload?.error||'The official GETI certificate register is temporarily unavailable.');
+      }
+      return {type:type,data:payload,serial:serial};
+    });
+  }
+
+  // Preserve the existing official Google Apps Script lookup for name/country searches.
+  const endpoint=String(window.GETI_VERIFY_API_URL||API_URL||'').trim();
   if(!/^https:\/\//i.test(endpoint))return Promise.reject(new Error('Official verification URL is missing. Contact GETI administration.'));
-  var separator=endpoint.indexOf('?')<0?'?':'&';
-  var common=separator+'type='+encodeURIComponent(type)+'&value='+encodeURIComponent(value);
+  const separator=endpoint.indexOf('?')<0?'?':'&';
+  const common=separator+'type='+encodeURIComponent(type)+'&value='+encodeURIComponent(cleanValue);
   function normalized(payload){
     if(typeof payload==='string'){
-      var v=payload.trim();
+      const v=payload.trim();
       if(v.startsWith('<'))throw new Error('The verification server returned an HTML page instead of certificate data. Check Google Apps Script public deployment permissions.');
       try{payload=JSON.parse(v)}catch(e){throw new Error('The verification server did not return valid JSON.');}
     }
     if(!payload||typeof payload!=='object')throw new Error('Verification server returned an empty response.');
     if(Array.isArray(payload))payload={success:true,results:payload};
-    if(payload.success!==true && payload.success!==false && Array.isArray(payload.results))payload.success=true;
-    if(payload.success!==true && payload.success!==false)throw new Error('Verification server response has an unsupported format.');
-    if(payload.success && !Array.isArray(payload.results))throw new Error('Verification server returned no results list.');
+    if(payload.success!==true&&payload.success!==false&&Array.isArray(payload.results))payload.success=true;
+    if(payload.success!==true&&payload.success!==false)throw new Error('Verification server response has an unsupported format.');
+    if(payload.success&&!Array.isArray(payload.results))throw new Error('Verification server returned no results list.');
     return {type:type,data:payload,serial:serial};
   }
-  var jsonp=new Promise(function(resolve,reject){
-    var callback='getiVerifyResponse_'+Date.now()+'_'+Math.random().toString(36).slice(2);
-    var element=document.createElement('script'),done=false,timer;
-    function finish(err,data){
-      if(done)return;done=true;clearTimeout(timer);element.onerror=null;
-      if(element.parentNode)element.parentNode.removeChild(element);
-      if(err){window[callback]=function(){};setTimeout(function(){try{delete window[callback]}catch(e){}},20000);reject(err)}
-      else{try{delete window[callback]}catch(e){};try{resolve(normalized(data))}catch(e){reject(e)}}
-    }
-    window[callback]=function(data){finish(null,data)};
-    element.async=true;
-    element.onerror=function(){finish(new Error('Cannot load the Google Apps Script verification endpoint.'))};
-    timer=setTimeout(function(){finish(new Error('Verification request timed out. The endpoint may not support JSONP callbacks or may be restricted.'))},12000);
-    element.src=endpoint+common+'&callback='+encodeURIComponent(callback)+'&_t='+Date.now();
-    document.head.appendChild(element);
-  });
-  var json=fetch(endpoint+common+'&_t='+Date.now(),{method:'GET',redirect:'follow',cache:'no-store',signal:typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function'?AbortSignal.timeout(12000):undefined})
-    .then(function(res){if(!res.ok)throw new Error('Verification HTTP '+res.status);return res.text()})
-    .then(normalized);
-  return new Promise(function(resolve,reject){
-    var remaining=2,failures=[];
-    function fail(error){failures.push(error&&error.message||String(error));if(!--remaining)reject(new Error(failures.join(' / ')))}
-    jsonp.then(resolve,fail);json.then(resolve,fail);
-  });
+  return fetch(endpoint+common+'&_t='+Date.now(),{
+    method:'GET',redirect:'follow',cache:'no-store'
+  }).then(function(res){
+    if(!res.ok)throw new Error('Verification HTTP '+res.status);
+    return res.text();
+  }).then(normalized);
 }
 
 window.getiVerificationRequest = getiVerificationRequest;
