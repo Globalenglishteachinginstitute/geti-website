@@ -9907,8 +9907,10 @@ window.getiVerifiedSheetCertificate = async function(record, hint){
   const name=norm(record.name||record.full_name);
   const nationality=norm(record.nationality||record.country);
   if(!name||!nationality)throw Error('Certificate holder identity incomplete');
-  const response=await getiVerificationRequest('id',id,0);
-  const matches=(response.data?.success===true?response.data.results:[]).filter(x=>norm(x.id||x.certificate_id)===id);
+  const res=await fetch(GETI_SUPABASE_URL+'/functions/v1/geti-certificate-verify',{method:'POST',headers:{'Content-Type':'application/json','apikey':GETI_SUPABASE_KEY},body:JSON.stringify({value:id}),signal:AbortSignal.timeout(20000)});
+  if(!res.ok)throw Error('Official certificate register unavailable (HTTP '+res.status+').');
+  const payload=await res.json();
+  const matches=(payload.success===true&&Array.isArray(payload.results)?payload.results:[]).filter(x=>norm(x.id||x.certificate_id)===id);
   if(matches.length!==1||norm(matches[0].name)!==name||norm(matches[0].nationality)!==nationality)throw Error('Certificate not confirmed by Google Sheet verification');
   return String(matches[0].id||matches[0].certificate_id).trim().toUpperCase();
 };
@@ -9962,7 +9964,10 @@ var response=(settled[0]&&settled[0].status==='fulfilled'&&settled[0].value&&set
 if(!response){if(box)box.innerHTML='<div class="error">❌ Unable to connect to GETI verification server.</div>';return;}
 var records=(response.success&&Array.isArray(response.results))?response.results.slice():[];
 if(chosenType==='id')records=records.filter(r=>String(r.id||r.certificate_id||'').trim().toUpperCase()===String(value).trim().toUpperCase());
-var seen={};
+var counts=Object.create(null);
+records.forEach(function(r){var id=String(r?.id||r?.certificate_id||'').trim().toUpperCase();if(id)counts[id]=(counts[id]||0)+1;});
+records=records.filter(function(r){var id=String(r?.id||r?.certificate_id||'').trim().toUpperCase();return /^GETI-CERT\d{5,12}$/.test(id)&&counts[id]===1;}).map(function(r){return {...r,id:String(r.id||r.certificate_id).trim().toUpperCase()};});
+var seen=Object.create(null);
 records=records.filter(function(record){
 var key=String(record&&record.id||"").trim().toUpperCase();
 if(!key)key=[record&&record.name,record&&record.nationality,record&&record.certificate].join("|").toUpperCase();
@@ -10058,7 +10063,7 @@ html+=
 '<div class="verify-detail-card"><span class="verify-label">Certificate Type</span><span class="verify-value">'+escapeHTML(c.type)+'</span></div>'+
 '</div>'+
 (certificateDetails.description?'<p class="verify-confirmation">'+escapeHTML(certificateDetails.description)+'</p>':'')+
-buildVerifiedCertificateSection(c,certificateDetails,i)+
+'<section class="verified-certificate-section geti-public-original-certificate" data-geti-public-index="'+i+'"></section>'+
 '<footer class="verify-record-foot"><span>Verified in the official GETI certificate register</span><span>Global English Teaching Institute (GETI)</span></footer>'+
 '</div>'+
 '</article>';
@@ -10066,6 +10071,7 @@ buildVerifiedCertificateSection(c,certificateDetails,i)+
 }
 
 box.innerHTML=html;
+window.getiMountPublicCertificates(box,results);
 
 }
 
@@ -21779,7 +21785,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
         function showSync(message, retry){
             for(const panelId of ['geti30ExamPanel','examPanel']){
                 const box=document.getElementById(panelId)?.querySelector('.result-box');
-                if(!box||!box.textContent.includes(key))continue;
+                if(!box||(!box.textContent.includes(key)&&box.closest('#examPanel,#geti30ExamPanel')?.dataset.getiFinalCandidate!==key))continue;
                 let node=box.querySelector('.geti-result-sync-status');
                 if(!node){node=document.createElement('div');node.className='geti-result-sync-status';node.setAttribute('role','status');box.append(node);}
                 node.textContent=message;
@@ -21821,17 +21827,19 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
                         cert='';
                     }
                 }
-                const confirmed={...record,...saved,id:returnedKey,candidate_id:returnedKey,certificate_id:passed?cert:null,exam:saved.program||record.exam,date:saved.created_at||record.date,historyReadOnly:false,serverConfirmed:true,sheetVerifiedCertificate:passed&&cert?cert:null,certificate_source:passed?(malagasy?(cert?'ADMIN_APPROVED':'ADMIN_REVIEW'):'SUPABASE_AUTO'):null};
+                let verifiedCert='';
+                if(passed&&cert){try{verifiedCert=await window.getiVerifiedSheetCertificate({...record,...saved,status:'PASSED'},cert);}catch(e){console.warn('GETI registry confirmation pending:',e.message);}}
+                const confirmed={...record,...saved,id:returnedKey,candidate_id:returnedKey,certificate_id:passed?cert:null,exam:saved.program||record.exam,date:saved.created_at||record.date,historyReadOnly:false,serverConfirmed:true,sheetVerifiedCertificate:verifiedCert||null,certificate_source:passed?(malagasy?(cert?'ADMIN_APPROVED':'ADMIN_REVIEW'):'SUPABASE_AUTO'):null};
                 Object.assign(record,confirmed);
                 for(const panelId of ['examPanel','geti30ExamPanel']){
                     const panel=document.getElementById(panelId);
-                    if(panel?.querySelector('.result-box')?.textContent.includes(key)&&typeof window.getiAppendExamTranscript==='function'){
+                    if(panel&&(panel.dataset.getiFinalCandidate===key||panel.querySelector('.result-box')?.textContent.includes(key))&&typeof window.getiAppendExamTranscript==='function'){
                         panel.querySelectorAll('.geti-exam-result-certificate').forEach(el=>el.remove());
                         window.getiAppendExamTranscript(panelId,confirmed);
-                        if(confirmed.certificate_id&&typeof window.getiRefreshTranscriptCertificate==='function')window.getiRefreshTranscriptCertificate(key,confirmed.certificate_id);
+                        if(confirmed.sheetVerifiedCertificate&&typeof window.getiRefreshTranscriptCertificate==='function')window.getiRefreshTranscriptCertificate(key,confirmed.sheetVerifiedCertificate);
                     }
                 }
-                if (confirmed.status==='PASSED' && confirmed.certificate_id) {
+                if (confirmed.status==='PASSED' && confirmed.sheetVerifiedCertificate) {
                     updateIssuedCertificateUI(confirmed);
                     showSync(confirmed.certificate_source==='SUPABASE_AUTO'?'Result saved. Your certificate is available automatically in My Results.':'Result saved. Your certificate has been approved and registered.',false);
                     try { if(typeof refreshGetiHolderCount==='function') void refreshGetiHolderCount(); } catch(e){}
@@ -29297,8 +29305,15 @@ module.exports = QRCode;
   function appendTranscript(panelId,record){
     const panel=document.getElementById(panelId);
     if(!panel||!record)return;
+    const currentCandidate=String(record.candidate_id||record.id||record.candidateId||'').trim();
+    if(currentCandidate)panel.dataset.getiFinalCandidate=currentCandidate;
     if(!record.historyReadOnly&&!record.serverConfirmed){
       panel.querySelectorAll('.geti-tr-preview,.geti-academic-transcript,.geti-tr-actions,.geti-lor-service,.geti-final-certificate-contact').forEach(e=>e.remove());
+      if(String(record.status||'').trim().toUpperCase()==='PASSED'){
+        const pending=document.createElement('section');pending.className='geti-exam-result-certificate geti-lor-service';
+        const heading=document.createElement('h3');heading.textContent='CERTIFICATE';pending.append(heading);
+        const msg=document.createElement('p');msg.setAttribute('role','status');msg.textContent='PENDING — NOT AN OFFICIAL CERTIFICATE. Confirming examination result.';pending.append(msg);panel.append(pending);
+      }
       if(record.email&&String(record.status||'').match(/^(PASSED|FAILED)$/i)&&typeof window.saveGetiResultToSupabase==='function')window.saveGetiResultToSupabase(record);
       return;
     }
@@ -29319,6 +29334,10 @@ module.exports = QRCode;
     transcriptRecords.set(panelId,record);
     const issued=String(record.status||'').toUpperCase()==='PASSED'?String(record.sheetVerifiedCertificate||''):'';
     if(issued&&String(record.status||'').toUpperCase()==='PASSED')record.certificate_id=issued;
+    // Certificate must mount independently of transcript/recommendation rendering.
+    if(!record.historyReadOnly&&String(record.status||'').trim().toUpperCase()==='PASSED'&&typeof window.getiAppendTeflResultCertificate==='function'){
+      panel._getiTeflReady=window.getiAppendTeflResultCertificate(panel,record);
+    }
     const html=buildTranscript(record);
     if(!html)return;
     panel.querySelectorAll('.geti-tr-preview,.geti-academic-transcript,.geti-tr-actions').forEach(e=>e.remove());
@@ -29330,7 +29349,7 @@ module.exports = QRCode;
     {const button=actions.querySelector("button");button.addEventListener("click",()=>downloadTranscript(panel,record,button));}
     preview.insertAdjacentElement('afterend',actions);
     appendRecommendation(panel,record,page,actions);
-    if(!record.historyReadOnly&&String(record.status||'').trim().toUpperCase()==='PASSED'&&!panel.querySelector('.geti-exam-result-certificate'))panel._getiTeflReady=window.getiAppendTeflResultCertificate(panel,record);
+    // Certificate is mounted before transcript generation above.
     panel.querySelectorAll('.geti-final-certificate-contact').forEach(e=>e.remove());
     panel.querySelectorAll('.geti-final-certificate-contact').forEach(e=>e.remove());
 
@@ -29791,6 +29810,19 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
  panel.querySelectorAll('.geti-tefl-result-service,.geti-exam-result-certificate').forEach(x=>x.remove());
  if(String(record.status||'').trim().toUpperCase()!=='PASSED')return;
  const section=document.createElement('section');section.className='geti-lor-service geti-exam-result-certificate';panel.append(section);
+ // Final-result navigation: use the existing authenticated MY RESULT overlay.
+ const finalPanel=panel.closest('#examPanel,#geti30ExamPanel');
+ let availabilityMessage=null;
+ if(finalPanel && !panel.closest('#myResultOverlay')){
+   const notice=document.createElement('div');notice.className='geti-certificate-my-result-notice';
+   notice.style.cssText='margin:14px 0;padding:16px;border:1px solid #198754;border-radius:8px;background:#f0faf4;color:#174a32;text-align:center';
+   const congrats=document.createElement('strong');congrats.textContent='Congratulations! You have passed your examination.';
+   availabilityMessage=document.createElement('p');availabilityMessage.setAttribute('aria-live','polite');availabilityMessage.textContent='Your certificate is being checked against the official GETI register.';
+   const instructions=document.createElement('p');instructions.textContent='To access your certificate and other documents, go to the MY RESULT section below the TAKE AN EXAM button, or click MY RESULT below.';
+   const resultButton=document.createElement('button');resultButton.type='button';resultButton.className='btn btn-gold';resultButton.textContent='MY RESULT';
+   resultButton.addEventListener('click',()=>openMyResult());
+   notice.append(congrats,availabilityMessage,instructions,resultButton);section.append(notice);
+ }
  const program=String(record.program||record.examTitle||record.exam||'GETI Examination').trim();
  const heading=document.createElement('h3');heading.textContent=program.toUpperCase()+' CERTIFICATE';section.append(heading);
  const status=document.createElement('p');status.setAttribute('role','status');section.append(status);
@@ -29812,10 +29844,43 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
    const frame=section.querySelector('iframe');
    if(!frame)throw Error('Official certificate rendering unavailable.');
    status.remove();retry.remove();preview.remove();frame.style.display='block';
-  }catch(e){status.textContent=e.message||'Certificate unavailable.';retry.disabled=false;}
+   if(availabilityMessage)availabilityMessage.textContent='Your certificate is now available! You can view and download it in MY RESULT.';
+  }catch(e){status.textContent=e.message||'Certificate unavailable.';retry.disabled=false;if(availabilityMessage)availabilityMessage.textContent=window.getiIsMalagasyCandidate(record)?'Your certificate is awaiting official GETI confirmation. Check MY RESULT for updates.':'Your certificate is not yet confirmed in the official register. Check MY RESULT for updates.';}
  };
  const retry=document.createElement('button');retry.type='button';retry.textContent=window.getiIsMalagasyCandidate(record)&&!window.getiValidCertificateId(record.sheetVerifiedCertificate||record.certificate_id||record.certificateId)?'CHECK ADMIN APPROVAL':'RETRY CERTIFICATE';retry.onclick=()=>{retry.disabled=true;lookup();};section.append(retry);
  retry.disabled=true;await lookup();
 };
-</script></body>
+</script><script>
+/* GETI public verification: reuse the same original A4 HTML as MY RESULT.
+   Registry lookup stays read-only. No candidate data or unofficial ID is invented. */
+window.getiMountPublicCertificates=function(box,records){
+  for(const host of box.querySelectorAll('.geti-public-original-certificate')){
+    const row=records[Number(host.dataset.getiPublicIndex)];
+    const id=String(row?.id||row?.certificate_id||'').trim().toUpperCase();
+    const program=splitCertificateVerificationText(row?.certificate||row?.program||'').title;
+    const status=document.createElement('p');status.setAttribute('role','status');
+    if(!row||!/^GETI-CERT\d{5,12}$/.test(id)||!String(row.name||'').trim()||!String(row.certificate||row.program||'').trim()){
+      status.textContent='Official certificate details are incomplete.';host.append(status);continue;
+    }
+    const btn=document.createElement('button');btn.type='button';btn.className='btn btn-gold';btn.textContent='VIEW CERTIFICATE';btn.setAttribute('aria-expanded','false');
+    host.append(btn,status);let frame=null;
+    const show=()=>{
+      try{
+        if(!frame){
+          const hours=getVerifiedCertificateHours(row,{title:program});
+          const cert={...row,id,certificate_id:id,program,exam_hours:row.exam_hours||hours||''};
+          const html=getiClassicTeflDocument(cert,{title:program});
+          frame=document.createElement('iframe');frame.title=program+' — Official GETI Certificate';
+          frame.setAttribute('sandbox','allow-same-origin');frame.style.cssText='display:none;width:100%;height:1180px;border:0;background:#e9eef5';
+          frame.srcdoc=html;host.append(frame);
+        }
+        frame.style.display='block';btn.textContent='HIDE CERTIFICATE';btn.setAttribute('aria-expanded','true');status.textContent='';
+      }catch(e){status.textContent='Certificate preview unavailable. Please retry.';console.error('GETI certificate preview failed',e);}
+    };
+    btn.addEventListener('click',()=>{if(frame?.style.display==='block'){frame.style.display='none';btn.textContent='VIEW CERTIFICATE';btn.setAttribute('aria-expanded','false');}else show();});
+    if(records.length===1)show();
+  }
+};
+</script>
+</body>
 </html>
