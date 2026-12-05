@@ -10619,8 +10619,7 @@ var clone=cert.cloneNode(true);
 var images=cert.querySelectorAll("img"),clones=clone.querySelectorAll("img");
 for(var i=0;i<images.length;i++)clones[i].src=images[i].src;
 win.document.open();
-win.document.write('<!doctype html><html><head><meta charset="utf-8"><title>GETI Verified Certificate</title><style>'+styles+'body{margin:0;padding:24px;background:#fff}.verified-certificate-preview{width:min(1120px,100%);margin:auto;box-sizing:border-box}@page{size:landscape;margin:10mm}</style></head><body>'+clone.outerHTML+'<style id="geti-document-qr-fix">.tefl-dynamic-qr,.tesol-dynamic-qr,.tesl-dynamic-qr,.tour-guide-dynamic-qr,.proficiency-dynamic-qr,.sheet .footer .qr,.sheet .footer .qr img,.sheet .footer .qr a,.qr,.qr img{border:0!important;outline:0!important;box-shadow:none!important}.geti-academic-transcript .geti-tr-qr,.geti-lor-professional .geti-lor-qr{width:25mm!important;min-width:25mm!important;margin:0 auto!important;visibility:visible!important;opacity:1!important;overflow:visible!important}.geti-academic-transcript .geti-tr-qr img,.geti-lor-professional .geti-lor-qr img{display:block!important;visibility:visible!important;opacity:1!important;width:25mm!important;height:25mm!important;max-width:none!important;background:#fff!important}.geti-lor-professional .geti-lor-qr-label{font-size:7pt!important;color:#000!important;line-height:1.1!important;margin-top:1mm!important}</style>
-</body></html>');
+win.document.write('<!doctype html><html><head><meta charset="utf-8"><title>GETI Verified Certificate</title><style>'+styles+'body{margin:0;padding:24px;background:#fff}.verified-certificate-preview{width:min(1120px,100%);margin:auto;box-sizing:border-box}@page{size:landscape;margin:10mm}</style></head><body>'+clone.outerHTML+'<style id="geti-document-qr-fix">.tefl-dynamic-qr,.tesol-dynamic-qr,.tesl-dynamic-qr,.tour-guide-dynamic-qr,.proficiency-dynamic-qr,.sheet .footer .qr,.sheet .footer .qr img,.sheet .footer .qr a,.qr,.qr img{border:0!important;outline:0!important;box-shadow:none!important}.geti-academic-transcript .geti-tr-qr,.geti-lor-professional .geti-lor-qr{width:25mm!important;min-width:25mm!important;margin:0 auto!important;visibility:visible!important;opacity:1!important;overflow:visible!important}.geti-academic-transcript .geti-tr-qr img,.geti-lor-professional .geti-lor-qr img{display:block!important;visibility:visible!important;opacity:1!important;width:25mm!important;height:25mm!important;max-width:none!important;background:#fff!important}.geti-lor-professional .geti-lor-qr-label{font-size:7pt!important;color:#000!important;line-height:1.1!important;margin-top:1mm!important}</style></body></html>');
 win.document.close();
 win.onload=function(){setTimeout(function(){win.print();},400);};
 }
@@ -10668,9 +10667,40 @@ win.onload=function(){setTimeout(function(){win.print();},400);};
         if(!data||data.success!==true)throw new Error((data&&data.error)||'Exam save was not confirmed by GETI server');
         const saved=data.result||{};
         if(saved.status==='PASSED'){
-          const cert=String(saved.certificate_id||data.certificate_id||'').trim().toUpperCase();
+          let cert=String(saved.certificate_id||data.certificate_id||'').trim().toUpperCase();
+
+          // Retry official issuance through the authenticated GETI exam server.
+          // The server asks Google Sheets for the official ID; the browser never
+          // creates an ID and never writes a second legacy Sheet row.
           if(!/^GETI-CERT\d+$/.test(cert)){
-            note(record,'PASSED — Certificate number pending server synchronization.',false);
+            try{
+              const retry=await getiFetchJson(GETI_EXAM_FUNCTION,{
+                method:'POST',
+                headers:{
+                  'Content-Type':'application/json',
+                  'apikey':GETI_SUPABASE_KEY,
+                  'Authorization':'Bearer '+session.access_token
+                },
+                body:JSON.stringify({
+                  action:'attach_certificate_id',
+                  candidate_id:candidate
+                })
+              });
+              const retryId=String(retry&&retry.certificate_id||'').trim().toUpperCase();
+              if(retry&&retry.success===true&&/^GETI-CERT\d+$/.test(retryId)){
+                cert=retryId;
+                saved.certificate_id=cert;
+                data.certificate_id=cert;
+              }else if(retry&&retry.pending){
+                note(record,'PASSED — Official certificate is awaiting GETI administrative approval.',false);
+                return data;
+              }
+            }catch(retryError){
+              console.warn('GETI official Certificate ID retry is pending:',retryError&&retryError.message||retryError);
+            }
+          }
+          if(!/^GETI-CERT\d+$/.test(cert)){
+            note(record,'PASSED — Certificate ID is awaiting confirmation from the official Google Sheets register.',false);
             return data;
           }
           record.certificate_id=cert;
@@ -10685,9 +10715,9 @@ win.onload=function(){setTimeout(function(){win.print();},400);};
             }
           }catch(_e){}
           note(record,'PASSED — Official Certificate ID: '+cert+' · Saved in GETI database',true);
-          // Additional legacy Sheet mirror. Google Apps Script is no-cors, so
-          // the browser cannot confirm its insertion; never claim that it succeeded.
-          try{await window.saveGetiResultToGoogleSheet(record)}catch(_e){}
+          // Official Google Sheets registration is performed server-side by
+          // issueCertificate(). Do not call the legacy browser mirror here:
+          // it can create a duplicate row and cannot confirm a no-cors write.
         }else{
           note(record,'Exam result saved in GETI database: '+String(saved.status||'FAILED'),true);
         }
