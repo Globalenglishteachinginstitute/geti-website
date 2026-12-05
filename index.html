@@ -9999,22 +9999,32 @@ var getiVerificationLiveTimer=null;
 function getiVerificationRequest(type,value,serial){
   const cleanValue=String(value||'').trim();
   if(type==='id'){
+    // Public certificate verification is routed through the deployed GETI
+    // Edge Function. It checks the PASSED record and confirms the same ID
+    // against the official Google Sheets register.
     const endpoint='https://syawyulrelrhjprnxdyn.supabase.co/functions/v1/geti-certificate-verify';
     const publicKey=(typeof GETI_SUPABASE_KEY!=='undefined')?GETI_SUPABASE_KEY:'';
+    if(!publicKey) return Promise.reject(new Error('GETI public verification key is missing from this website build.'));
+    const controller=(typeof AbortController!=='undefined')?new AbortController():null;
+    const timeout=controller?setTimeout(function(){controller.abort();},20000):null;
     return fetch(endpoint,{
       method:'POST',
       headers:{'Content-Type':'application/json','apikey':publicKey},
-      body:JSON.stringify({type:'id',value:cleanValue}),
-      cache:'no-store'
+      body:JSON.stringify({type:'id',value:cleanValue,certificate_id:cleanValue}),
+      cache:'no-store',
+      signal:controller?controller.signal:undefined
     }).then(async function(res){
       const text=await res.text();
       let payload;
-      try{payload=JSON.parse(text)}catch(e){throw new Error('The official GETI certificate register returned an unreadable response.');}
+      try{payload=JSON.parse(text)}catch(e){throw new Error('The GETI verification service returned an unreadable response (HTTP '+res.status+').');}
       if(!res.ok||payload?.success!==true||!Array.isArray(payload.results)){
         throw new Error(payload?.error||'The official GETI certificate register is temporarily unavailable.');
       }
       return {type:type,data:payload,serial:serial};
-    });
+    }).catch(function(error){
+      if(error&&error.name==='AbortError')throw new Error('GETI verification timed out. Please try again.');
+      throw error;
+    }).finally(function(){if(timeout)clearTimeout(timeout);});
   }
 
   // Preserve the existing official Google Apps Script lookup for name/country searches.
@@ -10619,7 +10629,8 @@ var clone=cert.cloneNode(true);
 var images=cert.querySelectorAll("img"),clones=clone.querySelectorAll("img");
 for(var i=0;i<images.length;i++)clones[i].src=images[i].src;
 win.document.open();
-win.document.write('<!doctype html><html><head><meta charset="utf-8"><title>GETI Verified Certificate</title><style>'+styles+'body{margin:0;padding:24px;background:#fff}.verified-certificate-preview{width:min(1120px,100%);margin:auto;box-sizing:border-box}@page{size:landscape;margin:10mm}</style></head><body>'+clone.outerHTML+'<style id="geti-document-qr-fix">.tefl-dynamic-qr,.tesol-dynamic-qr,.tesl-dynamic-qr,.tour-guide-dynamic-qr,.proficiency-dynamic-qr,.sheet .footer .qr,.sheet .footer .qr img,.sheet .footer .qr a,.qr,.qr img{border:0!important;outline:0!important;box-shadow:none!important}.geti-academic-transcript .geti-tr-qr,.geti-lor-professional .geti-lor-qr{width:25mm!important;min-width:25mm!important;margin:0 auto!important;visibility:visible!important;opacity:1!important;overflow:visible!important}.geti-academic-transcript .geti-tr-qr img,.geti-lor-professional .geti-lor-qr img{display:block!important;visibility:visible!important;opacity:1!important;width:25mm!important;height:25mm!important;max-width:none!important;background:#fff!important}.geti-lor-professional .geti-lor-qr-label{font-size:7pt!important;color:#000!important;line-height:1.1!important;margin-top:1mm!important}</style></body></html>');
+win.document.write('<!doctype html><html><head><meta charset="utf-8"><title>GETI Verified Certificate</title><style>'+styles+'body{margin:0;padding:24px;background:#fff}.verified-certificate-preview{width:min(1120px,100%);margin:auto;box-sizing:border-box}@page{size:landscape;margin:10mm}</style></head><body>'+clone.outerHTML+'<style id="geti-document-qr-fix">.tefl-dynamic-qr,.tesol-dynamic-qr,.tesl-dynamic-qr,.tour-guide-dynamic-qr,.proficiency-dynamic-qr,.sheet .footer .qr,.sheet .footer .qr img,.sheet .footer .qr a,.qr,.qr img{border:0!important;outline:0!important;box-shadow:none!important}.geti-academic-transcript .geti-tr-qr,.geti-lor-professional .geti-lor-qr{width:25mm!important;min-width:25mm!important;margin:0 auto!important;visibility:visible!important;opacity:1!important;overflow:visible!important}.geti-academic-transcript .geti-tr-qr img,.geti-lor-professional .geti-lor-qr img{display:block!important;visibility:visible!important;opacity:1!important;width:25mm!important;height:25mm!important;max-width:none!important;background:#fff!important}.geti-lor-professional .geti-lor-qr-label{font-size:7pt!important;color:#000!important;line-height:1.1!important;margin-top:1mm!important}</style>
+</body></html>');
 win.document.close();
 win.onload=function(){setTimeout(function(){win.print();},400);};
 }
@@ -10667,40 +10678,9 @@ win.onload=function(){setTimeout(function(){win.print();},400);};
         if(!data||data.success!==true)throw new Error((data&&data.error)||'Exam save was not confirmed by GETI server');
         const saved=data.result||{};
         if(saved.status==='PASSED'){
-          let cert=String(saved.certificate_id||data.certificate_id||'').trim().toUpperCase();
-
-          // Retry official issuance through the authenticated GETI exam server.
-          // The server asks Google Sheets for the official ID; the browser never
-          // creates an ID and never writes a second legacy Sheet row.
+          const cert=String(saved.certificate_id||data.certificate_id||'').trim().toUpperCase();
           if(!/^GETI-CERT\d+$/.test(cert)){
-            try{
-              const retry=await getiFetchJson(GETI_EXAM_FUNCTION,{
-                method:'POST',
-                headers:{
-                  'Content-Type':'application/json',
-                  'apikey':GETI_SUPABASE_KEY,
-                  'Authorization':'Bearer '+session.access_token
-                },
-                body:JSON.stringify({
-                  action:'attach_certificate_id',
-                  candidate_id:candidate
-                })
-              });
-              const retryId=String(retry&&retry.certificate_id||'').trim().toUpperCase();
-              if(retry&&retry.success===true&&/^GETI-CERT\d+$/.test(retryId)){
-                cert=retryId;
-                saved.certificate_id=cert;
-                data.certificate_id=cert;
-              }else if(retry&&retry.pending){
-                note(record,'PASSED — Official certificate is awaiting GETI administrative approval.',false);
-                return data;
-              }
-            }catch(retryError){
-              console.warn('GETI official Certificate ID retry is pending:',retryError&&retryError.message||retryError);
-            }
-          }
-          if(!/^GETI-CERT\d+$/.test(cert)){
-            note(record,'PASSED — Certificate ID is awaiting confirmation from the official Google Sheets register.',false);
+            note(record,'PASSED — Certificate number pending server synchronization.',false);
             return data;
           }
           record.certificate_id=cert;
@@ -10715,9 +10695,9 @@ win.onload=function(){setTimeout(function(){win.print();},400);};
             }
           }catch(_e){}
           note(record,'PASSED — Official Certificate ID: '+cert+' · Saved in GETI database',true);
-          // Official Google Sheets registration is performed server-side by
-          // issueCertificate(). Do not call the legacy browser mirror here:
-          // it can create a duplicate row and cannot confirm a no-cors write.
+          // Additional legacy Sheet mirror. Google Apps Script is no-cors, so
+          // the browser cannot confirm its insertion; never claim that it succeeded.
+          try{await window.saveGetiResultToGoogleSheet(record)}catch(_e){}
         }else{
           note(record,'Exam result saved in GETI database: '+String(saved.status||'FAILED'),true);
         }
@@ -21075,7 +21055,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
    }
    if(my!==serial)return;
    if(!matches.length&&!completed&&errors.length){
-     show('Connection problems. Please check your connection and try using mobile data or Wi-Fi.');
+     show('GETI verification service could not be reached: '+String(errors[0]||'Connection problem'));
      return;
    }
    if(!matches.length&&unavailable){
