@@ -587,7 +587,7 @@ async function call(url,body,withToken=true){
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),20000);
     try{
-      const headers=isLogin ? {"Content-Type":"text/plain;charset=UTF-8"} : {"Content-Type":"application/json","apikey":APIKEY};
+      const headers={"Content-Type":isLogin?"text/plain;charset=UTF-8":"application/json","apikey":APIKEY};
       if(withToken&&token)headers["x-admin-token"]=token;
       const r=await fetch(url,{method:"POST",mode:"cors",credentials:"omit",cache:"no-store",headers,body:JSON.stringify(body),signal:controller.signal});
       let data={};try{data=await r.json()}catch{}
@@ -871,7 +871,7 @@ async function certificates(){
     const rows=res.filter(r=>String(r.status).toUpperCase()==="PASSED"&&!String(r.certificate_id||"").trim()).sort((a,b)=>new Date(a.created_at||0)-new Date(b.created_at||0));
     window._certRows=rows;window._userByEmail=byEmail;
     content(pageHead("Certificate Queue","Passed students awaiting a Certificate ID.",'<button class="btn" onclick="certificates()">REFRESH</button>')+
-      '<div class="search-row"><input class="search" id="certQ" placeholder="Search student, exam or Candidate ID..." oninput="renderCerts()"><span class="count" id="certCount"></span></div>'+
+      '<div class="search-row"><input class="search" id="certQ" placeholder="Search student, exam or Candidate ID..." oninput="renderCerts()"><span class="count" id="certQueueCount"></span></div>'+
       '<div class="table-wrap"><table><thead><tr><th>Candidate ID</th><th>Student</th><th>Exam</th><th>Score</th><th>Date</th><th>Status</th><th>Action</th></tr></thead><tbody id="certRows"></tbody></table></div>');
     renderCerts()
   }catch(e){content(notice(e.message,"error"))}
@@ -879,7 +879,7 @@ async function certificates(){
 function renderCerts(){
   const q=(document.getElementById("certQ")?.value||"").toLowerCase();
   const rows=(window._certRows||[]).filter(r=>!q||[r.candidate_id,r.name,r.email,r.program].join(" ").toLowerCase().includes(q));
-  document.getElementById("certCount").textContent=rows.length+" awaiting certificate";
+  document.getElementById("certQueueCount").textContent=rows.length+" awaiting certificate";
   document.getElementById("certRows").innerHTML=rows.length?rows.map(r=>{
     const u=(window._userByEmail||{})[String(r.email||"").toLowerCase()];
     return '<tr><td><b>'+esc(r.candidate_id||"—")+'</b></td>'+
@@ -1281,7 +1281,7 @@ function collectCertRecords(validate=false){
   return rows
 }
 function updateCertCount(){
-  const el=document.getElementById("certCount");if(el)el.textContent=collectCertRecords(false).length+" of 10 rows ready to register."
+  const el=document.getElementById("certFormCount");if(el)el.textContent=collectCertRecords(false).length+" of 10 rows ready to register."
 }
 async function refreshNextCert(){
   const id=document.getElementById("nextCertId"),date=document.getElementById("nextCertDate"),st=document.getElementById("certStatus");
@@ -1305,7 +1305,7 @@ function sendCertificate(){
     '<div class="card"><div class="panel-body">'+
       '<div class="form-grid"><div><label>NEXT CERTIFICATE ID — AUTOMATIC</label><input id="nextCertId" readonly value="Checking Google Sheet…"></div>'+
       '<div><label>DATE — AUTOMATIC</label><input id="nextCertDate" readonly value="'+esc(certLocalDate())+'"></div></div>'+
-      '<div id="certCount" class="cert-count">0 of 10 rows ready to register.</div>'+
+      '<div id="certFormCount" class="cert-count">0 of 10 rows ready to register.</div>'+
       certExamList()+
       '<div class="cert-bulk-head"><span>#</span><span>Name</span><span>Nationality</span><span>Certificate</span></div>'+
       certRowsHtml()+
