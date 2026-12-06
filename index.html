@@ -7997,6 +7997,45 @@ dialog.geti-collab-centered input{max-width:100%!important;box-sizing:border-box
 .tefl-dynamic-qr,.tesol-dynamic-qr,.tesl-dynamic-qr,.tour-guide-dynamic-qr,.proficiency-dynamic-qr,.sheet .footer .qr,.sheet .footer .qr img,.sheet .footer .qr a,.qr,.qr img,.geti-tr-qr,.geti-tr-qr img,.geti-lor-qr,.geti-lor-qr img{border:0!important;outline:0!important;box-shadow:none!important}
 .tefl-qr-link,.tesol-qr-link{border:0!important;outline:0!important;box-shadow:none!important}
 </style>
+
+<style id="geti-mobile-document-fit-final">
+/* Fit official documents to the phone screen without cropping or changing their content. */
+.geti-my-result-documents,
+.geti-my-result-documents .geti-certificate-doc,
+.geti-my-result-documents .geti-tr-preview,
+.geti-my-result-documents .geti-recommendation-service,
+.geti-my-result-documents .geti-lor-service {
+  width:100% !important; max-width:100% !important; min-width:0 !important;
+  box-sizing:border-box !important; overflow-x:hidden !important;
+}
+.geti-my-result-documents .geti-certificate-pdf-frame {
+  display:block !important; width:100% !important; max-width:100% !important;
+  height:min(82vh, 900px) !important; min-height:560px !important;
+  border:0 !important; box-sizing:border-box !important;
+}
+/* The transcript and recommendation pages are fixed A4 layouts.
+   Keep their internal 794px canvas and scale the canvas itself to the device width. */
+.geti-my-result-documents .geti-academic-transcript,
+.geti-my-result-documents .geti-lor-page {
+  width:794px !important; max-width:none !important; min-width:794px !important;
+  height:auto !important; min-height:1123px !important; max-height:none !important;
+  aspect-ratio:210 / 297 !important; overflow:hidden !important;
+  zoom:clamp(.35, calc((100vw - 24px) / 794), 1) !important;
+  transform-origin:top left !important;
+}
+.geti-my-result-documents .geti-tr-preview,
+.geti-my-result-documents .geti-recommendation-service,
+.geti-my-result-documents .geti-lor-service { overflow:hidden !important; }
+.geti-my-result-documents .geti-academic-transcript img,
+.geti-my-result-documents .geti-lor-page img { max-width:100% !important; }
+@media(max-width:650px) {
+  .geti-my-result-documents .geti-certificate-pdf-frame {
+    height:82vh !important; min-height:520px !important; max-height:820px !important;
+  }
+  .geti-my-result-documents .geti-history-document-bar { flex-wrap:wrap !important; }
+}
+</style>
+
 </head>
 
 <body translate="no" class="notranslate">
@@ -11509,6 +11548,11 @@ async function openExamRegistration(program){
     'Registration before starting the examination. Exam duration: 45 minutes.'+
     '</p>'+
 
+    '<div class="geti-device-help-note" role="note" style="margin:12px 0 18px;padding:14px 16px;border:1px solid #d8e2ef;border-radius:10px;background:#f5f8fc;color:#24364b;font-size:14px;line-height:1.6;">'+
+    '<strong>Exam and Certificate Tip</strong><br>'+
+    'If you pass, downloading your certificate is easier on a laptop or computer. If you do not have one, you can use your phone. When you see the <strong>OK</strong> button below, tap it to view your result.'+
+    '</div>'+
+
     '<div class="registration-form geti-exam-registration">'+
 
     '<div class="geti-reg-section-title">Personal Information</div>'+
@@ -14634,8 +14678,8 @@ function showGeti30FinalResult(){
         '<h2 class="'+(status==="PASSED"?"pass":"fail")+'">'+status+'</h2>'+
         '<div class="'+(status==="PASSED"?"exam-message":"exam-fail-message")+'">'+
         (status==="PASSED"
-            ? "Congratulations! You reached the required passing score of "+policy.passMark+"%."
-            : "To pass this examination, your combined result must be at least "+policy.passMark+"%.")+
+            ? "Congratulations! You passed the exam with the required score of "+policy.passMark+"%."
+            : "To pass this examination, your combined result must be at least "+policy.passMark+"%. For the best certificate quality, please use a laptop or desktop computer. If you do not have one, you can use your phone. Click OK below to view your result.")+
         '</div>'+
         
         '<h3>Subject Results</h3>'+rows+
@@ -18343,7 +18387,7 @@ function showGeti30ActualResult(){
         '<div class="final-score">'+percentage+'%</div>'+
         '<h2 class="'+(status==="PASSED"?"pass":"fail")+'">'+finalDisplayStatus+'</h2>'+
         '<div class="'+(status==="PASSED"?"exam-message":"exam-fail-message")+'">'+
-        (status==="PASSED" ? "Congratulations! You reached the required passing score of "+passMark+"%."
+        (status==="PASSED" ? "Congratulations! You passed the exam with the required score of "+passMark+"%."
             : escapeHTML(failureText))+
         '</div>'+
 
@@ -19648,18 +19692,81 @@ function nativePrintableBook(exam,subject,autoPrint){const c=cfg(exam);if(!c)ret
 .geti-my-result-documents .geti-lor-page img { max-width:100%; }
 .geti-my-result-documents .geti-tr-actions,
 .geti-my-result-documents .geti-recommendation-service button { max-width:100%; }
-/* Keep the official certificate centered and avoid oversized modal/view containers. */
+/* Keep documents compact and centered on desktop/tablet as well as mobile. */
 .geti-my-result-documents, .geti-my-result-documents .geti-document-viewer,
 .geti-my-result-documents .geti-document-modal, #verifyResult .verified-certificate-section {
   max-width:100% !important; min-width:0 !important; overflow-x:hidden !important; box-sizing:border-box !important;
+}
+/* Landscape official certificate: deliberately smaller, like a centered document preview. */
+.geti-my-result-documents .tefl-certificate-preview,
+.geti-my-result-documents .tesol-certificate-preview,
+.geti-my-result-documents .tesl-certificate-preview,
+.geti-my-result-documents .proficiency-certificate-preview,
+.geti-my-result-documents .tour-guide-certificate-preview,
+#verifyResult .tefl-certificate-preview,
+#verifyResult .tesol-certificate-preview,
+#verifyResult .tesl-certificate-preview,
+#verifyResult .proficiency-certificate-preview,
+#verifyResult .tour-guide-certificate-preview {
+  width:min(100%, 460px) !important; max-width:460px !important; margin:12px auto !important;
+}
+/* Portrait transcript and recommendation previews: centered and compact. */
+.geti-my-result-documents .geti-academic-transcript,
+.geti-my-result-documents .geti-lor-page {
+  width:min(100%, 380px) !important; max-width:380px !important; margin:12px auto !important;
+  zoom:1 !important;
+}
+#verifyResult .verified-certificate-section iframe[id^="verifiedCertificate"] {
+  display:block !important; width:min(100%, 460px) !important; max-width:460px !important;
+  height:650px !important; margin:12px auto !important; border:0 !important;
+}
+@media (min-width:651px) and (max-width:1050px) {
+  .geti-my-result-documents .tefl-certificate-preview, .geti-my-result-documents .tesol-certificate-preview,
+  .geti-my-result-documents .tesl-certificate-preview, .geti-my-result-documents .proficiency-certificate-preview,
+  .geti-my-result-documents .tour-guide-certificate-preview, #verifyResult .tefl-certificate-preview,
+  #verifyResult .tesol-certificate-preview, #verifyResult .tesl-certificate-preview,
+  #verifyResult .proficiency-certificate-preview, #verifyResult .tour-guide-certificate-preview,
+  #verifyResult .verified-certificate-section iframe[id^="verifiedCertificate"] {
+    width:min(100%, 380px) !important; max-width:380px !important;
+  }
+  .geti-my-result-documents .geti-academic-transcript, .geti-my-result-documents .geti-lor-page {
+    width:min(100%, 340px) !important; max-width:340px !important;
+  }
 }
 @media (max-width:650px) {
   .geti-my-result-documents .tefl-certificate-preview, .geti-my-result-documents .tesol-certificate-preview,
   .geti-my-result-documents .tesl-certificate-preview, .geti-my-result-documents .proficiency-certificate-preview,
   .geti-my-result-documents .tour-guide-certificate-preview, #verifyResult .tefl-certificate-preview,
   #verifyResult .tesol-certificate-preview, #verifyResult .tesl-certificate-preview,
-  #verifyResult .proficiency-certificate-preview, #verifyResult .tour-guide-certificate-preview { width:100% !important; max-width:100% !important; }
+  #verifyResult .proficiency-certificate-preview, #verifyResult .tour-guide-certificate-preview,
+  #verifyResult .verified-certificate-section iframe[id^="verifiedCertificate"] { width:100% !important; max-width:100% !important; }
+  #verifyResult .verified-certificate-section iframe[id^="verifiedCertificate"] { height: min(125vw, 650px) !important; }
+  .geti-my-result-documents .geti-academic-transcript, .geti-my-result-documents .geti-lor-page { width:100% !important; max-width:100% !important; zoom:1 !important; }
 }
+</style>
+<style>
+
+/* Official certificate typography: all generated certificate text is black. */
+.verified-certificate-preview,
+.verified-certificate-preview *,
+.tefl-certificate-preview .tefl-dynamic-name,
+.tefl-certificate-preview .tefl-dynamic-hours,
+.tefl-certificate-preview .tefl-dynamic-id,
+.tefl-certificate-preview .tefl-dynamic-date,
+.tefl-certificate-preview .tefl-dynamic-legal,
+.tesol-certificate-preview .tesol-dynamic-name,
+.tesol-certificate-preview .tesol-dynamic-hours,
+.tesol-certificate-preview .tesol-dynamic-level,
+.tesol-certificate-preview .tesol-dynamic-date,
+.tesol-certificate-preview .tesol-dynamic-id,
+.tesl-certificate-preview .tesl-dynamic-name,
+.tesl-certificate-preview .tesl-dynamic-hours,
+.tesl-certificate-preview .tesl-dynamic-id,
+.proficiency-certificate-preview .proficiency-dynamic-name,
+.proficiency-certificate-preview .proficiency-dynamic-level,
+.proficiency-certificate-preview .proficiency-dynamic-id { color:#000 !important; }
+.tefl-certificate-preview .tefl-dynamic-legal { background:#fff !important; }
+
 </style>
 </head><body>'+pages+'</body></html>';
   w.document.open();w.document.write(html);w.document.close();if(autoPrint)setTimeout(function(){w.focus();w.print();},500);return true;}
@@ -21249,7 +21356,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
     pPanel().innerHTML='<div class="result-box">'+
       '<h2>FINAL EXAMINATION RESULT</h2><p><strong>'+pEsc(record.name)+'</strong></p><p>Candidate ID: <strong>'+pEsc(record.id)+'</strong></p><p>Exam: <strong>English Proficiency Exam</strong></p>'+
       '<div class="final-score">'+percentage+'%</div><h2 class="'+(status==="PASSED"?"pass":"fail")+'">'+status+'</h2>'+
-      '<div class="'+(status==="PASSED"?"exam-message":"exam-fail-message")+'">'+(status==="PASSED"?"Congratulations! You reached the required passing score of "+P_PASS+"%.":"Your final result did not reach the required passing score of "+P_PASS+"%.")+'</div>'+
+      '<div class="'+(status==="PASSED"?"exam-message":"exam-fail-message")+'">'+(status==="PASSED"?"Congratulations! You passed the exam with the required score of "+P_PASS+"%.":"Your final result did not reach the required passing score of "+P_PASS+"%. For the best certificate quality, please use a laptop or desktop computer. If you do not have one, you can use your phone. Click OK below to view your result.")+'</div>'+
       '<h3>Subject Results</h3>'+subjectHtml+wrongHtml+
       (status==="PASSED"?'<a class="btn btn-gold" href="'+mail+'">admin@getienglish.com</a>':"")+
       '</div>';
@@ -21663,8 +21770,8 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
       '<h2 class="'+(status==="PASSED"?"pass":"fail")+'">'+status+'</h2>'+
       '<div class="'+(status==="PASSED"?"exam-message":"exam-fail-message")+'">'+
         (status==="PASSED"
-          ?"Congratulations! You reached the required passing score of "+PASS+"%."
-          :"Your final result did not reach the required passing score of "+PASS+"%.")+
+          ?"Congratulations! You passed the exam with the required score of "+PASS+"%."
+          :"Your final result did not reach the required passing score of "+PASS+"%. For the best certificate quality, please use a laptop or desktop computer. If you do not have one, you can use your phone. Click OK below to view your result.")+
       '</div>'+
       '<h3>Subject Results</h3>'+subjectHtml+
       wrongHtml+
