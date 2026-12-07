@@ -10035,7 +10035,7 @@ html+=
 '<div class="verify-detail-card"><span class="verify-label">Certificate Type</span><span class="verify-value">'+escapeHTML(c.type)+'</span></div>'+
 '</div>'+
 (certificateDetails.description?'<p class="verify-confirmation">'+escapeHTML(certificateDetails.description)+'</p>':'')+
-buildVerifiedCertificateSection(c,certificateDetails,i)+
+getiPublicOfficialCertificate(c,certificateDetails,i)+
 '<footer class="verify-record-foot"><span>Verified in the official GETI certificate register</span><span>Global English Teaching Institute (GETI)</span></footer>'+
 '</div>'+
 '</article>';
@@ -29698,6 +29698,11 @@ function getiClassicTeflDocument(c,details){
  doc.head.appendChild(officialBlackText);
  return '<!doctype html>'+doc.documentElement.outerHTML;
 }
+function getiPublicOfficialCertificate(c,details,index){
+ const record={...c,id:c.id||c.certificate_id,certificate_id:c.id||c.certificate_id,program:c.program||c.exam||details?.title||c.certificate||c.type};
+ try{return getiClassicTeflPreview(record,details,index);}
+ catch(error){console.error('GETI official certificate preview:',error);return '<p role="status">Official certificate preview unavailable. Please contact admin@getienglish.com with your Certificate ID.</p>';}
+}
 function getiClassicTeflPreview(c,details,index){
  const doc=new DOMParser().parseFromString(getiClassicTeflDocument(c,details),'text/html');
  doc.querySelectorAll('script,button,input[type=button],input[type=submit],a[download]').forEach(el=>el.remove());
@@ -29784,6 +29789,24 @@ window.getiRenderOfficialExam=function(section,cert){
   const print=btn('PRINT CERTIFICATE',()=>exportPdf(true));
   btn('VERIFY CERTIFICATE',()=>window.open(verifiedCertificateUrl(id),'_blank','noopener'));
   section.append(frame);status.textContent='';
+  // Update the final exam message only when the verified certificate is displayed.
+  if(section.classList.contains('geti-exam-result-certificate')){
+   const panel=section.closest('#geti30ExamPanel')||section.parentElement;
+   const readyMessage=()=>{
+    if(!section.isConnected||!frame.isConnected)return;
+    const messages=panel?.querySelectorAll('.result-box .exam-message')||[];
+    for(const message of messages){
+     if(!message.textContent.includes('Please wait about one minute for your certificate'))continue;
+     const heading=document.createElement('strong');heading.textContent='Congratulations again!';
+     const detail=document.createElement('p');detail.textContent='We are pleased to inform you that we have completed the verification of your exam result and confirmed that you have successfully passed. Your hard work and dedication have paid off. Your official GETI certificate is now ready, and you can download it in PDF format using the download button below. Please keep a copy of your certificate for your personal and professional records. We wish you continued success in your learning journey and future career.';
+     const contact=document.createElement('p');contact.append('If you have any questions about your result or certificate, or need further assistance, please contact our administration team at ');
+     const link=document.createElement('a');link.href='mailto:admin@getienglish.com';link.textContent='admin@getienglish.com';contact.append(link,'.');
+     message.replaceChildren(heading,detail,contact);
+    }
+   };
+   frame.addEventListener('load',readyMessage,{once:true});
+  }
+
  }catch(e){status.textContent=e.message||'Certificate unavailable.';}
 };
 window.getiRenderOfficialTefl=window.getiRenderOfficialExam;
