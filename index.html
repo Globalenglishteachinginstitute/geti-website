@@ -8066,11 +8066,7 @@ dialog.geti-collab-centered input{max-width:100%!important;box-sizing:border-box
       </div>
     </section>
 
-    <section id="geti-first-area-video" aria-labelledby="geti-video-heading" style="max-width:1100px;margin:32px auto;padding:0 20px;text-align:center">
-<h2 id="geti-video-heading" style="color:#082e5d;margin-bottom:8px">Discover GETI</h2>
-<p style="margin:0 0 18px;color:#526477">Explore our English learning and teacher training institute.</p>
-<video controls playsinline preload="none" style="display:block;width:100%;max-width:850px;aspect-ratio:16/9;background:#082e5d;margin:0 auto;border-radius:12px" aria-label="GETI institute overview"><source src="./geti-institute-overview.mp4" type="video/mp4">Your browser does not support video playback. <a href="./geti-institute-overview.mp4">Watch the GETI video</a>.</video>
-</section>
+    
 
     <section class="geti-home-v2-verify" id="verify">
       <div class="geti-home-v2-section-title light">
@@ -8237,6 +8233,48 @@ dialog.geti-collab-centered input{max-width:100%!important;box-sizing:border-box
       <article><b>▣</b><strong>100% Online</strong><span>Learn on your schedule from anywhere</span></article>
       <article><b>◉</b><strong>Student Support</strong><span>Account, results and certificate assistance</span></article>
     </section>
+
+    <section id="geti-first-area-video" aria-labelledby="geti-video-heading" style="max-width:1100px;margin:32px auto;padding:0 20px;text-align:center">
+<h2 id="geti-video-heading" style="color:#082e5d;margin-bottom:8px">Discover GETI</h2>
+<p style="margin:0 0 18px;color:#526477">Explore our English learning and teacher training institute.</p>
+<video id="geti-first-video-player" controls autoplay muted playsinline preload="metadata" style="display:block;width:100%;max-width:850px;aspect-ratio:16/9;background:#082e5d;margin:0 auto;border-radius:12px" aria-label="GETI video playlist"><source src="./geti-institute-overview.mp4" type="video/mp4">Your browser does not support video playback. <a href="./geti-institute-overview.mp4">Watch the GETI video</a>.</video>
+<script id="geti-first-video-playlist">
+(function(){
+  const player=document.getElementById('geti-first-video-player');
+  if(!player)return;
+  const fallback=['./geti-institute-overview.mp4','./geti-intro.mp4','./geti-teaching-journey-promo.mp4','./geti-website-tour.mp4'];
+  const api='https://api.github.com/repos/Globalenglishteachinginstitute/geti-website/git/trees/main?recursive=1';
+  let playlist=fallback.slice(), active=fallback[0], failures=0, refreshing=false;
+  function selectVideos(data){
+    if(!Array.isArray(data.tree)||data.truncated)throw Error('Incomplete video list');
+    const files=data.tree.filter(x=>x.type==='blob'&&/^(?:videos\/[^/]+|[^/]+)\.(mp4|webm|ogv)$/i.test(x.path)&&!x.path.split('/').some(p=>p.startsWith('.')));
+    const seen=new Set(), result=[];
+    for(const path of fallback.map(x=>x.slice(2)).concat(files.map(x=>x.path).sort())){
+      const file=files.find(x=>x.path===path); if(!file||seen.has(file.sha))continue;
+      seen.add(file.sha);result.push('./'+file.path.split('/').map(encodeURIComponent).join('/'));
+    }
+    return result;
+  }
+  async function refresh(){
+    if(refreshing)return; refreshing=true;
+    const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),10000);
+    try{const response=await fetch(api,{signal:controller.signal,cache:'no-cache'});if(!response.ok)throw Error('GitHub unavailable');const list=selectVideos(await response.json());if(list.length)playlist=list;}
+    catch(e){/* Keep the last working list when offline or rate limited. */}
+    finally{clearTimeout(timer);refreshing=false;}
+  }
+  function advance(){
+    const index=playlist.indexOf(active);
+    active=playlist[(index+1)%playlist.length];
+    player.src=active;player.load();
+    const playing=player.play();if(playing&&typeof playing.catch==='function')playing.catch(function(){});
+  }
+  player.addEventListener('ended',function(){failures=0;advance();});
+  player.addEventListener('playing',function(){failures=0;});
+  player.addEventListener('error',function(){if(++failures<playlist.length)advance();else setTimeout(function(){failures=0;advance();},30000);});
+  refresh();setInterval(refresh,300000);
+})();
+</script>
+</section>
 
     <section class="geti-home-v2-level">
       <div><span class="geti-home-v2-stars">★★★★★</span><h2>What’s Your English Level?</h2><p>Use GETI examinations to evaluate your knowledge and continue with the right learning pathway.</p></div>
@@ -9908,6 +9946,10 @@ window.getiVerifiedSheetCertificate = async function(record, hint){
     if(!/^GETI-CERT\d{5,12}$/.test(norm(row.id))||norm(row.name)!==name||nation(row.nationality)!==nationality)return false;
     const fields=[row.program,x.exam_title,x.examTitle,x.exam,x.program,x.programme,x.baseExam,x.exam_name,x.course_name,x.course,x.certificate,x.type].filter(Boolean);
     if(!fields.some(v=>family(v)===expected))return false;
+    const levelOf=v=>norm(v).match(/\b[ABC][12]\b/)?.[0]||'';
+    const wantedLevel=[record.level,record.examLevel,record.program,record.exam].map(levelOf).find(Boolean)||'';
+    const rowLevel=[x.level,x.examLevel,...fields].map(levelOf).find(Boolean)||'';
+    if(expected==='ENGLISH PROFICIENCY'&&wantedLevel&&rowLevel&&wantedLevel!==rowLevel)return false;
     const ds=[...new Set([row.exam_hours,x.hours,x.exam_hours,...fields].map(hours).filter(v=>v!==null))];
     return ds.length<=1&&(duration===null||ds[0]===duration||(ds.length===0&&id===norm(row.id)));
   };
@@ -16940,9 +16982,9 @@ function renderMyResults(results,user){
         async function useCertificate(download,automatic=false){
             const request=++documentRequest;showOnly('certificate');
             if(!passed){note.textContent='A certificate is available only for a PASSED examination.';return;}
-            if(!await ensureCertificate()||request!==documentRequest)return;
+            host.hidden=false;host.style.display='block';note.textContent='';if(request!==documentRequest)return;
             let service=host.querySelector('.geti-exam-result-certificate');
-            if(!service||!service.querySelector('iframe')){
+            if(!service){
                 if(typeof window.getiAppendTeflResultCertificate!=='function'){note.textContent='Certificate renderer is unavailable. Please refresh the page.';return;}
                 // My Results is historyReadOnly, so appendTranscript intentionally
                 // does not create a certificate there. Create it explicitly after
@@ -21798,7 +21840,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
                 const malagasy=window.getiIsMalagasyCandidate({...record,...saved});
                 let cert='';
                 if(passed && malagasy){
-                    cert=sheet?.synced===true ? String(sheet.certificate_id||response.certificate_id||saved.certificate_id||'').trim().toUpperCase() : '';
+                    cert=String(sheet?.certificate_id||response.certificate_id||saved.certificate_id||'').trim().toUpperCase();
                     if(cert && /^GETI-CERT\d{6,12}$/.test(cert)){
                         try{const liveRecord={...record,...saved};cert=await window.getiVerifiedSheetCertificate(liveRecord,cert);record._getiLiveSheetRow=liveRecord._getiLiveSheetRow;}catch(e){console.warn("GETI register pending",e);}
                     }else{
@@ -29308,7 +29350,7 @@ module.exports = QRCode;
     transcriptRecords.set(panelId,record);
     const issued=String(record.status||'').toUpperCase()==='PASSED'?String(record.sheetVerifiedCertificate||''):'';
     if(issued&&String(record.status||'').toUpperCase()==='PASSED')record.certificate_id=issued;
-    const html=buildTranscript(record);
+    let html='';try{html=buildTranscript(record);}catch(error){console.error('GETI transcript rendering:',error);}
     if(!html){if(finalExamView&&String(record.status||'').trim().toUpperCase()==='PASSED')panel._getiTeflReady=window.getiAppendTeflResultCertificate(panel,record);return;}
     panel.querySelectorAll('.geti-tr-preview,.geti-academic-transcript,.geti-tr-actions').forEach(e=>e.remove());
     const container=document.createElement('div');container.innerHTML=html;
@@ -29318,8 +29360,8 @@ module.exports = QRCode;
     actions.innerHTML='<button type="button">DOWNLOAD TRANSCRIPT (PDF)</button>';
     {const button=actions.querySelector("button");button.addEventListener("click",()=>downloadTranscript(panel,record,button));}
     preview.insertAdjacentElement('afterend',actions);
-    appendRecommendation(panel,record,page,actions);
     if(finalExamView&&String(record.status||'').trim().toUpperCase()==='PASSED')panel._getiTeflReady=window.getiAppendTeflResultCertificate(panel,record);
+    try{appendRecommendation(panel,record,page,actions);}catch(error){console.error('GETI recommendation rendering:',error);}
     panel.querySelectorAll('.geti-final-certificate-contact').forEach(e=>e.remove());
     panel.querySelectorAll('.geti-final-certificate-contact').forEach(e=>e.remove());
 
@@ -29699,7 +29741,7 @@ function getiClassicTeflDocument(c,details){
 function getiExamCertificateFamily(value){
  let t=String(value??'').normalize('NFKC').toUpperCase().replace(/&/g,' AND ');
  t=splitCertificateVerificationText(t).title.replace(/\b\d{1,4}\s*[-–—]?\s*(?:HOURS?|HRS?)\b/g,' ').replace(/[^A-Z0-9]+/g,' ').trim();
- t=t.replace(/\b(?:HOURS?|HRS?)\b/g,' ').replace(/\b(?:OFFICIAL|GETI|CERTIFICATE|EXAMINATION|EXAM|PROGRAMME|PROGRAM|COURSE|PASSED)\b/g,' ').replace(/\s+/g,' ').trim();
+ t=t.replace(/\b(?:LEVEL\s+)?[ABC][12]\b/g,' ').replace(/\b(?:HOURS?|HRS?)\b/g,' ').replace(/\b(?:OFFICIAL|GETI|CERTIFICATE|EXAMINATION|EXAM|PROGRAMME|PROGRAM|COURSE|PASSED)\b/g,' ').replace(/\s+/g,' ').trim();
  const aliases={
  'TEFL':'TEFL','TEACHING ENGLISH AS A FOREIGN LANGUAGE':'TEFL','TEACHING ENGLISH AS A FOREIGN LANGUAGE TEFL':'TEFL','TEFL TEACHING ENGLISH AS A FOREIGN LANGUAGE':'TEFL',
  'TESOL':'TESOL','TEACHING ENGLISH TO SPEAKERS OF OTHER LANGUAGES':'TESOL','TEACHING ENGLISH TO SPEAKERS OF OTHER LANGUAGES TESOL':'TESOL','TESOL TEACHING ENGLISH TO SPEAKERS OF OTHER LANGUAGES':'TESOL',
@@ -29833,6 +29875,35 @@ window.getiRenderOfficialExam=function(section,cert){
 };
 window.getiRenderOfficialTefl=window.getiRenderOfficialExam;
 
+// Shared certificate resolution for confirmed examination results.
+const getiCertificateResolutionJobs=new Map();
+window.getiResolvePassedCertificate=async function(record){
+ if(String(record?.status||'').trim().toUpperCase()!=='PASSED'||(!record.serverConfirmed&&!record.historyReadOnly))throw Error('A confirmed PASSED examination is required.');
+ const candidate=String(record.candidate_id||record.id||'').trim();
+ if(!candidate)throw Error('Candidate ID missing. Please open My Results again.');
+ const key=candidate+'|'+String(record.email||'').toLowerCase();
+ if(getiCertificateResolutionJobs.has(key)){
+  const row=await getiCertificateResolutionJobs.get(key);record._getiLiveSheetRow=row;record.certificate_id=record.sheetVerifiedCertificate=row.id;return row.id;
+ }
+ const work=(async()=>{
+  let hint=[record.certificate_id,record.certificateId,record.sheetVerifiedCertificate].map(v=>String(v||'').trim().toUpperCase()).find(v=>/^GETI-CERT\d{5,12}$/.test(v))||'';
+  const verify=async()=>{const id=await window.getiVerifiedSheetCertificate(record,hint);record.sheetVerifiedCertificate=record.certificate_id=id;return record._getiLiveSheetRow;};
+  try{return await verify();}catch(err){
+   if(hint||window.getiIsMalagasyCandidate(record)||!String(err.message).startsWith('No matching issued certificate'))throw err;
+  }
+  // Only the authenticated server may assign an official ID. Malagasy results retain Admin approval.
+  const session=await getiRegistrationSession(record.email);
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),55000);
+  try{
+   const ack=await getiFetchJson(GETI_EXAM_FUNCTION,{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json','apikey':GETI_SUPABASE_KEY,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({action:'attach_certificate_id',candidate_id:candidate})});
+   if(ack?.success!==true||!/^GETI-CERT\d{5,12}$/i.test(String(ack.certificate_id||'')))throw Error(ack?.error||'Official certificate issuance is pending.');
+   hint=String(ack.certificate_id).trim().toUpperCase();record.certificate_id=hint;
+  }finally{clearTimeout(timer);}
+  return await verify();
+ })().finally(()=>getiCertificateResolutionJobs.delete(key));
+ getiCertificateResolutionJobs.set(key,work);
+ const row=await work;return row.id;
+};
 window.getiAppendTeflResultCertificate=async function(panel,record){
  panel.querySelectorAll('.geti-tefl-result-service,.geti-exam-result-certificate').forEach(x=>x.remove());
  if(String(record.status||'').trim().toUpperCase()!=='PASSED')return;
@@ -29846,10 +29917,10 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
   clearTimeout(timer);busy=true;attempts++;
   retry.disabled=true;status.textContent='Checking the official Google Sheets register…';
   try{
-   if(!record._getiLiveSheetRow)record.sheetVerifiedCertificate=await window.getiVerifiedSheetCertificate(record,record.certificate_id||record.certificateId||record.sheetVerifiedCertificate);
+   if(!record._getiLiveSheetRow)record.sheetVerifiedCertificate=await window.getiResolvePassedCertificate(record);
    const row=getiNormalizePublicRecord(record._getiLiveSheetRow),id=String(row.id).toUpperCase();
    record.sheetVerifiedCertificate=id;record.certificate_id=id;
-   const cert={...record,id,certificate_id:id,name:row.name,nationality:row.nationality,program:row.program||program,certificate:row.certificate||program,type:row.type||program,hours:record.exam_hours||record.hours||row.exam_hours||row.hours||'',exam_hours:record.exam_hours||record.hours||record.examHours||row.exam_hours||row.hours||'',issue_date:row.issue_date||row.date_of_issue||row.issueDate||row.issued_date||row.issued_at||row.date||"",date:row.date||row.date_of_issue||row.issued_at||record.created_at||record.date};
+   const cert={...record,id,certificate_id:id,name:row.name,nationality:row.nationality,program:row.program||program,certificate:row.certificate||program,type:row.type||program,hours:row.exam_hours||row.hours||record.exam_hours||record.hours||'',exam_hours:row.exam_hours||row.hours||record.exam_hours||record.hours||record.examHours||'',issue_date:row.issue_date||row.date_of_issue||row.issueDate||row.issued_date||row.issued_at||row.date||"",date:row.date||row.date_of_issue||row.issued_at||record.created_at||record.date};
    if(!section.isConnected)return;
     const rendered=document.createElement('div');
     const heading=document.createElement('h3');heading.textContent='OFFICIAL GETI '+String(cert.program||program).toUpperCase()+' CERTIFICATE';rendered.append(heading);
