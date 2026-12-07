@@ -8237,21 +8237,21 @@ dialog.geti-collab-centered input{max-width:100%!important;box-sizing:border-box
     <section id="geti-first-area-video" aria-labelledby="geti-video-heading" style="max-width:1100px;margin:32px auto;padding:0 20px;text-align:center">
 <h2 id="geti-video-heading" style="color:#082e5d;margin-bottom:8px">Discover GETI</h2>
 <p style="margin:0 0 18px;color:#526477">Explore our English learning and teacher training institute.</p>
-<video id="geti-first-video-player" controls autoplay muted playsinline preload="metadata" style="display:block;width:100%;max-width:850px;aspect-ratio:16/9;background:#082e5d;margin:0 auto;border-radius:12px" aria-label="GETI video playlist"><source src="./geti-institute-overview.mp4" type="video/mp4">Your browser does not support video playback. <a href="./geti-institute-overview.mp4">Watch the GETI video</a>.</video>
+<video id="geti-first-video-player" controls autoplay muted playsinline preload="metadata" style="display:block;width:100%;max-width:850px;aspect-ratio:16/9;background:#082e5d;margin:0 auto;border-radius:12px" aria-label="GETI video playlist"><source src="./videos/geti.mp4" type="video/mp4">Your browser does not support video playback. <a href="./videos/geti.mp4">Watch the GETI video</a>.</video>
 <script id="geti-first-video-playlist">
 (function(){
   const player=document.getElementById('geti-first-video-player');
   if(!player)return;
-  const fallback=['./geti-institute-overview.mp4','./geti-intro.mp4','./geti-teaching-journey-promo.mp4','./geti-website-tour.mp4'];
-  const api='https://api.github.com/repos/Globalenglishteachinginstitute/geti-website/git/trees/main?recursive=1';
+  const fallback=['./videos/geti.mp4','./videos/tesol.mp4','./videos/intro.mp4','./videos/tefl.mp4'];
+  const api='https://api.github.com/repos/Globalenglishteachinginstitute/geti-website/contents/videos?ref=main';
   let playlist=fallback.slice(), active=fallback[0], failures=0, refreshing=false;
   function selectVideos(data){
-    if(!Array.isArray(data.tree)||data.truncated)throw Error('Incomplete video list');
-    const files=data.tree.filter(x=>x.type==='blob'&&/^(?:videos\/[^/]+|[^/]+)\.(mp4|webm|ogv)$/i.test(x.path)&&!x.path.split('/').some(p=>p.startsWith('.')));
+    if(!Array.isArray(data))throw Error('Incomplete video list');
+    const files=data.filter(x=>x.type==='file'&&/^videos\/[^/]+\.(mp4|webm|ogv)$/i.test(x.path)&&!x.path.split('/').some(p=>p.startsWith('.'))&&!/fliki[\s._-]*ai|fliki/i.test(x.path.split('/').pop()));
     const seen=new Set(), result=[];
     for(const path of fallback.map(x=>x.slice(2)).concat(files.map(x=>x.path).sort())){
-      const file=files.find(x=>x.path===path); if(!file||seen.has(file.sha))continue;
-      seen.add(file.sha);result.push('./'+file.path.split('/').map(encodeURIComponent).join('/'));
+      const file=files.find(x=>x.path===path); if(!file||seen.has(file.sha||file.path))continue;
+      seen.add(file.sha||file.path);result.push('./'+file.path.split('/').map(encodeURIComponent).join('/'));
     }
     return result;
   }
