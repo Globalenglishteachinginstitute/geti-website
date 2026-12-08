@@ -1,4 +1,1 @@
-GETI TEFL/TESOL
-Upload index.html and all PNG files together at the same website folder. TESOL image is identical to the user supplied original. Verification requires a functioning certificate backend. Note: the existing site contains an unrelated JavaScript syntax issue; not certified production ready.
-
-Updated on 2026-11-06: favicon files now use the provided GETI logo emblem (globe and book mark).
+Upload index.html and the entire images/programs folder to the same GitHub Pages directory. Keep filenames and paths unchanged. The six program images rotate every 10 seconds while the page is visible. Replace JPEG files with your own authorized photos using the same filenames. No Supabase or Google Sheets changes.
