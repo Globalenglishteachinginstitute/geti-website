@@ -9902,9 +9902,9 @@ window.getiVerifiedSheetCertificate = async function(record, hint){
   const match=x=>{
     const row=getiNormalizePublicRecord(x);
     if(!/^GETI-CERT\d{5,12}$/.test(norm(row.id))||norm(row.name)!==name||nation(row.nationality)!==nationality)return false;
-    const fields=[row.program,x.exam_title,x.examTitle,x.exam,x.program,x.programme,x.baseExam,x.exam_name,x.course_name,x.course,x.certificate,x.type,x.certificate_title,x.certificateTitle].filter(Boolean);
+    const fields=[row.program,x.exam_title,x.examTitle,x.exam,x.program,x.programme,x.baseExam,x.exam_name,x.course_name,x.course,x.certificate,x.type,x.certificate_title,x.certificateTitle,x.examName,x.courseTitle,x.course_title,x.option_track].filter(Boolean);
     if(!fields.some(v=>family(v)===expected))return false;
-    const ds=[...new Set([row.exam_hours,x.hours,x.exam_hours,x.duration_hours,x.course_hours,...fields].map(hours).filter(v=>v!==null))];
+    const ds=[...new Set([row.exam_hours,x.hours,x.exam_hours,x.examHours,x.duration_hours,x.course_hours,x.training_hours,x.program_hours,x.duration,...fields].map(hours).filter(v=>v!==null))];
     const linkedCandidate=String(x.candidate_id||x.candidateId||'').trim();
     const linkedResult=String(x.exam_result_id||x.examResultId||'').trim();
     if((linkedCandidate&&candidate&&linkedCandidate!==candidate)||(linkedResult&&resultId&&linkedResult!==resultId))return false;
@@ -9922,7 +9922,17 @@ window.getiVerifiedSheetCertificate = async function(record, hint){
   };
   let matches=[];
   if(/^GETI-CERT\d{5,12}$/.test(id))matches=(await fetchRows('id',id)).filter(x=>norm(getiNormalizePublicRecord(x).id)===id&&match(x));
-  if(!matches.length&&!/^GETI-CERT\d{5,12}$/.test(id))matches=(await fetchRows('name',normalized.name)).filter(match);
+  if(!matches.length){
+    const hasId=/^GETI-CERT\d{5,12}$/.test(id);
+    if(!hasId||['TEFL','TESOL'].includes(expected)){
+      matches=(await fetchRows('name',normalized.name)).filter(x=>{
+        if(!match(x))return false;
+        if(!hasId||norm(getiNormalizePublicRecord(x).id)===id)return true;
+        // A different ID may only be recovered with an explicit matching result link.
+        return Boolean(resultId&&String(x.exam_result_id||x.examResultId||'').trim()===resultId);
+      });
+    }
+  }
   if(matches.length!==1)throw Error(matches.length?'Multiple matching certificates in Google Sheets; contact GETI.':'No matching issued certificate in Google Sheets. Administrative approval or synchronization may be pending.');
   const row=getiNormalizePublicRecord(matches[0]);record._getiLiveSheetRow=row;
   return norm(row.id);
@@ -16921,7 +16931,9 @@ function renderMyResults(results,user){
             try{
                 try{record.sheetVerifiedCertificate=await window.getiVerifiedSheetCertificate(record,record.certificate_id);}
                 catch(first){
-                    if(/^GETI-CERT\d{5,12}$/i.test(String(record.certificate_id||'').trim())||window.getiIsMalagasyCandidate(record)||!String(first.message).startsWith('No matching issued certificate'))throw first;
+                    if(!String(first.message).startsWith('No matching issued certificate'))throw first;
+                    if(window.getiIsMalagasyCandidate(record))throw Error('No issued certificate found in the official register. GETI administrative approval or synchronization is required.');
+                    if(/^GETI-CERT\d{5,12}$/i.test(String(record.certificate_id||'').trim()))throw Error('Certificate ID exists, but the official register has not confirmed this result. GETI synchronization is required.');
                     const auth=await getiRegistrationSession(record.email||user?.email);
                     const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),55000);
                     try{
@@ -29730,11 +29742,16 @@ function getiExamCertificateFamily(value){
  const legacy=t.replace(/\b(?:CERTIFICATION|CERTIFICATIONS|TRAINING|QUALIFICATION|OF COMPLETION|OF ACHIEVEMENT|OF PROFICIENCY)\b/g,' ').replace(/\s+/g,' ').trim().replace(/\bSPEAKERS OF OTHER LANGUAGE\b/g,'SPEAKERS OF OTHER LANGUAGES');
  const teaching=aliases[legacy];
  if(teaching)return teaching;
+ // Recognize legacy TEFL/TESOL certificate headings without conflating the two programmes.
+ const label=legacy.replace(/\b(?:IN|FOR|OF|COMPLETION|ACHIEVEMENT|PROFESSIONAL|ADVANCED|ACCREDITED|LEVEL|BASIC|FOUNDATION|STANDARD|MASTER|DIPLOMA|ONLINE|INTENSIVE|COMPREHENSIVE|CERTIFIED)\b/g,' ').replace(/\s+/g,' ').trim();
+ const tefl=/\bTEFL\b|\bTEACHING ENGLISH AS (?:A )?FOREIGN LANGUAGE\b/.test(label);
+ const tesol=/\bTESOL\b|\bTEACHING ENGLISH TO SPEAKERS (?:OF )?OTHER LANGUAGES?\b|\bTEACHING ENGLISH TO NON NATIVE SPEAKERS\b/.test(label);
+ if(tefl!==tesol && !/\b(?:TESL|TEAL|TEYL|TOEFL)\b/.test(label))return tefl?'TEFL':'TESOL';
  return aliases[t]||legacy||t;
 }
 function getiNormalizePublicRecord(c){
  const first=(...values)=>values.map(v=>String(v??'').trim()).find(Boolean)||'';
- const fields=[c.exam_title,c.examTitle,c.exam,c.program,c.programme,c.baseExam,c.exam_name,c.course_name,c.course,c.certificate,c.type,c.certificate_title,c.certificateTitle].filter(v=>String(v??'').trim()).map(v=>splitCertificateVerificationText(v).title).filter(v=>v&&!/^(?:GETI\s+)?(?:(?:OFFICIAL|PROFESSIONAL|PREMIUM|EXAMINATION|ENGLISH)\s+)*(?:CERTIFICATE|EXAM|PASSED)$/i.test(v));
+ const fields=[c.exam_title,c.examTitle,c.exam,c.program,c.programme,c.baseExam,c.exam_name,c.course_name,c.course,c.certificate,c.type,c.certificate_title,c.certificateTitle,c.examName,c.courseTitle,c.course_title,c.option_track].filter(v=>String(v??'').trim()).map(v=>splitCertificateVerificationText(v).title).filter(v=>v&&!/^(?:GETI\s+)?(?:(?:OFFICIAL|PROFESSIONAL|PREMIUM|EXAMINATION|ENGLISH)\s+)*(?:CERTIFICATE|EXAM|PASSED)$/i.test(v));
  const known=new Set(['TEFL','TESOL','TEYL','ENGLISH PROFICIENCY','EXPERT','BUSINESS ENGLISH','CALL CENTER ENGLISH','TESL','TEAL','CLASSROOM MANAGEMENT','TEACHING ENGLISH TO ADULTS','TOUR GUIDE FORMATION','INTERNATIONAL CUISINE','DIGITAL MARKETING','BUSINESS COMMUNICATION','TOURISM','MANAGEMENT','COMPUTER SCIENCE','LEADERSHIP','ENTREPRENEURSHIP','EDUCATIONAL PSYCHOLOGY']);
  const chosen=fields.find(v=>known.has(getiExamCertificateFamily(v)))||fields[0]||'';
  return {...c,id:first(c.certificate_id,c.certificateId,c.id),certificate_id:first(c.certificate_id,c.certificateId,c.id),name:first(c.name,c.full_name,c.student_name,c.certificate_holder,c.fullName,c.studentName),nationality:first(c.nationality,c.country,c.country_name,c.countryName),program:chosen,certificate:first(c.certificate,chosen),exam_hours:first(c.exam_hours,c.hours,c.examHours,c.course_hours,c.training_hours,c.duration_hours,c.program_hours,c.duration)};
