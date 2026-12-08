@@ -9896,6 +9896,8 @@ window.getiVerifiedSheetCertificate = async function(record, hint){
   const hours=v=>{const t=norm(v);const m=t.match(/(\d{1,4})\s*[-–—]?\s*(?:HOURS?|HRS?|H)(?=\b|THIS)/);const n=m?Number(m[1]):/^\d{1,4}$/.test(t)?Number(t):0;return n>0?n:null;};
   const expected=family(normalized.program), duration=hours(normalized.exam_hours)||hours(normalized.program)||hours(record.hours)||hours(record.duration_hours)||hours(record.course_hours);
   const id=norm(hint);
+  const candidate=String(record.candidate_id||record.id||'').trim();
+  const resultId=String(record.exam_result_id||'').trim();
   if(!expected)throw Error('Exam programme missing.');
   const match=x=>{
     const row=getiNormalizePublicRecord(x);
@@ -9903,7 +9905,11 @@ window.getiVerifiedSheetCertificate = async function(record, hint){
     const fields=[row.program,x.exam_title,x.examTitle,x.exam,x.program,x.programme,x.baseExam,x.exam_name,x.course_name,x.course,x.certificate,x.type,x.certificate_title,x.certificateTitle].filter(Boolean);
     if(!fields.some(v=>family(v)===expected))return false;
     const ds=[...new Set([row.exam_hours,x.hours,x.exam_hours,x.duration_hours,x.course_hours,...fields].map(hours).filter(v=>v!==null))];
-    return ds.length<=1&&(duration===null||ds[0]===duration||(ds.length===0&&id===norm(row.id)));
+    const linkedCandidate=String(x.candidate_id||x.candidateId||'').trim();
+    const linkedResult=String(x.exam_result_id||x.examResultId||'').trim();
+    if((linkedCandidate&&candidate&&linkedCandidate!==candidate)||(linkedResult&&resultId&&linkedResult!==resultId))return false;
+    const linked=Boolean((candidate&&linkedCandidate===candidate)||(resultId&&linkedResult===resultId));
+    return ds.length<=1&&(duration===null||ds[0]===duration||(ds.length===0&&(id===norm(row.id)||linked)));
   };
   const fetchRows=async(type,value)=>{
     let res;
@@ -16915,13 +16921,19 @@ function renderMyResults(results,user){
             try{
                 try{record.sheetVerifiedCertificate=await window.getiVerifiedSheetCertificate(record,record.certificate_id);}
                 catch(first){
-                    if(record.certificate_id||window.getiIsMalagasyCandidate(record)||!String(first.message).startsWith('No matching issued certificate'))throw first;
+                    if(/^GETI-CERT\d{5,12}$/i.test(String(record.certificate_id||'').trim())||window.getiIsMalagasyCandidate(record)||!String(first.message).startsWith('No matching issued certificate'))throw first;
                     const auth=await getiRegistrationSession(record.email||user?.email);
                     const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),55000);
                     try{
                         const ack=await getiFetchJson(GETI_EXAM_FUNCTION,{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json','apikey':GETI_SUPABASE_KEY,'Authorization':'Bearer '+auth.access_token},body:JSON.stringify({action:'attach_certificate_id',candidate_id:candidate})});
                         if(ack?.success!==true||!ack.certificate_id)throw Error(ack?.error||'Official certificate issuance is pending.');
-                        record.sheetVerifiedCertificate=await window.getiVerifiedSheetCertificate(record,ack.certificate_id);
+                        const issuedId=String(ack.certificate_id).trim().toUpperCase();
+                        if(!/^GETI-CERT\d{5,12}$/.test(issuedId))throw Error('Official service returned an invalid Certificate ID.');
+                        record.certificate_id=issuedId;
+                        for(let attempt=0;attempt<3;attempt++){
+                            try{record.sheetVerifiedCertificate=await window.getiVerifiedSheetCertificate(record,issuedId);break;}
+                            catch(error){if(attempt===2||!String(error.message).startsWith('No matching issued certificate'))throw error;await new Promise(resolve=>setTimeout(resolve,1500*(attempt+1)));}
+                        }
                     }finally{clearTimeout(timer);}
                 }
                 record.certificate_id=record.sheetVerifiedCertificate;note.textContent='';return true;
@@ -29715,7 +29727,7 @@ function getiExamCertificateFamily(value){
  'TOUR GUIDE':'TOUR GUIDE FORMATION','TOUR GUIDING':'TOUR GUIDE FORMATION','TOUR GUIDE TRAINING':'TOUR GUIDE FORMATION',
  'CALL CENTRE ENGLISH':'CALL CENTER ENGLISH','ENGLISH LANGUAGE PROFICIENCY':'ENGLISH PROFICIENCY','PROFICIENCY OF ENGLISH':'ENGLISH PROFICIENCY','OF ENGLISH PROFICIENCY':'ENGLISH PROFICIENCY','OF PROFICIENCY':'ENGLISH PROFICIENCY',
  'ENGLISH PROFICIENCY ASSESSMENT':'ENGLISH PROFICIENCY','EXPERT ENGLISH':'EXPERT','ENGLISH EXPERT':'EXPERT'};
- const legacy=t.replace(/\b(?:CERTIFICATION|CERTIFICATIONS|TRAINING|QUALIFICATION|OF COMPLETION)\b/g,' ').replace(/\s+/g,' ').trim().replace(/\bSPEAKERS OF OTHER LANGUAGE\b/g,'SPEAKERS OF OTHER LANGUAGES');
+ const legacy=t.replace(/\b(?:CERTIFICATION|CERTIFICATIONS|TRAINING|QUALIFICATION|OF COMPLETION|OF ACHIEVEMENT|OF PROFICIENCY)\b/g,' ').replace(/\s+/g,' ').trim().replace(/\bSPEAKERS OF OTHER LANGUAGE\b/g,'SPEAKERS OF OTHER LANGUAGES');
  const teaching=aliases[legacy];
  if(teaching)return teaching;
  return aliases[t]||legacy||t;
