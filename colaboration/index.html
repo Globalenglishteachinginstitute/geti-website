@@ -370,10 +370,18 @@ body #geti-float[hidden]{display:none!important}
 <div data-view="students" hidden=""><div class="workspace-card"><h3>My Requests and Students</h3><p>View students and progress by request. Up to 100 recent requests are displayed.</p><label for="request-search">Search course, student or status</label><input id="request-search" placeholder="Search requests" type="search"/><button id="reload-requests" type="button">Refresh Request History</button><div aria-live="polite" id="request-history"></div></div></div>
 <div data-view="payments" hidden=""><div class="workspace-card"><div id="zo-box" style="margin-top:22px;padding:20px;background:#f3f7fc;border:1px solid #d9e5f1;border-radius:14px">
 <h3>Pay with Zopayo</h3>
-<p>Pay only after GETI confirms your request. Prices are in US dollars. For a group, contact GETI for the exact total.</p>
+<p>Pay only after GETI confirms your request. Each certificate costs $8 (38,400 Ar). Certificate payments use the fixed GETI rate of $1 = 4,800 Ar.</p>
 <div style="display:flex;flex-wrap:wrap;gap:12px">
 <button type="button" disabled id="zo-col">Pay $10 · Collaboration</button>
-<button type="button" disabled id="zo-cert">Pay $8 · One certificate</button><button type="button" id="zo-contact">For GETI · Contact</button></div>
+<button type="button" id="zo-cert" aria-expanded="false" aria-controls="zo-order">Certificate · $8 each</button><button type="button" id="zo-contact">For GETI · Contact</button></div>
+<div id="zo-order" hidden style="margin:18px 0;padding:16px;background:white;border:1px solid #cbdced;border-radius:14px">
+<label for="zo-qty" style="display:block;font-weight:bold">Number of certificates</label>
+<div style="display:flex;gap:8px;align-items:center;margin:10px 0">
+<button type="button" id="zo-minus" aria-label="Decrease quantity" style="width:46px;height:46px">−</button>
+<input type="number" inputmode="numeric" step="1" min="1" id="zo-qty" value="1" required style="width:110px;max-width:44%;font-size:19px;text-align:center;height:46px;border-radius:8px;border:1px solid #abc1da">
+<button type="button" id="zo-plus" aria-label="Increase quantity" style="width:46px;height:46px">+</button></div>
+<p id="zo-total" aria-live="polite" style="font-size:18px;font-weight:bold;color:#123e73"></p>
+<button type="button" disabled id="zo-pay" style="max-width:100%;white-space:normal;background:#006957;color:white">Pay with Zopayo</button></div>
 <p id="zo-ready" role="status"></p><button type="button" id="zo-refresh">Check availability</button>
 <p id="zo-info" role="status" style="overflow-wrap:anywhere"></p>
 <small>Keep your Zopayo receipt. GETI checks the transaction separately. Payment does not approve a collaboration or issue a certificate.</small>
@@ -397,7 +405,7 @@ function lockWorkspaceRoute(){if(document.body.classList.contains('partner-activ
 window.addEventListener('hashchange',lockWorkspaceRoute);window.addEventListener('popstate',lockWorkspaceRoute);
 document.addEventListener('click',e=>{if(!document.body.classList.contains('partner-active'))return;const a=e.target.closest?.('a[href^="#"]');if(a&&!document.getElementById('second-area').contains(a)){e.preventDefault();lockWorkspaceRoute();}},true);const redirect=()=>{if(location.protocol!=='https:'&&location.protocol!=='http:')throw Error('Open the deployed website over HTTPS to use email links.');return location.origin+location.pathname};
 let countdown=null;const otpSubmit=()=>$('otp-form').querySelector('button[type=submit]');function updateCountdown(){if(!otp){clearInterval(countdown);return;}const seconds=Math.max(0,Math.ceil((otp.deadline-Date.now())/1000));$('otp-countdown').textContent='Time remaining: '+String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');$('otp-expired').hidden=seconds>0;$('otp-code').disabled=seconds===0;otpSubmit().disabled=seconds===0||busy;$('otp-resend').disabled=busy||Date.now()-lastSend<60000;if(!seconds){clearInterval(countdown);say('Error: Confirmation code expired. Please request a new code.');}}function startCountdown(){clearInterval(countdown);updateCountdown();countdown=setInterval(updateCountdown,250);}function selectAuth(mode){if(otp)return;for(const key of ['signin','create']){const active=key===mode;$('tab-'+key).setAttribute('aria-selected',String(active));$(key+'-form').hidden=!active;}say('');}
-function show(mode){$('zo-info').textContent='';resetApplicant();$('join-form').reset();clearJoin();if(mode!=="dashboard"&&chatMe)chatStop();document.body.classList.remove("partner-active");$('forgot-form').hidden=mode!=='forgot';$('otp-form').hidden=mode!=='otp';$('second-area').hidden=true;$('own-code').textContent='';$('request-history').replaceChildren();workspaceRows=[];$('request-search').value='';$('issued-list').textContent='Loading…';$('profile-form').reset();portraitKey='';savedProfile=null;drawPortrait('');renderBio();editBio(false);$('account-view').hidden=mode!=='account';$('recovery-form').hidden=mode!=='recovery';document.querySelector('.auth-tabs').hidden=mode!=='guest';if(mode==='guest')selectAuth('signin');else for(const key of ['signin','create'])$(key+'-form').hidden=true;}
+function show(mode){$('zo-order').hidden=true;$('zo-qty').value='1';$('zo-cert').setAttribute('aria-expanded','false');$('zo-info').textContent='';resetApplicant();$('join-form').reset();clearJoin();if(mode!=="dashboard"&&chatMe)chatStop();document.body.classList.remove("partner-active");$('forgot-form').hidden=mode!=='forgot';$('otp-form').hidden=mode!=='otp';$('second-area').hidden=true;$('own-code').textContent='';$('request-history').replaceChildren();workspaceRows=[];$('request-search').value='';$('issued-list').textContent='Loading…';$('profile-form').reset();portraitKey='';savedProfile=null;drawPortrait('');renderBio();editBio(false);$('account-view').hidden=mode!=='account';$('recovery-form').hidden=mode!=='recovery';document.querySelector('.auth-tabs').hidden=mode!=='guest';if(mode==='guest')selectAuth('signin');else for(const key of ['signin','create'])$(key+'-form').hidden=true;}
 async function refresh(){if(recovering||otp||!verified)return;const ticket=++revision;const {data,error}=await client.auth.getSession();if(ticket!==revision||recovering||otp)return;if(error)throw error;if(!data.session){show('guest');return;}const user=data.session.user;say('Opening your partner dashboard…');const r=await client.from('collaboration_members').select('user_id,collaboration_id').eq('user_id',user.id).maybeSingle();if(ticket!==revision||recovering||otp)return;if(r.error||!r.data){show('account');$('account-email').textContent=user.email||'';$('account-heading').textContent='Unable to open dashboard';$('approval-state').textContent=r.error?r.error.message:'Partner profile not available. Please retry.';say('');return;}show('dashboard');$('dashboard-email').textContent=user.email||'';$('own-code').textContent=r.data.collaboration_id||'';$('second-area').hidden=false;document.body.classList.add('partner-active');lockWorkspaceRoute();say('');openPanel('profile');chatInit().catch(e=>chatStatus(e.message));fillProfile(user);checkApproval();editBio(false);pushLoad();pushConsumePanel();zoReturn();window.scrollTo(0,0);loadRequests();}
 function bind(id,fn){$(id).addEventListener('submit',async e=>{e.preventDefault();if(busy)return;const b=e.currentTarget.querySelector('button[type=submit]');b.disabled=true;busy=true;say('');try{if(!client)throw Error('Authentication service unavailable. Check your internet connection and reload.');await fn();}catch(err){say(err.message||'Request failed.');}finally{b.disabled=false;busy=false;if(otp)updateCountdown();}});}
 document.querySelectorAll('[data-auth-mode]').forEach(a=>a.addEventListener('click',()=>{if(busy||otp||recovering||!$('account-view').hidden)return;show('guest');selectAuth(a.dataset.authMode);}));
@@ -480,24 +488,44 @@ $('join-form').onsubmit=e=>{
 };
 $('join-copy').onclick=async()=>{try{await navigator.clipboard.writeText(v('join-body'));$('join-feedback').textContent='Message copied.'}catch{$('join-body').select();$('join-feedback').textContent='Copy the selected text.'}};
 $('join-request').onclick=()=>document.querySelector('[data-panel="requests"]').click();
-let zoBusy=false;
+let zoBusy=false,zoReady=false;
+function zoCount(){
+ const raw=$('zo-qty').value;
+ return /^[0-9]+$/.test(raw)&&Number.isSafeInteger(Number(raw)*38400)&&Number(raw)>0?Number(raw):0
+}
+function zoMoney(n){return (n*38400).toLocaleString('en-US')+' Ar'}
+function zoCalculate(){
+ const n=zoCount();
+ $('zo-minus').disabled=zoBusy||n<=1;
+ $('zo-plus').disabled=zoBusy||!Number.isSafeInteger((n+1)*38400);
+ $('zo-qty').disabled=zoBusy;
+ $('zo-pay').disabled=zoBusy||!zoReady||!n;
+ $('zo-total').textContent=n?n+' × $8 = $'+(n*8).toLocaleString('en-US')+' · '+zoMoney(n):'Enter a whole number of at least 1.';
+ $('zo-pay').textContent=n?'Pay '+zoMoney(n)+' with Zopayo':'Pay with Zopayo';
+}
+$('zo-qty').oninput=zoCalculate;
+for(const [id,step] of [['zo-minus',-1],['zo-plus',1]])$(id).onclick=()=>{$('zo-qty').value=String(Math.max(1,zoCount()+step));zoCalculate()};
+$('zo-pay').onclick=()=>zoStart('certificate');
 async function zoStart(service){
- const label=service==='collaboration'?'$10 USD for collaboration':'$8 USD for one certificate';
+ const quantity=service==='certificate'?zoCount():1;
+ if(!quantity||!zoReady)return;
+ const label=service==='collaboration'?'$10 USD for collaboration':zoMoney(quantity)+' for '+quantity+' certificate(s)';
  if(zoBusy||!verified||!savedProfile||!confirm('Continue to Zopayo to pay '+label+'? Only proceed if GETI has confirmed your request.'))return;
  const owner=savedProfile.id;
- zoBusy=true;$('zo-col').disabled=$('zo-cert').disabled=true;
+ zoBusy=true;zoCalculate();$('zo-col').disabled=$('zo-cert').disabled=true;
  $('zo-info').textContent='Preparing checkout…';
  try{
- const {data,error}=await client.functions.invoke('geti-zopayo',{body:{service}});
+ const {data,error}=await client.functions.invoke('geti-zopayo',{body:{service,quantity}});
  if(!verified||savedProfile?.id!==owner)return;
+ if(service==='certificate'&&(data?.quantity!==quantity||data?.currency!=='MGA'||data?.amount!==String(quantity*38400)+'.00'))throw Error();
  if(error||!data?.url||new URL(data.url).origin!=='https://request.zopayo.com')throw Error();
  $('zo-info').textContent='Reference: '+data.ref;
  location.assign(data.url)
  }catch{if(savedProfile?.id===owner)$('zo-info').textContent='Zopayo checkout unavailable. If you already paid, contact GETI before trying again.'}
- finally{zoBusy=false;$('zo-col').disabled=$('zo-cert').disabled=false}
+ finally{zoBusy=false;zoCalculate();$('zo-col').disabled=!zoReady;$('zo-cert').disabled=false}
 }
 $('zo-col').onclick=()=>zoStart('collaboration');
-$('zo-cert').onclick=()=>zoStart('certificate');
+$('zo-cert').onclick=()=>{const box=$('zo-order');box.hidden=!box.hidden;$('zo-cert').setAttribute('aria-expanded',String(!box.hidden));zoCalculate();if(!box.hidden){$('zo-qty').focus();$('zo-qty').select()}};
 function zoReturn(){
  const u=new URL(location.href),result=u.searchParams.get('zo_return'),ref=u.searchParams.get('zo_ref');
  if(!['review','cancel'].includes(result))return;
@@ -512,14 +540,14 @@ let zoCheck=0;
 async function zoAvailability(){
  if(zoBusy||!verified||!savedProfile)return;
  const who=savedProfile.id,ticket=++zoCheck;
- $('zo-col').disabled=$('zo-cert').disabled=true;
+ zoReady=false;zoCalculate();$('zo-col').disabled=true;
  $('zo-ready').textContent='Checking Zopayo availability…';
  try{
  const {data,error}=await client.functions.invoke('geti-zopayo',{body:{service:'status'}});
  if(who!==savedProfile?.id||!verified||ticket!==zoCheck)return;
  if(error)throw error;
  $('zo-ready').textContent=data?.configured?'Checkout configured. Confirm the amount before paying.':'Online payments are awaiting merchant setup. Please contact GETI.';
- $('zo-col').disabled=$('zo-cert').disabled=!data?.configured
+ zoReady=!!data?.configured;zoCalculate();$('zo-col').disabled=!zoReady
  }catch{if(ticket===zoCheck&&who===savedProfile?.id)$('zo-ready').textContent='Cannot reach checkout. Please retry or contact GETI.'}
 }
 
