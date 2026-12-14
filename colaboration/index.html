@@ -369,7 +369,7 @@ body #geti-float[hidden]{display:none!important}
 <div class="workspace-card"><h3>Ready to submit student names?</h3><button type="button" id="join-request">New Certificate Request</button></div></div><div data-view="requests" hidden=""><div class="workspace-card" id="contact"><h3>Request Student Certificates</h3><p>Submit one student or a group from the same course. GETI will review eligibility and confirm the preferential price.</p><form id="certificate-request"><label for="course-name">Course / English club name *</label><input id="course-name" maxlength="200" required=""/><label for="student-names">Student full names (one per line) *</label><textarea id="student-names" placeholder="One full name per line" required="" rows="6"></textarea><label for="completed-date">Course completion date *</label><input id="completed-date" required="" type="date"/><label for="request-notes">Additional details</label><textarea id="request-notes" maxlength="2000"></textarea><label class="consent"><input required="" type="checkbox"/><span>I confirm that I am authorized to share these names and that the information is accurate.</span></label><button type="submit">Submit Certificate Request</button><p id="request-status" role="status"></p></form></div></div>
 <div data-view="students" hidden=""><div class="workspace-card"><h3>My Requests and Students</h3><p>View students and progress by request. Up to 100 recent requests are displayed.</p><label for="request-search">Search course, student or status</label><input id="request-search" placeholder="Search requests" type="search"/><button id="reload-requests" type="button">Refresh Request History</button><div aria-live="polite" id="request-history"></div></div></div>
 <div data-view="payments" hidden=""><div class="workspace-card"><div id="zo-box" style="margin-top:22px;padding:20px;background:#f3f7fc;border:1px solid #d9e5f1;border-radius:14px">
-<h3>Pay with Zopayo</h3>
+<h3>Payments</h3>
 <p>Pay only after GETI confirms your request. <span id="zo-rate"></span></p>
 <details hidden id="zo-admin" style="margin:16px 0;padding:14px;background:#eef5ff;border-radius:12px"><summary style="cursor:pointer;font-weight:bold">Admin · Edit prices</summary>
 <form id="zo-form" style="display:grid;gap:12px;margin-top:12px">
@@ -387,10 +387,10 @@ body #geti-float[hidden]{display:none!important}
 <input type="number" inputmode="numeric" step="1" min="1" id="zo-qty" value="1" required style="width:110px;max-width:44%;font-size:19px;text-align:center;height:46px;border-radius:8px;border:1px solid #abc1da">
 <button type="button" id="zo-plus" aria-label="Increase quantity" style="width:46px;height:46px">+</button></div>
 <p id="zo-total" aria-live="polite" style="font-size:18px;font-weight:bold;color:#123e73"></p>
-<button type="button" disabled id="zo-pay" style="max-width:100%;white-space:normal;background:#006957;color:white">Pay with Zopayo</button></div>
+<button type="button" disabled id="zo-pay" style="max-width:100%;white-space:normal;background:#006957;color:white">Pay now</button></div>
 <p id="zo-ready" role="status"></p><button type="button" id="zo-refresh">Check availability</button>
 <p id="zo-info" role="status" style="overflow-wrap:anywhere"></p>
-<small>Keep your Zopayo receipt. GETI checks the transaction separately. Payment does not approve a collaboration or issue a certificate.</small>
+<small>Keep your payment receipt. GETI checks the transaction separately. Payment does not approve a collaboration or issue a certificate.</small>
 </div></div></div>
 <div data-view="certificates" hidden=""><div class="workspace-card"><h3>Certificate of Collaboration</h3><p id="partner-info"></p><button type="button" id="partner-refresh">Refresh status</button><div hidden id="partner-result"><iframe title="GETI Certificate of Collaboration" id="partner-frame" style="display:block;width:100%;aspect-ratio:297/210;border:0;margin:16px 0"></iframe><button type="button" disabled id="partner-print">Print / Save PDF</button></div></div><div class="workspace-card"><h3>Issued Certificates</h3><p>Requests marked as issued by GETI are listed below. Direct downloads are not yet available.</p><div aria-live="polite" id="issued-list">Loading…</div><a class="button" href="mailto:collaboration@getienglish.com?subject=Certificate%20delivery">Request certificate delivery</a></div></div>
 <div data-view="resources" hidden=""><div class="workspace-card"><h3>Partner guidelines</h3><p>Submit accurate student names and completed course details. Obtain permission to share student information. Certification requests are reviewed separately from account registration.</p><h3>Certification process</h3><p>Register students, submit a request, obtain the official quotation, follow payment instructions and await issuance.</p><h3>Public verification</h3><p>Your Collaboration ID verifies account registration, not accreditation or individual student certificates.</p></div></div>
@@ -530,7 +530,7 @@ function zoCalculate(){
  $('zo-qty').disabled=zoBusy;
  $('zo-pay').disabled=zoBusy||!zoReady||!n;
  $('zo-total').textContent=n?n+' × $'+fmt(usdCents/100)+' = $'+fmt(n*usdCents/100)+' · '+zoMoney(n):'Enter a whole number of at least 1.';
- $('zo-pay').textContent=n?'Pay '+zoMoney(n)+' with Zopayo':'Pay with Zopayo';
+ $('zo-pay').textContent=n?'Pay '+zoMoney(n):'Pay now';
 }
 $('zo-qty').oninput=zoCalculate;
 for(const [id,step] of [['zo-minus',-1],['zo-plus',1]])$(id).onclick=()=>{$('zo-qty').value=String(Math.max(1,zoCount()+step));zoCalculate()};
@@ -539,7 +539,7 @@ async function zoStart(service){
  const quantity=service==='certificate'?zoCount():1;
  if(!quantity||!zoReady)return;
  const label=service==='collaboration'?'$'+fmt(collCents/100)+' USD for collaboration':zoMoney(quantity)+' for '+quantity+' certificate(s)';
- if(zoBusy||!verified||!savedProfile||!confirm('Continue to Zopayo to pay '+label+'? Only proceed if GETI has confirmed your request.'))return;
+ if(zoBusy||!verified||!savedProfile||!confirm('Continue to checkout to pay '+label+'? Only proceed if GETI has confirmed your request.'))return;
  const owner=savedProfile.id;
  zoBusy=true;zoCalculate();$('zo-col').disabled=$('zo-cert').disabled=true;
  $('zo-info').textContent='Preparing checkout…';
@@ -551,7 +551,7 @@ async function zoStart(service){
  if(error||!data?.url||new URL(data.url).origin!=='https://request.zopayo.com')throw Error();
  $('zo-info').textContent='Reference: '+data.ref;
  location.assign(data.url)
- }catch{if(savedProfile?.id===owner)$('zo-info').textContent='Zopayo checkout unavailable. If you already paid, contact GETI before trying again.'}
+ }catch{if(savedProfile?.id===owner)$('zo-info').textContent='Checkout unavailable. If you already paid, contact GETI before trying again.'}
  finally{zoBusy=false;zoCalculate();$('zo-col').disabled=!zoReady;$('zo-cert').disabled=false}
 }
 $('zo-col').onclick=()=>zoStart('collaboration');
@@ -561,7 +561,7 @@ function zoReturn(){
  if(!['review','cancel'].includes(result))return;
  u.searchParams.delete('zo_ref');u.searchParams.delete('zo_return');history.replaceState(history.state,'',u.href);
  openPanel('payments');
- $('zo-info').textContent=(result==='review'?'Back from Zopayo. GETI must verify the transaction.':'Checkout interrupted. Check your payment history before retrying.')+(/^GETI-?(COL|CERT)-?[a-zA-Z0-9_-]{1,90}$/.test(ref||'')?' Reference: '+ref:'')
+ $('zo-info').textContent=(result==='review'?'GETI must verify the transaction.':'Checkout interrupted. Check your payment history before retrying.')+(/^GETI-?(COL|CERT)-?[a-zA-Z0-9_-]{1,90}$/.test(ref||'')?' Reference: '+ref:'')
 }
 
 $('zo-contact').onclick=()=>openPanel('support');
@@ -571,12 +571,12 @@ async function zoAvailability(){
  if(zoBusy||!verified||!savedProfile)return;
  const who=savedProfile.id,ticket=++zoCheck;
  zoReady=false;zoCalculate();$('zo-col').disabled=true;$('zo-admin').hidden=true;$('zo-cert').disabled=true;
- $('zo-ready').textContent='Checking Zopayo availability…';
+ $('zo-ready').textContent='Checking checkout availability…';
  try{
  const {data,error}=await client.functions.invoke('geti-zopayo',{body:{service:'status'}});
  if(who!==savedProfile?.id||!verified||ticket!==zoCheck)return;
  if(error)throw error;applyPrices(data.prices,data.admin);
- $('zo-ready').textContent=data?.configured?'Confirm the amount before continuing to Zopayo.':'Online payments are awaiting merchant setup. Please contact GETI.';
+ $('zo-ready').textContent=data?.configured?'Confirm the amount before continuing to checkout.':'Online payments are awaiting merchant setup. Please contact GETI.';
  zoReady=!!data?.configured;zoCalculate();$('zo-col').disabled=!zoReady
  }catch{if(ticket===zoCheck&&who===savedProfile?.id)$('zo-ready').textContent='Cannot reach checkout. Please retry or contact GETI.'}
 }
