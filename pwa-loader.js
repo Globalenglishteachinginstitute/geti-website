@@ -331,3 +331,13 @@ window.addEventListener('pageshow',event=>{
  if(event.persisted&&!locked()){index=next(index);apply()}
 });
 })();
+
+;(()=>{
+ if(!['/','/index.html'].includes(location.pathname))return;
+ const line='© 2018 Global English Teaching Institute. All rights reserved.';
+ for(const area of document.querySelectorAll('.geti-home-v2-footer-bottom > a, .footer-bottom')){
+  for(const node of area.childNodes){
+   if(node.nodeType===3&&/^© (?:GETI — |2026 )Global English Teaching Institute(?:\.\s+All rights reserved\.)?$/.test(node.textContent.trim()))node.textContent=line;
+  }
+ }
+})();
