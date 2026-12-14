@@ -197,6 +197,70 @@ msg.textContent=off?'Notifications disabled.':'Notifications enabled on this dev
 };
 navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='geti-open'){tab='all';toggle(true)}if(e.data==='geti-refresh')sync()});
 db()?.auth.onAuthStateChange((event,s)=>{account(s?.user?.id||'');if(event==='SIGNED_OUT'&&read('bell.device')){save('bell.device','');navigator.serviceWorker?.ready.then(r=>r.pushManager.getSubscription()).then(s=>s?.unsubscribe()).catch(()=>{})}setTimeout(sync,50)});
+
+// Pin the notification control above GETI Robot until the user moves it.
+(()=>{
+ const bell=$('#bell'),robot=document.getElementById('getiRobotLaunch');
+ const key='geti.bell.position.v1',size=48,pad=12;
+ const clamp=(v,max)=>Math.max(0,Math.min(max,v));
+ const style=document.createElement('style');
+ style.textContent='#bell{float:none;display:block;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}#bell:active{cursor:grabbing}section,aside{position:absolute;margin:0;z-index:1}#resetBell{margin-top:12px}@media print{:host{display:none!important}}';
+ ui.append(style);
+ Object.assign(root.style,{width:'48px',height:'48px',right:'auto',bottom:'auto'});
+ let pos=null,drag=null,suppress=false;
+ try{const p=JSON.parse(read(key));if(p&&[p.x,p.y].every(Number.isFinite))pos=p}catch{}
+ const reset=document.createElement('button');
+ reset.id='resetBell';reset.textContent='Move bell above GETI Robot';
+ $('#prefs').append(reset);
+ bell.title='Notifications · Drag to move';
+ function layout(point){
+  const w=document.documentElement.clientWidth,h=window.innerHeight;
+  const dx=Math.max(1,w-size-2*pad),dy=Math.max(1,h-size-2*pad);
+  const r=robot?.getBoundingClientRect();
+  const home=r?.width?{x:r.left+(r.width-size)/2,y:r.top-size-12}:{x:pad,y:h-132};
+  const dest=point||(pos?{x:pad+pos.x*dx,y:pad+pos.y*dy}:home);
+  const x=pad+clamp(dest.x-pad,dx),y=pad+clamp(dest.y-pad,dy);
+  root.style.left=x+'px';root.style.top=y+'px';
+  root.style.zIndex=robot?.getAttribute('aria-expanded')==='true'?'2147481999':'2147483646';
+  const above=y>=(h-size)/2;
+  for(const el of [menu,box]){
+   el.style.left=(pad+clamp(x-pad,Math.max(0,w-366-2*pad))-x)+'px';
+   el.style.top=above?'auto':'58px';el.style.bottom=above?'58px':'auto';
+   el.style.maxHeight=Math.max(60,(above?y:h-y-size)-22)+'px';
+  }
+  return {x:(x-pad)/dx,y:(y-pad)/dy};
+ }
+ reset.onclick=()=>{pos=null;save(key,'null');layout();toggle(false)};
+ bell.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary||e.button!==0)return;
+  suppress=false;
+  const r=bell.getBoundingClientRect();
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:r.left,top:r.top};
+  bell.setPointerCapture(e.pointerId);
+ });
+ bell.addEventListener('pointermove',e=>{
+  if(!drag||drag.id!==e.pointerId)return;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  if(!suppress&&Math.hypot(dx,dy)<6)return;
+  if(!suppress)toggle(false);
+  suppress=true;
+  drag.next=layout({x:drag.left+dx,y:drag.top+dy});
+ });
+ function finish(e){
+  if(!drag||drag.id!==e.pointerId)return;
+  if(drag.next&&e.type==='pointerup'){pos=drag.next;save(key,JSON.stringify(pos))}
+  drag=null;layout();
+ }
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])bell.addEventListener(type,finish);
+ bell.addEventListener('click',e=>{if(suppress&&e.detail){e.stopImmediatePropagation();e.preventDefault()}suppress=false},true);
+ window.addEventListener('resize',()=>layout());
+ window.addEventListener('pageshow',()=>layout());
+ if(robot){
+  new MutationObserver(()=>layout()).observe(robot,{attributes:true,attributeFilter:['aria-expanded']});
+  if(window.ResizeObserver)new ResizeObserver(()=>layout()).observe(robot);
+ }
+ layout();
+})();
 draw();sync();setInterval(()=>{if(uid)sync()},30000);document.addEventListener('visibilitychange',sync);
 })();
 
