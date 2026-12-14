@@ -552,10 +552,15 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
 ;(()=>{
  const target=document.querySelector('#home .geti-home-v2-level');
  if(!target)return;
- if(!document.getElementById('geti-program-video'))target.insertAdjacentHTML('beforebegin',"<div id=\"geti-program-video\" style=\"width:100%;margin:18px auto 0;max-width:900px;overflow:hidden;border-radius:16px;background:#081b33\">\n  <video controls playsinline preload=\"metadata\" aria-label=\"Global English Teaching Institute — Website overview and programs\" style=\"display:block;width:100%;max-height:72vh;aspect-ratio:16/9;object-fit:contain;background:#081b33\" src=\"https://getienglish.com/videos/global-english-teaching-institute-website-overview-and-programs~2.mp4#t=0.1\">\n    <a href=\"https://getienglish.com/videos/global-english-teaching-institute-website-overview-and-programs~2.mp4\">Watch the GETI website overview</a>\n  </video>\n</div>");
+ if(!document.getElementById('geti-program-video'))target.insertAdjacentHTML('beforebegin',"<div id=\"geti-program-video\" style=\"width:100%;margin:18px auto 0;max-width:900px;overflow:hidden;border-radius:16px;background:#081b33\">\n  <video autoplay muted controls playsinline preload=\"auto\" aria-label=\"Global English Teaching Institute — Website overview and programs\" style=\"display:block;width:100%;max-height:72vh;aspect-ratio:16/9;object-fit:contain;background:#081b33\" src=\"https://getienglish.com/videos/global-english-teaching-institute-website-overview-and-programs~2.mp4#t=0.1\">\n    <a href=\"https://getienglish.com/videos/global-english-teaching-institute-website-overview-and-programs~2.mp4\">Watch the GETI website overview</a>\n  </video>\n</div>");
  const player=document.querySelector('#geti-program-video video');
  if(!player||player.dataset.playlist)return;
  player.dataset.playlist='4';
+ player.defaultMuted=true;
+ player.muted=true;
+ player.playsInline=true;
+ player.autoplay=true;
+ player.addEventListener('play',()=>{player.autoplay=false},{once:true});
  const tracks=[["https://getienglish.com/videos/global-english-teaching-institute-website-overview-and-programs~2.mp4","https://raw.githubusercontent.com/Globalenglishteachinginstitute/geti-website/main/videos/global-english-teaching-institute-website-overview-and-programs%7E2.mp4"],["https://getienglish.com/videos/global-english-teaching-institute-tefl-tesol-certification-online-premium-international~2.mp4","https://raw.githubusercontent.com/Globalenglishteachinginstitute/geti-website/main/videos/global-english-teaching-institute-tefl-tesol-certification-online-premium-international%7E2.mp4"],["https://getienglish.com/videos/tefl-certification-website-tour-real-website-walkthrough-for-an-english-teaching-institute~2.mp4","https://raw.githubusercontent.com/Globalenglishteachinginstitute/geti-website/main/videos/tefl-certification-website-tour-real-website-walkthrough-for-an-english-teaching-institute%7E2.mp4"],["https://getienglish.com/videos/untitled-file~2.mp4","https://raw.githubusercontent.com/Globalenglishteachinginstitute/geti-website/main/videos/untitled-file%7E2.mp4"]];
  let index=0,backup=false,failures=0,playing=false,queued=null,activeURL=null;
  function prepare(){
@@ -596,8 +601,10 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
   if(link){link.style.cssText='display:block;color:white;text-align:center;padding:20px';player.replaceWith(link)}
  }
  player.addEventListener('error',recover);
+ playing=true;
  if(player.error)recover();
- if(!player.paused){playing=true;prepare()}
+ else if(player.paused)player.play().catch(err=>{if(err.name==='NotAllowedError')playing=false});
+ else prepare();
  const exam=target.querySelector('button');
  exam?.addEventListener('click',()=>{playing=false;player.pause();discard()});
 })();
