@@ -503,3 +503,12 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
  scan(document.body);
  new MutationObserver(changes=>{for(const change of changes)for(const n of change.addedNodes)scan(n)}).observe(document.body,{subtree:true,childList:true});
 })();
+
+;(()=>{
+ const render=window.getiClassicTeflDocument;
+ if(typeof render!=='function'||render.uppercaseHolder)return;
+ window.getiClassicTeflDocument=function(record,...args){
+  return render.call(this,{...record,name:String(record.name??'').trim().toUpperCase()},...args);
+ };
+ window.getiClassicTeflDocument.uppercaseHolder=true;
+})();
