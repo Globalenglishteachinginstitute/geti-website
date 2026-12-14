@@ -468,3 +468,38 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
  await lookup();
 };
 })();
+
+;(()=>{
+ if(document.getElementById('geti-grade-colors'))return;
+ const style=document.createElement('style');style.id='geti-grade-colors';
+ style.textContent=`.geti-academic-transcript .geti-tr-table tbody tr[data-band] td:not(:first-child),.geti-academic-transcript .summary>div[data-band] strong{color:var(--grade-ink)!important;-webkit-text-fill-color:var(--grade-ink)!important;font-weight:700!important}
+ .geti-academic-transcript .geti-tr-table tbody tr[data-band] td:not(:first-child),.geti-academic-transcript .summary>div[data-band]{background-color:var(--grade-tint)!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}`;
+ document.head.append(style);
+ const bands=[[90,'A+','#067444','#e8f8ef'],[80,'A','#1657b7','#eaf2ff'],[70,'B','#7732ac','#f5ecff'],[60,'C','#b34900','#fff1df'],[0,'F','#bd1826','#ffebee']];
+ function mark(el,score,letter){
+  const n=parseFloat(score);
+  if(!el||!Number.isFinite(n)||n<0||n>100)return;
+  const [,grade,ink,tint]=bands.find(b=>n>=b[0]);
+  el.dataset.band=grade;
+  el.style.setProperty('--grade-ink',ink);el.style.setProperty('--grade-tint',tint);
+  if(letter&&letter.textContent.trim()!==grade)letter.textContent=grade;
+ }
+ function paint(page){
+  for(const row of page.querySelectorAll('.geti-tr-table tbody tr')){
+   if(row.cells.length>=3)mark(row,row.cells[1].textContent,row.cells[2]);
+  }
+  const stats=page.querySelectorAll('.summary>div');
+  const score=stats[0]?.querySelector('strong')?.textContent;
+  for(let i=0;i<Math.min(4,stats.length);i++){
+   const value=stats[i].querySelector('strong');
+   if(value&&value.textContent.trim()!=='—')mark(stats[i],score,i===1?value:null);
+  }
+ }
+ function scan(node){
+  if(node.nodeType!==1)return;
+  if(node.matches('.geti-academic-transcript'))paint(node);
+  node.querySelectorAll('.geti-academic-transcript').forEach(paint);
+ }
+ scan(document.body);
+ new MutationObserver(changes=>{for(const change of changes)for(const n of change.addedNodes)scan(n)}).observe(document.body,{subtree:true,childList:true});
+})();
