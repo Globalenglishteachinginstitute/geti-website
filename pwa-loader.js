@@ -401,3 +401,5 @@ window.addEventListener('pageshow',event=>{
  const tools=document.getElementById('getiStudentToolsOverlay')||document.body;
  new MutationObserver(records=>{for(const r of records)for(const node of r.addedNodes)if(node.nodeType===1)clean(node)}).observe(tools,{subtree:true,childList:true});
 })();
+
+;(()=>{if(document.getElementById('geti-transparent-payment'))return;const s=document.createElement('style');s.id='geti-transparent-payment';s.textContent=".geti-footer-payments .geti-footer-logo-row a.geti-payment-logo{background:transparent!important;border:0!important;box-shadow:none!important}\n.geti-footer-payments .geti-footer-logo-row a.geti-payment-logo b{color:white!important;-webkit-text-fill-color:white!important}\n.geti-footer-payments a.geti-payment-logo :is(img,svg){background:transparent!important;filter:drop-shadow(0 0 1px white) drop-shadow(0 0 1px white)}\n.geti-footer-payments a.geti-payment-logo:is(:hover,:focus-visible) b{text-decoration:underline;text-underline-offset:4px}";document.head.append(s)})();
