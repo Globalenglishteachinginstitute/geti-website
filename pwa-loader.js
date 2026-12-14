@@ -20,12 +20,21 @@
     });
   }
 
-  // Install button for browsers that support beforeinstallprompt.
+  // Keep the install entry available in the browser even without a native prompt.
+  function installHelp(){
+    const ua = navigator.userAgent || '';
+    const ios = /iPhone|iPod|iPad/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const guide = ios ? 'Open GETI in Safari. Tap Share, choose Add to Home Screen, then tap Add.'
+      : /Android/i.test(ua) ? 'Open GETI in Chrome. Tap ⋮ and choose Add to Home screen or Install app.'
+      : /Macintosh/i.test(ua) && !/Chrome|Edg/i.test(ua) ? 'Open GETI in Safari and choose File → Add to Dock, if available.'
+      : 'Open GETI in Chrome or Edge. Look for the install icon in the address bar or the install option in the browser menu.';
+    window.alert('INSTALL GETI APP\n\n'+guide+'\n\nIf already installed, open GETI from your apps.');
+  }
   let deferredPrompt = null;
   let installBtn = null;
 
   const createInstallButton = () => {
-    if (installBtn || window.matchMedia('(display-mode: standalone)').matches) return;
+    if (installBtn || navigator.standalone || window.matchMedia('(display-mode: standalone)').matches) return;
     installBtn = document.createElement('button');
     installBtn.type = 'button';
     installBtn.textContent = '⬇ INSTALL GETI APP';
@@ -33,8 +42,8 @@
     Object.assign(installBtn.style, {
       position: 'fixed',
       right: '16px',
-      bottom: '16px',
-      zIndex: '99999',
+      bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))',
+      zIndex: '2147483645',
       border: '0',
       borderRadius: '999px',
       padding: '12px 18px',
@@ -47,17 +56,20 @@
     });
 
     installBtn.addEventListener('click', async () => {
-      if (!deferredPrompt) return;
-      deferredPrompt.prompt();
-      await deferredPrompt.userChoice;
+      const prompt = deferredPrompt;
+      if (!prompt) return installHelp();
       deferredPrompt = null;
-      installBtn.remove();
-      installBtn = null;
+      try {
+        await prompt.prompt();
+        await prompt.userChoice;
+      } catch { installHelp(); }
     });
 
     document.body.appendChild(installBtn);
   };
 
+  if (document.body) createInstallButton();
+  else document.addEventListener('DOMContentLoaded', createInstallButton, {once:true});
   window.addEventListener('beforeinstallprompt', event => {
     event.preventDefault();
     deferredPrompt = event;
@@ -186,4 +198,80 @@ msg.textContent=off?'Notifications disabled.':'Notifications enabled on this dev
 navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='geti-open'){tab='all';toggle(true)}if(e.data==='geti-refresh')sync()});
 db()?.auth.onAuthStateChange((event,s)=>{account(s?.user?.id||'');if(event==='SIGNED_OUT'&&read('bell.device')){save('bell.device','');navigator.serviceWorker?.ready.then(r=>r.pushManager.getSubscription()).then(s=>s?.unsubscribe()).catch(()=>{})}setTimeout(sync,50)});
 draw();sync();setInterval(()=>{if(uid)sync()},30000);document.addEventListener('visibilitychange',sync);
+})();
+
+;(()=>{
+const ui=document.getElementById('geti-cloud-bell')?.shadowRoot;
+if(!ui||ui.querySelector('#appearance'))return;
+const themes=[
+['Royal Blue','#102c68','#2256b4','#bcdcff','#eef5ff'],
+['Emerald Green','#063d36','#087457','#a2f3cb','#ebfaf4'],
+['Royal Purple','#371967','#6c3cb3','#e0c6ff','#f6f1ff'],
+['Burgundy Red','#540f27','#912544','#ffc7ca','#fff2f3'],
+['Luxury Orange','#652602','#a74409','#ffdb98','#fff5e8'],
+['Ocean Blue','#063b52','#006988','#a4f0fc','#eafaff'],
+['Black and Gold','#131518','#433921','#ffda7d','#faf6eb'],
+['Chocolate Brown','#40231d','#75452e','#ffd6ae','#fbf2ec'],
+['Rose Gold','#612c42','#974865','#ffd4c3','#fff1f6'],
+['Midnight Blue','#090f29','#24365e','#b8ccff','#eff1fb']];
+const key='geti.appearance.v1';
+let mode='auto',index=-1;
+try{
+ const saved=JSON.parse(localStorage.getItem(key)||'{}');
+ if(['manual','default'].includes(saved.mode))mode=saved.mode;
+ if(Number.isInteger(saved.index)&&themes[saved.index])index=saved.index;
+}catch{}
+function locked(){
+ if((typeof examState!=='undefined'&&examState.started)||(typeof geti30State!=='undefined'&&geti30State.started)||(typeof examProtectionEnabled!=='undefined'&&examProtectionEnabled))return true;
+ try{return Object.keys(localStorage).some(k=>k.startsWith('GETI_ACTIVE_EXAM_SESSION_V2_')&&Date.now()-Date.parse(JSON.parse(localStorage.getItem(k))?.savedAt)<86400000)}catch{return false}
+}
+function next(i){return i<0?Math.floor(Math.random()*10):(i+1+Math.floor(Math.random()*9))%10}
+if(mode==='auto'&&!locked())index=next(index);
+if(index<0)index=0;
+const style=document.createElement('style'),shadow=document.createElement('style'),panel=document.createElement('div');
+style.media='screen';document.head.append(style);ui.append(shadow);
+panel.id='appearance';
+panel.innerHTML=`<strong>Appearance</strong>
+<label>Theme <select aria-label="Theme mode"><option value="auto">Automatic</option><option value="manual">Manual</option><option value="default">Default</option></select></label>
+<div id="tones"></div><small aria-live="polite"></small>`;
+ui.querySelector('#prefs').prepend(panel);
+const picker=panel.querySelector('select'),grid=panel.querySelector('#tones'),hint=panel.querySelector('small');
+const base=`#appearance{border-bottom:1px solid #d5dfeb;padding:0 0 14px;margin-bottom:16px}#tones{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;margin:10px 3px}
+#tones button{height:36px;padding:0;border:2px solid white;box-shadow:0 0 0 1px #cad3dc;font-size:17px;color:white}
+#tones button[aria-pressed=true]{outline:2px solid #172739;outline-offset:1px}#appearance :disabled{opacity:.6;cursor:default}`;
+for(const [i,[name,a,b,c]] of themes.entries()){
+ const btn=document.createElement('button');btn.title=name;btn.setAttribute('aria-label',name);btn.style.background='linear-gradient(115deg,'+a+','+b+' 72%,'+c+' 73%)';
+ btn.onclick=()=>change('manual',i);grid.append(btn)
+}
+function change(m,i){if(!locked()){mode=m;index=i;apply()}else controls()}
+picker.onchange=()=>change(picker.value,picker.value==='auto'&&mode!=='auto'?next(index):index);
+function controls(){
+ const busy=locked();picker.value=mode;picker.disabled=busy;
+ Array.from(grid.children).forEach((btn,i)=>{const on=mode!=='default'&&i===index;btn.disabled=busy;btn.textContent=on?'✓':'';btn.setAttribute('aria-pressed',String(on))});
+ hint.textContent=busy?'Appearance is locked during your exam.':mode==='default'?'Original GETI design.':themes[index][0]+(mode==='auto'?' · Changes on each visit. Select a color to keep it.':' · Saved on this device.');
+}
+ui.querySelector('#settings').addEventListener('click',controls);
+function apply(){
+ try{localStorage.setItem(key,JSON.stringify({mode,index}))}catch{}
+ controls();style.textContent='';shadow.textContent=base;
+ if(mode==='default')return;
+ const [,a,b,c,d]=themes[index],gradient='linear-gradient(120deg,'+a+','+b+')';
+ shadow.textContent+=`#bell,#push,button.active{background:${b};color:white}#bell{border-color:${c}}header,#appearance strong{color:${a}}article button.unread,nav button:hover{background:${d};color:${a}}article button.unread:after{background:${b}}input{accent-color:${b}}`;
+ style.textContent=`
+html body #home.geti-home-v2,html body #getiSecondArea .geti-second-area-quicklinks{background:linear-gradient(180deg,${d},white 68%,${d})!important}
+html body nav.geti-home-complete-nav,html body #navMenu.geti-home-complete-menu{background:${d}!important;border-color:${b}!important}
+html body #navMenu#navMenu li button,html body nav.geti-home-complete-nav .geti-home-menu-toggle{background:${d}!important;color:${a}!important;border-color:${b}!important}
+html body #navMenu#navMenu li button:is(:hover,:focus-visible,.geti-home-nav-create),html body #home .geti-first-primary-auth,html body #home .geti-first-auth-tabs button.active,html body #getiSecondArea #getiStudentToolsBtn{background:${b}!important;color:white!important;border-color:${b}!important}
+html body #home #verify.geti-home-v2-verify,html body #home .geti-home-v2-footer,html body #getiSecondArea .geti-second-area-entrybar{background:${gradient}!important;color:white!important}
+html body #home #verify .geti-home-v2-section-title :is(h2,p),html body #getiSecondArea .geti-second-area-entrybar-inner>strong{color:white!important}
+html body #home .geti-home-v2-gold,html body #home .geti-home-v2-verify-btn{background:${c}!important;color:${a}!important;border-color:${c}!important}
+html body #home .geti-home-v2-hero-copy h1 em{color:${c}!important}
+html body #home :is(.geti-long-v3-program-card,.geti-home-v2-account,.geti-first-quick-card),html body #getiSecondArea .geti-second-area-quicklinks .geti-first-quick-card{border-color:${b}55!important;box-shadow:0 5px 16px ${a}12!important}
+html body #home .geti-first-quick-card strong,html body #getiSecondArea .geti-second-area-quicklinks .geti-first-quick-card strong{color:${a}!important}
+html body :is(#home,#getiSecondArea) .geti-first-quick-card .geti-first-quick-icon{background:${d}!important;color:${b}!important}
+html body #home .geti-first-auth-form input:focus{border-color:${b}!important;box-shadow:0 0 0 3px ${b}24!important}
+@media(prefers-reduced-motion:no-preference){#home .geti-first-primary-auth,#navMenu li button{transition:background-color .22s,color .22s,box-shadow .22s}#home .geti-first-primary-auth:hover{box-shadow:0 4px 16px ${b}55!important}}
+`;
+}
+apply();
 })();
