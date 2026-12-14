@@ -32,6 +32,8 @@ self.addEventListener('fetch', event => {
 
   // Only handle normal GET requests.
   if (request.method !== 'GET') return;
+  const path = new URL(request.url).pathname;
+  if (path.includes('/geti_bell_events') || path === '/pwa-loader.js') return;
 
   // Navigation: prefer network so login/results/exams stay current.
   if (request.mode === 'navigate') {
@@ -64,4 +66,19 @@ self.addEventListener('fetch', event => {
       });
     })
   );
+});
+
+self.addEventListener('push',e=>e.waitUntil((async()=>{
+const tabs=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+tabs.forEach(t=>t.postMessage('geti-refresh'));
+await self.registration.showNotification('GETI',{body:'Open GETI to view your notifications.',icon:'/geti-icon-192.png',tag:'geti-updates'});
+})()));
+self.addEventListener('notificationclick',e=>{
+e.notification.close();
+e.waitUntil((async()=>{
+const tabs=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+const tab=tabs.find(t=>['/','/index.html'].includes(new URL(t.url).pathname));
+if(tab){await tab.focus();tab.postMessage('geti-open')}
+else await self.clients.openWindow('/?notifications=1')
+})())
 });
