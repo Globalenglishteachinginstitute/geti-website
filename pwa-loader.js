@@ -554,16 +554,50 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
  if(!target)return;
  if(!document.getElementById('geti-program-video'))target.insertAdjacentHTML('beforebegin',"<div id=\"geti-program-video\" style=\"width:100%;margin:18px auto 0;max-width:900px;overflow:hidden;border-radius:16px;background:#081b33\">\n  <video controls playsinline preload=\"metadata\" aria-label=\"Global English Teaching Institute — Website overview and programs\" style=\"display:block;width:100%;max-height:72vh;aspect-ratio:16/9;object-fit:contain;background:#081b33\" src=\"https://getienglish.com/videos/global-english-teaching-institute-website-overview-and-programs~2.mp4#t=0.1\">\n    <a href=\"https://getienglish.com/videos/global-english-teaching-institute-website-overview-and-programs~2.mp4\">Watch the GETI website overview</a>\n  </video>\n</div>");
  const player=document.querySelector('#geti-program-video video');
- if(!player)return;
- player.addEventListener('error',()=>{
-  if(!player.dataset.backup){
-   player.dataset.backup='1';
-   player.src='https://raw.githubusercontent.com/Globalenglishteachinginstitute/geti-website/main/videos/global-english-teaching-institute-website-overview-and-programs%7E2.mp4';
-  }else{
-   const link=player.querySelector('a');
-   if(link){link.style.cssText='display:block;color:white;text-align:center;padding:20px';player.replaceWith(link)}
-  }
- });
+ if(!player||player.dataset.playlist)return;
+ player.dataset.playlist='4';
+ const tracks=[["https://getienglish.com/videos/global-english-teaching-institute-website-overview-and-programs~2.mp4","https://raw.githubusercontent.com/Globalenglishteachinginstitute/geti-website/main/videos/global-english-teaching-institute-website-overview-and-programs%7E2.mp4"],["https://getienglish.com/videos/global-english-teaching-institute-tefl-tesol-certification-online-premium-international~2.mp4","https://raw.githubusercontent.com/Globalenglishteachinginstitute/geti-website/main/videos/global-english-teaching-institute-tefl-tesol-certification-online-premium-international%7E2.mp4"],["https://getienglish.com/videos/tefl-certification-website-tour-real-website-walkthrough-for-an-english-teaching-institute~2.mp4","https://raw.githubusercontent.com/Globalenglishteachinginstitute/geti-website/main/videos/tefl-certification-website-tour-real-website-walkthrough-for-an-english-teaching-institute%7E2.mp4"],["https://getienglish.com/videos/untitled-file~2.mp4","https://raw.githubusercontent.com/Globalenglishteachinginstitute/geti-website/main/videos/untitled-file%7E2.mp4"]];
+ let index=0,backup=false,failures=0,playing=false,queued=null,activeURL=null;
+ function prepare(){
+  if(queued||navigator.connection?.saveData||!playing)return;
+  const next=(index+1)%tracks.length;
+  const q=queued={next,url:null,controller:new AbortController()};
+  fetch(tracks[next][0],{signal:q.controller.signal}).then(r=>{
+   if(r.status!==200||!/^video\/|^application\/octet-stream/i.test(r.headers.get('content-type')||''))throw Error();
+   return r.blob();
+  }).then(blob=>{if(queued===q&&blob.size)q.url=URL.createObjectURL(blob)}).catch(()=>{});
+ }
+ function discard(){
+  if(!queued)return;
+  queued.controller.abort();
+  if(queued.url)URL.revokeObjectURL(queued.url);
+  queued=null;
+ }
+ function switchTo(next,mirror=false){
+  const previous=activeURL;
+  activeURL=null;
+  if(!mirror&&queued?.next===next&&queued.url){activeURL=queued.url;queued.url=null}
+  discard();
+  index=next;backup=mirror;
+  player.setAttribute('aria-label','GETI video '+(index+1)+' of '+tracks.length);
+  player.src=activeURL||tracks[index][mirror?1:0];
+  if(previous)URL.revokeObjectURL(previous);
+  if(playing)player.play().catch(err=>{if(err.name==='NotAllowedError')playing=false});
+ }
+ player.addEventListener('playing',()=>{playing=true;failures=0;prepare()});
+ player.addEventListener('pause',()=>{if(!player.ended&&!player.error)playing=false});
+ player.addEventListener('ended',()=>{playing=true;switchTo((index+1)%tracks.length)});
+ function recover(){
+  if(activeURL)return switchTo(index);
+  if(!backup)return switchTo(index,true);
+  if(++failures<tracks.length)return switchTo((index+1)%tracks.length);
+  playing=false;discard();
+  const link=player.querySelector('a');
+  if(link){link.style.cssText='display:block;color:white;text-align:center;padding:20px';player.replaceWith(link)}
+ }
+ player.addEventListener('error',recover);
+ if(player.error)recover();
+ if(!player.paused){playing=true;prepare()}
  const exam=target.querySelector('button');
- exam?.addEventListener('click',()=>player.pause());
+ exam?.addEventListener('click',()=>{playing=false;player.pause();discard()});
 })();
