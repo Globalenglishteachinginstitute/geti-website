@@ -561,7 +561,7 @@ function zoReturn(){
  if(!['review','cancel'].includes(result))return;
  u.searchParams.delete('zo_ref');u.searchParams.delete('zo_return');history.replaceState(history.state,'',u.href);
  openPanel('payments');
- $('zo-info').textContent=(result==='review'?'Back from Zopayo. GETI must verify the transaction.':'Checkout interrupted. Check your payment history before retrying.')+(/^GETI-(COL|CERT)-[a-zA-Z0-9_-]{1,90}$/.test(ref||'')?' Reference: '+ref:'')
+ $('zo-info').textContent=(result==='review'?'Back from Zopayo. GETI must verify the transaction.':'Checkout interrupted. Check your payment history before retrying.')+(/^GETI-?(COL|CERT)-?[a-zA-Z0-9_-]{1,90}$/.test(ref||'')?' Reference: '+ref:'')
 }
 
 $('zo-contact').onclick=()=>openPanel('support');
@@ -576,7 +576,7 @@ async function zoAvailability(){
  const {data,error}=await client.functions.invoke('geti-zopayo',{body:{service:'status'}});
  if(who!==savedProfile?.id||!verified||ticket!==zoCheck)return;
  if(error)throw error;applyPrices(data.prices,data.admin);
- $('zo-ready').textContent=data?.configured?'Checkout configured. Confirm the amount before paying.':'Online payments are awaiting merchant setup. Please contact GETI.';
+ $('zo-ready').textContent=data?.configured?'Confirm the amount before continuing to Zopayo.':'Online payments are awaiting merchant setup. Please contact GETI.';
  zoReady=!!data?.configured;zoCalculate();$('zo-col').disabled=!zoReady
  }catch{if(ticket===zoCheck&&who===savedProfile?.id)$('zo-ready').textContent='Cannot reach checkout. Please retry or contact GETI.'}
 }
