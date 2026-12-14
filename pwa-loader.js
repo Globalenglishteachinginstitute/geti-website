@@ -548,3 +548,22 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
  };
  window.getiClassicTeflDocument.uppercaseHolder=true;
 })();
+
+;(()=>{
+ const target=document.querySelector('#home .geti-home-v2-level');
+ if(!target)return;
+ if(!document.getElementById('geti-program-video'))target.insertAdjacentHTML('beforebegin',"<div id=\"geti-program-video\" style=\"width:100%;margin:18px auto 0;max-width:900px;overflow:hidden;border-radius:16px;background:#081b33\">\n  <video controls playsinline preload=\"metadata\" aria-label=\"Global English Teaching Institute — Website overview and programs\" style=\"display:block;width:100%;max-height:72vh;aspect-ratio:16/9;object-fit:contain;background:#081b33\" src=\"https://getienglish.com/videos/global-english-teaching-institute-website-overview-and-programs~2.mp4#t=0.1\">\n    <a href=\"https://getienglish.com/videos/global-english-teaching-institute-website-overview-and-programs~2.mp4\">Watch the GETI website overview</a>\n  </video>\n</div>");
+ const player=document.querySelector('#geti-program-video video');
+ if(!player)return;
+ player.addEventListener('error',()=>{
+  if(!player.dataset.backup){
+   player.dataset.backup='1';
+   player.src='https://raw.githubusercontent.com/Globalenglishteachinginstitute/geti-website/main/videos/global-english-teaching-institute-website-overview-and-programs%7E2.mp4';
+  }else{
+   const link=player.querySelector('a');
+   if(link){link.style.cssText='display:block;color:white;text-align:center;padding:20px';player.replaceWith(link)}
+  }
+ });
+ const exam=target.querySelector('button');
+ exam?.addEventListener('click',()=>player.pause());
+})();
