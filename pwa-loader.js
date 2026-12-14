@@ -472,16 +472,16 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
 ;(()=>{
  if(document.getElementById('geti-grade-colors'))return;
  const style=document.createElement('style');style.id='geti-grade-colors';
- style.textContent=`.geti-academic-transcript .geti-tr-table tbody tr[data-band] td:not(:first-child),.geti-academic-transcript .summary>div[data-band] strong{color:var(--grade-ink)!important;-webkit-text-fill-color:var(--grade-ink)!important;font-weight:700!important}
- .geti-academic-transcript .geti-tr-table tbody tr[data-band] td:not(:first-child),.geti-academic-transcript .summary>div[data-band]{background-color:var(--grade-tint)!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}`;
+ style.textContent=`.geti-academic-transcript .summary,.geti-academic-transcript .summary>div,.geti-academic-transcript .geti-tr-table :is(td,th){background:#fff!important;color:#000!important;-webkit-text-fill-color:#000!important}
+ .geti-academic-transcript .summary>div strong{color:#000!important;-webkit-text-fill-color:#000!important}
+ .geti-academic-transcript .geti-tr-table tbody tr[data-band="F"] td:not(:first-child),.geti-academic-transcript .summary>div[data-band="F"] strong,.geti-academic-transcript .summary>div strong.failed{color:#bd1826!important;-webkit-text-fill-color:#bd1826!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}`;
  document.head.append(style);
- const bands=[[90,'A+','#067444','#e8f8ef'],[80,'A','#1657b7','#eaf2ff'],[70,'B','#7732ac','#f5ecff'],[60,'C','#b34900','#fff1df'],[0,'F','#bd1826','#ffebee']];
+ const bands=[[90,'A+'],[80,'A'],[70,'B'],[60,'C'],[0,'F']];
  function mark(el,score,letter){
   const n=parseFloat(score);
   if(!el||!Number.isFinite(n)||n<0||n>100)return;
-  const [,grade,ink,tint]=bands.find(b=>n>=b[0]);
+  const [,grade]=bands.find(b=>n>=b[0]);
   el.dataset.band=grade;
-  el.style.setProperty('--grade-ink',ink);el.style.setProperty('--grade-tint',tint);
   if(letter&&letter.textContent.trim()!==grade)letter.textContent=grade;
  }
  function paint(page){
