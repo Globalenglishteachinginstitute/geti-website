@@ -363,3 +363,41 @@ window.addEventListener('pageshow',event=>{
  window.getiAdminMessageIconHTML=()=>'';
  window.getiRefreshAdminUnreadCount=async()=>0;
 })();
+
+;(()=>{
+ if(!document.getElementById('getiHomePrograms'))return;
+ const legacy=document.getElementById('geti-lessons');
+ if(!legacy)return;
+ legacy.hidden=true;legacy.replaceChildren(); // Original exam navigation checks for this container.
+ const oldPortal=window.enterGetiPortal;
+ window.enterGetiPortal=function(mode,...args){
+  if(String(mode).toLowerCase()==='lesson')return false;
+  return oldPortal?.call(this,mode,...args)
+ };
+ for(const key of ['initGetiLessons','openLessonSubjects','openGetiLesson','openLessonExamList','getiCertificateOpenProgramLessons'])window[key]=()=>false;
+ function clean(scope){
+  if(!scope.querySelectorAll)return;
+  const selector='button[onclick],a[onclick]';
+  const nodes=[...scope.querySelectorAll(selector)];
+  if(scope.matches?.(selector))nodes.push(scope);
+  for(const el of nodes){
+   const code=el.getAttribute('onclick')||'';
+   if(code.includes('getiCertificateOpenProgramLessons')){el.remove();continue}
+   if(!/enterGetiPortal\(\s*['"]lesson['"]/.test(code))continue;
+   const title=el.textContent.trim();
+   if(el.matches('.geti-home-v2-gold'))el.setAttribute('onclick',"openGetiQuickLink('programs')");
+   else if(el.closest('#getiHomePrograms')&&!/professional english lessons/i.test(title)){
+    el.setAttribute('onclick',/online learning/i.test(title)?"location.href='https://getienglish.com/library'":"openGetiCertificateInfo()");
+   }else{
+    const card=el.closest('.geti-tools-card');
+    if(card&&card.querySelector('p')?.textContent.includes('lesson library')){
+     card.querySelector('p').remove();
+     const a=document.createElement('a');a.href='https://getienglish.com/library';a.textContent='OPEN LIBRARY';el.replaceWith(a)
+    }else el.remove();
+   }
+  }
+ }
+ clean(document);
+ const tools=document.getElementById('getiStudentToolsOverlay')||document.body;
+ new MutationObserver(records=>{for(const r of records)for(const node of r.addedNodes)if(node.nodeType===1)clean(node)}).observe(tools,{subtree:true,childList:true});
+})();
