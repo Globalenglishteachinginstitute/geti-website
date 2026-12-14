@@ -169,7 +169,41 @@ for(const k of ['all','new','settings'])$('#'+k).onclick=()=>{tab=k;msg.textCont
 async function update(ids,values){if(!uid||!ids.length)return;const {error}=await table().update(values).eq('user_id',uid).in('id',ids);if(error)msg.textContent='Unable to save. Please retry.';else sync()}
 $('#read').onclick=()=>update(rows.filter(r=>!r.seen).map(r=>r.id),{seen:true});
 $('#clear').onclick=()=>{if(confirm('Clear your notification history on all devices?'))update(rows.map(r=>r.id),{dismissed:true,seen:true})};
-function account(id){if(uid===id)return;uid=id;rows=[];stamp=0;msg.textContent='';box.hidden=true;box.textContent='';draw()}
+
+const passCard=document.createElement('div');
+passCard.id='passedNotice';passCard.hidden=true;
+passCard.innerHTML=`<button id="passOpen"><span aria-hidden="true">✓</span><span role="status" aria-live="polite"><strong>Congratulations! You passed!</strong><small></small><em>View my results →</em></span></button><button id="passClose" aria-label="Dismiss notification">×</button>`;
+const passStyle=document.createElement('style');
+passStyle.textContent=`
+#passedNotice:not([hidden]){display:flex;position:fixed;top:calc(14px + env(safe-area-inset-top,0px));right:14px;width:min(378px,calc(100vw - 28px));background:#fff;border-radius:18px;box-shadow:0 8px 36px #061d4240;border:1px solid #c7dfd6;overflow:hidden;z-index:20;align-items:flex-start}
+#passOpen,#passClose{background:white;color:#10294a;border-radius:0}
+#passOpen{display:flex;gap:12px;align-items:center;text-align:left;flex:1;min-width:0;padding:16px 0 16px 14px}
+#passOpen>span:first-child{flex:none;background:#087653;color:white;font-size:23px;line-height:42px;width:42px;text-align:center;border-radius:50%}
+#passOpen strong{font-size:16px;line-height:1.3}#passOpen small{margin:4px 0;overflow-wrap:anywhere;font-size:13px}
+#passOpen em{color:#1255a8;font:600 13px system-ui}#passClose{font-size:22px;padding:8px 13px}
+#passClose:hover,#passOpen:hover{background:#f0f7ff}
+@media(prefers-reduced-motion:no-preference){#passedNotice:not([hidden]){animation:passIn .28s ease-out}@keyframes passIn{from{opacity:0;transform:translateY(-24px)}}}
+@media print{#passedNotice{display:none!important}}`;
+ui.append(passStyle,passCard);
+let passTimer;
+function closePass(){clearTimeout(passTimer);passCard.hidden=true;passCard.querySelector('small').textContent=''}
+function showPass(row){
+ closePass();box.hidden=true;
+ passCard.querySelector('small').textContent=row.title||'GETI examination';
+ passCard.hidden=false;passTimer=setTimeout(closePass,10000);
+}
+$('#passClose').onclick=closePass;
+$('#passOpen').onclick=()=>{closePass();toggle(false);window.openMyResult?.()};
+const saveExam=window.saveGetiResultToSupabase;
+if(typeof saveExam==='function')window.saveGetiResultToSupabase=function(...args){
+ const result=saveExam.apply(this,args);
+ Promise.resolve(result).then(res=>{
+  if(res?.success===true&&!res.error&&String(res.result?.status||'').trim().toUpperCase()==='PASSED')sync();
+ }).catch(()=>{});
+ return result;
+};
+
+function account(id){if(uid===id)return;closePass();uid=id;rows=[];stamp=0;msg.textContent='';box.hidden=true;box.textContent='';draw()}
 async function sync(){
 if(!db()||document.hidden)return;if(loading){again=true;return}loading=true;
 try{
@@ -183,7 +217,9 @@ if(want){want=false;tab='all';toggle(true)}
 if(fresh.length){
 fresh.forEach(r=>save('bell.toast.'+id+'.'+r.id,'1'));
 if(!mute.checked){play();if(vib.checked)navigator.vibrate?.(160)}
-if(menu.hidden){box.textContent='🔔 '+labels[fresh[0].kind]+(fresh.length>1?'  +'+(fresh.length-1):'');box.hidden=false;clearTimeout(timer);timer=setTimeout(()=>box.hidden=true,6000)}
+const passedEvent=fresh.find(event=>Number(event.kind)===2);
+if(passedEvent)showPass(passedEvent);
+else if(menu.hidden&&passCard.hidden){box.textContent='🔔 '+labels[fresh[0].kind]+(fresh.length>1?'  +'+(fresh.length-1):'');box.hidden=false;clearTimeout(timer);timer=setTimeout(()=>box.hidden=true,6000)}
 }
 }catch{msg.textContent='Could not refresh notifications.'}finally{loading=false;if(again){again=false;setTimeout(sync,100)}}
 }
