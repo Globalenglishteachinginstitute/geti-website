@@ -32,10 +32,12 @@
   }
   let deferredPrompt = null;
   let installBtn = null;
+  let installed = !!navigator.standalone || window.matchMedia('(display-mode: standalone)').matches;
 
   const createInstallButton = () => {
-    if (installBtn || navigator.standalone || window.matchMedia('(display-mode: standalone)').matches) return;
+    if (installBtn) return;
     installBtn = document.createElement('button');
+    installBtn.id = 'getiInstallApp';
     installBtn.type = 'button';
     installBtn.textContent = '⬇ INSTALL GETI APP';
     installBtn.setAttribute('aria-label', 'Install GETI App');
@@ -56,6 +58,11 @@
     });
 
     installBtn.addEventListener('click', async () => {
+      if (installed) return window.alert('GETI is already installed on this device.');
+      if (location.protocol === 'file:') {
+        window.open('https://getienglish.com/?install=1','_blank','noopener');
+        return;
+      }
       const prompt = deferredPrompt;
       if (!prompt) return installHelp();
       deferredPrompt = null;
@@ -66,6 +73,12 @@
     });
 
     document.body.appendChild(installBtn);
+    if (new URLSearchParams(location.search).get('install') === '1') {
+      installBtn.style.bottom = 'auto';
+      installBtn.style.top = 'calc(12px + env(safe-area-inset-top, 0px))';
+      installBtn.style.right = '50%';
+      installBtn.style.transform = 'translateX(50%)';
+    }
   };
 
   if (document.body) createInstallButton();
@@ -78,8 +91,7 @@
 
   window.addEventListener('appinstalled', () => {
     deferredPrompt = null;
-    if (installBtn) installBtn.remove();
-    installBtn = null;
+    installed = true;
   });
 })();
 
