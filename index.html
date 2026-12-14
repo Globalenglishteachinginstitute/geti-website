@@ -29762,11 +29762,14 @@ function getiPublicOfficialCertificate(c,details,index){
  try{return getiClassicTeflPreview(record,details,index);}
  catch(error){console.error('GETI official certificate preview:',error);return '<p role="status">Official certificate preview unavailable. Please contact admin@getienglish.com with your Certificate ID.</p>';}
 }
+function getiPaperScreen(html){
+ return html.replace('</head>','<style>@media screen{html,body{margin:0!important;padding:0!important;overflow:hidden!important}.toolbar{display:none!important}.sheet{margin:0!important;box-shadow:none!important}}</style></head>');
+}
 function getiClassicTeflPreview(c,details,index){
  const doc=new DOMParser().parseFromString(getiClassicTeflDocument(c,details),'text/html');
  doc.querySelectorAll('script,button,input[type=button],input[type=submit],a[download]').forEach(el=>el.remove());
  const style=doc.createElement('style');style.textContent='@media print{html,body{display:none!important}} body{-webkit-user-select:none;user-select:none} img{-webkit-user-drag:none;pointer-events:none}';doc.head.appendChild(style);
- return '<section class="verified-certificate-section"><div class="verified-certificate-toolbar"><strong>OFFICIAL GETI CERTIFICATE · View Only</strong></div><iframe title="GETI Official Certificate — View Only" id="verifiedCertificate'+index+'" sandbox="" style="display:block;width:100%;height:1180px;border:0;background:#e9eef5" srcdoc="'+escapeHTML('<!doctype html>'+doc.documentElement.outerHTML)+'"></iframe></section>';
+ return '<section class="verified-certificate-section"><div class="verified-certificate-toolbar"><strong>OFFICIAL GETI CERTIFICATE · View Only</strong></div><geti-a4-view><iframe tabindex="-1" scrolling="no" title="GETI Official Certificate — View Only" id="verifiedCertificate'+index+'" sandbox="" style="display:block;width:100%;height:1180px;border:0;background:#e9eef5" srcdoc="'+escapeHTML(getiPaperScreen('<!doctype html>'+doc.documentElement.outerHTML))+'"></iframe></geti-a4-view></section>';
 }
 
 window.getiRenderOfficialExam=function(section,cert){
@@ -29781,7 +29784,7 @@ window.getiRenderOfficialExam=function(section,cert){
   // Display the certificate automatically as soon as its official record is verified.
   // No separate VIEW CERTIFICATE action is required.
   frame.style.cssText='width:100%;height:1180px;border:0;display:block;background:#e9eef5';
-  frame.setAttribute('sandbox','allow-same-origin');frame.srcdoc=html;
+  frame.setAttribute('sandbox','allow-same-origin');frame.srcdoc=getiPaperScreen(html);frame.tabIndex=-1;frame.scrolling='no';
   const btn=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='btn btn-gold';b.textContent=label;b.onclick=fn;section.append(b);return b;};
   const exportPdf=async(wantPrint)=>{
    let popup=null;
@@ -29848,7 +29851,14 @@ window.getiRenderOfficialExam=function(section,cert){
   const download=btn('DOWNLOAD CERTIFICATE (PDF)',()=>exportPdf(false));download.dataset.examDownload='1';
   const print=btn('PRINT CERTIFICATE',()=>exportPdf(true));
   btn('VERIFY CERTIFICATE',()=>window.open(verifiedCertificateUrl(id),'_blank','noopener'));
-  section.append(frame);status.textContent='';
+  const paperTools=new DOMParser().parseFromString(html,'text/html').querySelector('.toolbar');
+  if(paperTools){
+   const paperPrint=paperTools.querySelector('button');
+   if(paperPrint){paperPrint.removeAttribute('onclick');paperPrint.addEventListener('click',()=>print.click());}
+   paperTools.style.cssText='padding:16px;text-align:center';
+   section.append(paperTools);
+  }
+  const viewer=document.createElement('geti-a4-view');viewer.append(frame);section.append(viewer);status.textContent='';
   // Update the final exam message only when the verified certificate is displayed.
   if(section.closest('.geti-exam-result-certificate')){
    const panel=section.closest('#geti30ExamPanel,#examPanel')||section.closest('.geti-exam-result-certificate')?.parentElement||section.parentElement;
@@ -29901,7 +29911,60 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
  retry.onclick=()=>{if(busy)return;attempts=0;delete record._getiLiveSheetRow;lookup();};
  await lookup();
 };
-</script><style id="geti-public-view-only-style">
+</script><style>
+geti-a4-view{display:block;position:relative;box-sizing:border-box;width:100%;padding:clamp(14px,3vw,28px);background:#f3f4f6;cursor:zoom-in;overflow:clip}
+geti-a4-view>iframe{position:absolute!important;top:0;left:50%;width:794px!important;height:1123px!important;max-width:none!important;max-height:none!important;margin:0!important;border:0!important;transform-origin:top center;pointer-events:none;box-shadow:0 3px 9px #18212b22,0 14px 36px #18212b26}
+dialog.geti-paper-focus{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#f3f4f6;overflow:hidden;cursor:zoom-out}
+dialog.geti-paper-focus[open]{display:grid;align-items:center}
+dialog.geti-paper-focus geti-a4-view{padding:12px;cursor:zoom-out}
+html:has(dialog.geti-paper-focus[open]){overflow:hidden}
+@media print{geti-a4-view,dialog.geti-paper-focus[open]{display:none!important}}
+</style>
+<script>
+customElements.define('geti-a4-view',class extends HTMLElement{
+ connectedCallback(){
+  this.tabIndex=0;
+  this.setAttribute('role','button');
+  const enlarged=this.parentElement.matches('dialog.geti-paper-focus');
+  this.setAttribute('aria-label',enlarged?'Close enlarged certificate':'Enlarge certificate');
+  const fit=()=>{
+   const frame=this.querySelector('iframe');
+   if(!frame)return;
+   const pad=parseFloat(getComputedStyle(this).paddingTop);
+   const available=document.documentElement.clientHeight*(enlarged?1:.82);
+   const scale=Math.max(0,Math.min((this.clientWidth-2*pad)/794,(available-2*pad)/1123));
+   this.style.height=Math.floor(1123*scale+2*pad)+'px';
+   frame.style.top=pad+'px';
+   frame.style.transform='translateX(-50%) scale('+scale+')';
+  };
+  this.observer=new ResizeObserver(fit);
+  this.observer.observe(this);
+  this.fit=fit;
+  window.addEventListener('resize',fit);
+  this.onkeydown=e=>{
+   if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!e.repeat)this.click();}
+  };
+  this.onclick=()=>{
+   if(enlarged)return;
+   const dialog=document.createElement('dialog');
+   dialog.className='geti-paper-focus';
+   dialog.setAttribute('aria-label','Certificate');
+   const view=document.createElement('geti-a4-view');
+   const copy=this.querySelector('iframe').cloneNode(false);
+   copy.removeAttribute('id');
+   view.append(copy);dialog.append(view);document.body.append(dialog);
+   dialog.onclick=()=>dialog.close();
+   dialog.onclose=()=>dialog.remove();
+   dialog.showModal();view.fit();
+  };
+ }
+ disconnectedCallback(){
+  this.observer.disconnect();
+  window.removeEventListener('resize',this.fit);
+ }
+});
+</script>
+<style id="geti-public-view-only-style">
 @media print{.verified-certificate-section,.verified-certificate-preview,iframe[id^="verifiedCertificate"]{display:none!important}}
 .verified-certificate-section{-webkit-user-select:none;user-select:none}
 .verified-certificate-section img{-webkit-user-drag:none}
