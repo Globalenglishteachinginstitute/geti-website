@@ -5,6 +5,8 @@ const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':
 Deno.serve(async req=>{
  const reply=(value:unknown,status=200)=>new Response(JSON.stringify(value),{status,headers})
  if(req.method==='OPTIONS')return reply({})
+ const ready={livekit:Boolean(env('LIVEKIT_API_KEY')&&env('LIVEKIT_API_SECRET')&&env('LIVEKIT_URL').startsWith('wss://')),tutor:Boolean(env('OPENAI_API_KEY'))}
+ if(req.method!=='POST')return reply({error:'Method not allowed'},405)
  try{
  const auth=req.headers.get('Authorization')||''
  const client=createClient(env('SUPABASE_URL'),env('SUPABASE_ANON_KEY'),{global:{headers:{Authorization:auth}}})
@@ -12,7 +14,8 @@ Deno.serve(async req=>{
  if(!user)return reply({error:'Sign in again'},401)
  const {data:p}=await client.from('ep_members').select('name,role,level').eq('id',user.id).single()
  if(!p||p.role==='suspended')return reply({error:'Access denied'},403)
- const {room,question,level}=await req.json()
+ const {room,question,level,status}=await req.json()
+ if(status)return reply(ready)
  if(question){
  if(!env('OPENAI_API_KEY'))return reply({error:'AI tutor needs a server API key.'})
  if(typeof question!=='string'||question.length>1800)return reply({error:'Use up to 1800 characters.'})
@@ -21,7 +24,7 @@ Deno.serve(async req=>{
  const r=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+env('OPENAI_API_KEY'),'Content-Type':'application/json'},body:JSON.stringify({model:env('GETI_MODEL')||'gpt-4o-mini',max_tokens:350,messages:[{role:'system',content:'You teach English at '+String(level).slice(0,18)+' level. Give short explanations, label original and corrected sentences, and ask one follow-up. Only help with language learning.'},{role:'user',content:question}]})})
  return r.ok?reply({answer:(await r.json()).choices[0].message.content}):reply({error:'Tutor service unavailable.'})
  }
- if(!env('LIVEKIT_API_KEY')||!env('LIVEKIT_API_SECRET')||!env('LIVEKIT_URL'))return reply({error:'LiveKit is not configured. Live audio and video are unavailable.'})
+ if(!ready.livekit)return reply({error:'LiveKit is not configured. Live audio and video are unavailable.'})
  let voice=false
  if(room.startsWith('call-')){
  const {data:e}=await client.from('ep_events').select('*').eq('id',room.slice(5)).in('kind',['voice','video']).single()
@@ -34,7 +37,7 @@ Deno.serve(async req=>{
  if(!r||Date.parse(r.starts)>Date.now()+60000)return reply({error:'Session unavailable or not started.'})
  voice=r.kind==='Voice'
  }
- const token=new AccessToken(env('LIVEKIT_API_KEY'),env('LIVEKIT_API_SECRET'),{identity:user.id,name:p.name,ttl:'5m'})
+ const token=new AccessToken(env('LIVEKIT_API_KEY'),env('LIVEKIT_API_SECRET'),{identity:user.id,name:p.name.slice(0,80),ttl:'5m'})
  token.addGrant({roomJoin:true,room,canPublish:true,canSubscribe:true,canPublishData:true,...(voice?{canPublishSources:[2]}:{})})
  return reply({url:env('LIVEKIT_URL'),token:await token.toJwt()})
  }catch{return reply({error:'Unable to start the session.'},400)}

@@ -112,7 +112,7 @@ const base='https://gcyqpfdvxiqvyhaercaj.supabase.co',pub='sb_publishable_0L_p29
 const levels='A1 A2 B1 B2 C1 C2'.split(' '),options=(list,v)=>list.map(n=>'<option '+(n===v?'selected':'')+'>'+esc(n)+'</option>').join('')
 const person=id=>people.find(p=>p.id===id)||{name:'Private member'},mine=e=>e.sender===user?.id,unread=()=>events.filter(e=>e.recipient===user?.id&&!e.opened&&['message','voice','video'].includes(e.kind)),now=p=>Date.now()-Date.parse(p.seen)<90000,avatar=p=>p.photo?.startsWith('data:image/jpeg;base64,')?'<img class=avatar src="'+esc(p.photo)+'">':'<b class=avatar>'+esc(p.name[0])+'</b>'
 const card=p=>'<div class=row>'+avatar(p)+'<div><b>'+esc(p.name)+'</b><br>'+esc([p.country,p.level,p.native].filter(Boolean).join(' · '))+(now(p)?' <span class=online>● Online</span>':'')+'</div></div>'
-function go(i){if(recorder?.state==='recording')return note('Stop recording before leaving.');if(live&&i!==page)return note('Leave the live session first.');modal.close();page=i;peer=null;filter='';nav();scrollTo(0,0);render()}
+function go(i){if(recorder?.state==='recording')return note('Stop recording before leaving.');if(live)return note('Leave the live session first.');modal.close();page=i;peer=null;filter='';nav();scrollTo(0,0);render()}
 function render(){
  if(page===0)return home()
  if(page===12){view.innerHTML='<iframe title="GETI solo exercises"></iframe>';view.firstChild.srcdoc=solo;return}
@@ -140,9 +140,9 @@ async function result(q){let {data,error}=await q;if(error)throw Error(error.mes
 window.onunhandledrejection=e=>note(e.reason?.message||'Please reconnect and retry.')
 async function sync(){if(!user)return;let [p,e,r]=await Promise.all([result(db.from('ep_members').select('*').limit(200)),result(db.from('ep_events').select('*').order('created',{ascending:false}).limit(500)),result(db.from('ep_rooms').select('*').order('starts'))]);people=p;me=p.find(x=>x.id===user.id)||await result(db.from('ep_members').select('*').eq('id',user.id).maybeSingle());events=e;rooms=r;nav();bubble()}
 async function init(){db=supabase.createClient(base,pub);user=(await db.auth.getSession()).data.session?.user;if(!user)return;await sync();if(!me)go(10);else if(location.hash==='#admin')go(13);else if(page!==12)render()
- channel=db.channel('geti-practice').on('postgres_changes',{event:'*',schema:'public',table:'ep_events'},async ({new:n})=>{
- await sync();if(n?.recipient===user.id&&['voice','video'].includes(n.kind)&&!n.opened&&!live)incoming(n)
- if(n?.recipient===user.id&&n.kind==='decline'&&live?.name==='call-'+n.body){leave();note('Call declined')}
+ channel=db.channel('geti-practice').on('postgres_changes',{event:'*',schema:'public',table:'ep_events'},async ({new:n,eventType})=>{
+ await sync();if(eventType==='INSERT'&&n?.recipient===user.id&&['voice','video'].includes(n.kind)&&!n.opened&&!live)incoming(n)
+ if(eventType==='INSERT'&&n?.recipient===user.id&&n.kind==='decline'&&live?.name==='call-'+n.body){leave();note('Call declined')}
  if(page===7&&peer&&!live)drawLog();else if(page===4&&$('post')?.value)return;else if([4,7,8].includes(page)&&!modal.open&&!live&&!view.querySelector('textarea:focus,input:focus'))render()
  }).subscribe()
  async function beat(){if(me&&!document.hidden&&navigator.onLine)await db.from('ep_members').update({seen:new Date().toISOString()}).eq('id',user.id)}
@@ -159,17 +159,17 @@ async function follow(id){await send('follow',id);detail(id)}
 async function hello(id){await send('message',id,'Hello! Would you like to practice English together?');chat(id)}
 async function block(id){if(confirm('Block this member?')){await send('block',id,person(id).name);go(1)}}
 async function report(id,post=''){let t=prompt('Reason for reporting');if(t){await send('report',id,post+' '+t);note('Report submitted')}}
-function chat(id){if(recorder?.state==='recording')return note('Stop recording first.');go(7);peer=id;messages()}
-function messages(){if(!peer)return inbox(); view.innerHTML=btn('← Messages','go(7)')+card(person(peer))+btn('Profile and calls','detail(peer)')+'<input placeholder="Search conversation" oninput="filter=this.value;drawLog()"><div id=log></div><form onsubmit="writeMessage(event)"><textarea required maxlength=4000 id=draft placeholder="Write in English…"></textarea><div class=row><button class=primary>Send</button></div></form>'+'<button id=record onclick="recordNote()">Voice note</button><label>Attachment · 10 MB max<input type=file onchange="attachFile(this.files[0])"></label>'+btn('Dictate',act('dictate','draft'))+btn('😊',"$('draft').value+='😊'");drawLog()}
+function chat(id){if(live)return note('End the call first.');if(recorder?.state==='recording')return note('Stop recording first.');go(7);peer=id;messages()}
+function messages(){if(!peer)return inbox(); view.innerHTML=btn('← Messages','go(7)')+card(person(peer))+btn('Profile','detail(peer)')+(person(peer).calls?btn('Audio call',act('call',peer,'voice'))+btn('Video call',act('call',peer,'video')):'')+'<input placeholder="Search conversation" oninput="filter=this.value;drawLog()"><div id=log></div><form onsubmit="writeMessage(event)"><textarea required maxlength=4000 id=draft placeholder="Write in English…"></textarea><div class=row><button class=primary>Send</button></div></form>'+'<button id=record onclick="recordNote()">Voice note</button><label>Attachment · 10 MB max<input type=file onchange="attachFile(this.files[0])"></label>'+btn('Dictate',act('dictate','draft'))+btn('😊',"$('draft').value+='😊'");drawLog()}
 const eventBy=id=>events.find(x=>x.id===id)
 function drawLog(){if(!$('log'))return;let a=events.filter(e=>[e.sender,e.recipient].includes(peer)&&[e.sender,e.recipient].includes(user.id)&&['message','voice','video','decline','accept'].includes(e.kind)&&e.body.toLowerCase().includes(filter.toLowerCase())).reverse();$('log').innerHTML=a.map(e=>'<div class="msg '+(mine(e)?'mine':'')+'">'+(e.kind==='message'?filePath(e)?btn('Open attachment',act('playFile',e.id)):formatted(e.body):esc(e.kind)+' call')+'<br><sub>'+new Date(e.created).toLocaleString()+(mine(e)&&e.opened?' · Read':'')+'</sub> '+(e.kind==='message'?btn('Tools',act('toolsFor',e.id)):'')+'</div>').join('');$('log').scrollTop=$('log').scrollHeight;if(unread().some(x=>x.sender===peer))db.rpc('ep_read',{peer}).then(()=>{})}
 async function writeMessage(e){e.preventDefault();let t=$('draft').value.trim();if(!t)return;await send('message',peer,t);$('draft').value='';drawLog()}
-function toolsFor(id){let e=eventBy(id);pop('<p>'+esc(e.body)+'</p><div class=row>'+btn('Listen',act('readText',id))+btn('Save phrase',act('storeText',id))+btn('Copy',act('copyText',id))+(enabled?btn('Ask tutor',act('askAbout',id)):!filePath(e)?btn('Correct',act('correctText',id)):'')+(mine(e)?btn('Delete',act('erase',id)):btn('Report',act('report',e.sender,id)))+(page===7?btn('Reply',act('reply',id)):'')+'</div>')}
+function toolsFor(id){let e=eventBy(id);pop('<p>'+esc(e.body)+'</p><div class=row>'+btn('Listen',act('readText',id))+btn('Save phrase',act('storeText',id))+btn('Copy',act('copyText',id)) +(!filePath(e)?btn('Ask tutor',act('askAbout',id))+btn('Correct',act('correctText',id)):'')+(mine(e)?btn('Delete',act('erase',id)):btn('Report',act('report',e.sender,id)))+(page===7?btn('Reply',act('reply',id)):'')+'</div>')}
 function reply(id){$('draft').value='› '+eventBy(id).body.slice(0,120)+'\n';modal.close();$('draft').focus()}
 function readText(id){speak(eventBy(id).body)}
 function storeText(id){addWord(eventBy(id).body);note('Saved on this device')}
 async function copyText(id){await navigator.clipboard.writeText(eventBy(id).body);note('Copied')}
-function askAbout(id){let t=eventBy(id).body;go(6);$('question').value='Explain and correct this sentence: '+t}
+function askAbout(id){if(live)return;let t=eventBy(id).body;go(6);$('question').value='Explain and correct this sentence: '+t}
 function bubblesMove(e){let b=$('bubble');b.style.right='auto';b.style.bottom='auto';b.style.left=Math.max(0,Math.min(innerWidth-b.offsetWidth,e.clientX-30))+'px';b.style.top=Math.max(0,Math.min(innerHeight-b.offsetHeight,e.clientY-30))+'px'}
 function bubble(){let b=$('bubble'),a=unread().filter(e=>e.kind==='message'&&e.sender!==peer);b.hidden=!a.length;if(!a.length)return;let id=a[0].sender;b.innerHTML=avatar(person(id))+' '+a.filter(e=>e.sender===id).length;b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);b.onpointermove=bubblesMove;b.onpointerup=u=>{b.onpointermove=null;if(Math.hypot(u.clientX-e.clientX,u.clientY-e.clientY)<6){b.hidden=true;chat(id)}}}}
 let recorder
@@ -200,17 +200,97 @@ async function recordNote(){
  r.start();$('record').textContent='Stop recording';setTimeout(()=>{if(r.state==='recording')r.stop()},60000)
 }
 
-const enabled=false
-async function service(body){if(!enabled)throw Error('This service is disabled by GETI.');let r=await result(db.functions.invoke('geti-practice',{body}));if(r.error)throw Error(r.error);return r}
-function roomList(){let kind=({2:'Voice',3:'Video',5:'Class'})[page];view.innerHTML='<div class=row>'+[2,3,5].map(i=>btn(names[i],'go('+i+')',page===i?'active':'')).join('')+'</div>'+head(page)+(enabled?'':'<p>LiveKit is disabled. You can schedule sessions and register interest.</p>')+(page!==5||['teacher','admin'].includes(me.role)?btn('Schedule '+kind.toLowerCase(),act('schedule',kind),'primary'):'')+' '+btn('Refresh','sync().then(render)')+'<br><br>'+ (rooms.filter(r=>r.kind===kind).map(r=>'<article><h3>'+esc(r.title)+'</h3><p>'+esc(r.topic)+' · '+new Date(r.starts).toLocaleString()+'</p>'+card(person(r.host))+'<div class=row>'+(enabled?btn('Join',act('join',r.id,kind)):'')+(r.host===user.id?'Registrations · '+events.filter(e=>e.room===r.id).length:events.find(e=>e.room===r.id&&mine(e))?'Registered':btn('Register',act('registerRoom',r.id,r.host)))+((r.host===user.id||me.role==='admin')?btn('Cancel session',act('cancelRoom',r.id)):'')+'</div></article>').join('')||'<p>No sessions scheduled yet.</p>')}
+const enabled=true
+async function service(body){if(!db||!user)throw Error('Sign in to use this service.');let r=await result(db.functions.invoke('geti-practice',{body}));if(r.error)throw Error(r.error);return r}
+function roomList(){let kind=({2:'Voice',3:'Video',5:'Class'})[page];view.innerHTML='<div class=row>'+[2,3,5].map(i=>btn(names[i],'go('+i+')',page===i?'active':'')).join('')+'</div>'+head(page)+'<p>Group sessions require LiveKit. Check availability in Settings.</p>'+(page!==5||['teacher','admin'].includes(me.role)?btn('Schedule '+kind.toLowerCase(),act('schedule',kind),'primary'):'')+' '+btn('Refresh','sync().then(render)')+'<br><br>'+ (rooms.filter(r=>r.kind===kind).map(r=>'<article><h3>'+esc(r.title)+'</h3><p>'+esc(r.topic)+' · '+new Date(r.starts).toLocaleString()+'</p>'+card(person(r.host))+'<div class=row>'+(enabled?btn('Join',act('join',r.id,kind)):'')+(r.host===user.id?'Registrations · '+events.filter(e=>e.room===r.id).length:events.find(e=>e.room===r.id&&mine(e))?'Registered':btn('Register',act('registerRoom',r.id,r.host)))+((r.host===user.id||me.role==='admin')?btn('Cancel session',act('cancelRoom',r.id)):'')+'</div></article>').join('')||'<p>No sessions scheduled yet.</p>')}
 function schedule(kind){pop('<h2>Schedule '+kind+'</h2><form onsubmit="scheduleRoom(event)"><input type=hidden name=kind value='+kind+'><label>Title<input name=title required maxlength=120></label><label>Topic<input name=topic required maxlength=220></label><label>Starts in your time zone<input name=starts type=datetime-local required></label><button class=primary>Publish schedule</button></form>')}
 async function scheduleRoom(e){e.preventDefault();let d=Object.fromEntries(new FormData(e.target));d.starts=new Date(d.starts).toISOString();await result(db.from('ep_rooms').insert(d));modal.close();await sync();render()}
 async function cancelRoom(id){if(confirm('Cancel session?')){await result(db.from('ep_rooms').delete().eq('id',id));await sync();render()}}
 async function registerRoom(room,id){await send('register',id,'',{room});render()}
-async function call(id,kind){if(!enabled)return note('LiveKit calls are disabled.');let e=await send(kind,id);join('call-'+e.id,kind)}
-function incoming(e){if(!enabled||Date.now()-Date.parse(e.created)>90000)return;pop(card(person(e.sender))+'<h2>Incoming '+e.kind+' call</h2>'+btn('Accept',act('join','call-'+e.id,e.kind))+btn('Decline',act('decline',e.id,e.sender)))}
-async function decline(id,to){modal.close();await send('decline',to,id)}
-async function join(room,kind){let r=await service({room});modal.close();let L=window.LivekitClient,v=kind.toLowerCase()!=='voice',session=new L.Room({adaptiveStream:true,dynacast:true});live=session
+let capabilities={},ringing,ringTimer
+async function checkServices(){
+ try{capabilities=await service({status:true})}catch{capabilities={}}
+ if($('services'))$('services').textContent='LiveKit · '+(capabilities.livekit?'Configured':'Unavailable')+' | OpenAI · '+(capabilities.tutor?'Configured':'Unavailable')+' | Direct calls · '+(window.RTCPeerConnection?'Supported':'Unsupported')
+ return capabilities
+}
+const signal=(cid,op,payload=null)=>result(db.rpc('ep_signal',{cid,op,payload}))
+function consent(){return confirm('Direct WebRTC call. The other member may see your IP address. This uses Google STUN for connectivity. Continue only with someone you trust.')}
+async function call(id,kind){
+ if(live||ringing)return note('A call is already in progress.')
+ if(!navigator.onLine)return note('Reconnect first.')
+ let caps=await checkServices()
+ if(caps.livekit){if(!window.LivekitClient)return note('The call library has not loaded. Please refresh.');let e=await send(kind,id,'livekit');return join('call-'+e.id,kind)}
+ if(!consent())return
+ await direct(id,kind)
+}
+function incoming(e){
+ if(ringing||live||recorder?.state==='recording'||Date.now()-Date.parse(e.created)>85000)return
+ ringing=e.id
+ pop(card(person(e.sender))+'<h2>Incoming '+e.kind+' call</h2><p>'+(e.body==='direct'?'Direct call · Your IP address may be visible to this member. Uses Google STUN.':'LiveKit call')+'</p>'+btn('Accept',act('acceptCall',e.id,e.sender,e.kind,e.body==='direct'?'direct':'livekit'),'primary')+btn('Decline',act('decline',e.id,e.sender)))
+ modal.addEventListener('close',()=>{if(ringing===e.id){ringing=null;clearTimeout(ringTimer);decline(e.id,e.sender)}},{once:true});ringTimer=setTimeout(()=>{if(ringing===e.id){ringing=null;modal.close()}},45000)
+}
+async function acceptCall(cid,id,kind,mode){
+ ringing=null;clearTimeout(ringTimer);modal.close()
+ if(mode==='direct')return direct(id,kind,cid)
+ return join('call-'+cid,kind)
+}
+async function decline(cid,id){ringing=null;clearTimeout(ringTimer);modal.close();await signal(cid,'end');await send('decline',id,cid)}
+async function direct(id,kind,cid){
+ if(!window.RTCPeerConnection||!navigator.mediaDevices)return note('Use an HTTPS browser with camera and microphone support.')
+ let caller=!cid,video=kind==='video',pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]}),stream,channel,remote=new MediaStream(),timer,start,done=false
+ const active=live={direct:true,name:'call-'+cid,disconnect(){done=true;clearInterval(timer);stream?.getTracks().forEach(t=>t.stop());pc.close();if(cid)signal(cid,'end').catch(()=>{})}}
+ modal.close()
+ view.innerHTML='<section>'+card(person(id))+'<h3 id=state>Requesting permissions…</h3><div class=grid><video id=other autoplay playsinline '+(video?'':'hidden')+'></video>'+(video?'<video id=selfView muted autoplay playsinline></video>':'')+'</div><div class=row><button id=mic>Mute</button>'+(video?'<button id=cam>Camera off</button>':'')+'<button id=listen hidden>Play audio</button>'+btn('End call','leave()','danger')+'</div></section>'
+ const status=t=>{if(!done&&$('state'))$('state').textContent=t}
+ const end=t=>{if(!done){leave();note(t)}}
+ const link=c=>{channel=c;c.onclose=()=>end('Call ended.')}
+ pc.ondatachannel=e=>link(e.channel)
+ if(caller)link(pc.createDataChannel('presence'))
+ pc.ontrack=e=>{if(done)return;remote.addTrack(e.track);let player=$('other');player.srcObject=remote;player.play().catch(()=>{if(!done)$('listen').hidden=false})}
+ $('listen').onclick=()=>$('other').play()
+ pc.onconnectionstatechange=()=>{if(done)return;if(pc.connectionState==='connected'){start=Date.now();timer=setInterval(()=>{let t=Math.floor((Date.now()-start)/1000);status('Connected · '+pad(Math.floor(t/60))+':'+pad(t%60))},1000)}else if(pc.connectionState==='failed')end('Direct connection failed. Try a different network or configure LiveKit.')}
+ async function local(desc){
+ await pc.setLocalDescription(desc)
+ if(pc.iceGatheringState!=='complete')await new Promise(resolve=>{let t=setTimeout(resolve,5500);pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);resolve()}}})
+ return pc.localDescription?.sdp
+ }
+ async function waitFor(field){
+ for(let i=0;i<48&&!done;i++){
+ let r=await signal(cid,'read')
+ if(r.ended||r.expired)throw Error('Call ended or expired.')
+ if(r[field])return r[field]
+ await new Promise(r=>setTimeout(r,1050))
+ }
+ throw Error('No answer.')
+ }
+ try{
+ stream=await navigator.mediaDevices.getUserMedia({audio:true,video:video?{width:{ideal:640},height:{ideal:360},frameRate:{ideal:18}}:false})
+ if(done){stream.getTracks().forEach(t=>t.stop());return}
+ stream.getTracks().forEach(t=>pc.addTrack(t,stream))
+ if(video)$('selfView').srcObject=stream
+ const toggle=(el,t,on,off)=>el.onclick=()=>{t.enabled=!t.enabled;el.textContent=t.enabled?on:off}
+ toggle($('mic'),stream.getAudioTracks()[0],'Mute','Unmute')
+ if(video)toggle($('cam'),stream.getVideoTracks()[0],'Camera off','Camera on')
+ status('Connecting…')
+ if(caller){
+ let offer=await local(await pc.createOffer());if(done)return
+ let ev=await send(kind,id,'direct');cid=ev.id;active.name='call-'+cid
+ if(done)return
+ await signal(cid,'offer',offer);status('Calling…')
+ let sdp=await waitFor('answer');if(done)return
+ await pc.setRemoteDescription({type:'answer',sdp})
+ }else{
+ let sdp=await waitFor('offer');if(done)return
+ await pc.setRemoteDescription({type:'offer',sdp})
+ let answer=await local(await pc.createAnswer());if(done)return
+ await signal(cid,'answer',answer)
+ }
+ status('Connecting…')
+ setTimeout(()=>{if(!done&&!start)end('Connection timed out. This network may need LiveKit.')},25000)
+ }catch(e){end(e.message)}
+}
+async function join(room,kind){if(live)return;if(!window.LivekitClient)return note('The LiveKit library could not load.');let r=await service({room});modal.close();let L=window.LivekitClient,v=kind.toLowerCase()!=='voice',session=new L.Room({adaptiveStream:true,dynacast:true});live=session
+ session.on(L.RoomEvent.ParticipantDisconnected,()=>{if(live===session&&room.startsWith('call-'))leave()});session.on(L.RoomEvent.Disconnected,()=>{if(live===session)leave()});if(room.startsWith('call-'))setTimeout(()=>{if(live===session&&!session.remoteParticipants.size){leave();note('No answer.')}},60000)
  view.innerHTML='<section><h3 id=state>Connecting…</h3><div id=media class=grid></div><div class=row>'+btn('Microphone','toggleMedia(0)')+(v?btn('Camera','toggleMedia(1)')+btn('Share screen','toggleMedia(2)'):'')+btn('Leave','leave()','danger')+'</div><div id=roomChat></div><form onsubmit="roomSay(event)"><input id=say required maxlength=1000 placeholder="Chat with this room"><button>Send</button></form></section>'
  function attach(t){if(t.kind==='audio'&&t.isLocal)return;let el=t.attach();el.autoplay=true;el.playsInline=true;$('media').append(el)}
  session.on(L.RoomEvent.TrackSubscribed,attach).on(L.RoomEvent.LocalTrackPublished,p=>{if(p.track.kind==='video')attach(p.track)}).on(L.RoomEvent.TrackUnsubscribed,t=>t.detach().forEach(e=>e.remove())).on(L.RoomEvent.DataReceived,(b,p)=>line(p?.name,new TextDecoder().decode(b)))
@@ -218,21 +298,37 @@ async function join(room,kind){let r=await service({room});modal.close();let L=w
 function line(n,t){let el=document.createElement('p');el.textContent=n+' — '+t;$('roomChat').append(el)}
 async function roomSay(e){e.preventDefault();let t=$('say').value;await live.localParticipant.publishData(new TextEncoder().encode(t),{reliable:true});line('You',t);$('say').value=''}
 function toggleMedia(i){let p=live.localParticipant;return i===0?p.setMicrophoneEnabled(!p.isMicrophoneEnabled):i===1?p.setCameraEnabled(!p.isCameraEnabled):p.setScreenShareEnabled(!p.isScreenShareEnabled)}
-function leave(){if(live){clearInterval(live.clock);live.disconnect();live=null;render()}}
+function leave(){if(live){let ending=live;live=null;clearInterval(ending.clock);ending.disconnect();render()}}
 
 function alerts(){view.innerHTML=head(8)+(events.filter(e=>e.recipient===user.id||e.kind==='announcement'||(e.parent&&eventBy(e.parent)?.sender===user.id&&!mine(e))).map(e=>'<article>'+esc(person(e.sender).name)+' · '+esc(e.kind)+' · '+new Date(e.created).toLocaleString()+' '+(e.kind==='message'?btn('Open',act('chat',e.sender)):e.kind==='announcement'?esc(e.body):'')+'</article>').join('')||'<p>No notifications yet.</p>')}
 function admin(){view.innerHTML=head(13)+'<section>'+people.length+' members listed · '+rooms.length+' sessions<br>'+btn('Announcement','announce()')+'</section>'+events.filter(e=>['report','post'].includes(e.kind)).map(e=>'<article>'+esc(e.kind)+' · '+esc(e.recipient||e.sender)+' '+esc(e.body)+btn('Remove',act('erase',e.id))+'</article>').join('')+people.map(p=>'<section>'+card(p)+esc(p.role)+' '+(p.role!=='admin'?['student','teacher','suspended'].map(r=>btn(r,act('moderate',p.id,r))).join(''):'')+'</section>').join('')}
 async function announce(){let s=prompt('Announcement for everyone');if(s){await send('announcement',null,s);note('Published')}}
 async function moderate(member,new_role){if(confirm('Change member role to '+new_role+'?')){await result(db.rpc('ep_moderate',{member,new_role}));await sync();admin()}}
 function dictate(id){let R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return note('Speech recognition is unavailable here.');let r=new R();r.lang='en-US';r.onresult=e=>$(id).value+=e.results[0][0].transcript;r.onerror=e=>note(e.error);r.start()}
-function tutor(){view.innerHTML=head(6)+(enabled&&user?'<section><form onsubmit="ask(event)"><select id=mode>'+options(['Beginner','Intermediate','Advanced'])+'</select><textarea required maxlength=1800 id=question placeholder="Practice a job interview or ask a question"></textarea><p>Your question will be sent to OpenAI. Leave out personal details.</p><button>Ask AI</button></form>'+btn('Dictate',act('dictate','question'))+'<p id=answerText></p></section>':'<section><h3>AI tutor is disabled</h3><p>Practice a guided conversation with built-in questions and spoken prompts.</p>'+btn('Open solo practice','go(12)','primary')+'</section>')}
-async function ask(e){e.preventDefault();let r=await service({level:$('mode').value,question:$('question').value});$('answerText').textContent='AI response — '+r.answer}
+function tutor(){
+ view.innerHTML=head(6)+(signed()?'<section><form onsubmit="ask(event)"><label>Practice level<select id=mode>'+options(['Beginner','Intermediate','Advanced'])+'</select></label><textarea required maxlength=1800 id=question placeholder="Ask an English question or practice a job interview"></textarea><p>Questions go to OpenAI when configured. Otherwise, GETI tries a compatible on-device AI model. Do not include personal details.</p><button id=askButton class=primary>Ask AI</button></form>'+btn('Dictate',act('dictate','question'))+'<p style="white-space:pre-wrap;margin-top:18px" id=answerText aria-live=polite></p><button id=hear hidden onclick="speak(document.getElementById(\'answerText\').textContent)">Listen to answer</button></section>':empty(6,'Practice with the AI tutor','Sign in with a GETI Practice profile to ask a question.',btn('Sign in','auth()','primary')))+btn('Guided solo practice','go(12)')
+}
+async function ask(e){
+ e.preventDefault()
+ let out=$('answerText'),button=$('askButton'),question=$('question').value.trim(),level=$('mode').value
+ if(!question)return
+ button.disabled=true;out.textContent='Checking tutor availability…';$('hear').hidden=true
+ try{
+ let caps=await checkServices()
+ if(caps.tutor){out.textContent='Thinking…';let r=await service({question,level});out.textContent='AI · OpenAI\n'+r.answer}
+ else if(window.LanguageModel&&await LanguageModel.availability()==='available'){
+ const ai=await LanguageModel.create()
+ try{out.textContent='AI · On device\n'+await ai.prompt('You are an English tutor. Give a short answer for a '+level+' learner, explain mistakes and ask a follow-up. '+question)}finally{ai.destroy()}
+ }else throw Error('OpenAI is unavailable and this device has no ready local AI model. Try Guided solo practice.')
+ if($('hear'))$('hear').hidden=false
+ }catch(err){out.textContent=err.message}finally{button.disabled=false}
+}
 function addWord(w){let d=data();if(w&&!d.words.includes(w)){d.words.push(w);save(d)}}
 function progressPage(){let d=data(),dates=Array.from({length:7},(_,i)=>{let t=new Date();t.setDate(t.getDate()-i);return t.toLocaleDateString('sv-SE')}),a=dates.map(t=>d.days[t]||{}),total=a.reduce((s,x)=>s+(x.seconds||0),0),streak=0,t=new Date();while(d.days[t.toLocaleDateString('sv-SE')]){streak++;t.setDate(t.getDate()-1)}
  view.innerHTML=head(9)+'<section><div class=tag>This device · Last 7 days</div><h2>'+Math.floor(total/60)+' / '+d.goal+' minutes</h2><progress value='+total+' max='+d.goal*60+'></progress><p>Today · '+(a[0].seconds||0)+' seconds active · '+Object.keys(a[0]).filter(k=>k.startsWith('q')).length+' challenges solved · '+streak+' day streak</p>'+btn('Set goal','setGoal()')+'</section><h2>My flashcards</h2><section><form onsubmit="event.preventDefault();addWord($(\'word\').value);progressPage()"><input id=word required placeholder="Add a word or phrase"><button>Save</button></form>'+d.words.map((w,i)=>'<details><summary>Card '+(i+1)+' · Reveal</summary><p>'+esc(w)+'</p>'+btn('Listen','speak(data().words['+i+'])')+btn('Remove','removeWord('+i+')')+'</details>').join('')+'</section>'}
 function removeWord(i){let d=data();d.words.splice(i,1);save(d);progressPage()}
 function setGoal(){let n=Number(prompt('Minutes per week'));if(n>0&&n<=10080){let d=data();d.goal=n;save(d);progressPage()}}
-function settings(){view.innerHTML=head(11)+'<section><div class=row>'+btn('Light / dark mode','theme()')+btn('Install GETI Practice','installApp()')+(user?btn('Sign out','logout()'):'')+'</div><p>LiveKit and AI services are '+(enabled?'enabled':'disabled')+'. Flashcards and progress are saved in this browser.</p>'+(me?.role==='student'?btn('Delete practice profile','removeMe()','danger'):'')+'</section>'}
+function settings(){view.innerHTML=head(11)+'<section><div class=row>'+btn('Light / dark mode','theme()')+btn('Install GETI Practice','installApp()')+(user?btn('Sign out','logout()'):'')+'</div><p>Flashcards and progress are saved in this browser.</p>'+(signed()?'<p id=services>Check whether the server is configured.</p>'+btn('Check LiveKit and OpenAI','checkServices()'):'')+(me?.role==='student'?btn('Delete practice profile','removeMe()','danger'):'')+'</section>'}
 async function removeMe(){if(confirm('Permanently remove your practice profile, posts, messages and rooms? Your GETI login remains.')){await result(db.from('ep_members').delete().eq('id',user.id));localStorage.removeItem(key());await logout()}}
 function theme(){localStorage.epTheme=document.body.classList.toggle('dark')?'dark':'light'}
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();install=e})
@@ -246,6 +342,6 @@ const solo="<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta
 go(0)
 function library(src,ok){let s=document.createElement('script');s.src=src;s.onload=ok;document.head.append(s)}
 if(navigator.onLine)library('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js',init)
-if(enabled)library('https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js',()=>{})
+if(enabled&&navigator.onLine)library('https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js',()=>{})
 if(location.protocol==='https:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('./practice-sw.js',{scope:'./practice'})
 </script></html>
