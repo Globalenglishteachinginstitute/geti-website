@@ -1263,3 +1263,76 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
  scan(document.documentElement);
  new MutationObserver(changes=>{for(const change of changes)change.addedNodes.forEach(scan)}).observe(document.documentElement,{subtree:true,childList:true});
 })();
+
+;(()=>{
+ function start(){
+  const root=document.getElementById('getiHomePrograms');
+  if(!root||root.dataset.galleryRotation)return;
+  const slots=[...root.querySelectorAll('.geti-home-v2-program-list .geti-gallery-program-thumb img')];
+  if(!slots.length)return;
+  root.dataset.galleryRotation='1';
+  const originals=[...new Set(slots.map(x=>x.src))];
+  const folder='https://getienglish.com/gallery/images/';
+  const repo='https://api.github.com/repos/Globalenglishteachinginstitute/geti-website/contents/gallery/images?ref=main';
+  const valid=name=>typeof name==='string'&&!/[\\/]/.test(name)&&/\.(jpe?g|png|gif|webp|avif)$/i.test(name);
+  let pool=originals,visible=true,busy=false,loading=false,index=0,turn=0,revision=0;
+  async function request(url){
+   const c=new AbortController(),timer=setTimeout(()=>c.abort(),12000);
+   try{
+    const response=await fetch(url,{signal:c.signal,cache:'no-cache',credentials:'omit'});
+    if(!response.ok)throw Error('Gallery unavailable');
+    return await response.text();
+   }finally{clearTimeout(timer)}
+  }
+  async function refresh(){
+   if(loading||document.hidden)return;
+   loading=true;
+   try{
+    let urls;
+    try{
+     const files=JSON.parse(await request(repo));
+     urls=files.filter(f=>f.type==='file'&&valid(f.name)).map(f=>folder+encodeURIComponent(f.name)+'?v='+encodeURIComponent(f.sha));
+    }catch{
+     const page=await request('https://getienglish.com/photos/');
+     urls=Array.from(page.matchAll(/<img\s+src="\/gallery\/images\/([^"]+)"/gi),m=>decodeURIComponent(m[1])).filter(valid).map(n=>folder+encodeURIComponent(n));
+    }
+    const unique=[...new Set(urls)];
+    const next=unique.length>slots.length?unique:[...unique,...originals];
+    if(pool.length!==next.length||next.some((url,i)=>url!==pool[i])){
+     pool=next;revision++;index=Math.floor(Math.random()*pool.length);
+    }
+   }catch{}finally{loading=false}
+  }
+  async function rotate(){
+   if(busy||!visible||document.hidden)return;
+   const used=new Set(slots.map(img=>img.src));
+   let url;
+   for(let i=0;i<pool.length;i++){
+    const candidate=pool[index++%pool.length];
+    if(!used.has(candidate)){url=candidate;break}
+   }
+   if(!url)return;
+   const generation=revision,slot=slots[turn%slots.length];
+   busy=true;
+   let timer;
+   try{
+    const image=new Image();
+    image.src=url;
+    await Promise.race([image.decode(),new Promise((_,reject)=>timer=setTimeout(reject,12000))]);
+    if(generation!==revision||!visible||document.hidden)return;
+    slot.src=url;slot.alt='GETI program gallery';
+    turn++;
+    if(slot.animate&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+     slot.animate([{opacity:0.55},{opacity:1}],{duration:450});
+   }catch{}finally{clearTimeout(timer);busy=false}
+  }
+  if(window.IntersectionObserver)new IntersectionObserver(entries=>{
+   visible=entries[0].isIntersecting;if(visible)rotate();
+  },{rootMargin:'160px'}).observe(root);
+  refresh().then(rotate);
+  setInterval(rotate,2000);
+  setInterval(refresh,300000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh().then(rotate)});
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
