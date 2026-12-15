@@ -497,6 +497,7 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
     window.getiRenderOfficialExam(rendered,cert);
     if(!rendered.querySelector('iframe')){rendered.remove();throw Error('Official certificate rendering failed.');}
     status.remove();retry.remove();
+    window.getiMountPremiumResult(rendered,cert);
    if(section.querySelector('iframe')){panel.querySelector('.geti-sheet-verification-note')?.remove();const box=panel.querySelector('.result-box');const note=box?.querySelector('.geti-sync-note');if(note)note.textContent='Official certificate verified.';}
   }catch(e){if(section.isConnected){status.textContent=(e.message||'Certificate verification failed.')+(attempts<10?' Retrying automatically…':' Please retry or contact admin@getienglish.com.');retry.disabled=false;if(attempts<10)timer=setTimeout(lookup,[800,1600,3000,5000,7500,10000,12000,15000,20000][attempts-1]);}}finally{busy=false;}
  };
@@ -609,3 +610,91 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
  exam?.addEventListener('click',()=>{playing=false;player.pause();discard()});
 })();
 ;(()=>{if(document.getElementById('geti-eye-design'))return;const s=document.createElement('style');s.id='geti-eye-design';s.textContent="#getiFirstSignInPane #getiFirstLoginPassword{padding-right:52px!important;margin-bottom:0!important}\n#getiFirstLoginPassword::-ms-reveal{display:none}\n#getiFirstSignInPane .geti-password-input-wrap button.geti-password-toggle{\nposition:absolute!important;inset:50% 4px auto auto!important;transform:translateY(-50%)!important;display:grid!important;place-items:center!important;box-sizing:border-box!important;width:44px!important;min-width:44px!important;height:44px!important;padding:0!important;margin:0!important;background:transparent!important;box-shadow:none!important;border:0!important;border-radius:50%!important;color:#536174!important;font-size:0!important;line-height:0!important;letter-spacing:0!important;cursor:pointer!important;touch-action:manipulation}\n#getiFirstSignInPane button.geti-password-toggle::before{content:\"\";display:block;width:22px;height:22px;background:currentColor;mask:var(--eye) center/contain no-repeat;-webkit-mask:var(--eye) center/contain no-repeat}\n#getiFirstSignInPane button.geti-password-toggle{--eye:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%3E%3Cpath%20d%3D%22M2%2012Q12%20-2%2022%2012Q12%2026%202%2012Z%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%223%22%2F%3E%3C%2Fsvg%3E\")}\n#getiFirstSignInPane button.geti-password-toggle[aria-pressed=true]{--eye:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M3%203L21%2021M6%206.8Q3.5%208.6%202%2012Q8%2021%2016%2018M10%205.2Q17%204%2022%2012L19%2016M10%2010A3%203%200%200%200%2014%2014%22%2F%3E%3C%2Fsvg%3E\")}\n#getiFirstSignInPane .geti-password-input-wrap button.geti-password-toggle:is(:hover,:focus-visible){background:#edf3fb!important;color:#165abc!important}\n#getiFirstSignInPane .geti-password-input-wrap button.geti-password-toggle:focus-visible{outline:2px solid #165abc!important;outline-offset:-3px!important}";document.head.append(s)})();
+
+;(()=>{
+ if(window.getiMountPremiumResult)return;
+ function landscapePDF(jpeg,width,height){
+  const chunks=[],offsets=[0];let length=0;
+  function add(part){
+   if(typeof part==='string')part=new TextEncoder().encode(part);
+   chunks.push(part);length+=part.byteLength;
+  }
+  function start(n){offsets[n]=length;add(n+' 0 obj\n')}
+  add('%PDF-1.4\n%âãÏÓ\n');
+  start(1);add('<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  start(2);add('<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+  start(3);add('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 841.89 595.28] /Resources << /XObject << /Cert 4 0 R >> >> /Contents 5 0 R >>\nendobj\n');
+  start(4);add('<< /Type /XObject /Subtype /Image /Width '+width+' /Height '+height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpeg.byteLength+' >>\nstream\n');
+  add(jpeg);add('\nendstream\nendobj\n');
+  const paint='q\n841.89 0 0 595.28 0 0 cm\n/Cert Do\nQ\n';
+  start(5);add('<< /Length '+paint.length+' >>\nstream\n'+paint+'endstream\nendobj\n');
+  const xref=length;
+  add('xref\n0 6\n0000000000 65535 f \n');
+  offsets.slice(1).forEach(n=>add(String(n).padStart(10,'0')+' 00000 n \n'));
+  add('trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
+  return new Blob(chunks,{type:'application/pdf'});
+ }
+ async function exportPremium(svg,format){
+  const copy=svg.cloneNode(true);
+  copy.removeAttribute('style');
+  copy.setAttribute('width','3000');copy.setAttribute('height','2121');
+  const images=Array.from(copy.querySelectorAll('image'));
+  if(images.length<2)throw Error('Missing QR or template');
+  await Promise.all(images.map(async el=>{
+   const src=el.getAttribute('href');
+   if(!src?.startsWith('data:image/png;base64,'))throw Error('Incomplete certificate');
+   const check=new Image();check.src=src;await check.decode();
+  }));
+  const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml;charset=utf-8'}));
+  const canvas=document.createElement('canvas');
+  try{
+   const image=new Image();image.src=url;await image.decode();
+   canvas.width=3000;canvas.height=2121;
+   const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,3000,2121);ctx.drawImage(image,0,0,3000,2121);
+   const file=await new Promise(resolve=>canvas.toBlob(resolve,format==='pdf'?'image/jpeg':'image/png',0.98));
+   if(!file)throw Error('Image export failed');
+   if(format==='png')return file;
+   if(file.type!=='image/jpeg')throw Error('Unsupported PDF encoding');
+   return landscapePDF(new Uint8Array(await file.arrayBuffer()),canvas.width,canvas.height);
+  }finally{URL.revokeObjectURL(url);canvas.width=canvas.height=0}
+ }
+ window.getiMountPremiumResult=function(container,cert){
+  if(!container.closest('#examPanel,#geti30ExamPanel,.geti-my-result-documents')||container.querySelector('[data-premium-result]'))return;
+  const id=String(cert.certificate_id||'').trim().toUpperCase();
+  if(String(cert.status).trim().toUpperCase()!=='PASSED'||!/^GETI-CERT\d{5,12}$/.test(id)||!cert.name)return;
+  const details={title:cert.program},family=getiPublicPremiumFamily(cert,details);
+  if(!['TEFL','TESOL'].includes(family))return;
+  const area=document.createElement('div');area.dataset.premiumResult=family;
+  const note=document.createElement('p');note.setAttribute('role','status');
+  try{
+   const draw=family==='TEFL'?getiVerifiedTeflLandscape:getiVerifiedTesolLandscape;
+   area.innerHTML=draw({...cert,id},details);
+   const svg=area.querySelector('geti-a4-view svg');
+   if(!svg)throw Error('Premium preview unavailable');
+   const actions=document.createElement('div');
+   actions.style.cssText='display:flex;justify-content:center;gap:10px;flex-wrap:wrap;padding:14px 8px';
+   for(const format of ['pdf','png']){
+    const button=document.createElement('button');button.type='button';
+    button.textContent='DOWNLOAD '+format.toUpperCase();
+    button.setAttribute('aria-label','Download '+family+' Premium Certificate '+format.toUpperCase());
+    button.style.cssText='flex:1 1 145px;max-width:245px;min-height:44px;border:0;border-radius:9px;font:700 14px Arial;cursor:pointer;color:white;background:'+(format==='pdf'?'#103669':'#096553');
+    button.onclick=async()=>{
+     const buttons=Array.from(actions.children);buttons.forEach(b=>b.disabled=true);
+     note.textContent='Preparing '+format.toUpperCase()+'…';
+     try{
+      const file=await exportPremium(svg,format);
+      if(!area.isConnected)return;
+      const link=document.createElement('a');link.href=URL.createObjectURL(file);
+      link.download=id+'-'+family+'-Premium.'+format;document.body.append(link);link.click();link.remove();
+      setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+      note.textContent='';
+     }catch{note.textContent='Could not export the premium certificate. Please reload your result and try again.'}
+     finally{buttons.forEach(b=>b.disabled=false)}
+    };
+    actions.append(button);
+   }
+   area.append(actions,note);
+  }catch{note.textContent='Premium certificate unavailable. Please refresh your result.';area.replaceChildren(note)}
+  container.append(area);
+ };
+})();
