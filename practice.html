@@ -24,7 +24,7 @@ const names=['Connect','Find Partners','Voice Rooms','Video Rooms','GETI Moments
 let page=0,user,me,db,people=[],events=[],rooms=[],peer,channel,online=false,timer,install,live,filter='',topic=0
 const btn=(label,action,c='')=>`<button class="${c}" onclick="${action}">${label}</button>`,head=i=>'<h2>'+names[i]+'</h2>',pad=n=>String(n).padStart(2,'0')
 function note(t){let el=modal.open?$('notice'):$('toast');el.hidden=false;el.textContent=t;clearTimeout(timer);timer=setTimeout(()=>el.hidden=true,5500)}
-function pop(s){modal.innerHTML=btn('×','modal.close()')+'<div id=notice hidden role=alert></div>'+s;modal.showModal()}
+function pop(s){modal.innerHTML=btn('×','modal.close()')+'<div id=notice hidden role=alert></div>'+s;if(!modal.open)modal.showModal()}
 function menu(){pop('<h2>Explore GETI</h2><div class=row>'+names.map((n,i)=>i===13&&me?.role!=='admin'?'':btn(n,'go('+i+')')).join('')+'</div>')}
 function nav(){document.querySelector('nav').innerHTML=names.map((n,i)=>i===13&&me?.role!=='admin'?'':([1,7,10].includes(i)?'<small>'+({1:'Community',7:'Practice',10:'Account'})[i]+'</small>':'')+btn(icon(i%13)+((innerWidth<=850&&({0:'Connect',2:'Rooms',4:'Moments',7:'Chats',10:'Profile'})[i])||n),'go('+i+')',(i===page?'active ':'')+([0,2,4,7,10].includes(i)?'mobile':''))).join('');$('login').textContent=user?'Profile':'Sign in';$('bell').innerHTML=icon(8)+(unread().length||'')}
 const questions=[['Daily life','What do you usually do before breakfast?','I usually ___ a glass of water.',['drink','drinks','drinking'],0,'Use the base verb with “I” in the present simple.'],['Job interview','Tell me about a challenge you overcame.','Last year I ___ a small team.',['lead','led','leading'],1,'The past tense of lead is led.'],['Travel','How would you ask for directions?','Could you tell me where ___?',['is the station','the station is','does the station'],1,'Use statement word order inside a polite indirect question.'],['Business','How do you prepare for a meeting?','I look forward to ___ you.',['meet','met','meeting'],2,'After the preposition “to”, use a noun or an -ing form.'],['Conversation','How long have you studied English?','I have studied English ___ 2022.',['since','for','during'],0,'Since introduces a starting point.'],['Debate','What would you change about your city?','If I ___ mayor, I would plant trees.',['am','were','will be'],1,'Use “were” for a hypothetical situation.'],['Pronunciation','Which words rhyme with blue?','Choose the word that rhymes with blue.',['go','shoe','now'],1,'Blue and shoe end with the same long vowel sound.']]
@@ -119,7 +119,7 @@ function render(){
  if(page===9)return progressPage()
  if(page===11)return settings()
  if(page===6)return go(12)
- if(!user){view.innerHTML=head(page)+'<section><h3>Join GETI English Practice</h3><p>Use your GETI Collaboration account or create one to meet members and join live sessions.</p>'+btn('Sign in','auth()','primary')+' '+btn('Create account','auth(true)')+'</section>';return}
+ if(!user){view.innerHTML=head(page)+'<section><h3>Join GETI English Practice</h3><p>Create your own Practice account or sign in to meet members.</p>'+btn('Sign in','auth()','primary')+' '+btn('Create account','auth(true)')+'</section>';return}
  if(!me)return profile()
  if(me.role==='suspended'){view.innerHTML='<p>Practice access suspended.</p>'+btn('Sign out','logout()');return}
  if(page===10)return profile()
@@ -131,15 +131,46 @@ function render(){
  if(page===13&&me.role==='admin')return admin()
  go(0)
 }
-function auth(create=false){pop('<h2>'+(create?'Create account':'Sign in')+'</h2><form onsubmit="authenticate(event,'+create+')"><label>Email<input type=email name=email required></label><label>Password<input name=password type=password minlength=8 required></label><button class=primary>'+(create?'Create account':'Sign in')+'</button></form>'+btn(create?'Already registered?':'Create account','auth('+!create+')')+' '+btn('Enter email code','codeForm()'))}
-function codeForm(){pop('<h2>Confirm registration</h2><form onsubmit="verify(event)">Email<input name=email type=email required>Confirmation code<input name=token required><button>Verify</button></form>')}
-async function verify(e){e.preventDefault();if(!db)return note('Reconnect to verify your email.');let r=await db.auth.verifyOtp({...Object.fromEntries(new FormData(e.target)),type:'signup'});if(r.error)return note(r.error.message);location.reload()}
-async function authenticate(e,create){e.preventDefault();if(!db||!navigator.onLine)return note('Online sign-in requires an internet connection and the Supabase client.');let r=await db.auth[create?'signUp':'signInWithPassword'](Object.fromEntries(new FormData(e.target)));if(r.error)return note(r.error.message);if(!r.data.session){codeForm();return note('Check your email for a confirmation code or link.')}location.reload()}
+let signupEmail=''
+function auth(create=false){
+ pop('<h2>'+(create?'Create account':'Sign in')+'</h2><p>GETI Practice uses a separate account from GETI Collaboration.</p><form id="practiceAuth" onsubmit="authenticate(event,'+create+')">'+(create?'<label>Full name<input name="name" autocomplete="name" maxlength="80" required></label>':'')+'<label>Email<input type="email" name="email" autocomplete="email" value="'+esc(signupEmail)+'" required></label><label>Password<input name="password" type="password" autocomplete="'+(create?'new-password':'current-password')+'" '+(create?'minlength="8" placeholder="At least 8 characters"':'')+' required></label><label><input type="checkbox" onchange="this.form.elements.password.type=this.checked?\'text\':\'password\'"> Show password</label><button class=primary>'+(create?'Create account':'Sign in')+'</button><p id=authError role=alert class=danger></p></form>'+btn(create?'Already registered? Sign in':'Create account','auth('+!create+')'))
+}
+async function authenticate(e,create){
+ e.preventDefault()
+ const form=e.target,button=form.querySelector('button'),message=$('authError'),d=Object.fromEntries(new FormData(form))
+ if(button.disabled)return
+ signupEmail=d.email.trim()
+ message.textContent=''
+ button.disabled=true;button.textContent=create?'Creating account…':'Signing in…'
+ try{
+ if(!navigator.onLine)throw Error('You are offline. Reconnect and try again.')
+ if(!db)throw Error('The sign-in service is loading. Please refresh and try again.')
+ const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('geti-practice-v1:'+signupEmail.toLowerCase()))
+ const alias=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')+'@practice.invalid'
+ if(create){
+ if(!d.name.trim())throw Error('Enter your full name.')
+ const response=await db.functions.invoke('geti-practice-register',{body:{email:signupEmail,name:d.name.trim(),password:d.password}})
+ if(response.error)throw Error('Could not reach registration. Check your connection and try again.')
+ if(response.data?.error==='existing'){auth(false);$('authError').textContent='This Practice account already exists. Sign in with your Practice password.';return}
+ if(!response.data?.created)throw Error(response.data?.error||'Could not create account.')
+ }
+ const r=await db.auth.signInWithPassword({email:alias,password:d.password})
+ if(r.error)throw Error(create?'Your account was created. Sign in with the same email and password.':r.error.message)
+ if(!r.data.session)throw Error('Sign in again to continue.')
+ if(create){
+ const saved=await db.from('ep_members').insert({name:d.name.trim(),visible:false,calls:false})
+ if(saved.error){location.reload();return}
+ sessionStorage.setItem('practiceWelcome','1')
+ }
+ location.reload()
+ }catch(err){message.textContent=err.message||'Unable to connect. Try again.'}
+ finally{button.disabled=false;button.textContent=create?'Create account':'Sign in'}
+}
 async function logout(){await db.auth.signOut({scope:'local'});location.reload()}
 async function result(q){let {data,error}=await q;if(error)throw Error(error.message);return data}
 window.onunhandledrejection=e=>note(e.reason?.message||'Please reconnect and retry.')
 async function sync(){if(!user)return;let [p,e,r]=await Promise.all([result(db.from('ep_members').select('*').limit(200)),result(db.from('ep_events').select('*').order('created',{ascending:false}).limit(500)),result(db.from('ep_rooms').select('*').order('starts'))]);people=p;me=p.find(x=>x.id===user.id)||await result(db.from('ep_members').select('*').eq('id',user.id).maybeSingle());events=e;rooms=r;nav();bubble()}
-async function init(){db=supabase.createClient(base,pub);user=(await db.auth.getSession()).data.session?.user;if(!user)return;await sync();if(!me)go(10);else if(location.hash==='#admin')go(13);else if(page!==12)render()
+async function init(){db=supabase.createClient(base,pub,{auth:{storageKey:"geti-practice-session-v1",detectSessionInUrl:false}});user=(await db.auth.getSession()).data.session?.user;if(!user)return;await sync();if(sessionStorage.getItem('practiceWelcome')){sessionStorage.removeItem('practiceWelcome');go(10);note('Welcome! Your account is ready. Choose your visibility and calls below.')}else if(!me)go(10);else if(location.hash==='#admin')go(13);else if(page!==12)render()
  channel=db.channel('geti-practice').on('postgres_changes',{event:'*',schema:'public',table:'ep_events'},async ({new:n,eventType})=>{
  await sync();if(eventType==='INSERT'&&n?.recipient===user.id&&['voice','video'].includes(n.kind)&&!n.opened&&!live)incoming(n)
  if(eventType==='INSERT'&&n?.recipient===user.id&&n.kind==='decline'&&live?.name==='call-'+n.body){leave();note('Call declined')}
@@ -147,7 +178,7 @@ async function init(){db=supabase.createClient(base,pub);user=(await db.auth.get
  }).subscribe()
  async function beat(){if(me&&!document.hidden&&navigator.onLine)await db.from('ep_members').update({seen:new Date().toISOString()}).eq('id',user.id)}
  beat();setInterval(beat,45000);setInterval(async()=>{if(!document.hidden&&navigator.onLine){await sync();if([0,1].includes(page)&&signed()&&$('list'))directory();if(page===7&&peer&&!live)drawLog()}},60000)}
-function profile(){let p=me||{};view.innerHTML=head(10)+'<section>'+(me?card(me):'<h3>Complete your profile</h3>')+`<form onsubmit="saveProfile(event)"><div class=grid>${Object.entries({name:'Full name',country:'Country and flag',native:'Native language',interests:'Interests',goal:'Learning objectives',bio:'Biography'}).map(([k,v])=>'<label>'+v+'<input maxlength=80 name='+k+' value="'+esc(p[k])+'" '+(k==='name'?'required':'')+'></label>').join('')}<label>English level<select name=level>${options(levels,p.level)}</select></label><label>Profile picture<input type=file accept="image/*" name=photo></label><label>Cover picture<input type=file accept="image/*" name=cover></label></div><label><input type=checkbox name=visible ${p.visible?'checked':''}> Show my profile to members and receive messages</label><label><input type=checkbox name=calls ${p.calls?'checked':''}> Allow incoming member calls</label><label><input type=checkbox required> I am 18 or older. I will keep contact details private.</label><button class=primary>Save profile</button></form>${btn('Sign out','logout()')}</section>`
+function profile(){let p=me||{name:user?.user_metadata?.full_name||''};view.innerHTML=head(10)+'<section>'+(me?card(me):'<h3>Complete your profile</h3>')+`<form onsubmit="saveProfile(event)"><div class=grid>${Object.entries({name:'Full name',country:'Country and flag',native:'Native language',interests:'Interests',goal:'Learning objectives',bio:'Biography'}).map(([k,v])=>'<label>'+v+'<input maxlength=80 name='+k+' value="'+esc(p[k])+'" '+(k==='name'?'required':'')+'></label>').join('')}<label>English level<select name=level>${options(levels,p.level)}</select></label><label>Profile picture<input type=file accept="image/*" name=photo></label><label>Cover picture<input type=file accept="image/*" name=cover></label></div><label><input type=checkbox name=visible ${p.visible?'checked':''}> Show my profile to members and receive messages</label><label><input type=checkbox name=calls ${p.calls?'checked':''}> Allow incoming member calls</label><label><input type=checkbox required> I am 18 or older. I will keep contact details private.</label><button class=primary>Save profile</button></form>${btn('Sign out','logout()')}</section>`
  if(me)view.innerHTML+='<section>'+events.filter(x=>x.kind==='follow'&&mine(x)).length+' following · '+events.filter(x=>x.kind==='follow'&&!mine(x)).length+' followers<br>'+events.filter(x=>x.kind==='block').map(x=>btn('Unblock '+esc(x.body),act('erase',x.id))).join('')+'</section>'}
 async function picture(f,w){if(!f?.size)return;let img=await createImageBitmap(f),c=document.createElement('canvas');c.width=w;c.height=Math.min(w,w*img.height/img.width);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.6)}
 async function saveProfile(e){e.preventDefault();let d=Object.fromEntries(new FormData(e.target));d.visible=!!d.visible;d.calls=!!d.calls;d.photo=await picture(d.photo,180);d.cover=await picture(d.cover,360);await result(me?db.from('ep_members').update(d).eq('id',user.id):db.from('ep_members').insert(d));await sync();go(1)}
@@ -310,7 +341,7 @@ function progressPage(){let d=data(),dates=Array.from({length:7},(_,i)=>{let t=n
 function removeWord(i){let d=data();d.words.splice(i,1);save(d);progressPage()}
 function setGoal(){let n=Number(prompt('Minutes per week'));if(n>0&&n<=10080){let d=data();d.goal=n;save(d);progressPage()}}
 function settings(){view.innerHTML=head(11)+'<section><div class=row>'+btn('Light / dark mode','theme()')+btn('Install GETI Practice','installApp()')+(user?btn('Sign out','logout()'):'')+'</div><p>Flashcards and progress are saved in this browser.</p>'+(signed()?'<p id=services>Check whether the server is configured.</p>'+btn('Check LiveKit','checkServices()'):'')+(me?.role==='student'?btn('Delete practice profile','removeMe()','danger'):'')+'</section>'}
-async function removeMe(){if(confirm('Permanently remove your practice profile, posts, messages and rooms? Your GETI login remains.')){await result(db.from('ep_members').delete().eq('id',user.id));localStorage.removeItem(key());await logout()}}
+async function removeMe(){if(confirm('Permanently remove your practice profile, posts, messages and rooms? Your Practice login remains.')){await result(db.from('ep_members').delete().eq('id',user.id));localStorage.removeItem(key());await logout()}}
 function theme(){localStorage.epTheme=document.body.classList.toggle('dark')?'dark':'light'}
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();install=e})
 function installApp(){if(install){install.prompt();install=null}else pop('<h2>Install GETI Practice</h2><p>Open getienglish.com/practice.html. On iPhone use Safari → Share → Add to Home Screen. On Android use Chrome → Menu → Install app or Add to Home screen.</p>')}

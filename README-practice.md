@@ -1,6 +1,12 @@
 # GETI English Practice
 
-Open /practice.html. Guests can use the built-in conversation exercises, quiz, challenges and local flashcards. The student tools menu links here through pwa-loader.js. The Collaboration dashboard links to /practice.html#admin. This page uses the GETI Collaboration Supabase project and the default Supabase browser session. An existing page using a different session key may require another login.
+Open /practice.html. Guests can use the built-in conversation exercises, quiz, challenges and local flashcards. The student tools menu links here through pwa-loader.js. The Collaboration dashboard links to /practice.html#admin. This page uses the GETI Collaboration Supabase project with a separate Practice session. Practice requires its own registration even for existing Collaboration members.
+
+## Registration
+
+Practice uses name, email as an unverified login identifier and password. The browser and registration function derive the same non-deliverable internal alias. Never rely on a Practice account as proof of email ownership. Email-based recovery is unavailable. The shared project retains Collaboration email verification. The partner enrollment trigger excludes Practice principals. Keep the exclusion in place while the registration endpoint exists.
+
+The practice-auth.sql migration has been applied on the existing project. Deploy supabase/functions/geti-practice-register with JWT verification off for pre-login registration only. The function limits registration by IP and returns no tokens. Password sign-in uses Supabase Auth. The separate geti-practice call endpoint still requires JWT verification.
 
 ## Database
 
@@ -10,7 +16,7 @@ Practice administrators are separate from existing roles. After verifying the ad
 
     update public.ep_members set role='admin' where id='<verified auth user UUID>';
 
-No practice administrator was granted automatically. Approve teachers in Administration. Schedule classes under Live Classes. Registration records interest only. A student can remove their practice profile under Settings. This preserves the shared login. Removing a profile can leave private storage files. Schedule orphan cleanup before large-scale use.
+No practice administrator was granted automatically. Approve teachers in Administration. Schedule classes under Live Classes. Registration records interest only. A student can remove their practice profile under Settings. This preserves the Practice login. Removing a profile can leave private storage files. Schedule orphan cleanup before large-scale use.
 
 ## Audio and video calls
 
