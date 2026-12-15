@@ -1272,15 +1272,15 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
   if(!slots.length)return;
   root.dataset.galleryRotation='1';
   const originals=[...new Set(slots.map(x=>x.src))];
-  const folder='https://getienglish.com/gallery/images/';
-  const repo='https://api.github.com/repos/Globalenglishteachinginstitute/geti-website/contents/gallery/images?ref=main';
+  const folder='https://getienglish.com/programs/images/';
+  const repo='https://api.github.com/repos/Globalenglishteachinginstitute/geti-website/contents/programs/images?ref=main';
   const valid=name=>typeof name==='string'&&!/[\\/]/.test(name)&&/\.(jpe?g|png|gif|webp|avif)$/i.test(name);
   let pool=originals,visible=true,busy=false,loading=false,index=0,turn=0,revision=0;
   async function request(url){
    const c=new AbortController(),timer=setTimeout(()=>c.abort(),12000);
    try{
     const response=await fetch(url,{signal:c.signal,cache:'no-cache',credentials:'omit'});
-    if(!response.ok)throw Error('Gallery unavailable');
+    if(!response.ok)throw Error('Program images unavailable');
     return await response.text();
    }finally{clearTimeout(timer)}
   }
@@ -1288,16 +1288,9 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
    if(loading||document.hidden)return;
    loading=true;
    try{
-    let urls;
-    try{
-     const files=JSON.parse(await request(repo));
-     urls=files.filter(f=>f.type==='file'&&valid(f.name)).map(f=>folder+encodeURIComponent(f.name)+'?v='+encodeURIComponent(f.sha));
-    }catch{
-     const page=await request('https://getienglish.com/photos/');
-     urls=Array.from(page.matchAll(/<img\s+src="\/gallery\/images\/([^"]+)"/gi),m=>decodeURIComponent(m[1])).filter(valid).map(n=>folder+encodeURIComponent(n));
-    }
-    const unique=[...new Set(urls)];
-    const next=unique.length>slots.length?unique:[...unique,...originals];
+    const files=JSON.parse(await request(repo));
+    const unique=files.filter(f=>f.type==='file'&&valid(f.name)).map(f=>folder+encodeURIComponent(f.name)+'?v='+encodeURIComponent(f.sha));
+    const next=[...unique,...originals.slice(0,Math.max(0,slots.length-unique.length))];
     if(pool.length!==next.length||next.some((url,i)=>url!==pool[i])){
      pool=next;revision++;index=Math.floor(Math.random()*pool.length);
     }
@@ -1311,8 +1304,14 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
     const candidate=pool[index++%pool.length];
     if(!used.has(candidate)){url=candidate;break}
    }
-   if(!url)return;
-   const generation=revision,slot=slots[turn%slots.length];
+   if(!url){
+    if(slots.length>1&&pool.length===slots.length){
+     const before=slots.map(img=>img.src);
+     slots.forEach((img,i)=>{img.src=before[(i+1)%before.length];img.alt='GETI Certificates and Programs'});
+    }
+    return;
+   }
+   const generation=revision,slot=slots.find(img=>!pool.includes(img.src))||slots[turn%slots.length];
    busy=true;
    let timer;
    try{
@@ -1320,7 +1319,7 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
     image.src=url;
     await Promise.race([image.decode(),new Promise((_,reject)=>timer=setTimeout(reject,12000))]);
     if(generation!==revision||!visible||document.hidden)return;
-    slot.src=url;slot.alt='GETI program gallery';
+    slot.src=url;slot.alt='GETI Certificates and Programs';
     turn++;
     if(slot.animate&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
      slot.animate([{opacity:0.55},{opacity:1}],{duration:450});
