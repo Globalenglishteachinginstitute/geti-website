@@ -984,6 +984,17 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
      finally{button.disabled=false}
     };
     button.onclick=download;
+    if(section.closest?.('#examPanel,#geti30ExamPanel')&&!section.closest('.geti-my-result-documents')){
+     const viewer=frame.closest('geti-a4-view');
+     for(const item of section.querySelectorAll(':scope > button')){
+      if(item!==button&&/^print certificate$/i.test(item.textContent.trim()))item.remove();
+     }
+     section.querySelector(':scope > .toolbar')?.remove();
+     button.textContent='Download Official Certificate (PDF)';
+     button.style.cssText='display:block;max-width:100%;white-space:normal;margin:14px auto;min-height:46px';
+     viewer.after(button,status);
+     return result;
+    }
     for(const b of section.querySelectorAll('.toolbar button')){
      if(/save as pdf/i.test(b.textContent)){
       const pdf=b.cloneNode(true);pdf.removeAttribute('onclick');pdf.onclick=download;pdf.textContent='Download PDF';b.replaceWith(pdf);
@@ -992,6 +1003,7 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
    }
    return result;
   };
+  if(window.getiRenderOfficialTefl===original)window.getiRenderOfficialTefl=window.getiRenderOfficialExam;
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',installPhonePDF);else installPhonePDF();
  async function printOfficial(source,id,status){
