@@ -927,22 +927,17 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
    if(file.type!=='image/jpeg')throw Error('Unsupported PDF encoding');
    return landscapePDF(new Uint8Array(await file.arrayBuffer()),canvas.width,canvas.height);
  }
+ const paperScreen=window.getiPaperScreen;
+ if(typeof paperScreen==='function')window.getiPaperScreen=function(...args){
+  return paperScreen.apply(this,args).replace('</head>','<style>html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%}</style></head>');
+ };
  const mobilePDF=()=>/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/i.test(navigator.userAgent));
- let renderer;
+
  async function phoneOfficial(source,id,status){
   const frame=document.createElement('iframe');
   let canvas;
   status.textContent='Preparing full-page A4 PDF…';
   try{
-   if(!window.html2canvas){
-    renderer??=new Promise((resolve,reject)=>{
-     const s=document.createElement('script');
-     s.src='https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
-     s.onload=resolve;s.onerror=()=>{renderer=null;reject(Error('PDF renderer unavailable. Check your connection.'))};
-     document.head.append(s);
-    });
-    await renderer;
-   }
    frame.setAttribute('sandbox','allow-same-origin');
    frame.setAttribute('aria-hidden','true');
    frame.style.cssText='position:fixed;left:-10000px;top:0;width:794px!important;height:1123px!important;max-width:none!important;border:0';
@@ -956,12 +951,33 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
    doc.querySelectorAll('.toolbar').forEach(el=>el.remove());
    doc.getElementById('candidate')?.parentElement?.remove();
    sheet.style.cssText+=';width:210mm!important;height:297mm!important;box-sizing:border-box!important;transform:none!important;margin:0!important;box-shadow:none!important';
+   doc.documentElement.style.setProperty('-webkit-text-size-adjust','100%');
+   doc.documentElement.style.setProperty('text-size-adjust','100%');
    await doc.fonts.ready;
    await Promise.all([...sheet.querySelectorAll('img')].map(img=>img.decode()));
    const rect=sheet.getBoundingClientRect();
    if(Math.abs(rect.width-794)>1||Math.abs(rect.height-1123)>1)throw Error('Unexpected page size.');
-   canvas=await window.html2canvas(sheet,{windowWidth:794,windowHeight:1123,scale:3,width:rect.width,height:rect.height,backgroundColor:null,useCORS:true,logging:false});
-   if(canvas.width<2300||canvas.height<3300)throw Error('Incomplete PDF image.');
+   // Keep the original XHTML, CSS grid, image proportions and browser font shaping.
+   const copy=doc.documentElement.cloneNode(true);
+   copy.querySelectorAll('script,meta,link,iframe,object,embed,base').forEach(n=>n.remove());
+   for(const img of copy.querySelectorAll('img')){
+    if(!img.getAttribute('src')?.startsWith('data:image/'))throw Error('Missing embedded artwork.');
+   }
+   const style=doc.createElement('style');
+   style.textContent='html,body{width:210mm!important;height:297mm!important;margin:0!important;padding:0!important;overflow:hidden!important;background:white!important;-webkit-text-size-adjust:100%;text-size-adjust:100%}';
+   copy.querySelector('head').append(style);
+   const w=rect.width,h=rect.height;
+   const xml=new XMLSerializer().serializeToString(copy);
+   const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+Math.round(w*3)+'" height="'+Math.round(h*3)+'" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none"><foreignObject width="'+w+'" height="'+h+'">'+xml+'</foreignObject></svg>';
+   const image=new Image();
+   image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+   await image.decode();
+   canvas=document.createElement('canvas');
+   canvas.width=Math.round(w*3);canvas.height=Math.round(h*3);
+   const ctx=canvas.getContext('2d');
+   ctx.drawImage(image,0,0,canvas.width,canvas.height);
+   const pixels=ctx.getImageData(0,Math.floor(canvas.height/2),canvas.width,1).data;
+   if(!pixels[3]||!pixels[pixels.length-1]||!pixels.some((v,i)=>i%4!==3&&v<190))throw Error('Unable to render the certificate. Use Chrome.');
    const blob=await encode(canvas,'pdf');
    const link=document.createElement('a');link.download=id+'-Official.pdf';link.href=URL.createObjectURL(blob);
    document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),60000);
