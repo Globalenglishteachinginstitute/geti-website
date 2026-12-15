@@ -1140,3 +1140,12 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);else install();
 })();
+
+;(()=>{
+ const render=window.getiClassicTeflDocument;
+ if(typeof render!=='function'||render.noCandidateId)return;
+ function official(...args){
+  return render.apply(this,args).replace(/<div>\s*<span class="label">Candidate ID<\/span>\s*<span class="value" id="candidate">[^<]*<\/span>\s*<\/div>/i,'');
+ }
+ window.getiClassicTeflDocument=Object.assign(official,render,{noCandidateId:true});
+})();
