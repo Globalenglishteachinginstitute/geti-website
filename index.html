@@ -28800,19 +28800,33 @@ module.exports = QRCode;
       const {blue,t,img,sig,course,marks,logo}=getiPaperArt(k);
       const title=(provisional?'PROVISIONAL ':certLink?'OFFICIAL ':'')+'ACADEMIC TRANSCRIPT';
       const D=(v,x,y,w,s=25,b=false)=>t(v,x,y,w,s,b,'#181818','start');
-      let art=`<svg xmlns="http://www.w3.org/2000/svg" width="1414" height="2000" viewBox="0 0 1414 2000"><rect width="1414" height="2000" fill="white"/><path stroke="${blue}" stroke-width="50" d="M1216 0V289M1297 0V289M72 1786V2000M146 1786V2000"/><path stroke="${blue}" stroke-width="7" stroke-dasharray="22 7" d="M332 287H1093"/>`;
-      art+=img(logo,110,72,165,162)+t('GLOBAL ENGLISH TEACHING INSTITUTE',710,94,835,34,true,blue,'middle',true)+t('English Language and Teacher Training Institute',710,135,825,25)+t('Excellence in English Language Education and Professional Development',710,183,867,24)+t(title,710,246,840,34,true,blue,'middle',true);
+      let art=`<svg xmlns="http://www.w3.org/2000/svg" width="1414" height="2000" viewBox="0 0 1414 2000"><rect width="1414" height="2000" fill="white"/><path stroke="${blue}" stroke-width="50" d="M1268 0V289M1342 0V289M72 1786V2000M146 1786V2000"/><path stroke="${blue}" stroke-width="7" stroke-dasharray="22 7" d="M317 287H1097"/>`;
+      art+=img(logo,86,72,165,162)+t('GLOBAL ENGLISH TEACHING INSTITUTE',707,94,880,36,true,blue,'middle',true)+t('English Language and Teacher Training Institute',707,135,825,25)+t('Excellence in English Language Education and Professional Development',707,183,867,24)+t(title,707,246,880,36,true,blue,'middle',true);
       const completed=r.completion_date||r.completed_at||r.course_completion_date||r.completionDate||r.date_of_completion;
       const dt=completed||r.date;
       const ds=dt&&!isNaN(Date.parse(dt))?new Date(dt).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}):'—';
-      ['PROGRAM: '+course.toUpperCase()+' ('+k+')','TOTAL PROGRAM HOURS: '+(hours?hours+' HOURS':'—'),'STUDENT NAME: '+String(r.name||r.full_name||'—').toUpperCase(),(passed?'DATE OF COMPLETION: ':'EXAM DATE: ')+ds.toUpperCase(),'CERTIFICATE ID: '+(certificate||(passed?'PENDING':'—'))].forEach((v,i)=>art+=D(v,100,346+i*38,945,26));
-      art+=t('ACADEMIC RECORD',690,558,1100,32,true,blue,'middle',true);
-      const X=[48,156,582,710,830,952,1080,1322],step=732/(subjects.length+1);
-      let path=X.map(x=>'M'+x+' 590V1422').join('')+'M48 590H1322';
-      for(let i=0;i<=subjects.length;i++)path+='M48 '+(690+i*step)+'H1322';
-      art+='<path d="'+path+'" stroke="#111" stroke-width="2.5" fill="none"/>';
+      ['PROGRAM: '+course.toUpperCase()+' ('+k+')','TOTAL PROGRAM HOURS: '+(hours?hours+' HOURS':'—'),'STUDENT NAME: '+String(r.name||r.full_name||'—').toUpperCase(),(passed?'DATE OF COMPLETION: ':'EXAM DATE: ')+ds.toUpperCase(),'CERTIFICATE ID: '+(certificate||(passed?'PENDING':'—'))].forEach((v,i)=>art+=D(v,84,346+i*38,985,26));
+      art+=t('ACADEMIC RECORD',707,558,1100,32,true,blue,'middle',true);
+      const X=[70,174,624,752,852,972,1088,1344],step=732/(subjects.length+1);
+      let path=X.map(x=>'M'+x+' 590V1422').join('')+'M70 590H1344M70 1422H1344';
+      for(let i=0;i<=subjects.length;i++)path+='M70 '+(690+i*step)+'H1344';
+      art+='<rect x="70" y="590" width="1274" height="100" fill="#eaf2fc"/><rect x="70" y="'+(1422-step)+'" width="1274" height="'+step+'" fill="#f0f6fd"/><path d="'+path+'" stroke="#192e46" stroke-width="2.4" fill="none"/>';
+      const measure=document.createElement('canvas').getContext('2d');
+      function subjectText(v,y,size){
+        measure.font=size+'px Arial,sans-serif';
+        if(measure.measureText(v).width<=422||step<44)return D(v,188,y,422,size);
+        const words=String(v).trim().split(/\s+/);
+        if(words.length<2)return D(v,188,y,422,size);
+        let split=1,best=Infinity;
+        for(let i=1;i<words.length;i++){
+          const span=Math.max(measure.measureText(words.slice(0,i).join(' ')).width,measure.measureText(words.slice(i).join(' ')).width);
+          if(span<best){best=span;split=i}
+        }
+        const small=Math.min(22,step*.37);
+        return D(words.slice(0,split).join(' '),188,y-size*.33-small*.23,422,small)+D(words.slice(split).join(' '),188,y-size*.33+small*.89,422,small);
+      }
       function row(vals,y,b,size=24){
-        vals.forEach((v,i)=>art+=i===1&&!b?D(v,170,y,396,size):t(v,(X[i]+X[i+1])/2,y,X[i+1]-X[i]-14,size,b));
+        vals.forEach((v,i)=>art+=i===1&&!b?subjectText(v,y,size):t(v,(X[i]+X[i+1])/2,y,X[i+1]-X[i]-14,size,b,b?'#102958':'#161922'));
       }
       row(['No','SUBJECT','HOURS','%','GRADE','GPA','Description'],648,true);
       const report=p=>mention(p)==='Excellence'?'Excellent':mention(p);
@@ -28822,12 +28836,12 @@ module.exports = QRCode;
         row([String(i+1).padStart(2,'0'),d.name,h,fmt(d.pct),d.grade,gpa(d.pct),report(d.pct)],690+(i+.5)*step+sz*.33,false,sz);
       });
       row(['TOTAL',k+' PROGRAM',hours||'—',fmt(score),grade(score),gpa(score),report(score)],1422-step/2+sz*.33,true,sz);
-      art+=D('FINAL ACADEMIC RESULT',97,1493,650,24,true)+D('Overall Average: '+fmt(score),97,1527,640)+D('Final Grade: '+grade(score),97,1561,640)+D('Overall GPA: '+gpa(score),859,1493,470)+D('Total Training Hours: '+(hours||'—'),859,1527,470)+D('Final Result: '+state,859,1561,470);
+      art+=D('FINAL ACADEMIC RESULT',84,1493,650,24,true)+D('Overall Average: '+fmt(score),84,1527,640)+D('Final Grade: '+grade(score),84,1561,640)+D('Overall GPA: '+gpa(score),859,1493,470)+D('Total Training Hours: '+(hours||'—'),859,1527,470)+D('Final Result: '+state,859,1561,470);
       art+=D(passed?'This transcript records the student’s results for the '+(hours?hours+'-hour ':'')+k+' program at the Global English Teaching Institute.':desc,84,1613,1240,21);
       art+=D(certLink?'Scan the QR code to verify the certificate associated with this academic record.':passed?'Certificate verification is pending.':'',84,1649,1240,21);
-      if(!provisional)art+=sig(425,1680,0)+sig(1005,1680,1);
-      art+=marks(455,1894)+t('admin@getienglish.com',320,1960,250,18,true)+t('www.getienglish.com',1150,1960,290,18,true)+'</svg>';
-      return '<section class="geti-academic-transcript geti-blue-sheet" aria-label="'+title+'" style="position:relative!important;display:block!important;width:210mm!important;height:297mm!important;padding:0!important;border:none!important;background:white!important;box-sizing:border-box!important"><img alt="'+title+' '+k+'" style="display:block!important;width:100%!important;height:100%!important;max-height:none!important" src="data:image/svg+xml;charset=utf-8,'+encodeURIComponent(art)+'">'+(certLink?'<div style="position:absolute!important;left:83%;top:21.9%;transform:translate(-50%,-50%)">'+qr+'</div>':'')+'</section>';
+      if(!provisional)art+=sig(408,1680,0)+sig(1006,1680,1);
+      art+=marks(452,1894)+t('admin@getienglish.com',316,1960,248,20,true)+t('www.getienglish.com',1150,1960,290,20,true)+'</svg>';
+      return '<section class="geti-academic-transcript geti-blue-sheet" aria-label="'+title+'" style="position:relative!important;display:block!important;width:210mm!important;height:297mm!important;padding:0!important;border:none!important;background:white!important;box-sizing:border-box!important"><img alt="'+title+' '+k+'" style="display:block!important;width:100%!important;height:100%!important;max-height:none!important" src="data:image/svg+xml;charset=utf-8,'+encodeURIComponent(art)+'">'+(certLink?'<div style="position:absolute!important;left:calc(84% - 12.5mm);top:calc(20.6% - 12.5mm);width:25mm;height:25mm">'+qr+'</div>':'')+'</section>';
     }
     const {logo,left,right}=getiPaperArt("TEFL");
     const durationText=hours?hours+' Hours':'Duration not recorded';
@@ -28949,7 +28963,12 @@ module.exports = QRCode;
       await Promise.all(Array.from(clone.querySelectorAll('img')).map(async img=>{await img.decode();if(!img.naturalWidth)throw new Error('Transcript image unavailable');}));
       if(document.fonts?.ready)await document.fonts.ready;
       if(!fitTranscriptPage(clone))throw new Error('Layout warning: content cannot fit a single A4 page at readable size.');
-      const canvas=await window.html2canvas(clone,{scale:4,backgroundColor:'#ffffff',useCORS:true,logging:false,windowWidth:1000,windowHeight:1200,imageTimeout:20000});
+      let canvas;
+      if(clone.classList.contains('geti-blue-sheet')){
+        canvas=document.createElement('canvas');
+        canvas.width=2828;canvas.height=4000;
+        canvas.getContext('2d').drawImage(clone.querySelector('img'),0,0,2828,4000);
+      }else canvas=await window.html2canvas(clone,{scale:4,backgroundColor:'#ffffff',useCORS:true,logging:false,windowWidth:1000,windowHeight:1200,imageTimeout:20000});
       const pdf=new window.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true});
       const x=0,y=0,w=210,h=297;
       pdf.addImage(canvas.toDataURL('image/png'),'PNG',x,y,w,h,undefined,'SLOW');
@@ -29322,7 +29341,7 @@ try{GETI_SB.auth.onAuthStateChange((event)=>{if(['SIGNED_IN','TOKEN_REFRESHED','
 read();wake();
 })();
 </script>
-<script id="geti-classic-tefl-template" src="./geti-documents-418183fd.js"></script><style>
+<script id="geti-classic-tefl-template" src="./geti-documents-418183fd.js?v=aligned2"></script><style>
 geti-a4-view{display:block;position:relative;box-sizing:border-box;width:100%;padding:clamp(16px,3vw,32px);background:#f2f3f5;cursor:zoom-in;overflow:hidden;overflow:clip;min-width:0;isolation:isolate;touch-action:manipulation}
 geti-a4-view>.geti-paper-body{position:absolute;left:50%;width:210mm;height:297mm;transform-origin:top center;text-align:left;background:white;box-shadow:none}
 geti-a4-view>.geti-paper-body>article,geti-a4-view>.geti-paper-body>.geti-academic-transcript{margin:0!important;box-shadow:none!important}
