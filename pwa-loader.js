@@ -265,7 +265,7 @@ db()?.auth.onAuthStateChange((event,s)=>{account(s?.user?.id||'');if(event==='SI
   const w=document.documentElement.clientWidth,h=window.innerHeight;
   const dx=Math.max(1,w-size-2*pad),dy=Math.max(1,h-size-2*pad);
   const r=robot?.getBoundingClientRect();
-  const home=r?.width?{x:r.left+(r.width-size)/2,y:r.top-size-12}:{x:pad,y:h-132};
+  const home=r?.width?{x:r.left+(r.width-size)/2,y:r.top>=size+12+pad?r.top-size-12:r.bottom+12}:{x:pad,y:h-132};
   const dest=point||(pos?{x:pad+pos.x*dx,y:pad+pos.y*dy}:home);
   const x=pad+clamp(dest.x-pad,dx),y=pad+clamp(dest.y-pad,dy);
   root.style.left=x+'px';root.style.top=y+'px';
@@ -303,6 +303,7 @@ db()?.auth.onAuthStateChange((event,s)=>{account(s?.user?.id||'');if(event==='SI
  bell.addEventListener('click',e=>{if(suppress&&e.detail){e.stopImmediatePropagation();e.preventDefault()}suppress=false},true);
  window.addEventListener('resize',()=>layout());
  window.addEventListener('pageshow',()=>layout());
+ window.addEventListener('geti-robot-position',()=>layout());
  if(robot){
   new MutationObserver(()=>layout()).observe(robot,{attributes:true,attributeFilter:['aria-expanded']});
   if(window.ResizeObserver)new ResizeObserver(()=>layout()).observe(robot);
@@ -1334,4 +1335,69 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh().then(rotate)});
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
+
+;(()=>{
+ function start(){
+  if(window.getiFloatingDragV1)return;
+  window.getiFloatingDragV1=true;
+  const clamp=(v,max)=>Math.max(0,Math.min(v,max));
+  function attach(button){
+   if(!button||button.dataset.getiDraggable)return;
+   button.dataset.getiDraggable='1';
+   const robot=button.id==='getiRobotLaunch',key='geti.drag.'+button.id+'.1';
+   const style=button.style;
+   Object.assign(style,{touchAction:'none',userSelect:'none',webkitUserSelect:'none',webkitTouchCallout:'none',maxWidth:'calc(100vw - 16px)',boxSizing:'border-box'});
+   button.title=(robot?'GETI Robot':'Install GETI App')+' · Drag to move';
+   let pos=null,drag=null,block=false;
+   try{const p=JSON.parse(localStorage.getItem(key));if(p&&[p.x,p.y].every(Number.isFinite))pos=p}catch{}
+   function place(point){
+    const rect=button.getBoundingClientRect();
+    if(!rect.width||!rect.height)return;
+    const dx=Math.max(1,document.documentElement.clientWidth-rect.width-16),dy=Math.max(1,window.innerHeight-rect.height-16);
+    if(pos||point){
+     const x=clamp(point?point.x-8:pos.x*dx,dx),y=clamp(point?point.y-8:pos.y*dy,dy);
+     Object.assign(style,{right:'auto',bottom:'auto',left:(8+x)+'px',top:(8+y)+'px',transform:'none',width:'max-content'});
+     if(point)pos={x:x/dx,y:y/dy};
+    }
+    if(robot)window.dispatchEvent(new Event('geti-robot-position'));
+   }
+   button.addEventListener('pointerdown',e=>{
+    if(e.button!==0||!e.isPrimary||drag)return;
+    block=false;
+    const r=button.getBoundingClientRect();
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:r.left,top:r.top};
+    button.setPointerCapture(e.pointerId);
+   });
+   button.addEventListener('pointermove',e=>{
+    if(!drag||e.pointerId!==drag.id)return;
+    const x=e.clientX-drag.x,y=e.clientY-drag.y;
+    if(!block&&Math.hypot(x,y)<6)return;
+    block=true;style.cursor='grabbing';
+    place({x:drag.left+x,y:drag.top+y});
+   });
+   function finish(e){
+    if(!drag||drag.id!==e.pointerId)return;
+    drag=null;style.cursor='pointer';
+    if(block&&pos)try{localStorage.setItem(key,JSON.stringify(pos))}catch{}
+   }
+   for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,finish);
+   button.addEventListener('click',e=>{
+    if(block&&e.detail!==0){e.preventDefault();e.stopImmediatePropagation()}
+    block=false;
+   },true);
+   window.addEventListener('resize',()=>place());
+   window.addEventListener('pageshow',()=>place());
+   if(window.ResizeObserver)new ResizeObserver(()=>place()).observe(button);
+   place();
+  }
+  function bind(){
+   for(const id of ['getiInstallApp','getiRobotLaunch'])attach(document.getElementById(id));
+  }
+  bind();
+  new MutationObserver(bind).observe(document.body,{childList:true});
+  const panel=document.getElementById('getiRobotPanel');
+  if(panel)panel.style.zIndex='2147483646';
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
