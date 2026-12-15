@@ -1001,3 +1001,79 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else mount();
 })();
+
+;(()=>{
+ function install(){
+ if(!document.getElementById('geti-simple-auth-flow-final')||!window.getiConfirmSignupCode)return;
+  'use strict';
+  function el(id){return document.getElementById(id)}
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function validEmail(v){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v||'').trim())}
+  async function accountApi(body){
+    var r=await fetch(GETI_ACCOUNT_FUNCTION,{method:'POST',headers:{'Content-Type':'application/json','apikey':GETI_SUPABASE_KEY},body:JSON.stringify(body)});
+    var d={};try{d=await r.json()}catch(e){}
+    if(!r.ok)throw new Error(d.error||d.message||'Request failed.');
+    return d;
+  }
+  function readPending(){
+    var email='',deadline=0;
+    try{
+      var saved=JSON.parse(localStorage.getItem('GETI_PENDING_EMAIL_VERIFY')||'null');
+      if(saved&&saved.email&&Date.now()-Number(saved.createdAt)<24*60*60*1000){email=String(saved.email);deadline=Number(saved.createdAt)+300000}
+      else if(saved)localStorage.removeItem('GETI_PENDING_EMAIL_VERIFY');
+      email=email||sessionStorage.getItem('GETI_PENDING_SIGNUP_EMAIL')||'';
+    }catch(e){}
+    return {email:email,deadline:deadline};
+  }
+  function clearPending(){
+    try{sessionStorage.removeItem('GETI_PENDING_SIGNUP_EMAIL');sessionStorage.removeItem('GETI_PENDING_SIGNUP_PASSWORD');localStorage.removeItem('GETI_PENDING_EMAIL_VERIFY')}catch(e){}
+  }
+  async function activateSession(session){
+    if(!session||!session.access_token||!session.refresh_token)throw new Error('Secure session was not returned. Please request a new code.');
+    if(!window.GETI_SB||!window.GETI_SB.auth)throw new Error('Secure account service unavailable. Please reload.');
+    var sr=await window.GETI_SB.auth.setSession({access_token:session.access_token,refresh_token:session.refresh_token});
+    if(sr.error)throw sr.error;
+    if(!sr.data||!sr.data.session)throw new Error('Secure session unavailable.');
+    try{localStorage.setItem('GETI_CERT_EVER_CREATED','yes')}catch(e){}
+    return true;
+  }
+  var confirmBusy=false;
+  window.getiConfirmSignupCode=async function(){
+    if(confirmBusy)return;
+    var input=el('getiSignupCodeInput'),status=el('getiSignupCodeStatus'),btn=el('getiConfirmCodeBtn'),p=readPending();
+    var code=String(input&&input.value||'').replace(/\s+/g,'').trim();
+    if(!p.email){if(status)status.innerHTML='<span class="bad">We could not find your pending email. Open Create Account and request a new code.</span>';return}
+    if(Date.now()>=p.deadline){if(status)status.textContent='Code expired. Request a new confirmation code.';return;}
+    if(!/^(?:\d{6}|\d{8})$/.test(code)){if(status)status.innerHTML='<span class="bad">Enter the complete 6- or 8-digit confirmation code.</span>';return}
+    confirmBusy=true;if(btn){btn.disabled=true;btn.textContent='CONFIRMING...'}if(input)input.disabled=true;
+    if(status)status.innerHTML='<span class="ok">Checking code for '+esc(p.email)+'...</span>';
+    try{
+      var data=await accountApi({action:'verify_signup_code',email:p.email,code:code});
+      if(!data.session)throw new Error('Confirmation succeeded but the secure session was not returned.');
+      await activateSession(data.session);
+      clearPending();
+      if(status)status.innerHTML='';
+      var login=el('getiFirstLoginEmail');if(login)login.value=p.email;
+      /* Keep the verified student on a separate success step until Next is clicked. */
+      var codeStep=el('getiSignupCodeStep');
+      var success=el('getiSignupCompletedStep');
+      if(codeStep&&success){
+        Array.prototype.forEach.call(codeStep.children,function(child){
+          if(child!==success){child.hidden=true;child.style.display='none';}
+        });
+        success.hidden=false;success.style.display='block';
+        var next=el('getiSignupCompletedNext');if(next){next.disabled=false;next.focus();}
+      }else{
+        /* The verified account is preserved; do not navigate automatically. */
+        if(status)status.innerHTML='<span class="ok">✓ Account verified. Select NEXT to continue.</span>';
+      }
+    }catch(e){
+      var m=String(e.message||'Invalid or expired confirmation code.');
+      if(/expired|invalid|token|otp_expired/i.test(m))m='This code was rejected or has expired for '+p.email+'. Select SEND CODE AGAIN once, check the newest email (also Spam), and enter the complete 6- or 8-digit code. Older codes will not work.';
+      if(status)status.innerHTML='<span class="bad">'+esc(m)+'</span>';
+    }finally{confirmBusy=false;if(btn){btn.disabled=false;btn.textContent='CONTINUE'}if(input)input.disabled=false}
+  };
+
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);else install();
+})();
