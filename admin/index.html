@@ -1084,7 +1084,9 @@ async function deletePassedPdf(fileId,candidateId){
 /* Bulk management: existing authenticated deletion endpoints only. */
 let dmRows=[],dmBusy=false,dmGeneration=0;
 function malagasyApproval(){
-  dataManagement();
+ content(pageHead("Malagasy Approval","Only accepted results are sent to Google Sheets for certificate issuance.")+
+ '<div class="card" style="padding:16px"><input type="hidden" id="dmType" value="malagasy"><button class="btn" type="button" onclick="dmLoad()">Refresh</button><div id="dmList" aria-live="polite"></div></div>');
+ return dmLoad();
 }
 
 async function dataManagement(){
@@ -1109,7 +1111,7 @@ async function dmLoad(){
  if(type==='analytics')rows=[{label:'All analytics events',action:'clear_analytics',args:{}}];
  if(g!==dmGeneration||!host.isConnected)return;
  dmRows=rows;
- if(type==='malagasy'){host.innerHTML='<p><strong>'+rows.length+'</strong> Malagasy passed result(s) waiting for approval. Approval issues the official certificate through Google Sheets and saves its ID in Supabase.</p><div style="max-height:440px;overflow:auto;border:1px solid var(--line,#ddd);border-radius:8px">'+(rows.length?rows.map((r,i)=>'<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border-bottom:1px solid #ddd"><span>'+esc(r.label)+'</span><button class="btn success" type="button" onclick="approveMalagasy('+JSON.stringify(String(r.candidate_id)).replace(/</g,'\\u003c')+')">ACCEPT &amp; ISSUE CERTIFICATE</button></div>').join(''):'<p style="padding:12px">No Malagasy passed candidates are waiting for approval.</p>')+'</div>';return;}
+ if(type==='malagasy'){host.innerHTML='<p><strong>'+rows.length+'</strong> Malagasy passed result(s) waiting for approval. Approval issues the official certificate through Google Sheets and saves its ID in Supabase.</p><div style="max-height:440px;overflow:auto;border:1px solid var(--line,#ddd);border-radius:8px">'+(rows.length?rows.map((r,i)=>'<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border-bottom:1px solid #ddd"><span>'+esc(r.label)+'</span><button class="btn success" type="button" data-candidate="'+esc(r.candidate_id)+'" onclick="approveMalagasy(this.dataset.candidate)">ACCEPT &amp; ISSUE CERTIFICATE</button></div>').join(''):'<p style="padding:12px">No Malagasy passed candidates are waiting for approval.</p>')+'</div>';return;}
  host.innerHTML='<p><strong>'+rows.length+'</strong> listed record(s). <span id="dmSelectedCount">0 selected</span>. Server list limits may apply.</p><div class="geti-action-row"><button class="btn" type="button" onclick="dmSelect(true)">SELECT ALL LISTED</button><button class="btn" type="button" onclick="dmSelect(false)">CLEAR SELECTION</button><button class="btn danger" type="button" id="dmDeleteSelectedBtn" onclick="dmDelete(false)" disabled>DELETE SELECTED (0)</button><button class="btn danger" type="button" onclick="dmDelete(true)" '+(rows.length?'':'disabled')+'>DELETE ALL LISTED ('+rows.length+')</button></div><div style="max-height:440px;overflow:auto;border:1px solid var(--line,#ddd);border-radius:8px">'+(rows.length?rows.map((r,i)=>'<label style="display:flex;align-items:center;gap:10px;padding:10px;border-bottom:1px solid #ddd;cursor:pointer"><input type="checkbox" data-dm-index="'+i+'" onchange="dmUpdateSelection()" style="width:18px;height:18px;flex:0 0 auto"><span>'+esc(r.label||'Record '+(i+1))+'</span></label>').join(''):'<p style="padding:12px">No records found in this category.</p>')+'</div>';dmUpdateSelection();
  }catch(e){if(g===dmGeneration&&host.isConnected)host.innerHTML=notice(e.message,'error');}
 }
@@ -1122,7 +1124,7 @@ async function approveMalagasy(candidateId){
   const result=await call(APPROVAL_FN,{candidate_id:candidateId},true);
   if(!result.success||!result.certificate_id)throw Error(result.error||'Certificate issuance was not confirmed.');
   alert('Approval completed. Official Certificate ID: '+result.certificate_id+'\nGoogle Sheets synced and Supabase updated.');
-  cache.results=null;await dmLoad();
+  cache.results=null;
  }catch(e){alert('Approval not completed: '+(e.message||'Unknown error'));}
  finally{dmBusy=false;if(host?.isConnected&&document.getElementById('dmType')?.value==='malagasy')await dmLoad();}
 }
