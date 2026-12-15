@@ -1077,3 +1077,34 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);else install();
 })();
+
+;(()=>{
+ function install(){
+  const verify=window.getiVerifiedSheetCertificate, render=window.getiAppendTeflResultCertificate;
+  if(window.getiMGApprovalGuard||!verify||!render||!window.getiIsMalagasyCandidate)return;
+  window.getiMGApprovalGuard=true;
+  const message='PASSED · Awaiting GETI Admin approval. Reopen My Results after approval to access your certificate.';
+  const applies=r=>String(r?.status||'').trim().toUpperCase()==='PASSED'&&window.getiIsMalagasyCandidate(r);
+  const issued=r=>String(r.certificate_id||'').trim().toUpperCase();
+  const pending=r=>applies(r)&&!/^GETI-CERT\d{5,12}$/.test(issued(r));
+  window.getiVerifiedSheetCertificate=async function(record,hint){
+   if(!applies(record))return verify.call(this,record,hint);
+   if(pending(record))throw Error(message);
+   const id=issued(record),copy={...record};
+   const match=await verify.call(this,copy,id);
+   if(match!==id)throw Error('The approved certificate ID does not match the register. Please contact GETI.');
+   record._getiLiveSheetRow=copy._getiLiveSheetRow;
+   return id;
+  };
+  window.getiAppendTeflResultCertificate=async function(panel,record){
+   panel.querySelectorAll('[data-mg-wait]').forEach(el=>el.remove());
+   if(!pending(record))return render.call(this,panel,record);
+   panel.querySelectorAll('.geti-tefl-result-service,.geti-exam-result-certificate').forEach(el=>el.remove());
+   const note=document.createElement('p');
+   note.dataset.mgWait='';note.setAttribute('role','status');note.textContent=message;
+   note.style.cssText='padding:14px;background:#fff6df;color:#714500;border-radius:10px;font-weight:600';
+   panel.append(note);
+  };
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);else install();
+})();
