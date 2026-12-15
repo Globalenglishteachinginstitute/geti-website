@@ -1231,64 +1231,19 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
 })();
 
 ;(()=>{
- function setup(){
- const pw=document.getElementById('getiFirstCreatePassword'),repeat=document.getElementById('getiFirstCreateConfirm');
- if(!pw||!repeat||!document.getElementById('geti-simple-auth-flow-final'))return;
- repeat.closest('label').remove();
- pw.closest('label').classList.add('full');
- pw.onkeydown=function(event){if(event.key==='Enter'&&!event.isComposing){event.preventDefault();window.getiFirstAreaCreateAccount()}};
-  function el(id){return document.getElementById(id)}
-  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-  function validEmail(v){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v||'').trim())}
-  async function accountApi(body){
-    var r=await fetch(GETI_ACCOUNT_FUNCTION,{method:'POST',headers:{'Content-Type':'application/json','apikey':GETI_SUPABASE_KEY},body:JSON.stringify(body)});
-    var d={};try{d=await r.json()}catch(e){}
-    if(!r.ok)throw new Error(d.error||d.message||'Request failed.');
-    return d;
-  }
-  function setTextStatus(id,html){var n=el(id);if(n)n.innerHTML=html}
-  function savePending(email){
-    try{
-      sessionStorage.setItem('GETI_PENDING_SIGNUP_EMAIL',email);
-      sessionStorage.removeItem('GETI_PENDING_SIGNUP_PASSWORD');
-      localStorage.setItem('GETI_PENDING_EMAIL_VERIFY',JSON.stringify({email:email,createdAt:Date.now()}));
-    }catch(e){}
-  }
-  function showSignupCode(email){
-    var form=document.querySelector('#getiFirstCreatePane .geti-first-create-form');
-    var tabs=document.querySelector('#getiFirstAccountPanel .geti-first-auth-tabs');
-    var step=el('getiSignupCodeStep'),mail=el('getiSignupCodeEmail'),input=el('getiSignupCodeInput');
-    if(form){form.hidden=true;form.style.display='none'}
-    if(tabs){tabs.hidden=true;tabs.style.display='none'}
-    if(step)step.hidden=false;if(mail)mail.textContent=email;if(input){input.value='';input.disabled=false;setTimeout(function(){input.focus()},80)}
-    setTextStatus('getiFirstCreateStatus','');
-    setTextStatus('getiSignupCodeStatus','<span class="ok">✓ Confirmation code sent. Enter the complete 6- or 8-digit code.</span>');
-  }
-  var createBusy=false;
-  window.getiFirstAreaCreateAccount=async function(){
-    if(createBusy)return;
-    var name=el('getiFirstCreateName'),email=el('getiFirstCreateEmail'),pw=el('getiFirstCreatePassword'),status=el('getiFirstCreateStatus');
-    if(!name||!email||!pw||!status)return;
-    var fullName=String(name.value||'').trim().replace(/\s+/g,' '),address=String(email.value||'').trim().toLowerCase(),password=String(pw.value||'');
-    if(fullName.length<2){status.innerHTML='<span class="bad">Please enter your full name.</span>';return}
-    if(!validEmail(address)){status.innerHTML='<span class="bad">Please enter a valid email address.</span>';return}
-    if(password.length<6||password.length>12){status.innerHTML='<span class="bad">Password must contain 6 to 12 characters.</span>';return}
-    createBusy=true;status.innerHTML='<span class="ok">Creating account...</span>';
-    try{
-      await accountApi({action:'create_account',full_name:fullName,email:address,password:password});
-      savePending(address);
-      pw.value='';
-      showSignupCode(address);
-    }catch(e){
-      var msg=String(e.message||'Unable to create account.');
-      status.innerHTML='<span class="bad">'+esc(msg)+'</span>';
-      if(/already|exists|registered|confirmed account|sign in/i.test(msg)){
-        status.innerHTML+='<div class="geti-first-account-links"><button type="button" onclick="getiSwitchFirstAccount(\'signin\')">SIGN IN</button> <button type="button" onclick="getiShowFirstForgotPassword()">FORGOT PASSWORD?</button></div>';
-      }
-    }
-    finally{createBusy=false}
-  };
-
+ const selector=['regConsent','g30Consent','pExamConsent','expertConsent'].map(id=>'label.geti-reg-consent > input#'+id).join(',');
+ function removePrompt(input){
+  // Legacy handlers only read .checked locally. A non-form compatibility node
+  // keeps those handlers working without submitting or storing an attestation.
+  const marker=document.createElement('span');
+  marker.hidden=true;marker.id=input.id;marker.checked=true;
+  input.parentElement.replaceWith(marker);
  }
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);else setup();
+ function scan(root){
+  if(root.nodeType!==1)return;
+  if(root.matches(selector))removePrompt(root);
+  else root.querySelectorAll(selector).forEach(removePrompt);
+ }
+ scan(document.documentElement);
+ new MutationObserver(changes=>{for(const change of changes)change.addedNodes.forEach(scan)}).observe(document.documentElement,{subtree:true,childList:true});
 })();
