@@ -1401,3 +1401,16 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
+
+;(()=>{
+ const addPractice=()=>{
+ const menu=document.getElementById('getiStudentToolsMenu');
+ if(!menu||document.getElementById('getiEnglishPracticeLink'))return;
+ const button=document.createElement('button');
+ button.id='getiEnglishPracticeLink';button.type='button';button.setAttribute('role','menuitem');
+ button.textContent='ENGLISH PRACTICE';
+ button.onclick=()=>location.assign('/practice.html');
+ menu.prepend(button);
+ };
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addPractice);else addPractice();
+})();
