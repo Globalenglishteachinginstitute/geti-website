@@ -19,7 +19,13 @@ Deno.serve(async req=>{
  if(typeof room!=='string'||!room)return reply({error:'A call or room ID is required.'},400)
  if(!ready.livekit)return reply({error:'LiveKit is not configured. Live audio and video are unavailable.'})
  let voice=false
- if(room.startsWith('call-')){
+ if(room.startsWith('lesson-')){
+ const lid=room.slice(7)
+ const {data:ok}=await client.rpc('ep_attends',{lid})
+ if(!ok)return reply({error:'A class booking is required.'},403)
+ const {data:l}=await client.from('ep_lessons').select('starts,minutes,published').eq('id',lid).single()
+ if(!l?.published||Date.now()<Date.parse(l.starts)-600000||Date.now()>Date.parse(l.starts)+l.minutes*60000)return reply({error:'Outside the scheduled class time.'})
+ }else if(room.startsWith('call-')){
  const {data:e}=await client.from('ep_events').select('*').eq('id',room.slice(5)).in('kind',['voice','video']).single()
  if(!e||![e.sender,e.recipient].includes(user.id)||Date.now()-Date.parse(e.created)>120000)return reply({error:'Call expired'},403)
  const {data:allowed}=await client.rpc('ep_ok',{u:e.sender===user.id?e.recipient:e.sender})
