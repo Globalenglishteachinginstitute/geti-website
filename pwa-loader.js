@@ -927,6 +927,73 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
    if(file.type!=='image/jpeg')throw Error('Unsupported PDF encoding');
    return landscapePDF(new Uint8Array(await file.arrayBuffer()),canvas.width,canvas.height);
  }
+ const mobilePDF=()=>/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/i.test(navigator.userAgent));
+ let renderer;
+ async function phoneOfficial(source,id,status){
+  const frame=document.createElement('iframe');
+  let canvas;
+  status.textContent='Preparing full-page A4 PDF…';
+  try{
+   if(!window.html2canvas){
+    renderer??=new Promise((resolve,reject)=>{
+     const s=document.createElement('script');
+     s.src='https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
+     s.onload=resolve;s.onerror=()=>{renderer=null;reject(Error('PDF renderer unavailable. Check your connection.'))};
+     document.head.append(s);
+    });
+    await renderer;
+   }
+   frame.setAttribute('sandbox','allow-same-origin');
+   frame.setAttribute('aria-hidden','true');
+   frame.style.cssText='position:fixed;left:-10000px;top:0;width:794px!important;height:1123px!important;max-width:none!important;border:0';
+   await new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(Error('Certificate loading timed out.')),25000);
+    frame.onload=()=>{clearTimeout(timer);resolve()};
+    frame.srcdoc=source;document.body.append(frame);
+   });
+   const doc=frame.contentDocument,sheet=doc.querySelector('.sheet');
+   if(!sheet)throw Error('Certificate missing.');
+   doc.querySelectorAll('.toolbar').forEach(el=>el.remove());
+   doc.getElementById('candidate')?.parentElement?.remove();
+   sheet.style.cssText+=';width:210mm!important;height:297mm!important;box-sizing:border-box!important;transform:none!important;margin:0!important;box-shadow:none!important';
+   await doc.fonts.ready;
+   await Promise.all([...sheet.querySelectorAll('img')].map(img=>img.decode()));
+   const rect=sheet.getBoundingClientRect();
+   if(Math.abs(rect.width-794)>1||Math.abs(rect.height-1123)>1)throw Error('Unexpected page size.');
+   canvas=await window.html2canvas(sheet,{windowWidth:794,windowHeight:1123,scale:3,width:rect.width,height:rect.height,backgroundColor:null,useCORS:true,logging:false});
+   if(canvas.width<2300||canvas.height<3300)throw Error('Incomplete PDF image.');
+   const blob=await encode(canvas,'pdf');
+   const link=document.createElement('a');link.download=id+'-Official.pdf';link.href=URL.createObjectURL(blob);
+   document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+   status.textContent='A4 PDF ready. Check your downloads.';
+  }catch(e){status.textContent='PDF unavailable. '+e.message+' Please retry.'}
+  finally{frame.remove();if(canvas)canvas.width=canvas.height=0}
+ }
+ function installPhonePDF(){
+  const original=window.getiRenderOfficialExam;
+  if(typeof original!=='function'||!mobilePDF())return;
+  window.getiRenderOfficialExam=function(section,cert){
+   const result=original.apply(this,arguments);
+   const frame=section.querySelector('geti-a4-view iframe'),button=section.querySelector('[data-exam-download]');
+   if(frame&&button){
+    const status=section.querySelector('[role="status"]')||section.appendChild(document.createElement('p'));
+    const download=async()=>{
+     if(button.disabled)return;
+     button.disabled=true;
+     try{await phoneOfficial(frame.srcdoc,String(cert.certificate_id||cert.id||'GETI'),status)}
+     finally{button.disabled=false}
+    };
+    button.onclick=download;
+    for(const b of section.querySelectorAll('.toolbar button')){
+     if(/save as pdf/i.test(b.textContent)){
+      const pdf=b.cloneNode(true);pdf.removeAttribute('onclick');pdf.onclick=download;pdf.textContent='Download PDF';b.replaceWith(pdf);
+     }
+    }
+   }
+   return result;
+  };
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',installPhonePDF);else installPhonePDF();
  async function printOfficial(source,id,status){
   let popup;
   try{
@@ -1015,6 +1082,7 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
      btn.onclick=async()=>{
       buttons.forEach(b=>b.disabled=true);msg.textContent='Preparing '+kind+' certificate…';
       try{
+       if(!svg&&mobilePDF())return await phoneOfficial(frame.srcdoc,id,msg);
        if(!svg)return await printOfficial(frame.srcdoc,id,msg);
        const blob=await exportPremium(svg,format);
        if(!view.isConnected)return;
