@@ -863,3 +863,141 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
  </svg></geti-a4-view></div>`;
 }
 ;
+
+;(()=>{
+ if(window.getiVerifyDownloads)return;window.getiVerifyDownloads=true;
+ function landscapePDF(jpeg,width,height,lossless=false){
+  const chunks=[],offsets=[0];let length=0;
+  function add(part){
+   if(typeof part==='string')part=new TextEncoder().encode(part);
+   chunks.push(part);length+=part.byteLength;
+  }
+  function start(n){offsets[n]=length;add(n+' 0 obj\n')}
+  add('%PDF-1.4\n%âãÏÓ\n');
+  start(1);add('<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  start(2);add('<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+  start(3);add('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' +(width>height?'841.89 595.28':'595.28 841.89')+'] /Resources << /XObject << /Cert 4 0 R >> >> /Contents 5 0 R >>\nendobj\n');
+  start(4);add('<< /Type /XObject /Subtype /Image /Width '+width+' /Height '+height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /'+(lossless?'FlateDecode':'DCTDecode')+' /Length '+jpeg.byteLength+' >>\nstream\n');
+  add(jpeg);add('\nendstream\nendobj\n');
+  const paint='q\n' +(width>height?'841.89 0 0 595.28':'595.28 0 0 841.89')+' 0 0 cm\n/Cert Do\nQ\n';
+  start(5);add('<< /Length '+paint.length+' >>\nstream\n'+paint+'endstream\nendobj\n');
+  const xref=length;
+  add('xref\n0 6\n0000000000 65535 f \n');
+  offsets.slice(1).forEach(n=>add(String(n).padStart(10,'0')+' 00000 n \n'));
+  add('trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
+  return new Blob(chunks,{type:'application/pdf'});
+ }
+ async function exportPremium(svg,format){
+  const copy=svg.cloneNode(true);
+  copy.removeAttribute('style');
+  copy.setAttribute('width','4000');copy.setAttribute('height','2828');
+  const images=Array.from(copy.querySelectorAll('image'));
+  if(images.length<2)throw Error('Missing QR or template');
+  await Promise.all(images.map(async el=>{
+   const src=el.getAttribute('href');
+   if(!src?.startsWith('data:image/png;base64,'))throw Error('Incomplete certificate');
+   const check=new Image();check.src=src;await check.decode();
+  }));
+  const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml;charset=utf-8'}));
+  const canvas=document.createElement('canvas');
+  try{
+   const image=new Image();image.src=url;await image.decode();
+   canvas.width=4000;canvas.height=2828;
+   const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,4000,2828);ctx.drawImage(image,0,0,4000,2828);
+   return await encode(canvas,format);
+  }finally{URL.revokeObjectURL(url);canvas.width=canvas.height=0}
+ }
+ async function encode(canvas,format){const ctx=canvas.getContext("2d");
+   if(format==='pdf'&&typeof CompressionStream==='function'){
+    const stream=new CompressionStream('deflate');
+    const result=new Response(stream.readable).arrayBuffer();
+    const writer=stream.writable.getWriter();
+    for(let y=0;y<canvas.height;y+=64){
+     const rgba=ctx.getImageData(0,y,canvas.width,Math.min(64,canvas.height-y)).data;
+     const rgb=new Uint8Array(rgba.length*3/4);
+     for(let i=0,j=0;i<rgba.length;i+=4){rgb[j++]=rgba[i];rgb[j++]=rgba[i+1];rgb[j++]=rgba[i+2]}
+     await writer.write(rgb);
+    }
+    await writer.close();
+    return landscapePDF(new Uint8Array(await result),canvas.width,canvas.height,true);
+   }
+   const file=await new Promise(resolve=>canvas.toBlob(resolve,format==='pdf'?'image/jpeg':'image/png',0.98));
+   if(!file)throw Error('Image export failed');
+   if(format==='png')return file;
+   if(file.type!=='image/jpeg')throw Error('Unsupported PDF encoding');
+   return landscapePDF(new Uint8Array(await file.arrayBuffer()),canvas.width,canvas.height);
+ }
+ let loading;
+ async function official(source,format){
+  if(!window.html2canvas){
+   loading??=new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src='https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
+    script.onload=resolve;script.onerror=()=>{loading=null;reject(Error('Renderer unavailable'))};
+    document.head.append(script);
+   });
+   await loading;
+  }
+  const frame=document.createElement('iframe');
+  frame.setAttribute('sandbox','allow-same-origin');
+  frame.setAttribute('aria-hidden','true');
+  frame.style.cssText='position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0';
+  try{
+   await new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(Error('Timeout')),20000);
+    frame.onload=()=>{clearTimeout(timer);resolve()};
+    frame.srcdoc=source;document.body.append(frame);
+   });
+   const doc=frame.contentDocument,sheet=doc.querySelector('.sheet');
+   if(!sheet)throw Error('Missing certificate');
+   await doc.fonts.ready;
+   await Promise.all(Array.from(sheet.querySelectorAll('img'),img=>img.decode()));
+   const canvas=await window.html2canvas(sheet,{scale:3,backgroundColor:'#fff',logging:false,useCORS:true,windowWidth:794,windowHeight:1123});
+   return await encode(canvas,format);
+  }finally{frame.remove()}
+ }
+ function mount(){
+  const root=document.getElementById('verifyResult');
+  if(!root)return;
+  const seen=new WeakSet();
+  function refresh(){
+   for(const view of root.querySelectorAll('.verified-certificate-section geti-a4-view')){
+    if(seen.has(view))continue;
+    const svg=view.querySelector('svg'),frame=view.querySelector('iframe[id^="verifiedCertificate"]');
+    if(!svg&&!frame)continue;
+    seen.add(view);
+    const kind=svg?'Premium':'Official';
+    const id=(svg?svg.textContent:frame.srcdoc).match(/GETI-CERT\d{5,12}/i)?.[0]||'GETI';
+    if(frame){
+     const title=view.parentElement.querySelector('.verified-certificate-toolbar strong');
+     if(title)title.textContent='OFFICIAL GETI CERTIFICATE';
+     frame.title='GETI Official Certificate';
+    }
+    const bar=document.createElement('div'),msg=document.createElement('span');
+    bar.style.cssText='display:flex;flex-wrap:wrap;justify-content:center;gap:10px;padding:16px 8px';
+    msg.setAttribute('role','status');msg.style.cssText='width:100%;text-align:center;color:#16315b';
+    const buttons=['pdf','png'].map(format=>{
+     const btn=document.createElement('button');btn.type='button';
+     btn.textContent='Download '+format.toUpperCase();
+     btn.setAttribute('aria-label',btn.textContent+' · '+kind+' '+id);
+     btn.style.cssText='display:inline-flex;justify-content:center;align-items:center;width:auto;min-height:44px;padding:10px 17px;border:0;border-radius:9px;font:600 15px system-ui;cursor:pointer;color:white;background:'+(format==='pdf'?'#193680':'#006953');
+     btn.onclick=async()=>{
+      buttons.forEach(b=>b.disabled=true);msg.textContent='Preparing '+kind+' certificate…';
+      try{
+       const blob=await (svg?exportPremium(svg,format):official(frame.srcdoc,format));
+       if(!view.isConnected)return;
+       const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=id+'-'+kind+'.'+format;
+       document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+       msg.textContent='';
+      }catch(error){console.error(error);msg.textContent='Download failed. Check your connection and try again.'}
+      finally{buttons.forEach(b=>b.disabled=false)}
+     };
+     return btn;
+    });
+    bar.append(...buttons,msg);view.after(bar);
+   }
+  }
+  new MutationObserver(refresh).observe(root,{childList:true,subtree:true});refresh();
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else mount();
+})();
