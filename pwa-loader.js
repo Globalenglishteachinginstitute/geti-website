@@ -613,7 +613,7 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
 
 ;(()=>{
  if(window.getiMountPremiumResult)return;
- function landscapePDF(jpeg,width,height){
+ function landscapePDF(jpeg,width,height,lossless=false){
   const chunks=[],offsets=[0];let length=0;
   function add(part){
    if(typeof part==='string')part=new TextEncoder().encode(part);
@@ -624,7 +624,7 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
   start(1);add('<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
   start(2);add('<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
   start(3);add('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 841.89 595.28] /Resources << /XObject << /Cert 4 0 R >> >> /Contents 5 0 R >>\nendobj\n');
-  start(4);add('<< /Type /XObject /Subtype /Image /Width '+width+' /Height '+height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpeg.byteLength+' >>\nstream\n');
+  start(4);add('<< /Type /XObject /Subtype /Image /Width '+width+' /Height '+height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /'+(lossless?'FlateDecode':'DCTDecode')+' /Length '+jpeg.byteLength+' >>\nstream\n');
   add(jpeg);add('\nendstream\nendobj\n');
   const paint='q\n841.89 0 0 595.28 0 0 cm\n/Cert Do\nQ\n';
   start(5);add('<< /Length '+paint.length+' >>\nstream\n'+paint+'endstream\nendobj\n');
@@ -637,7 +637,7 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
  async function exportPremium(svg,format){
   const copy=svg.cloneNode(true);
   copy.removeAttribute('style');
-  copy.setAttribute('width','3000');copy.setAttribute('height','2121');
+  copy.setAttribute('width','4000');copy.setAttribute('height','2828');
   const images=Array.from(copy.querySelectorAll('image'));
   if(images.length<2)throw Error('Missing QR or template');
   await Promise.all(images.map(async el=>{
@@ -649,8 +649,21 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
   const canvas=document.createElement('canvas');
   try{
    const image=new Image();image.src=url;await image.decode();
-   canvas.width=3000;canvas.height=2121;
-   const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,3000,2121);ctx.drawImage(image,0,0,3000,2121);
+   canvas.width=4000;canvas.height=2828;
+   const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,4000,2828);ctx.drawImage(image,0,0,4000,2828);
+   if(format==='pdf'&&typeof CompressionStream==='function'){
+    const stream=new CompressionStream('deflate');
+    const result=new Response(stream.readable).arrayBuffer();
+    const writer=stream.writable.getWriter();
+    for(let y=0;y<canvas.height;y+=64){
+     const rgba=ctx.getImageData(0,y,canvas.width,Math.min(64,canvas.height-y)).data;
+     const rgb=new Uint8Array(rgba.length*3/4);
+     for(let i=0,j=0;i<rgba.length;i+=4){rgb[j++]=rgba[i];rgb[j++]=rgba[i+1];rgb[j++]=rgba[i+2]}
+     await writer.write(rgb);
+    }
+    await writer.close();
+    return landscapePDF(new Uint8Array(await result),canvas.width,canvas.height,true);
+   }
    const file=await new Promise(resolve=>canvas.toBlob(resolve,format==='pdf'?'image/jpeg':'image/png',0.98));
    if(!file)throw Error('Image export failed');
    if(format==='png')return file;
@@ -693,8 +706,66 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
     };
     actions.append(button);
    }
+   const expand=document.createElement('button');
+   expand.type='button';expand.textContent='ZOOM IN';
+   expand.style.cssText='min-height:44px;padding:0 18px;border:1px solid #173e73;border-radius:9px;color:#173e73;background:white;font-weight:700;cursor:pointer';
+   expand.onclick=()=>{area.querySelector('geti-a4-view').click();requestAnimationFrame(()=>document.querySelector('.geti-detail .zoom-rail button[aria-label="Zoom in"]')?.click())};
+   actions.prepend(expand);
    area.append(actions,note);
   }catch{note.textContent='Premium certificate unavailable. Please refresh your result.';area.replaceChildren(note)}
   container.append(area);
  };
 })();
+;(()=>{
+ if(document.getElementById('geti-premium-sharp'))return;
+ const css=document.createElement('style');css.id='geti-premium-sharp';
+ css.textContent=`
+ geti-a4-view[data-paper="premium certificate"]{height:auto!important;padding:4px!important;max-width:100%;background:white;overflow:visible!important}
+ geti-a4-view[data-paper="premium certificate"]>svg{display:block!important;position:static!important;width:100%!important;height:auto!important;aspect-ratio:2000/1414;transform:none!important;text-rendering:geometricPrecision;box-shadow:none!important}
+ [data-premium-result] .verified-certificate-section{max-width:1150px!important;width:100%!important}
+ dialog.geti-paper-focus.geti-detail[open]{display:flex!important;flex-direction:column;align-items:stretch;overflow:hidden!important;background:#e9eef6}
+ .geti-detail .zoom-rail{display:flex;justify-content:center;align-items:center;gap:8px;background:#10294b;padding:8px 4px;flex:none}
+ .geti-detail .zoom-rail button{height:40px;min-width:42px;padding:0 10px;background:white;color:#10294b;font:600 16px system-ui;border:0;border-radius:9px;cursor:pointer}
+ .geti-detail .zoom-rail button:disabled{opacity:.55}
+ .geti-detail .zoom-scroll{overflow:auto;overscroll-behavior:contain;flex:1;min-height:0;display:flex;touch-action:pan-x pan-y pinch-zoom}
+ .geti-detail .zoom-scroll>geti-a4-view[data-paper="premium certificate"]{flex:none;margin:auto!important;max-width:none!important;cursor:default;touch-action:pan-x pan-y pinch-zoom}
+ `;
+ document.head.append(css);
+ function enhance(dialog){
+  const view=dialog.querySelector('geti-a4-view[data-paper="premium certificate"]');
+  if(!view||dialog.classList.contains('geti-detail'))return;
+  const svg=view.querySelector('svg');if(!svg)return;
+  dialog.classList.add('geti-detail');
+  const bar=document.createElement('div'),scroll=document.createElement('div');
+  bar.className='zoom-rail';scroll.className='zoom-scroll';
+  dialog.append(bar,scroll);
+  const paper=document.createElement('div');
+  paper.style.cssText='flex:none;margin:auto;box-shadow:0 2px 14px #172b4530;background:white';
+  svg.removeAttribute('style');svg.style.cssText='display:block;width:100%;height:auto;aspect-ratio:2000/1414;text-rendering:geometricPrecision';
+  paper.append(svg);scroll.append(paper);view.remove();
+  dialog.onclick=null;
+  let zoom=1;
+  function control(label,tip,fn){
+   const b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('aria-label',tip);b.onclick=fn;bar.append(b);return b;
+  }
+  const less=control('−','Zoom out',()=>fit(zoom/1.5));
+  const reset=control('100%','Fit certificate to screen',()=>fit(1));
+  const more=control('+','Zoom in',()=>fit(zoom*1.5));
+  const close=control('Close','Close preview',()=>dialog.close());
+  function fit(factor){
+   const x=(scroll.scrollLeft+scroll.clientWidth/2)/(scroll.scrollWidth||1);
+   const y=(scroll.scrollTop+scroll.clientHeight/2)/(scroll.scrollHeight||1);
+   zoom=Math.max(1,Math.min(6,factor));
+   paper.style.width=Math.max(1,Math.min(scroll.clientWidth-8,(scroll.clientHeight-8)*2000/1414)*zoom)+'px';
+   scroll.scrollLeft=x*scroll.scrollWidth-scroll.clientWidth/2;
+   scroll.scrollTop=y*scroll.scrollHeight-scroll.clientHeight/2;
+   reset.textContent=Math.round(100*zoom)+'%';less.disabled=zoom===1;more.disabled=zoom===6;
+  }
+  const resize=()=>fit(zoom);
+  window.addEventListener('resize',resize);
+  dialog.addEventListener('close',()=>window.removeEventListener('resize',resize),{once:true});
+  fit(1);more.focus();
+ }
+ new MutationObserver(records=>{for(const r of records)for(const n of r.addedNodes)if(n.matches?.('dialog.geti-paper-focus'))enhance(n)}).observe(document.body,{childList:true});
+})();
+
