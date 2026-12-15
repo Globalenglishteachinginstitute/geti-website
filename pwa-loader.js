@@ -987,35 +987,6 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
     status.textContent='PDF unavailable. '+error.message;
   }
  }
- let loading;
- async function official(source,format){
-  if(!window.html2canvas){
-   loading??=new Promise((resolve,reject)=>{
-    const script=document.createElement('script');
-    script.src='https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
-    script.onload=resolve;script.onerror=()=>{loading=null;reject(Error('Renderer unavailable'))};
-    document.head.append(script);
-   });
-   await loading;
-  }
-  const frame=document.createElement('iframe');
-  frame.setAttribute('sandbox','allow-same-origin');
-  frame.setAttribute('aria-hidden','true');
-  frame.style.cssText='position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0';
-  try{
-   await new Promise((resolve,reject)=>{
-    const timer=setTimeout(()=>reject(Error('Timeout')),20000);
-    frame.onload=()=>{clearTimeout(timer);resolve()};
-    frame.srcdoc=source;document.body.append(frame);
-   });
-   const doc=frame.contentDocument,sheet=doc.querySelector('.sheet');
-   if(!sheet)throw Error('Missing certificate');
-   await doc.fonts.ready;
-   await Promise.all(Array.from(sheet.querySelectorAll('img'),img=>img.decode()));
-   const canvas=await window.html2canvas(sheet,{scale:3,backgroundColor:'#fff',logging:false,useCORS:true,windowWidth:794,windowHeight:1123});
-   return await encode(canvas,format);
-  }finally{frame.remove()}
- }
  function mount(){
   const root=document.getElementById('verifyResult');
   if(!root)return;
@@ -1036,7 +1007,7 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
     const bar=document.createElement('div'),msg=document.createElement('span');
     bar.style.cssText='display:flex;flex-wrap:wrap;justify-content:center;gap:10px;padding:16px 8px';
     msg.setAttribute('role','status');msg.style.cssText='width:100%;text-align:center;color:#16315b';
-    const buttons=['pdf','png'].map(format=>{
+    const buttons=(svg?['pdf','png']:['pdf']).map(format=>{
      const btn=document.createElement('button');btn.type='button';
      btn.textContent='Download '+format.toUpperCase();
      btn.setAttribute('aria-label',btn.textContent+' · '+kind+' '+id);
@@ -1044,8 +1015,8 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
      btn.onclick=async()=>{
       buttons.forEach(b=>b.disabled=true);msg.textContent='Preparing '+kind+' certificate…';
       try{
-       if(!svg&&format==='pdf')return await printOfficial(frame.srcdoc,id,msg);
-       const blob=await (svg?exportPremium(svg,format):official(frame.srcdoc,format));
+       if(!svg)return await printOfficial(frame.srcdoc,id,msg);
+       const blob=await exportPremium(svg,format);
        if(!view.isConnected)return;
        const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=id+'-'+kind+'.'+format;
        document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
