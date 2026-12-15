@@ -927,6 +927,66 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
    if(file.type!=='image/jpeg')throw Error('Unsupported PDF encoding');
    return landscapePDF(new Uint8Array(await file.arrayBuffer()),canvas.width,canvas.height);
  }
+ async function printOfficial(source,id,status){
+  let popup;
+  try{
+    const doc=new DOMParser().parseFromString(source,'text/html');
+    doc.querySelectorAll('script,iframe,object,embed,base,meta[http-equiv],.toolbar').forEach(el=>el.remove());
+    for(const style of doc.querySelectorAll('style')){
+     style.textContent=style.textContent.replace('@media print{html,body{display:none!important}}','');
+    }
+    if(!doc.querySelector('.sheet'))throw Error('Certificate unavailable. Please verify again.');
+    popup=window.open('about:blank','_blank');
+    if(!popup)throw Error('Allow pop-ups for this site to print the certificate.');
+    popup.document.open();
+    popup.document.write('<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src &apos;none&apos;; object-src &apos;none&apos;; frame-src &apos;none&apos;; base-uri &apos;none&apos;">'+doc.head.innerHTML+'</head>'+doc.body.outerHTML+'</html>');
+    popup.document.close();
+    const printDoc=popup.document;
+    if(printDoc.readyState!=='complete'){
+      await new Promise((resolve,reject)=>{
+        const timer=setTimeout(()=>reject(new Error('Certificate loading timed out.')),20000);
+        popup.addEventListener('load',()=>{clearTimeout(timer);resolve();},{once:true});
+      });
+    }
+    await printDoc.fonts?.ready;
+    await Promise.all([...printDoc.images].map(async img=>{
+      if(!img.complete||!img.naturalWidth)await img.decode();
+      if(!img.naturalWidth)throw Error('A certificate image or QR code did not load.');
+    }));
+    const sheet=printDoc.querySelector('.sheet');
+    if(!sheet)throw Error('Original certificate sheet not found.');
+    const rect=sheet.getBoundingClientRect();
+    const widthMm=rect.width*25.4/96;
+    const heightMm=rect.height*25.4/96;
+    const near=(a,b)=>Math.abs(a-b)<=1.2;
+    const portrait=near(widthMm,210)&&near(heightMm,297);
+    if(!portrait){
+      throw Error('The certificate must render at A4 portrait dimensions (210 × 297 mm). Its artwork proportions were preserved; PDF export was stopped to prevent deformation.');
+    }
+    const printCss=`<style id="geti-native-certificate-print">
+      @page{size:A4 portrait;margin:0}
+      @media print{
+       html,body{width:210mm!important;min-width:210mm!important;margin:0!important;padding:0!important;background:transparent!important}
+       .toolbar{display:none!important}
+       .sheet{width:210mm!important;height:297mm!important;margin:0!important;box-shadow:none!important;transform:none!important;break-after:avoid!important;page-break-after:avoid!important}
+       *,*::before,*::after{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+       img{break-inside:avoid!important;page-break-inside:avoid!important}
+      }
+    </style>`;
+    printDoc.head.insertAdjacentHTML('beforeend',printCss);
+    await new Promise(resolve=>popup.requestAnimationFrame(()=>popup.requestAnimationFrame(resolve)));
+    const finalRect=sheet.getBoundingClientRect();
+    if(Math.abs(finalRect.width-rect.width)>1||Math.abs(finalRect.height-rect.height)>1)
+      throw Error('The certificate dimensions changed during PDF preparation.');
+    popup.document.title=id+'-Official';
+    popup.focus();
+    popup.print();
+    status.textContent='Choose Save as PDF, A4 and 100% scale in the print dialog.';
+  }catch(error){
+    if(popup&&!popup.closed)popup.close();
+    status.textContent='PDF unavailable. '+error.message;
+  }
+ }
  let loading;
  async function official(source,format){
   if(!window.html2canvas){
@@ -984,6 +1044,7 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
      btn.onclick=async()=>{
       buttons.forEach(b=>b.disabled=true);msg.textContent='Preparing '+kind+' certificate…';
       try{
+       if(!svg&&format==='pdf')return await printOfficial(frame.srcdoc,id,msg);
        const blob=await (svg?exportPremium(svg,format):official(frame.srcdoc,format));
        if(!view.isConnected)return;
        const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=id+'-'+kind+'.'+format;
