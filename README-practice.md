@@ -4,7 +4,7 @@ Open /practice.html. Guests can use the built-in conversation exercises, quiz, c
 
 ## Database
 
-The four migrations in this directory have already been applied on GETI Collaboration. On a new Supabase instance run practice.sql, quota.sql, media.sql and calls.sql in that order. Set the project URL and publishable key in practice.html. Configure email confirmation and allowed redirects. Use HTTPS for microphones and installation. Avoid storing private contact information in profiles and posts.
+The three required migrations in this directory have already been applied on GETI Collaboration. On a new Supabase instance run practice.sql, media.sql and calls.sql in that order. Set the project URL and publishable key in practice.html. Configure email confirmation and allowed redirects. Use HTTPS for microphones and installation. Avoid storing private contact information in profiles and posts.
 
 Practice administrators are separate from existing roles. After verifying the administrator's identity and practice profile, an authorized database owner can run the following with the verified UUID substituted.
 
@@ -12,17 +12,17 @@ Practice administrators are separate from existing roles. After verifying the ad
 
 No practice administrator was granted automatically. Approve teachers in Administration. Schedule classes under Live Classes. Registration records interest only. A student can remove their practice profile under Settings. This preserves the shared login. Removing a profile can leave private storage files. Schedule orphan cleanup before large-scale use.
 
-## Calls and tutor
+## Audio and video calls
 
-The practice client is enabled. The geti-practice Supabase Edge Function is deployed with JWT verification. Sign in and choose Settings → Check LiveKit and OpenAI to see whether the server reports configured credentials. The check verifies presence only. No key values are displayed. A missing session or failed request also makes services unavailable.
+The practice client is enabled. The geti-practice Supabase Edge Function is deployed with JWT verification. Sign in and choose Settings → Check LiveKit to see whether the server reports configured credentials. The check verifies presence only. No key values are displayed. A missing session or failed request also makes services unavailable.
 
 Open My Profile and opt in to visibility and incoming calls. The caller can select Audio call or Video call from a member profile or chat. Both users need GETI open and must allow media access. If LiveKit is unavailable, direct WebRTC offers one-to-one calls after consent. Direct calls may disclose network addresses to the peer, use Google STUN and may fail across restrictive networks without TURN. Signaling is restricted to participants. Offers and answers expire for retrieval after 100 seconds and are cleared on hangup or cleaned up on a subsequent offer. There is no call recording.
 
-Group sessions require LiveKit. Configure LIVEKIT_URL (wss), LIVEKIT_API_KEY and LIVEKIT_API_SECRET in Supabase Edge Function secrets. For cloud tutoring set OPENAI_API_KEY and optionally GETI_MODEL. Never place secrets in this repository. Set provider spending limits. OpenAI receives submitted tutor questions. LiveKit receives the participant ID and profile name. The tutor allows up to 25 requests per account per day. When cloud AI is unavailable, the client can use a ready, compatible browser LanguageModel. Guided solo practice remains available separately.
+Group sessions require LiveKit. Configure LIVEKIT_URL (wss), LIVEKIT_API_KEY and LIVEKIT_API_SECRET in Supabase Edge Function secrets. Never place secrets in this repository. Set provider spending limits. LiveKit receives the participant ID and profile name. Guided solo practice remains available separately.
 
 ## Verification and limits
 
-Database checks used three temporary auth.users records under the authenticated role with distinct JWT subject settings. Recipient read, unrelated-user exclusion and blocked-send denial passed. Transaction rolled back. JavaScript syntax and navigation rendering, challenge scoring and flashcard persistence passed in a Node harness with a minimal DOM. test.py is a Playwright smoke test to run from the repository root with Chromium installed. The local Chromium executable was unavailable. A second transaction checked private call offer and answer exchange with a third account blocked from reading the signaling data. No full browser account sessions, device tests, call tests, AI requests, upload round trips, install or push tests were completed.
+Database checks used three temporary auth.users records under the authenticated role with distinct JWT subject settings. Recipient read, unrelated-user exclusion and blocked-send denial passed. Transaction rolled back. JavaScript syntax and navigation rendering, challenge scoring and flashcard persistence passed in a Node harness with a minimal DOM. test.py is a Playwright smoke test to run from the repository root with Chromium installed. The local Chromium executable was unavailable. A second transaction checked private call offer and answer exchange with a third account blocked from reading the signaling data. No full browser account sessions, device tests, call tests, upload round trips, install or push tests were completed.
 
 Before wider rollout use two independent browser sessions. Confirm sign-up and confirmation, make both profiles visible, search by level, exchange messages and files, check receipts, block and report, test class registration, sign out and verify offline solo access. Test iPhone Safari, Android Chrome and desktop. Review storage retention and scan uploads before opening untrusted files.
 
