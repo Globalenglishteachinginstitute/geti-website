@@ -1465,3 +1465,19 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
  function start(){new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,characterData:true});window.addEventListener('resize',schedule);if(document.fonts)document.fonts.ready.then(schedule);schedule();}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
+
+/* Premium recipient underline: clean, level, matching the new certificate design. */
+;(()=>{
+ const style=document.createElement('style');
+ style.textContent=`
+ .geti-new-tefl-premium .geti-new-holder::after,
+ .geti-new-tesol-premium .name::after{
+ content:"";position:absolute;left:0;right:0;top:100%;
+ margin-top:.45cqw;height:.12cqw;min-height:1px;
+ background:currentColor;pointer-events:none;
+ }
+ .geti-new-tefl-premium .geti-new-holder::after{color:#0045a7}
+ .geti-new-tesol-premium .name::after{color:#21157e}
+ `;
+ document.head.appendChild(style);
+})();
