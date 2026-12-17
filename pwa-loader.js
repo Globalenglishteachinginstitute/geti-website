@@ -1437,3 +1437,31 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
  apply();
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply,{once:true});
 })();
+
+/* Keep premium recipient names on one line and fit long names to the available space. */
+;(()=>{
+ const selector='.geti-new-tefl-premium .geti-new-holder,.geti-new-tesol-premium .name';
+ const style=document.createElement('style');
+ style.textContent='.geti-new-tefl-premium .geti-new-holder{width:72%;max-width:72%;white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;text-align:center;line-height:1.08!important}.geti-new-tesol-premium .name{white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;line-height:1.05!important}';
+ document.head.append(style);
+ function fit(el){
+  const root=el.closest('.geti-new-tefl-premium,.geti-new-tesol-premium');
+  if(!root||!root.clientWidth||!el.clientWidth)return;
+  const base=root.clientWidth*(root.classList.contains('geti-new-tefl-premium')?.0393646:.0345);
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+  if(!ctx)return;
+  const css=getComputedStyle(el);
+  ctx.font=css.fontWeight+' '+base+'px '+css.fontFamily;
+  const measured=ctx.measureText(el.textContent.trim()).width;
+  const size=Math.min(base,base*(el.clientWidth*.96)/Math.max(1,measured));
+  const value=size+'px';
+  if(el.style.fontSize!==value)el.style.fontSize=value;
+ }
+ let pending=false;
+ const observed=new WeakSet();
+ const ro=typeof ResizeObserver==='function'?new ResizeObserver(()=>schedule()):null;
+ function run(){pending=false;document.querySelectorAll(selector).forEach(el=>{if(ro&&!observed.has(el)){observed.add(el);ro.observe(el.parentElement);}fit(el);});}
+ function schedule(){if(!pending){pending=true;requestAnimationFrame(run);}}
+ function start(){new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,characterData:true});window.addEventListener('resize',schedule);if(document.fonts)document.fonts.ready.then(schedule);schedule();}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+})();
