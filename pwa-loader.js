@@ -1476,3 +1476,39 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
   else repairTeflPremium();
   window.addEventListener('load', repairTeflPremium, {once:true});
 })();
+
+// GETI verified TESOL sample label handling
+;(() => {
+  function installVerifiedTesol() {
+    if (window.getiVerifiedTesolLabelInstalled || typeof window.getiReplacementTesolPremium !== 'function') return;
+    function verifiedMarkup(markup) {
+      if (typeof markup !== 'string' || !markup.includes('GETI TESOL Premium Certificate')) return markup;
+      const container = document.createElement('template');
+      container.innerHTML = markup;
+      for (const frame of container.content.querySelectorAll('iframe[title="GETI TESOL Premium Certificate"]')) {
+        const doc = new DOMParser().parseFromString(frame.getAttribute('srcdoc') || '', 'text/html');
+        const id = doc.querySelector('#certid')?.textContent.trim() || '';
+        const name = doc.querySelector('#holder')?.textContent.trim() || '';
+        const date = doc.querySelector('#issue')?.textContent.trim() || '';
+        if (!/^GETI-CERT\d{5,12}$/i.test(id) || !name || name === 'STUDENT FULL NAME' || !date || date === '—' || !doc.querySelector('#qrbox img[src]')) continue;
+        const sample = doc.querySelector('#sample');
+        if (sample) { sample.hidden = true; sample.style.setProperty('display','none','important'); }
+        frame.setAttribute('srcdoc','<!DOCTYPE html>'+doc.documentElement.outerHTML);
+      }
+      return container.innerHTML;
+    }
+    // Only remove the label from existing verified-register and matched-result flows.
+    for (const key of ['getiPublicOfficialCertificate','getiResultPremium']) {
+      const original = window[key];
+      if (typeof original !== 'function') continue;
+      window[key] = function(...args) {
+        const markup = original.apply(this,args);
+        return verifiedMarkup(markup);
+      };
+    }
+    window.getiVerifiedTesolLabelInstalled = true;
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',installVerifiedTesol,{once:true});
+  else installVerifiedTesol();
+  window.addEventListener('load',installVerifiedTesol,{once:true});
+})();
