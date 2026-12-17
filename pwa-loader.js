@@ -1512,3 +1512,73 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
   else installVerifiedTesol();
   window.addEventListener('load',installVerifiedTesol,{once:true});
 })();
+
+// GETI HTML premium result downloads
+;(() => {
+ const load=(url,ready)=>ready()?Promise.resolve():new Promise((resolve,reject)=>{
+  const script=document.createElement('script');script.src=url;script.onload=()=>ready()?resolve():reject(Error('Library unavailable'));script.onerror=reject;document.head.append(script);
+ });
+ function install(){
+  if(window.getiHtmlPremiumDownloadsInstalled||typeof window.getiMountPremiumResult!=='function')return;
+  const old=window.getiMountPremiumResult;
+  window.getiMountPremiumResult=function(container,cert){
+   if(!container?.closest('#examPanel,#geti30ExamPanel,.geti-my-result-documents')||container.querySelector('[data-premium-result]'))return old.apply(this,arguments);
+   const id=String(cert?.certificate_id||'').trim().toUpperCase();
+   if(String(cert?.status).trim().toUpperCase()!=='PASSED'||!/^GETI-CERT\d{5,12}$/.test(id)||!cert.name)return old.apply(this,arguments);
+   const details={title:cert.program},family=getiPublicPremiumFamily(cert,details);
+   if(!['TEFL','TESOL'].includes(family))return old.apply(this,arguments);
+   const draw=family==='TEFL'?window.getiReplacementTeflPremium:window.getiReplacementTesolPremium;
+   if(typeof draw!=='function')return old.apply(this,arguments);
+   const area=document.createElement('div');area.dataset.premiumResult=family;
+   area.innerHTML=draw({...cert,id},details);
+   const frame=area.querySelector('iframe');
+   if(!frame)return old.apply(this,arguments);
+   const doc=new DOMParser().parseFromString(frame.getAttribute('srcdoc')||'','text/html');
+   const qr=doc.querySelector('#qrbox img[src]');
+   const name=doc.querySelector('#holder')?.textContent.trim();
+   const recordedId=doc.querySelector('#certid')?.textContent.trim();
+   const date=doc.querySelector('#issue')?.textContent.trim();
+   if(!name||recordedId!==id||!date||date==='—'||date.endsWith('—')||!qr)return old.apply(this,arguments);
+   const sample=doc.querySelector('#sample');if(sample){sample.hidden=true;sample.style.setProperty('display','none','important');}
+   frame.setAttribute('srcdoc','<!DOCTYPE html>'+doc.documentElement.outerHTML);
+   const actions=document.createElement('div');actions.style.cssText='display:flex;justify-content:center;gap:10px;flex-wrap:wrap;padding:14px 8px';
+   const note=document.createElement('p');note.setAttribute('role','status');
+   for(const format of ['pdf','png']){
+    const b=document.createElement('button');b.type='button';b.textContent='DOWNLOAD '+format.toUpperCase();
+    b.style.cssText='flex:1 1 145px;max-width:245px;min-height:44px;border:0;border-radius:9px;font:700 14px Arial;color:white;cursor:pointer;background:'+(format==='pdf'?'#103669':'#096553');
+    b.onclick=async()=>{
+     let stage;const buttons=[...actions.querySelectorAll('button')];buttons.forEach(x=>x.disabled=true);note.textContent='Preparing '+format.toUpperCase()+'…';
+     try{
+      await load('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',()=>typeof window.html2canvas==='function');
+      if(format==='pdf')await load('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js',()=>!!window.jspdf?.jsPDF);
+      const d=new DOMParser().parseFromString(frame.getAttribute('srcdoc'),'text/html');
+      d.querySelectorAll('script').forEach(x=>x.remove());
+      const width=1000,height=707;
+      const convert=str=>str.replace(/(-?(?:\d+(?:\.\d+)?|\.\d+))cqw\b/g,(_,n)=>(Number(n)*10)+'px');
+      d.querySelectorAll('style').forEach(x=>x.textContent=convert(x.textContent));
+      d.querySelectorAll('[style]').forEach(x=>x.setAttribute('style',convert(x.getAttribute('style'))));
+      const css=d.createElement('style');css.textContent='html,body{width:1000px!important;height:707px!important;margin:0!important;padding:0!important;overflow:hidden!important}.sheet{width:1000px!important;height:707px!important;max-width:none!important;margin:0!important;box-shadow:none!important}';d.head.append(css);
+      stage=document.createElement('iframe');stage.setAttribute('sandbox','allow-same-origin');stage.style.cssText='position:fixed;left:-12000px;top:0;width:1000px;height:707px;border:0;pointer-events:none';
+      await new Promise((resolve,reject)=>{stage.onload=resolve;stage.onerror=reject;stage.srcdoc='<!DOCTYPE html>'+d.documentElement.outerHTML;document.body.append(stage)});
+      const sd=stage.contentDocument,sheet=sd.querySelector('.sheet');
+      if(!sheet)throw Error('Missing sheet');
+      await Promise.all([...sheet.querySelectorAll('img')].map(img=>img.decode()));
+      await sd.fonts?.ready;
+      const holder=sheet.querySelector('#holder');if(holder){let size=parseFloat(sd.defaultView.getComputedStyle(holder).fontSize);while(holder.scrollWidth>holder.clientWidth+1&&size>10){size-=1;holder.style.fontSize=size+'px';}}
+      const canvas=await window.html2canvas(sheet,{scale:3,width,height,windowWidth:width,windowHeight:height,backgroundColor:'#fff',useCORS:true,logging:false});
+      if(!area.isConnected)throw Error('Result changed');
+      const filename=id+'-'+family+'-Premium';
+      if(format==='pdf'){const pdf=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4',compress:true});pdf.addImage(canvas.toDataURL('image/png'),'PNG',0,0,297,210);pdf.save(filename+'.pdf');}
+      else{const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw Error('PNG unavailable');const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=filename+'.png';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
+      note.textContent='';
+     }catch(e){console.warn('GETI Premium download',e);note.textContent='Could not export the certificate. Please reload your result and try again.';}
+     finally{stage?.remove();buttons.forEach(x=>x.disabled=false);}
+    };actions.append(b);
+   }
+   area.append(actions,note);container.append(area);
+  };
+  window.getiHtmlPremiumDownloadsInstalled=true;
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();
+ window.addEventListener('load',install,{once:true});
+})();
