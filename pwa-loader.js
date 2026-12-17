@@ -1459,3 +1459,16 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
  install();
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});
 })();
+
+// GETI TEFL premium routing repair
+;(() => {
+  function repairTeflPremium() {
+    if (typeof window.getiReplacementTeflPremium !== 'function' || typeof window.getiVerifiedTeflLandscape !== 'function') return;
+    window.getiVerifiedTeflLandscape = function(record, details) {
+      return window.getiReplacementTeflPremium(record, details);
+    };
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', repairTeflPremium, {once:true});
+  else repairTeflPremium();
+  window.addEventListener('load', repairTeflPremium, {once:true});
+})();
