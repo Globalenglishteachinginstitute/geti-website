@@ -1467,6 +1467,10 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
     window.getiVerifiedTeflLandscape = function(record, details) {
       return window.getiReplacementTeflPremium(record, details);
     };
+    if (typeof window.getiReplacementTesolPremium === 'function') {
+      window.getiVerifiedTesolLandscape = window.getiReplacementTesolPremium;
+      window.getiNewTesolPremium = window.getiReplacementTesolPremium;
+    }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', repairTeflPremium, {once:true});
   else repairTeflPremium();
