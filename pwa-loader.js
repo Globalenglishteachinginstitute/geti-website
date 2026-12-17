@@ -1428,3 +1428,10 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',restore,{once:true});else restore();
 })();
+
+/* TESOL only: contain the existing headline and preserve the original recipient line. */
+;(()=>{
+ const style=document.createElement('style');
+ style.textContent='.geti-new-tesol-premium h1.copy.headline{position:absolute!important;left:10%!important;width:80%!important;max-width:80%!important;margin:0!important;padding:0!important;text-align:center!important;font-size:3.1cqw!important;line-height:1.38!important;letter-spacing:.12cqw!important;white-space:nowrap!important;box-sizing:border-box!important;transform:none!important}.geti-new-tesol-premium .name::after{content:none!important;display:none!important}';
+ document.head.appendChild(style);
+})();
