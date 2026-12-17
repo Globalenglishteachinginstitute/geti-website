@@ -1414,70 +1414,17 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
  };
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addPractice);else addPractice();
 })();
-/* GETI premium template routing: use the new models already in index.html. */
-;(()=>{
- function apply(){
-  if(typeof window.getiNewTeflPremium!=='function'||typeof window.getiNewTesolPremium!=='function')return;
-  function draw(r,d,family){
-   const id=String(r.id||r.certificate_id||'').trim().toUpperCase();
-   const name=String(r.name||r.full_name||'').trim();
-   if(!name||!/^GETI-CERT\d+$/.test(id))return '';
-   const hours=(typeof getiRecordedExamHours==='function'&&getiRecordedExamHours(r))||getVerifiedCertificateHours(r,d)||r.exam_hours;
-   const record={...r,id,name,exam_hours:hours};
-   if(family==='TESOL'){
-    const completed=r.completion_date||r.completed_at||r.course_completion_date||r.completionDate||r.date_of_completion;
-    if(completed)record.issue_date=completed;
-   }
-   const markup=(family==='TESOL'?window.getiNewTesolPremium:window.getiNewTeflPremium)(record,d);
-   return markup?'<div class="verified-certificate-section"><div class="verified-certificate-toolbar"><strong>PREMIUM CERTIFICATE</strong></div>'+markup+'</div>':'';
-  }
-  window.getiVerifiedTeflLandscape=(r,d)=>draw(r,d,'TEFL');
-  window.getiVerifiedTesolLandscape=(r,d)=>draw(r,d,'TESOL');
- }
- apply();
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply,{once:true});
-})();
 
-/* Keep premium recipient names on one line and fit long names to the available space. */
+/* Restore the original premium designs in the index preview as well as My Result and Verification. */
 ;(()=>{
- const selector='.geti-new-tefl-premium .geti-new-holder,.geti-new-tesol-premium .name';
- const style=document.createElement('style');
- style.textContent='.geti-new-tefl-premium .geti-new-holder{width:72%;max-width:72%;white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;text-align:center;line-height:1.08!important}.geti-new-tesol-premium .name{white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;line-height:1.05!important}';
- document.head.append(style);
- function fit(el){
-  const root=el.closest('.geti-new-tefl-premium,.geti-new-tesol-premium');
-  if(!root||!root.clientWidth||!el.clientWidth)return;
-  const base=root.clientWidth*(root.classList.contains('geti-new-tefl-premium')?.0393646:.0345);
-  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
-  if(!ctx)return;
-  const css=getComputedStyle(el);
-  ctx.font=css.fontWeight+' '+base+'px '+css.fontFamily;
-  const measured=ctx.measureText(el.textContent.trim()).width;
-  const size=Math.min(base,base*(el.clientWidth*.96)/Math.max(1,measured));
-  const value=size+'px';
-  if(el.style.fontSize!==value)el.style.fontSize=value;
+ function restore(){
+  if(typeof window.buildVerifiedCertificateSection!=='function'||typeof window.getiVerifiedTeflLandscape!=='function'||typeof window.getiVerifiedTesolLandscape!=='function')return;
+  const original=window.buildVerifiedCertificateSection;
+  window.buildVerifiedCertificateSection=function(c,details,index){
+   if(isTesolVerifiedCertificate(c,details))return getiVerifiedTesolLandscape(c,details)+getiClassicTeflPreview({...c,program:'TESOL',exam_hours:getVerifiedCertificateHours(c,details)||c.exam_hours||''},details,index);
+   if(isTeflVerifiedCertificate(c,details))return getiVerifiedTeflLandscape(c,details)+getiClassicTeflPreview({...c,program:'TEFL',exam_hours:getVerifiedCertificateHours(c,details)||c.exam_hours||''},details,index);
+   return original.apply(this,arguments);
+  };
  }
- let pending=false;
- const observed=new WeakSet();
- const ro=typeof ResizeObserver==='function'?new ResizeObserver(()=>schedule()):null;
- function run(){pending=false;document.querySelectorAll(selector).forEach(el=>{if(ro&&!observed.has(el)){observed.add(el);ro.observe(el.parentElement);}fit(el);});}
- function schedule(){if(!pending){pending=true;requestAnimationFrame(run);}}
- function start(){new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,characterData:true});window.addEventListener('resize',schedule);if(document.fonts)document.fonts.ready.then(schedule);schedule();}
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
-})();
-
-/* Premium recipient underline: clean, level, matching the new certificate design. */
-;(()=>{
- const style=document.createElement('style');
- style.textContent=`
- .geti-new-tefl-premium .geti-new-holder::after,
- .geti-new-tesol-premium .name::after{
- content:"";position:absolute;left:0;right:0;top:100%;
- margin-top:.45cqw;height:.12cqw;min-height:1px;
- background:currentColor;pointer-events:none;
- }
- .geti-new-tefl-premium .geti-new-holder::after{color:#0045a7}
- .geti-new-tesol-premium .name::after{color:#21157e}
- `;
- document.head.appendChild(style);
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',restore,{once:true});else restore();
 })();
