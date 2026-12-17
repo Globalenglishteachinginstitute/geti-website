@@ -1415,23 +1415,15 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addPractice);else addPractice();
 })();
 
-/* Restore the original premium designs in the index preview as well as My Result and Verification. */
+
+/* Restore only the premium certificate rendering used in the original uploaded index. */
 ;(()=>{
  function restore(){
-  if(typeof window.buildVerifiedCertificateSection!=='function'||typeof window.getiVerifiedTeflLandscape!=='function'||typeof window.getiVerifiedTesolLandscape!=='function')return;
-  const original=window.buildVerifiedCertificateSection;
-  window.buildVerifiedCertificateSection=function(c,details,index){
-   if(isTesolVerifiedCertificate(c,details))return getiVerifiedTesolLandscape(c,details)+getiClassicTeflPreview({...c,program:'TESOL',exam_hours:getVerifiedCertificateHours(c,details)||c.exam_hours||''},details,index);
-   if(isTeflVerifiedCertificate(c,details))return getiVerifiedTeflLandscape(c,details)+getiClassicTeflPreview({...c,program:'TEFL',exam_hours:getVerifiedCertificateHours(c,details)||c.exam_hours||''},details,index);
-   return original.apply(this,arguments);
-  };
+  const tefl=window.getiVerifiedTeflLandscape,tesol=window.getiVerifiedTesolLandscape;
+  if(typeof tefl!=='function'||typeof tesol!=='function')return;
+  window.getiNewTeflPremium=tefl;
+  window.getiNewTesolPremium=tesol;
  }
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',restore,{once:true});else restore();
-})();
-
-/* TESOL only: contain the existing headline and preserve the original recipient line. */
-;(()=>{
- const style=document.createElement('style');
- style.textContent='.geti-new-tesol-premium h1.copy.headline{position:absolute!important;left:10%!important;width:80%!important;max-width:80%!important;margin:0!important;padding:0!important;text-align:center!important;font-size:3.1cqw!important;line-height:1.38!important;letter-spacing:.12cqw!important;white-space:nowrap!important;box-sizing:border-box!important;transform:none!important}.geti-new-tesol-premium .name::after{content:none!important;display:none!important}';
- document.head.appendChild(style);
+ restore();
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',restore,{once:true});
 })();
