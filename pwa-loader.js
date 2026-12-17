@@ -1414,3 +1414,26 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
  };
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addPractice);else addPractice();
 })();
+/* GETI premium template routing: use the new models already in index.html. */
+;(()=>{
+ function apply(){
+  if(typeof window.getiNewTeflPremium!=='function'||typeof window.getiNewTesolPremium!=='function')return;
+  function draw(r,d,family){
+   const id=String(r.id||r.certificate_id||'').trim().toUpperCase();
+   const name=String(r.name||r.full_name||'').trim();
+   if(!name||!/^GETI-CERT\d+$/.test(id))return '';
+   const hours=(typeof getiRecordedExamHours==='function'&&getiRecordedExamHours(r))||getVerifiedCertificateHours(r,d)||r.exam_hours;
+   const record={...r,id,name,exam_hours:hours};
+   if(family==='TESOL'){
+    const completed=r.completion_date||r.completed_at||r.course_completion_date||r.completionDate||r.date_of_completion;
+    if(completed)record.issue_date=completed;
+   }
+   const markup=(family==='TESOL'?window.getiNewTesolPremium:window.getiNewTeflPremium)(record,d);
+   return markup?'<div class="verified-certificate-section"><div class="verified-certificate-toolbar"><strong>PREMIUM CERTIFICATE</strong></div>'+markup+'</div>':'';
+  }
+  window.getiVerifiedTeflLandscape=(r,d)=>draw(r,d,'TEFL');
+  window.getiVerifiedTesolLandscape=(r,d)=>draw(r,d,'TESOL');
+ }
+ apply();
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply,{once:true});
+})();
