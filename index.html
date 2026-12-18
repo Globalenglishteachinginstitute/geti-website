@@ -20780,7 +20780,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
       try{localStorage.setItem('GETI_CERT_EVER_CREATED','yes');}catch(e){}
       status.innerHTML='';
       setCodeStep(true,address);
-      signupDeadline=Date.now()+60000;startResendCooldown(60);
+      signupDeadline=Date.now()+300000;startResendCooldown(60);
     }catch(err){status.innerHTML='<span class="bad">'+esc(String(err.message||'Unable to create account.'))+'</span>';}
   };
 
@@ -20839,7 +20839,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
     if(!pendingEmail){if(status)status.innerHTML='<span class="bad">Please create your account first.</span>';return;}
     if(btn&&btn.disabled)return;
     if(status)status.innerHTML='<span class="ok">Sending a new confirmation code...</span>';
-    try{await api({action:'resend_code',email:pendingEmail});signupDeadline=Date.now()+60000;var oldCode=el('getiSignupCodeInput');if(oldCode)oldCode.value='';if(status)status.innerHTML='<span class="ok">A new confirmation code was sent to your email.</span>';startResendCooldown(60);}catch(err){if(status)status.innerHTML='<span class="bad">'+esc(String(err.message||'Unable to resend confirmation code.'))+'</span>';startResendCooldown(30);}
+    try{await api({action:'resend_code',email:pendingEmail});signupDeadline=Date.now()+300000;var oldCode=el('getiSignupCodeInput');if(oldCode)oldCode.value='';if(status)status.innerHTML='<span class="ok">A new confirmation code was sent to your email.</span>';startResendCooldown(60);}catch(err){if(status)status.innerHTML='<span class="bad">'+esc(String(err.message||'Unable to resend confirmation code.'))+'</span>';startResendCooldown(30);}
   };
 
   window.getiChangeSignupEmail=function(){
@@ -22224,7 +22224,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
     var email='',deadline=0;
     try{
       var saved=JSON.parse(localStorage.getItem('GETI_PENDING_EMAIL_VERIFY')||'null');
-      if(saved&&saved.email&&Date.now()-Number(saved.createdAt)<24*60*60*1000){email=String(saved.email);deadline=Number(saved.createdAt)+60000}
+      if(saved&&saved.email&&Date.now()-Number(saved.createdAt)<24*60*60*1000){email=String(saved.email);deadline=Number(saved.createdAt)+300000}
       else if(saved)localStorage.removeItem('GETI_PENDING_EMAIL_VERIFY');
       email=email||sessionStorage.getItem('GETI_PENDING_SIGNUP_EMAIL')||'';
     }catch(e){}
