@@ -292,15 +292,10 @@ body > *:not(.topbar):not(main):not(script):not(style){
 
 
 
+<script src="/assets/geti-fast-verification-v1.js"></script>
 <script>
 (function(){
 "use strict";
-
-var API_URL='https://script.google.com/macros/s/AKfycbzQ_YczGnSdh4GJZ73XTt8LfrUtdjJFAlUZGUx3Chhlk-0Es3rskQkun5LgrZYhkKRF/exec';
-var cache={records:null,time:0};
-var pendingRecords=null;
-var serial=0;
-var liveTimer=null;
 
 function esc(v){
   return String(v==null?"":v).replace(/[&<>"']/g,function(c){
@@ -308,91 +303,6 @@ function esc(v){
   });
 }
 function clean(v){return String(v==null?"":v).trim().replace(/\s+/g," ");}
-function fold(v){
-  var s=clean(v).toLowerCase();
-  try{s=s.normalize("NFD").replace(/[\u0300-\u036f]/g,"");}catch(e){}
-  return s;
-}
-function idKey(v){return clean(v).toUpperCase().replace(/[^A-Z0-9]/g,"");}
-function query(){
-  var el=document.getElementById("verifyInput");
-  return clean(el&&el.value);
-}
-
-function requestList(){
-  return new Promise(function(resolve,reject){
-    var cb="getiStandaloneVerify_"+Date.now()+"_"+Math.random().toString(36).slice(2);
-    var s=document.createElement("script");
-    var done=false;
-    var timer=setTimeout(function(){
-      finish(new Error("GETI verification server did not respond."));
-    },22000);
-
-    function finish(err,data){
-      if(done)return;
-      done=true;
-      clearTimeout(timer);
-      try{delete window[cb];}catch(e){window[cb]=undefined;}
-      if(s.parentNode)s.parentNode.removeChild(s);
-      if(err)reject(err);else resolve(data||{});
-    }
-
-    window[cb]=function(data){finish(null,data);};
-    s.async=true;
-    s.onerror=function(){finish(new Error("Unable to connect to GETI certificate register."));};
-    s.src=API_URL+
-      "?action=list_certificates"+
-      "&code=global"+
-      "&callback="+encodeURIComponent(cb)+
-      "&_="+Date.now();
-    document.body.appendChild(s);
-  });
-}
-
-async function records(){
-  var now=Date.now();
-  if(cache.records&&now-cache.time<300000)return cache.records;
-  if(!pendingRecords){
-    pendingRecords=requestList().then(function(data){
-      if(!data||data.success===false)throw new Error((data&&data.message)||"Unable to read GETI certificate register.");
-      var list=Array.isArray(data.records)?data.records:(Array.isArray(data.results)?data.results:[]);
-      cache={records:list,time:Date.now()};
-      return list;
-    }).finally(function(){pendingRecords=null;});
-  }
-  return pendingRecords;
-}
-
-function matches(list,q){
-  var fq=fold(q);
-  var iq=idKey(q);
-  var looksId=/^GETI[\s-]*CERT/i.test(q);
-
-  var out=list.filter(function(r){
-    var rid=idKey(r&&r.id);
-    var name=fold(r&&r.name);
-    var nat=fold(r&&r.nationality);
-    if(looksId)return rid===iq;
-    return rid===iq || name.indexOf(fq)!==-1 || nat.indexOf(fq)!==-1;
-  });
-
-  var seen={};
-  out=out.filter(function(r){
-    var k=idKey(r&&r.id)||[fold(r&&r.name),fold(r&&r.nationality),fold(r&&r.certificate)].join("|");
-    if(seen[k])return false;
-    seen[k]=1;
-    return true;
-  });
-
-  out.sort(function(a,b){
-    var aExact=idKey(a&&a.id)===iq?0:(fold(a&&a.name)===fq?1:(fold(a&&a.nationality)===fq?2:3));
-    var bExact=idKey(b&&b.id)===iq?0:(fold(b&&b.name)===fq?1:(fold(b&&b.nationality)===fq?2:3));
-    if(aExact!==bExact)return aExact-bExact;
-    return clean(a&&a.name).localeCompare(clean(b&&b.name),undefined,{sensitivity:"base"});
-  });
-  return out;
-}
-
 function splitCertificate(value){
   var t=clean(value);
   var markers=["This certificate confirms","This certificate certifies","This is to certify","The recipient has"];
@@ -449,52 +359,20 @@ function render(found,q){
     found.map(resultCard).join("");
 }
 
-window.verifyCertificate=async function(){
-  var q=query();
-  var box=document.getElementById("verifyResult");
-  var my=++serial;
-  if(!q){
-    box.innerHTML='<div class="status bad">Please enter a Certificate ID, certificate holder name, or nationality.</div>';
-    return;
-  }
-  var loadingTimer=setTimeout(function(){
-    if(my===serial)box.innerHTML='<div class="status loading">⏳ Searching the official GETI certificate register...</div>';
-  },200);
-  try{
-    var list=await records();
-    clearTimeout(loadingTimer);
-    if(my!==serial)return;
-    render(matches(list,q),q);
-  }catch(err){
-    clearTimeout(loadingTimer);
-    if(my!==serial)return;
-    console.warn("GETI certificate verification:",err);
-    box.innerHTML='<div class="status bad">❌ Unable to connect to the GETI verification server. Please try again.</div>';
-  }
-};
-
-var input=document.getElementById("verifyInput");
-if(input){
-  input.addEventListener("input",function(){
-    clearTimeout(liveTimer);
-    var v=query();
-    if(!v){
-      ++serial;
-      document.getElementById("verifyResult").innerHTML="";
-      return;
-    }
-    liveTimer=setTimeout(function(){window.verifyCertificate();},120);
-  });
-}
-
+var input=document.getElementById("verifyInput"), box=document.getElementById("verifyResult");
+var lookup=window.GETIFastVerification.createSearch({
+  input:input, includeNationality:true,
+  onSearching:function(){box.innerHTML='<div class="status loading">⏳ Searching the official GETI certificate register...</div>';},
+  onClear:function(){box.textContent='';},
+  onError:function(message){box.innerHTML='<div class="status bad">'+esc(message)+'</div>';},
+  onResult:function(found,q){render(found,q.raw);}
+});
+window.verifyCertificate=function(){return lookup.search();};
+input.addEventListener('input',function(event){lookup.changed(event);});
 var params=new URLSearchParams(location.search);
 var initial=params.get("verify")||params.get("certificate")||params.get("id");
-if(initial&&input){
-  input.value=initial;
-  window.verifyCertificate();
-}
-  // Warm the register as the verification page opens; share the same request with searches.
-  records().catch(function(){ /* The next search will retry and show its own error. */ });
+if(initial){input.value=initial;lookup.search();}
+window.addEventListener('pagehide',function(){lookup.cancel();});
 })();
 </script>
 </body>

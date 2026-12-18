@@ -33,7 +33,7 @@ self.addEventListener('fetch', event => {
   // Only handle normal GET requests.
   if (request.method !== 'GET') return;
   const path = new URL(request.url).pathname;
-  if (path.includes('/geti_bell_events') || path === '/pwa-loader.js') return;
+  if (path.includes('/geti_bell_events') || path === '/pwa-loader.js' || path.endsWith('/functions/v1/geti-verify-certificate')) return;
 
   // Navigation: prefer network so login/results/exams stay current.
   if (request.mode === 'navigate') {
