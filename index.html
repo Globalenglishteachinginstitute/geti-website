@@ -12991,22 +12991,41 @@ function saveGeti30Session(phase){
         answers:geti30State.answers,subjectScores:geti30State.subjectScores,questionSets:geti30State.questionSets,
         failureCount:Number(geti30State.failureCount||0),retryMode:!!geti30State.retryMode,
         retryQuestionIndexes:geti30State.retryQuestionIndexes,timeRemaining:geti30State.timeRemaining,
-        speakingResult:geti30State.speakingResult||null,savedAt:new Date().toISOString()
+        speakingResult:geti30State.speakingResult||null,
+        hoursAnswerHistory:geti30State.hoursAnswerHistory||null,priorExamTitles:geti30State.priorExamTitles||[],
+        savedAt:new Date().toISOString()
     };
-    try{localStorage.setItem(geti30SessionKey(data.exam,data.examTitle),JSON.stringify(data));}catch(e){}
+    try{
+        localStorage.setItem(geti30SessionKey(data.exam,data.examTitle),JSON.stringify(data));
+        for(const old of data.priorExamTitles||[]){
+            if(old!==data.examTitle)localStorage.setItem(geti30SessionKey(data.exam,old),JSON.stringify({version:2,redirect:data.examTitle,candidateId:data.student.id}));
+        }
+    }catch(e){}
 }
 function loadGeti30Session(examName,examTitle){
     try{
-        const data=JSON.parse(localStorage.getItem(geti30SessionKey(examName,examTitle))||"null");
+        let data=JSON.parse(localStorage.getItem(geti30SessionKey(examName,examTitle))||"null");
+        if(data?.redirect){
+            const candidateId=data.candidateId;
+            data=JSON.parse(localStorage.getItem(geti30SessionKey(examName,data.redirect))||"null");
+            if(data?.student?.id!==candidateId)return null;
+        }
         if(!data || data.version!==2 || !data.student || Number(data.failureCount||0)>=3)return null;
         return data;
     }catch(e){return null;}
 }
 function clearGeti30Session(examName,examTitle){
-    try{localStorage.removeItem(geti30SessionKey(examName||geti30State.exam,examTitle||geti30State.examTitle));}catch(e){}
+    try{
+        const exam=examName||geti30State.exam,title=examTitle||geti30State.examTitle;
+        const data=loadGeti30Session(exam,title);
+        if(data){
+            for(const old of [data.examTitle,...(data.priorExamTitles||[])])localStorage.removeItem(geti30SessionKey(exam,old));
+        }
+        localStorage.removeItem(geti30SessionKey(exam,title));
+    }catch(e){}
 }
 function resumeGeti30Session(data){
-    geti30State=Object.assign({},geti30State,data,{started:true,timerInterval:null});
+    geti30State=Object.assign({},geti30State,data,{started:true,timerInterval:null,editingRegistration:false});
     geti30State.timeRemaining=Math.max(1,Number(data.timeRemaining)||getCurrentGetiExamPolicy().durationMinutes*60);
     getiEnableExamLock();
     startGeti30Timer();
@@ -14334,7 +14353,7 @@ function showGeti30Question(){
 }
 
 function selectGeti30Answer(answer){
-    if(window.geti30AutoAdvanceLocked)return;
+    if(geti30State.editingRegistration||window.geti30AutoAdvanceLocked)return;
     window.geti30AutoAdvanceLocked=true;
     if(typeof window.getiShowSelectedAnswerLetter==="function")window.getiShowSelectedAnswerLetter(answer);
     const currentSubject=geti30State.subjectIndex;
@@ -14605,7 +14624,8 @@ function continueGeti30Exam(){
     if(nextSubject!==-1){
         geti30State.subjectIndex=nextSubject;
         const indexes=getGetiActiveQuestionIndexes(nextSubject);
-        geti30State.questionIndex=indexes[0];
+        const firstUnanswered=indexes.find(i=>geti30State.answers[nextSubject]?.[i]==null);
+        geti30State.questionIndex=firstUnanswered===undefined?indexes[0]:firstUnanswered;
         saveGeti30Session("question");
         if(!geti30State.timerInterval)startGeti30Timer();
         showGeti30Question();
@@ -14688,6 +14708,7 @@ function showGeti30FinalResult(){
 }
 
 function startGeti30Timer(){
+    if(geti30State.editingRegistration)return;
     clearInterval(geti30State.timerInterval);
     if(geti30State.timeRemaining===null || typeof geti30State.timeRemaining==="undefined"){
         geti30State.timeRemaining=getCurrentGetiExamPolicy().durationMinutes*60;
@@ -14741,7 +14762,7 @@ function finalizeGeti30TimedOut(){
 }
 
 document.addEventListener("visibilitychange",function(){
-    if(!geti30State || !geti30State.started || !geti30State.student)return;
+    if(!geti30State || !geti30State.started || !geti30State.student || geti30State.editingRegistration)return;
     if(document.hidden){
         clearInterval(geti30State.timerInterval);
         geti30State.timerInterval=null;
@@ -18444,6 +18465,7 @@ function startGetiFailedQuestionRetry(restartAll){
     geti30State.timeoutSubmitting=false;
     geti30State.timedOut=false;
     if(restartAll){
+        geti30State.hoursAnswerHistory=null;
         geti30State.retryMode=false;
         geti30State.retryQuestionIndexes=null;
         const questionCount=getGeti30QuestionCount(geti30State.exam);
@@ -27041,7 +27063,7 @@ window.getiShuffleClassicExamAnswers=function(program){
 #geti-edit-reg-dialog p{font-size:13px;color:#607189;line-height:1.6}
 #geti-edit-reg-dialog .geti-edit-reg-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:15px 0}
 #geti-edit-reg-dialog label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:800}
-#geti-edit-reg-dialog input{width:100%;min-width:0;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:8px;padding:11px;font-size:14px}
+#geti-edit-reg-dialog input,#geti-edit-reg-dialog select{width:100%;min-width:0;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:8px;padding:11px;font-size:14px}
 #geti-edit-reg-dialog input:disabled{background:#eff3f8;color:#596c84}
 #geti-edit-reg-dialog .geti-edit-reg-footer{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
 #geti-edit-reg-dialog button{padding:11px 16px;border-radius:9px;cursor:pointer;font-weight:800}
@@ -27050,6 +27072,7 @@ window.getiShuffleClassicExamAnswers=function(program){
 #geti-edit-reg-error{min-height:18px;color:#a32737;font-size:13px;margin-bottom:10px}
 @media(max-width:600px){#geti-edit-reg-dialog .geti-edit-reg-fields{grid-template-columns:1fr}}
 </style>
+<script src="/assets/geti-exam-hours-upgrade-v1.js"></script>
 <script id="geti-edit-registration-script">
 (function(){
   'use strict';
@@ -27072,10 +27095,10 @@ window.getiShuffleClassicExamAnswers=function(program){
   }
   function root(){
     var node=document.getElementById('geti-edit-reg-backdrop');if(node)return node;
-    node=document.createElement('div');node.id='geti-edit-reg-backdrop';node.innerHTML='<div id="geti-edit-reg-dialog" role="dialog" aria-modal="true" aria-label="Edit My Registration"><h2>EDIT MY REGISTRATION</h2><p>Edit your personal information without restarting the examination. You may edit your personal details and email. A new email requires verification before it replaces the address on your official record. Candidate ID, exam type, results and grades remain protected.</p><form id="geti-edit-reg-form"><div class="geti-edit-reg-fields"></div><div id="geti-edit-reg-error" role="alert"></div><div class="geti-edit-reg-footer"><button id="geti-edit-reg-cancel" type="button">CANCEL</button><button id="geti-edit-reg-save" type="submit">SAVE CHANGES</button></div></form></div>';
+    node=document.createElement('div');node.id='geti-edit-reg-backdrop';node.innerHTML='<div id="geti-edit-reg-dialog" role="dialog" aria-modal="true" aria-label="Edit My Registration"><h2>EDIT MY REGISTRATION</h2><p>Edit your personal information without restarting the examination. You may edit your personal details and email. A new email requires verification before it replaces the address on your official record. Candidate ID, exam type, results and grades remain protected. For eligible examinations, you can increase your training hours without restarting; completed answers are saved and only required additional questions remain.</p><form id="geti-edit-reg-form"><div class="geti-edit-reg-fields"></div><div id="geti-edit-reg-error" role="alert"></div><div class="geti-edit-reg-footer"><button id="geti-edit-reg-cancel" type="button">CANCEL</button><button id="geti-edit-reg-save" type="submit">SAVE CHANGES</button></div></form></div>';
     document.body.appendChild(node);
-    node.querySelector('#geti-edit-reg-cancel').onclick=function(){node.style.display='none';mode=null};
-    node.addEventListener('click',function(event){if(event.target===node){node.style.display='none';mode=null}});
+    node.querySelector('#geti-edit-reg-cancel').onclick=function(){if(active)return;node.style.display='none';mode=null};
+    node.addEventListener('click',function(event){if(event.target===node&&!active){node.style.display='none';mode=null}});
     node.querySelector('#geti-edit-reg-form').addEventListener('submit',save);
     return node;
   }
@@ -27087,10 +27110,19 @@ window.getiShuffleClassicExamAnswers=function(program){
       var value=f[0]==='email'?st.student.email:st.student[f[0]];
       return '<label>'+safe(f[1])+'<input type="'+(f[0]==='email'?'email':'text')+'" data-reg-field="'+f[0]+'" value="'+safe(value)+'" maxlength="180"></label>';
     }).join('');
+    if(which==='modern'&&canUpgrade(st)){
+      var hours=Number(st.teflHours);
+      var select=document.createElement('label');select.textContent='Exam Hours';
+      var options=document.createElement('select');options.id='geti-edit-reg-hours';
+      GETI_REGISTRATION_EXAM_HOURS.filter(function(h){return h>=hours;}).forEach(function(h){
+        var o=document.createElement('option');o.value=String(h);o.textContent=h+' Hours'+(h===hours?' (current)':'');options.appendChild(o);
+      });
+      options.value=String(hours);select.appendChild(options);list.appendChild(select);
+    }
     container.querySelector('#geti-edit-reg-error').textContent='';
     container.style.display='flex';
     var first=container.querySelector('[data-reg-field="name"]');if(first)first.focus();
-    if(which==='classic'){
+    if(which==='classic'||which==='modern'){
       // After email confirmation and new login, migrate the official candidate record.
       (async function(){
         try{
@@ -27104,6 +27136,7 @@ window.getiShuffleClassicExamAnswers=function(program){
           });
           if(result&&result.success){
             st.student.email=result.email;
+            if(which==='modern')saveGeti30Session(st.sessionPhase||'question');
             var emailField=container.querySelector('[data-reg-field="email"]');
             if(emailField)emailField.value=result.email;
             container.querySelector('#geti-edit-reg-error').textContent='Your verified email is now linked to this registration.';
@@ -27112,46 +27145,110 @@ window.getiShuffleClassicExamAnswers=function(program){
       })();
     }
   };
+  function canUpgrade(st){
+    return window.GETIExamHoursUpgrade&&window.GETIExamHoursUpgrade.eligible(st.exam)&&
+      /^\d+-Hour\s+/i.test(st.examTitle||'')&&GETI_REGISTRATION_EXAM_HOURS.includes(Number(st.teflHours))&&
+      Number(st.failureCount||0)===0&&!st.timedOut&&!st.timeoutSubmitting&&
+      ['question','subjectComplete'].includes(st.sessionPhase||'question')&&
+      !st.speakingResult&&Array.isArray(st.questionSets)&&st.questionSets.length===10;
+  }
+  function prepareUpgrade(st,target){
+    if(!canUpgrade(st))throw Error('This examination cannot change hours while it is in progress.');
+    const title=st.examTitle.replace(/^\d+-Hour/i,target+'-Hour');
+    const existing=loadGeti30Session(st.exam,title);
+    if(existing&&existing.student.id!==st.student.id)throw Error('An unfinished examination already exists for the selected hours. Finish that examination first.');
+    const rnd=geti30SeededRandom(getiExamFreshSeed());
+    const plan=window.GETIExamHoursUpgrade.plan({
+      state:st,target,subjects:GETI_30_EXAM_SUBJECTS[st.exam]||[],tier:getiHourDifficulty(target),
+      banks:function(subject,index){
+        const professional=geti30ProfessionalQuestions(st.exam,index,rnd);
+        const teyl=professional?null:getiBuildTEYLItems(st.exam,index,rnd);
+        const teacher=professional||teyl?null:geti30BuildTeacherEducationItems(st.exam,index,rnd);
+        const core=professional||teyl||teacher||geti30Shuffle(Array.from({length:40},(_,i)=>i),rnd).map(i=>geti30MakeQuestion(subject,i,rnd));
+        return {basic:getiHourBuildItems(GETI_HOUR_BASIC_ITEMS,subject,rnd),
+          core:geti30Shuffle(core.slice(),rnd),advanced:getiHourBuildItems(GETI_HOUR_ADVANCED_ITEMS,subject,rnd),
+          expert:getiHourBuildItems(GETI_HOUR_EXPERT_ITEMS,subject,rnd)};
+      },shuffle:a=>geti30Shuffle(a,rnd),grade:calculateGrade
+    });
+    return {title,plan};
+  }
   async function save(event){
     event.preventDefault();if(active||!mode)return;
-    var st=currentState(mode);if(!stateIsActive(st))return;
+    const which=mode,st=currentState(which);if(!stateIsActive(st))return;
     var panel=root(),error=panel.querySelector('#geti-edit-reg-error');
     var data={};panel.querySelectorAll('input[data-reg-field]').forEach(function(i){data[i.dataset.regField]=i.value.trim()});
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email||'')){error.textContent='Enter a valid email address.';return}
     if(!data.name||!data.nationality||!data.country||!data.phone){error.textContent='Full Name, Nationality, Country and Phone Number are required.';return}
+    const oldHours=Number(st.teflHours)||0,target=Number(panel.querySelector('#geti-edit-reg-hours')?.value||oldHours);
+    const upgrading=which==='modern'&&target!==oldHours;
+    let change=null;
+    if(upgrading){
+      if(data.email.toLowerCase()!==String(st.student.email||'').toLowerCase()){error.textContent='Save and verify your new email separately before changing exam hours.';return;}
+      try{change=prepareUpgrade(st,target);}catch(err){error.textContent=err.message;return;}
+      if(!confirm('Change to '+target+' Hours? All '+change.plan.saved+' completed answers will be preserved. '+change.plan.transferred+' meet the new assessment requirements; '+change.plan.remaining+' questions remain. You will continue the same registration, not restart.'))return;
+    }
     active=true;var saveButton=panel.querySelector('#geti-edit-reg-save');saveButton.disabled=true;saveButton.textContent='SAVING...';
+    let needsConfirmation=false,wasRunning=false,startedAt=Date.now(),oldRemaining=Number(st.timeRemaining)||0;
+    if(which==='modern'){
+      // Finish any pending auto-advance before changing state; it cannot fire during the save.
+      clearTimeout(window.geti30AutoAdvanceTimer);window.geti30AutoAdvanceLocked=false;
+      wasRunning=!!st.timerInterval;st.editingRegistration=true;clearInterval(st.timerInterval);st.timerInterval=null;
+    }
     try{
-      var needsConfirmation=false;
-      if(mode==='classic'){
-        // Persist the real Supabase registration only for its authenticated owner.
-        var sessionResult=await getiReadSession();
-        var token=sessionResult&&sessionResult.data&&sessionResult.data.session&&sessionResult.data.session.access_token;
-        if(!token)throw Error('Sign in to your GETI account to save your registration securely.');
-        var saved=await getiFetchJson(GETI_EXAM_FUNCTION,{
-          method:'POST',headers:{'Content-Type':'application/json','apikey':GETI_SUPABASE_KEY,'Authorization':'Bearer '+token},
-          body:JSON.stringify({action:'edit_my_registration',candidate_id:st.student.id,details:{
-            full_name:data.name,email:data.email,nationality:data.nationality,country:data.country,phone:data.phone,institution:data.institution,
-            city:data.city,postal_code:data.postalCode,address:data.address,country_code:data.countryCode,
-            employment_status:data.employment,job_title:data.job,education_level:data.education,preferred_language:data.language
-          }})
+      const session=await getiRegistrationSession(st.student.email);
+      const details={
+        full_name:data.name,email:data.email,nationality:data.nationality,country:data.country,phone:data.phone,institution:data.institution,
+        city:data.city,postal_code:data.postalCode,address:data.address,country_code:data.countryCode,
+        employment_status:data.employment,job_title:data.job,education_level:data.education,preferred_language:data.language
+      };
+      if(upgrading){details.exam_hours=target;details.expected_exam_hours=oldHours;}
+      const saved=await getiFetchJson(GETI_EXAM_FUNCTION,{
+        method:'POST',headers:{'Content-Type':'application/json','apikey':GETI_SUPABASE_KEY,'Authorization':'Bearer '+session.access_token},
+        body:JSON.stringify({action:'edit_my_registration',candidate_id:st.student.id,details})
+      });
+      if(!saved?.success)throw Error(saved?.error||'Unable to save registration.');
+      if(upgrading&&(!saved.hours_updated||Number(saved.registration?.exam_hours)!==target||saved.registration?.exam_name!==change.title))throw Error('The updated registration was not confirmed. Please retry the hours change.');
+      Object.keys(data).forEach(function(k){if(k!=='email')st.student[k]=data[k]});
+      if(saved.email_verification_required){
+        needsConfirmation=true;
+        const authUpdate=await GETI_SB.auth.updateUser({email:data.email});
+        if(authUpdate.error)throw Error('Registration details saved, but email confirmation failed: '+authUpdate.error.message);
+      }
+      if(upgrading){
+        const previousTitle=st.examTitle,policy=getGetiExamPolicy(target);
+        const elapsed=wasRunning?Math.floor((Date.now()-startedAt)/1000):0;
+        // Keep elapsed time; add only the extra allowance for the new assessment.
+        st.timeRemaining=Math.max(0,oldRemaining+(policy.durationMinutes-getGetiExamPolicy(oldHours).durationMinutes)*60-elapsed);
+        Object.assign(st,change.plan,{
+          examTitle:change.title,teflHours:target,examLevel:policy.level,passMark:policy.passMark,
+          priorExamTitles:[...new Set([...(st.priorExamTitles||[]),previousTitle])],
+          retryMode:false,retryQuestionIndexes:null,sessionPhase:'question',selectedQuestionHours:target
         });
-        if(saved&&saved.email_verification_required){
-          // Supabase Auth sends the verification link; the database email stays unchanged.
-          var authUpdate=await GETI_SB.auth.updateUser({email:data.email});
-          if(authUpdate.error)throw Error('Registration details saved, but email confirmation failed: '+authUpdate.error.message);
-          needsConfirmation=true;
+        st.student.examHours=target;
+        st.editingRegistration=false;
+        saveGeti30Session('question');
+        panel.style.display='none';mode=null;
+        if(st.timeRemaining<=0){finalizeGeti30TimedOut();return;}
+        if(change.plan.remaining===0){showGeti30FinalResult();return;}
+        startGeti30Timer();showGeti30Question();
+        alert('Registration updated to '+target+' Hours. Your previous answers are saved. Continue the remaining required questions.');
+      }else{
+        if(which==='modern'){
+          st.timeRemaining=Math.max(0,oldRemaining-(wasRunning?Math.floor((Date.now()-startedAt)/1000):0));
+          st.editingRegistration=false;saveGeti30Session(st.sessionPhase||'question');
+          if(wasRunning)startGeti30Timer();
         }
+        panel.style.display='none';mode=null;
+        alert(needsConfirmation?'Registration details saved. Check your new email (and current email if requested) for the confirmation link. The official email will change only after verification. Your exam progress is unchanged.':'Registration updated successfully. Your answers and exam progress are unchanged.');
       }
-      // For classic exams, keep the verified email until confirmation is completed.
-      // Modern offline registration records are local to the current exam session.
-      Object.keys(data).forEach(function(k){if(k!=='email'||mode==='modern')st.student[k]=data[k]});
-      if(mode==='modern'){
-        try{if(typeof saveGeti30Session==='function')saveGeti30Session(st.sessionPhase||'question')}catch(e){}
-      }
-      panel.style.display='none';mode=null;
-      alert(needsConfirmation?'Registration details saved. Check your new email (and current email if requested) for the confirmation link. The official email will change only after verification. Your exam progress is unchanged.':'Registration updated successfully. Your answers and exam progress are unchanged.');
     }catch(err){error.textContent=err.message||'Unable to save registration.'}
-    finally{active=false;saveButton.disabled=false;saveButton.textContent='SAVE CHANGES'}
+    finally{
+      if(which==='modern'&&st.editingRegistration){
+        st.editingRegistration=false;st.timeRemaining=Math.max(0,oldRemaining-(wasRunning?Math.floor((Date.now()-startedAt)/1000):0));
+        saveGeti30Session(st.sessionPhase||'question');if(wasRunning)startGeti30Timer();
+      }
+      active=false;saveButton.disabled=false;saveButton.textContent='SAVE CHANGES';
+    }
   }
   // Render after question panels change; avoid touching exam scoring or navigation.
   var queued=false;
