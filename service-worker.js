@@ -1,6 +1,6 @@
 const GETI_CACHE = 'geti-pwa-v1';
 const CORE_ASSETS = [
-  '/',
+  new Request('/', { cache: 'force-cache' }),
   '/site.webmanifest',
   '/geti-icon-192.png',
   '/geti-icon-512.png',
