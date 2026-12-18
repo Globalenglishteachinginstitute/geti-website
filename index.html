@@ -27307,7 +27307,7 @@ window.getiShuffleClassicExamAnswers=function(program){
 .geti-academic-transcript{min-height:297mm}
 .geti-tr-preview{width:100%;overflow-x:auto;box-sizing:border-box;padding:12px 0;}
 .geti-academic-transcript{width:210mm!important;height:297mm!important;min-width:210mm!important;max-width:210mm!important;min-height:297mm!important;max-height:297mm!important;padding:11.5mm!important;position:relative!important;isolation:isolate;background:white!important;box-shadow:none!important;text-align:left!important;color:#000!important;font:11pt/1.2 "Times New Roman",Times,serif!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;}
-.geti-academic-transcript>*{flex-shrink:0;z-index:1}.geti-academic-transcript::after{z-index:0}.geti-academic-transcript table{table-layout:auto!important;margin:0!important}.geti-academic-transcript th,.geti-academic-transcript td{background:transparent!important;color:#000!important;white-space:normal!important;padding:var(--row,1mm) 1mm!important}.geti-academic-transcript th:first-child{width:45%}.geti-academic-transcript .geti-tr-qr{display:flex;flex-direction:column;align-items:center;font:9pt Arial,sans-serif;text-align:center}.geti-academic-transcript .geti-tr-qr img{width:25mm!important;height:25mm!important;max-width:none!important;display:block}.geti-academic-transcript .geti-tr-qr a{display:block}.geti-academic-transcript .geti-tr-footer-ids{display:flex;justify-content:space-between;gap:3mm;margin-top:2mm;overflow-wrap:anywhere}.geti-academic-transcript .failed{color:#b52834!important}.geti-academic-transcript.geti-tr-overflow{outline:2px solid #b52834!important}.geti-academic-transcript .issued{margin-bottom:15mm!important}.geti-academic-transcript .geti-tr-logo{max-width:none!important}.geti-academic-transcript .signspace img{max-width:100%!important}.geti-academic-transcript .geti-tr-footer{flex-shrink:0}.geti-academic-transcript .summary strong{overflow-wrap:anywhere}.geti-academic-transcript .student{font:700 25pt/1.15 "Times New Roman",Times,serif!important}.geti-academic-transcript h1{font:700 28pt/1.08 "Times New Roman",Times,serif!important}.geti-academic-transcript .program{font:400 18pt/1.2 "Times New Roman",Times,serif!important}
+.geti-academic-transcript>*{flex-shrink:0;z-index:1}.geti-academic-transcript::after{z-index:0}.geti-academic-transcript table{table-layout:auto!important;margin:0!important}.geti-academic-transcript th,.geti-academic-transcript td{background:transparent!important;color:#000!important;white-space:normal!important;padding:var(--row,1mm) 1mm!important}.geti-academic-transcript th:first-child{width:40%}.geti-academic-transcript .geti-tr-table th:nth-child(2){width:11%}.geti-academic-transcript .geti-tr-qr{display:flex;flex-direction:column;align-items:center;font:9pt Arial,sans-serif;text-align:center}.geti-academic-transcript .geti-tr-qr img{width:25mm!important;height:25mm!important;max-width:none!important;display:block}.geti-academic-transcript .geti-tr-qr a{display:block}.geti-academic-transcript .geti-tr-footer-ids{display:flex;justify-content:space-between;gap:3mm;margin-top:2mm;overflow-wrap:anywhere}.geti-academic-transcript .failed{color:#b52834!important}.geti-academic-transcript.geti-tr-overflow{outline:2px solid #b52834!important}.geti-academic-transcript .issued{margin-bottom:15mm!important}.geti-academic-transcript .geti-tr-logo{max-width:none!important}.geti-academic-transcript .signspace img{max-width:100%!important}.geti-academic-transcript .geti-tr-footer{flex-shrink:0}.geti-academic-transcript .summary strong{overflow-wrap:anywhere}.geti-academic-transcript .student{font:700 25pt/1.15 "Times New Roman",Times,serif!important}.geti-academic-transcript h1{font:700 28pt/1.08 "Times New Roman",Times,serif!important}.geti-academic-transcript .program{font:400 18pt/1.2 "Times New Roman",Times,serif!important}
 .geti-tr-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:15px auto;}
 .geti-tr-actions button{background:#173d76;color:white;border:0;border-radius:8px;padding:12px 19px;cursor:pointer;font-weight:800;}
 @page{size:A4 portrait;margin:0;}
@@ -28808,6 +28808,64 @@ module.exports = QRCode;
     const id=String(row?.certificate_id||row?.id||record.sheetVerifiedCertificate||'').trim().toUpperCase();
     return /^GETI-CERT\d{5,12}$/.test(id)?id:'';
   }
+  // These are nominal curriculum weights, not a measurement of hours attended.
+  // The 120-hour TEFL/TESOL reference allocations each total 120.
+  const transcriptModuleWeights=Object.freeze({
+    'tefl foundations and principles':10,'english grammar':12,
+    'introduction to tesol':10,'english grammar for teachers':12,
+    'second language acquisition':10,'teaching methodologies':15,
+    'lesson planning':15,'classroom management':15,
+    'teaching listening':12,'teaching speaking':12,'teaching reading':10,'teaching writing':10,
+    'teaching listening and speaking':12,'teaching reading and writing':12,
+    'teaching vocabulary and pronunciation':10,'assessment and testing':9
+  });
+  function transcriptModuleWeight(subject){
+    const key=rowData(subject).name.toLowerCase().replace(/&/g,' and ').replace(/\s+/g,' ').trim();
+    if(Object.prototype.hasOwnProperty.call(transcriptModuleWeights,key))return transcriptModuleWeights[key];
+    if(/\b(classroom management|methodologies|lesson planning|methods and techniques|planning and practice|advanced applications|management|practical|programming|problem solving)\b/.test(key))return 15;
+    if(/\b(skills|tools|applications|communication|analysis|technology|writing|speaking|listening|grammar|development|practice|operations)\b/.test(key))return 12;
+    return 10;
+  }
+  function transcriptRecordedModuleHours(s){
+    for(const value of [s.subject_hours,s.subjectHours,s.training_hours,s.module_hours,s.moduleHours]){
+      const m=String(value??'').trim().match(/^(\d{1,4}(?:\.\d{1,2})?)(?:\s*[-–—]?\s*(?:hours?|hrs?|h))?$/i);
+      if(m&&Number(m[1])>0)return Number(m[1]);
+    }
+    return getiRecordedExamHours(s)||null;
+  }
+  function transcriptHoursAllocation(subjects,total){
+    const recorded=subjects.map(transcriptRecordedModuleHours);
+    if(!total||!subjects.length)return {values:recorded,allocated:false};
+    const count=subjects.length;
+    // Work in hundredths only for very short or fractional modules; ordinary programs use whole hours.
+    const scale=recorded.some(v=>v!=null&&!Number.isInteger(v))||total<count?100:1;
+    const budget=Math.round(total*scale),known=recorded.map(v=>v==null?null:Math.round(v*scale));
+    const sum=known.reduce((a,v)=>a+(v??0),0);
+    const missing=known.map((v,i)=>v==null?i:-1).filter(i=>i>=0);
+    if(!missing.length&&sum===budget)return {values:recorded,allocated:false};
+    // Keep recorded module allocations when compatible with the registered total.
+    // If incomplete or inconsistent, fill or reconcile nominal curriculum allocations only.
+    const keep=missing.length>0&&sum+missing.length<=budget;
+    const indices=keep?missing:subjects.map((_,i)=>i);
+    const result=keep?known.slice():Array(count).fill(null);
+    const remaining=keep?budget-sum:budget;
+    const weights=indices.map(i=>transcriptModuleWeight(subjects[i]));
+    const weightSum=weights.reduce((a,v)=>a+v,0);
+    // Largest remainder with a minimum of one unit per subject when possible.
+    const quotas=weights.map(w=>remaining*w/weightSum);
+    const minimum=remaining>=indices.length?1:0;
+    const units=quotas.map(q=>Math.max(minimum,Math.floor(q)));
+    let delta=remaining-units.reduce((a,v)=>a+v,0);
+    const order=quotas.map((q,i)=>i).sort((a,b)=>(quotas[b]-units[b])-(quotas[a]-units[a])||a-b);
+    for(let i=0;delta>0;i++,delta--)units[order[i%order.length]]++;
+    while(delta<0){
+      const excess=units.map((u,i)=>i).filter(i=>units[i]>minimum).sort((a,b)=>(units[b]-quotas[b])-(units[a]-quotas[a])||b-a);
+      if(!excess.length)break;
+      units[excess[0]]--;delta++;
+    }
+    indices.forEach((idx,i)=>{result[idx]=units[i]});
+    return {values:result.map(v=>v/scale),allocated:true};
+  }
   function buildTranscript(r){
     if(!r)return '';
     // Use the subjects recorded by THIS exam attempt, never a fixed TESOL/TEFL list.
@@ -28816,6 +28874,7 @@ module.exports = QRCode;
     const passed=String(r.status||'').toUpperCase()==='PASSED';
     const provisional=String(r.status||'').toUpperCase()==='PENDING REVIEW';
     const hours=getiRecordedExamHours(r);
+    const moduleHours=transcriptHoursAllocation(subjects,hours);
     const rawDate=r.date||new Date().toISOString();
     const date=new Date(rawDate);
     const valid=!isNaN(date.getTime());
@@ -28834,7 +28893,8 @@ module.exports = QRCode;
     const transcriptId=!passed&&!provisional?'':String(r.transcript_id||r.transcriptId||(certificate&&/^GETI-CERT\d+$/i.test(certificate)?'GETI-TR-'+certificate.slice(9):candidate?'GETI-TR-'+candidate+'-'+(valid?date.getTime():'UNDATED'):'Not assigned'));
     const qr=certLink?'<div class="geti-tr-qr"><a href="'+htmlEscape(certLink)+'" target="_blank" rel="noopener"><img alt="GETI verification QR code" style="display:block!important;visibility:visible!important;opacity:1!important;width:25mm!important;height:25mm!important;max-width:none!important;object-fit:contain;background:transparent" width="94" height="94" loading="eager" src="'+getiLocalQr(certLink)+'"></a><span class="geti-tr-qr-label">Scan to Verify</span>'+(!/^GETI-CERT\d+$/i.test(certificate)?'<span class="geti-tr-qr-note">Certificate verification requires an officially issued certificate ID.</span>':'')+'</div>':'<div class="geti-tr-qr"><span class="geti-tr-qr-label">'+(passed?'Certificate ID pending':'')+'</span></div>';
     const mention=v=>v>=90?'Excellence':v>=80?'Very Good':v>=70?'Good':v>=60?'Satisfactory':'Needs Improvement';
-    const rows=subjects.map(function(s){const d=rowData(s);return '<tr><td>'+htmlEscape(d.name)+'</td><td>'+fmt(d.pct)+'</td><td>'+htmlEscape(d.grade)+'</td><td>'+gpa(d.pct)+'</td><td>'+mention(d.pct)+'</td></tr>';}).join('')||'<tr><td colspan="5">Subject details not available</td></tr>';
+    const rows=subjects.map(function(s,i){const d=rowData(s);return '<tr><td>'+htmlEscape(d.name)+'</td><td>'+htmlEscape(moduleHours.values[i]??'—')+'</td><td>'+fmt(d.pct)+'</td><td>'+htmlEscape(d.grade)+'</td><td>'+gpa(d.pct)+'</td><td>'+mention(d.pct)+'</td></tr>';}).join('')||'<tr><td colspan="6">Subject details not available</td></tr>';
+    const totalRow=subjects.length?'<tfoot><tr style="font-weight:bold"><td>TOTAL PROGRAM</td><td>'+htmlEscape(hours||'—')+'</td><td>'+fmt(score)+'</td><td>'+grade(score)+'</td><td>'+gpa(score)+'</td><td>'+mention(score)+'</td></tr></tfoot>':'';
     const state=provisional?'PENDING REVIEW':passed?'PASSED':'FAILED';
     const desc=provisional?'Provisional examination results. Pending academic review. This document does not certify successful completion.':passed?'The academic results listed above reflect the candidate’s recorded examination performance. Academic mention awarded: '+mention(score)+'.':'This transcript records examination performance and does not certify successful completion.';
     const k=[r.program,r.examTitle,r.exam,r.baseExam,r.exam_name].map(x=>getiExamCertificateFamily(x)).find(x=>x==='TEFL'||x==='TESOL');
@@ -28874,11 +28934,12 @@ module.exports = QRCode;
       const report=p=>mention(p)==='Excellence'?'Excellent':mention(p);
       const sz=Math.min(24,step*.67);
       subjects.forEach((s,i)=>{
-        const d=rowData(s),h=getiRecordedExamHours(s)||s.subject_hours||(hours===168&&subjects.length===10&&!subjects.some(q=>getiRecordedExamHours(q)||q.subject_hours)?(i===9?24:16):'—');
+        const d=rowData(s),h=moduleHours.values[i]??'—';
         row([String(i+1).padStart(2,'0'),d.name,h,fmt(d.pct),d.grade,gpa(d.pct),report(d.pct)],690+(i+.5)*step+sz*.33,false,sz);
       });
       row(['TOTAL',k+' PROGRAM',hours||'—',fmt(score),grade(score),gpa(score),report(score)],1422-step/2+sz*.33,true,sz);
       art+=D('FINAL ACADEMIC RESULT',84,1493,650,24,true)+D('Overall Average: '+fmt(score),84,1527,640)+D('Final Grade: '+grade(score),84,1561,640)+D('Overall GPA: '+gpa(score),859,1493,470)+D('Total Training Hours: '+(hours||'—'),859,1527,470)+D('Final Result: '+state,859,1561,470);
+      if(moduleHours.allocated)art+=D('Hours represent allocated curriculum training time, not measured attendance.',84,1590,1240,18);
       art+=D(passed?'This transcript records the student’s results for the '+(hours?hours+'-hour ':'')+k+' program at the Global English Teaching Institute.':desc,84,1613,1240,21);
       art+=D(certLink?'Scan the QR code to verify the certificate associated with this academic record.':passed?'Certificate verification is pending.':'',84,1649,1240,21);
       if(!provisional)art+=sig(408,1680,0)+sig(1006,1680,1);
@@ -28892,8 +28953,8 @@ module.exports = QRCode;
     return '<section class="geti-academic-transcript" aria-label="GETI academic transcript">'+
       '<header><div class="title-wrap"><h1>'+(provisional?'PROVISIONAL ACADEMIC':passed&&certLink?'OFFICIAL ACADEMIC':'ACADEMIC')+'<br>TRANSCRIPT</h1><div class="kicker">'+(provisional?'Provisional Record of Academic Results':passed&&!certLink?'Passed examination record — certificate verification pending':'Official Record of Academic Achievement')+'</div></div><div class="brand-card"><img class="geti-tr-logo" src="'+logo+'" alt="GETI official logo"></div></header>'+
       '<div class="top-row"><div class="identity"><p class="intro">This is to certify that</p><h2 class="student">'+name+'</h2><p class="outcome">'+(passed?'has successfully completed the following examination:':'has undertaken the following examination:')+'</p><h3 class="program">'+program+'</h3><div class="meta">Student ID: '+htmlEscape(candidate)+' &nbsp; • &nbsp; Duration: '+durationText+'</div></div></div>'+
-      '<div class="table-title">Academic Results</div><table class="geti-tr-table"><thead><tr><th>Subject</th><th>Score</th><th>Grade</th><th>GPA</th><th>Mention</th></tr></thead><tbody>'+rows+'</tbody></table>'+
-      '<div class="summary">'+stat('Overall Score',fmt(score))+stat('Overall Grade',grade(score))+stat('Overall GPA',gpa(score))+stat('Mention',provisional?'—':mention(score))+stat('Result',state,passed||provisional?'':'failed')+'</div><p class="statement">'+desc+'</p>'+
+      '<div class="table-title">Academic Results</div><table class="geti-tr-table"><thead><tr><th>Subject</th><th>Hours</th><th>Score</th><th>Grade</th><th>GPA</th><th>Mention</th></tr></thead><tbody>'+rows+'</tbody>'+totalRow+'</table>'+
+      '<div class="summary">'+stat('Overall Score',fmt(score))+stat('Overall Grade',grade(score))+stat('Overall GPA',gpa(score))+stat('Mention',provisional?'—':mention(score))+stat('Result',state,passed||provisional?'':'failed')+'</div><p class="statement">'+desc+(moduleHours.allocated?' Hours represent allocated curriculum training time, not measured attendance.':'')+'</p>'+
       '<footer class="footer geti-tr-footer"><div class="issued">Date of issue: <strong>'+htmlEscape(dateDisplay)+'</strong></div>'+(provisional?'':'<div class="signatures">'+sig(left,'geti-tr-director-signature','Moushi Amzara','Academic Director')+(certLink?qr:'<div style="text-align:center;font-size:8pt">'+(passed?'Verification ID pending':'')+'</div>')+sig(right,'geti-tr-second-signature','White Amzhou','Head of Certification')+'</div>')+
       '<div class="legal"><div class="legal-left">GETI — GLOBAL ENGLISH TEACHING INSTITUTE<br>Official academic record'+(certLink?' generated for transcript verification.':'.')+'</div><div>www.getienglish.com</div></div>'+(certLink?'<div class="geti-tr-footer-ids"><div>Transcript ID: '+htmlEscape(transcriptId)+'</div><div>Certificate ID: '+htmlEscape(certificate)+'</div></div>':'')+'</footer></section>';
   }
