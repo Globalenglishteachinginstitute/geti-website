@@ -10558,7 +10558,7 @@ win.onload=function(){setTimeout(function(){win.print();},400);};
     try{
       var result=await GETI_SB.auth.resetPasswordForEmail(email);
       if(result&&result.error)throw result.error;
-      try{sessionStorage.setItem('GETI_RECOVERY_EMAIL',email);sessionStorage.setItem('GETI_RECOVERY_DEADLINE',String(Date.now()+60000));}catch(e){}
+      try{sessionStorage.setItem('GETI_RECOVERY_EMAIL',email);sessionStorage.setItem('GETI_RECOVERY_DEADLINE',String(Date.now()+300000));}catch(e){}
       message('<div class="ok">If this email belongs to a GETI account, a recovery email has been requested. Check Inbox and Spam/Junk.</div>'+
         '<label class="geti-first-field full" style="display:block;margin-top:12px"><span>6-digit confirmation code</span><input id="getiRecoveryOtp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="000000"></label>'+
         '<button type="button" class="geti-first-primary-auth full" style="margin-top:10px" onclick="getiVerifyPasswordRecoveryCode()">VERIFY CODE</button>');
@@ -22431,7 +22431,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
     forgotSendBusy=true;if(btn)btn.disabled=true;if(status)status.innerHTML='<span class="ok">Sending confirmation code...</span>';
     try{
       recoveryVerifiedEmail='';
-      await accountApi({action:'send_password_reset_code',email:email});forgotDeadline=Date.now()+60000;
+      await accountApi({action:'send_password_reset_code',email:email});forgotDeadline=Date.now()+300000;
       try{sessionStorage.setItem('GETI_RESET_EMAIL',email);sessionStorage.removeItem('GETI_RESET_TICKET')}catch(e){}
       var a=el('getiSimpleForgotEmailStep'),b=el('getiSimpleForgotCodeStep'),c=el('getiSimpleForgotPasswordStep'),d=el('getiSimpleForgotEmailDisplay'),code=el('getiSimpleForgotCode');
       if(a)a.hidden=true;if(b)b.hidden=false;if(c)c.hidden=true;if(d)d.textContent=email;if(code){code.value='';setTimeout(function(){code.focus()},80)}
@@ -26324,7 +26324,7 @@ body.geti-inside-portal-open #geti30ExamPanel .registration-form{max-width:100%!
         '<label class="geti-first-field full" style="display:block;margin-top:12px"><span>6-digit recovery code</span><input id="getiRecoveryOtp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="Enter the 6-digit code"></label>'+
         '<button type="button" class="geti-first-primary-auth full" style="margin-top:10px" onclick="getiVerifyPasswordRecoveryCode()">VERIFY CODE</button>'+
         '<p style="font-size:12px;margin-top:8px">If no code arrives, check Spam/Junk or contact GETI support.</p>');
-      try{sessionStorage.setItem('GETI_RECOVERY_EMAIL',address);sessionStorage.setItem('GETI_RECOVERY_DEADLINE',String(Date.now()+60000));}catch(e){}
+      try{sessionStorage.setItem('GETI_RECOVERY_EMAIL',address);sessionStorage.setItem('GETI_RECOVERY_DEADLINE',String(Date.now()+300000));}catch(e){}
     }catch(err){
       statusMessage(status,'<span class="bad">'+safeText(err&&err.message||'Unable to send the recovery email. Please try again later.')+'</span>');
     }
