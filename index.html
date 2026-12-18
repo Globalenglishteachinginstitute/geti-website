@@ -11599,6 +11599,15 @@ async function openExamRegistration(program){
    REGISTRATION
 ========================================================= */
 
+// PCLM is an institutional pathway, not a different scoring or certification rule.
+function getiNormalizeOfficialInstitution(value){
+    const institution=String(value??"").trim();
+    return institution.toUpperCase()==="PCLM"?"PCLM":institution;
+}
+function getiOfficialInstitutionPrefix(value){
+    return getiNormalizeOfficialInstitution(value)==="PCLM"?"PCLM — ":"";
+}
+
 async function submitRegistration(){
 
     let name=document.getElementById("regName").value.trim();
@@ -11613,7 +11622,7 @@ async function submitRegistration(){
     let phone=document.getElementById("regPhone").value.trim();
     let employment=document.getElementById("regEmployment").value.trim();
     let job=document.getElementById("regJob").value.trim();
-    let institution=document.getElementById("regInstitution").value.trim();
+    let institution=getiNormalizeOfficialInstitution(document.getElementById("regInstitution").value);
     let education=document.getElementById("regEducation").value.trim();
     let language=document.getElementById("regLanguage").value.trim();
     let consent=document.getElementById("regConsent").checked;
@@ -11900,7 +11909,7 @@ function showQuestion(){
     '<div class="exam-progress">'+
 
     '<span>'+
-    escapeHTML(examState.program)+
+    escapeHTML(getiOfficialInstitutionPrefix(examState.student?.institution)+examState.program)+
     '</span>'+
 
     '<span>'+
@@ -13427,7 +13436,7 @@ function submitGeti30Registration(){
     const nationality=document.getElementById("g30Nationality").value.trim();
     const country=document.getElementById("g30Country").value.trim();
     const phone=document.getElementById("g30Phone").value.trim();
-    const institution=document.getElementById("g30Institution").value.trim();
+    const institution=getiNormalizeOfficialInstitution(document.getElementById("g30Institution").value);
 
     if(!name || !email || !nationality){
         alert("Please complete Name, Email and Nationality.");
@@ -14300,7 +14309,7 @@ function showGeti30Question(){
     panel.innerHTML=
         '<div id="geti30Timer" class="exam-timer"></div>'+
         '<div class="exam-progress">'+
-        '<span>'+escapeHTML(geti30State.examTitle||geti30State.exam)+'</span>'+
+        '<span>'+escapeHTML(getiOfficialInstitutionPrefix(geti30State.student?.institution)+(geti30State.examTitle||geti30State.exam))+'</span>'+
         '<span>'+ui.subject+' '+(geti30CurrentSubjectPosition()+1)+'/'+subjects.length+'</span>'+
         '<span>'+(geti30State.retryMode?ui.correction:ui.question)+(activePosition+1)+'/'+activeIndexes.length+'</span>'+
         '</div>'+
@@ -18013,7 +18022,7 @@ async function submitGeti30Registration(){
     const phone=document.getElementById("g30Phone").value.trim();
     const employment=document.getElementById("g30Employment").value.trim();
     const job=document.getElementById("g30Job").value.trim();
-    const institution=document.getElementById("g30Institution").value.trim();
+    const institution=getiNormalizeOfficialInstitution(document.getElementById("g30Institution").value);
     const education=document.getElementById("g30Education").value.trim();
     const language=document.getElementById("g30Language").value.trim();
     const consent=document.getElementById("g30Consent").checked;
@@ -21137,7 +21146,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
     const email=((document.getElementById("pExamEmail")||{}).value||"").trim().toLowerCase();
     const nationality=((document.getElementById("pExamNationality")||{}).value||"").trim();
     const consent=document.getElementById("pExamConsent");
-    const contact={country:String(document.getElementById("pExamCountry")?.value||"").trim(),city:String(document.getElementById("pExamCity")?.value||"").trim(),postalCode:String(document.getElementById("pExamPostalCode")?.value||"").trim(),address:String(document.getElementById("pExamAddress")?.value||"").trim(),phone:String(document.getElementById("pExamPhone")?.value||"").trim(),employment:String(document.getElementById("pExamEmployment")?.value||"").trim(),job:String(document.getElementById("pExamJob")?.value||"").trim(),institution:String(document.getElementById("pExamInstitution")?.value||"").trim(),education:String(document.getElementById("pExamEducation")?.value||"").trim(),language:String(document.getElementById("pExamLanguage")?.value||"").trim()};
+    const contact={country:String(document.getElementById("pExamCountry")?.value||"").trim(),city:String(document.getElementById("pExamCity")?.value||"").trim(),postalCode:String(document.getElementById("pExamPostalCode")?.value||"").trim(),address:String(document.getElementById("pExamAddress")?.value||"").trim(),phone:String(document.getElementById("pExamPhone")?.value||"").trim(),employment:String(document.getElementById("pExamEmployment")?.value||"").trim(),job:String(document.getElementById("pExamJob")?.value||"").trim(),institution:getiNormalizeOfficialInstitution(document.getElementById("pExamInstitution")?.value),education:String(document.getElementById("pExamEducation")?.value||"").trim(),language:String(document.getElementById("pExamLanguage")?.value||"").trim()};
     if(!contact.country||!contact.city||!contact.phone||!contact.employment){alert("Please complete all required registration fields.");return;}
     if(!name||!email||!nationality||!(consent&&consent.checked)){alert("Please complete all required registration fields.");return;}
     try{const history=await getiGetPassedHistory("English Proficiency Exam","English Proficiency Exam",0,email);if(history.record){getiShowPassedHistory(history,"English Proficiency Exam","English Proficiency Exam",0);return;}}catch(e){alert(e.message||e);return;}
@@ -21173,7 +21182,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
         '<div class="expert-options">'+item.options.map(function(x,i){return '<button type="button" class="option expert-option" onclick="chooseProficiencyAnswer('+i+')"><strong>'+String.fromCharCode(65+i)+'.</strong> '+pEsc(x)+'</button>';}).join("")+'</div>';
     }
     p.innerHTML='<div class="result-box expert-exam-panel">'+
-      '<div class="exam-progress"><span>ENGLISH PROFICIENCY EXAM — SUBJECT '+si+'/5</span><span>'+pEsc(item.subject)+'</span></div>'+
+      '<div class="exam-progress"><span>'+getiOfficialInstitutionPrefix(pState.institution)+'ENGLISH PROFICIENCY EXAM — SUBJECT '+si+'/5</span><span>'+pEsc(item.subject)+'</span></div>'+
       '<div class="exam-progress"><span>Question '+n+'/60</span><span>12 questions per subject</span></div>'+
       '<div class="geti-stage-progress"><div class="geti-stage-label"><span>Objective assessment</span><strong>'+Math.round((n-1)/60*100)+'% completed</strong></div><progress max="60" value="'+(n-1)+'" aria-label="Objective assessment progress"></progress><small>'+(n-1)+' of 60 questions completed</small></div>'+
       ((item.type==="listen"||item.type==="pronounce")?'<div class="expert-audio-status">AUDIO PLAYING AUTOMATICALLY</div>':"")+
@@ -21446,7 +21455,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
     const email=((document.getElementById("expertEmail")||{}).value||"").trim().toLowerCase();
     const nationality=((document.getElementById("expertNationality")||{}).value||"").trim();
     const consent=document.getElementById("expertConsent");
-    const contact={country:String(document.getElementById("expertCountry")?.value||"").trim(),city:String(document.getElementById("expertCity")?.value||"").trim(),postalCode:String(document.getElementById("expertPostalCode")?.value||"").trim(),address:String(document.getElementById("expertAddress")?.value||"").trim(),phone:String(document.getElementById("expertPhone")?.value||"").trim(),employment:String(document.getElementById("expertEmployment")?.value||"").trim(),job:String(document.getElementById("expertJob")?.value||"").trim(),institution:String(document.getElementById("expertInstitution")?.value||"").trim(),education:String(document.getElementById("expertEducation")?.value||"").trim(),language:String(document.getElementById("expertLanguage")?.value||"").trim()};
+    const contact={country:String(document.getElementById("expertCountry")?.value||"").trim(),city:String(document.getElementById("expertCity")?.value||"").trim(),postalCode:String(document.getElementById("expertPostalCode")?.value||"").trim(),address:String(document.getElementById("expertAddress")?.value||"").trim(),phone:String(document.getElementById("expertPhone")?.value||"").trim(),employment:String(document.getElementById("expertEmployment")?.value||"").trim(),job:String(document.getElementById("expertJob")?.value||"").trim(),institution:getiNormalizeOfficialInstitution(document.getElementById("expertInstitution")?.value),education:String(document.getElementById("expertEducation")?.value||"").trim(),language:String(document.getElementById("expertLanguage")?.value||"").trim()};
     if(!contact.country||!contact.city||!contact.phone||!contact.employment){alert("Please complete all required registration fields.");return;}
     if(!name||!email||!nationality||!(consent&&consent.checked)){
       alert("Please complete all required registration fields.");
@@ -21502,7 +21511,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
 
     const last=n===EXPERT_ITEMS.length;
     p.innerHTML='<div class="result-box expert-exam-panel">'+
-      '<div class="exam-progress"><span>EXPERT EXAM — SUBJECT '+subjectIndex+'/5</span><span>'+esc(item.subject)+'</span></div>'+
+      '<div class="exam-progress"><span>'+getiOfficialInstitutionPrefix(state.institution)+'EXPERT EXAM — SUBJECT '+subjectIndex+'/5</span><span>'+esc(item.subject)+'</span></div>'+
       '<div class="exam-progress"><span>Question '+n+'/60</span><span>12 questions per subject</span></div>'+
       '<div class="geti-stage-progress"><div class="geti-stage-label"><span>Objective assessment</span><strong>'+Math.round((n-1)/60*100)+'% completed</strong></div><progress max="60" value="'+(n-1)+'" aria-label="Objective assessment progress"></progress><small>'+(n-1)+' of 60 questions completed</small></div>'+
       (item.type==="listen"||item.type==="pronounce"?'<div class="expert-audio-status">AUDIO PLAYING AUTOMATICALLY</div>':"")+
