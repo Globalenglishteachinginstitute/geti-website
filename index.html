@@ -11586,7 +11586,6 @@ async function openExamRegistration(program){
     '<button class="btn btn-gold" onclick="submitRegistration()">'+
     'REGISTER & START '+program+' EXAM'+
     '</button>'+
-    '<button class="btn geti-pclm-training-button" type="button" data-pclm-training="classic" hidden>PCLM GUIDED PRACTICE</button>'+
 
     '</div>';
 
@@ -13415,7 +13414,6 @@ async function openGeti30Registration(examName,course){
         '</select></label>'+
         '<label class="geti-reg-consent"><input id="g30Consent" type="checkbox"> <span>I confirm that the information provided is accurate and belongs to me. *</span></label>'+
         '<button class="btn btn-gold" type="button" onclick="submitGeti30Registration()">REGISTER & START EXAM</button>'+
-    '<button class="btn geti-pclm-training-button" type="button" data-pclm-training="modern" hidden>PCLM GUIDED PRACTICE</button>'+
         '</div>';
     const accountEmail=document.getElementById('g30Email');
     if(accountEmail)accountEmail.value=current.user.email;
@@ -21130,7 +21128,6 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
 
       '<label class="geti-reg-consent"><input id="pExamConsent" type="checkbox"> <span>I confirm that the information provided is accurate and belongs to me. *</span></label>'+
       '<button class="btn btn-gold" type="button" onclick="startProficiencyExam()">START PROFICIENCY EXAM</button>'+
-    '<button class="btn geti-pclm-training-button" type="button" data-pclm-training="proficiency" hidden>PCLM GUIDED PRACTICE</button>'+
       '</div></div>';
     p.scrollIntoView({behavior:"smooth",block:"start"});
   };
@@ -21440,7 +21437,6 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
 
       '<label class="geti-reg-consent"><input id="expertConsent" type="checkbox"> <span>I confirm that the information provided is accurate and belongs to me. *</span></label>'+
       '<button class="btn btn-gold" type="button" onclick="startExpertExam()">START EXPERT EXAM</button>'+
-    '<button class="btn geti-pclm-training-button" type="button" data-pclm-training="expert" hidden>PCLM GUIDED PRACTICE</button>'+
       '</div></div>';
     p.scrollIntoView({behavior:"smooth",block:"start"});
   };
@@ -29779,138 +29775,6 @@ customElements.define('geti-a4-view',class extends HTMLElement{
   // the existing feedback-card visibility changes and releases dormant media.
   setInterval(()=>{if(!document.hidden)reconcile();},1000);
   showButton();reconcile();
-})();
-</script>
-
-<style id="geti-pclm-guided-practice-style">
-.geti-pclm-training-button[hidden]{display:none!important}
-.geti-pclm-training-button{background:#e9f2fc!important;color:#163b68!important;border:1px solid #b9cde4!important;grid-column:1/-1}
-.geti-pclm-practice-dialog{width:min(680px,calc(100% - 24px));max-height:90vh;overflow:auto;padding:24px;border:1px solid #b9cde4;border-radius:14px;background:#fff;color:#173554;box-shadow:0 12px 40px #112e5540}
-.geti-pclm-practice-dialog::backdrop{background:#0c234b99}
-.geti-pclm-practice-dialog h2,.geti-pclm-practice-dialog h3{color:#173554;margin:12px 0}
-.geti-pclm-practice-dialog p{margin:10px 0;line-height:1.5;color:#243b53}
-.geti-pclm-close{background:none;border:1px solid #afc2da;border-radius:8px;color:#163b68;padding:8px 14px;cursor:pointer}
-.geti-pclm-practice-dialog progress{width:100%;height:8px}
-.geti-pclm-options{display:grid;gap:10px;margin:16px 0}
-.geti-pclm-options button{text-align:left;background:#f5f8fc;border:1px solid #cad7e8;border-radius:8px;padding:12px;color:#1c3554;font:inherit;cursor:pointer;white-space:normal}
-.geti-pclm-options button:disabled{cursor:default;opacity:1}
-.geti-pclm-options button.geti-pclm-correct{background:#e8f8ec;border-color:#23944f;color:#1b6536}
-</style>
-
-<script id="geti-pclm-guided-practice">(function(){
-  'use strict';
-  // Guided review only: deliberately teaches the correct option in position A.
-  // Entirely separate from official registration, grading, exam state, and certificates.
-  const selectors={classic:'regInstitution',modern:'g30Institution',proficiency:'pExamInstitution',expert:'expertInstitution'};
-  const isPclm=value=>String(value||'').trim().toUpperCase()==='PCLM';
-  const special=[
-    ['Grammar','Choose the sentence with correct subject–verb agreement.','The students attend class every day.','The students attends class every day.','The students attending class every day.','The students is attend class every day.'],
-    ['Vocabulary','A colleague who arrives at the agreed time is described as:','Punctual','Careless','Uncertain','Absent'],
-    ['Professional English','Which request is most courteous in a workplace?','Could you please send me the updated document?','Send it immediately.','Give it.','You must do it now.'],
-    ['Reading','The notice says: “Submit your application before Friday.” What does it mean?','The application should be submitted earlier than Friday.','Applications open only after Friday.','The application is optional.','The application must be submitted on Saturday.'],
-    ['Pronunciation','Which word has the same vowel sound as “see”?','Tree','Set','Sit','Sat'],
-    ['Listening','Which expression would you use to confirm you understood an instruction?','I understand; I will follow those steps.','I disagree with the deadline.','I have not started yet.','I am leaving now.']
-  ];
-  const genericPrompts=[
-    s=>['In '+s+', how should a learner approach an unfamiliar problem?','Identify relevant information and apply the appropriate principles.','Guess without checking the task.','Ignore information that challenges an assumption.','Copy an answer from an unrelated example.'],
-    s=>['What is an effective way to improve practical skills in '+s+'?','Practise a relevant task, review feedback and correct mistakes.','Avoid practice until the final assessment.','Memorise unrelated examples without applying them.','Repeat errors without checking the outcome.'],
-    s=>['When evaluating a decision in '+s+', which method is most useful?','Compare evidence, constraints and likely outcomes.','Choose a solution solely because it is familiar.','Ignore the consequences of the decision.','Accept a claim without checking its basis.']
-  ];
-  function asPractice(subject,row,correct=0){
-    if(!Array.isArray(row)||row.length<5||!Number.isInteger(correct)||correct<0||correct>3)return null;
-    const options=row.slice(1,5);
-    const answer=options.splice(correct,1)[0];
-    return {subject:String(subject),question:String(row[0]),options:[answer,...options].map(String)};
-  }
-  function courseQuestions(kind){
-    if(kind==='expert'||kind==='proficiency')return {title:kind==='expert'?'Expert English':'English Proficiency',items:special.map(row=>asPractice(row[0],row.slice(1)))};
-    let exam,title,subjects=[];
-    if(kind==='classic'){
-      const program=typeof examState!=='undefined'&&examState.program==='TESOL'?'TESOL':'TEFL';
-      exam=program+' Exam';title=program;subjects=program==='TESOL'?TESOL_SUBJECTS:TEFL_SUBJECTS;
-    }else{
-      exam=typeof geti30State!=='undefined'?geti30State.exam:'';
-      title=String(exam||'Professional English').replace(/ Exam$/i,'');
-      subjects=typeof GETI_30_EXAM_SUBJECTS!=='undefined'?(GETI_30_EXAM_SUBJECTS[exam]||[]):[];
-    }
-    // Use curriculum practice examples, never an active exam's questionSets or answer state.
-    const teaching=typeof GETI_CURATED_TEACHER_MCQS!=='undefined'?GETI_CURATED_TEACHER_MCQS[exam]:null;
-    const professional=typeof GETI_PROFESSIONAL_PRACTICE_BANKS!=='undefined'?GETI_PROFESSIONAL_PRACTICE_BANKS[exam]:null;
-    const teyl=exam==='TEYL Exam'&&typeof GETI_TEYL_SUBJECT_ITEMS!=='undefined'?GETI_TEYL_SUBJECT_ITEMS:null;
-    if(!subjects.length)subjects=[title];
-    let items=[];
-    subjects.forEach((subject,i)=>{
-      let examples=teyl?.[i]||teaching?.[i];
-      if(!examples&&professional?.length)examples=[professional[i%professional.length],professional[(i+subjects.length)%professional.length]];
-      // A separate guided sample, not a substitute for an official exam's full bank.
-      const moduleItems=(examples||[]).slice(0,2).map(row=>asPractice(subject,row)).filter(Boolean);
-      if(!moduleItems.length)genericPrompts.forEach(make=>moduleItems.push(asPractice(subject,make(subject))));
-      items.push(...moduleItems);
-    });
-    if(exam==='A2 Exam')items=special.slice(0,4).map(row=>asPractice(row[0],row.slice(1)));
-    return {title,items};
-  }
-  function sync(){
-    document.querySelectorAll('[data-pclm-training]').forEach(button=>{
-      const input=document.getElementById(selectors[button.dataset.pclmTraining]);
-      button.hidden=!input||!isPclm(input.value);
-    });
-  }
-  let activeDialog=null;
-  function launch(kind,trigger){
-    const input=document.getElementById(selectors[kind]);
-    if(!input||!isPclm(input.value))return;
-    const pack=courseQuestions(kind);
-    if(!pack.items.length)return;
-    if(activeDialog)activeDialog.close();
-    let index=0,score=0,answered=false;
-    const dialog=document.createElement('dialog');dialog.className='geti-pclm-practice-dialog';
-    activeDialog=dialog;
-    dialog.setAttribute('aria-label','PCLM guided practice');
-    const body=document.createElement('div');
-    const close=document.createElement('button');close.type='button';close.className='geti-pclm-close';close.textContent='Close practice';close.addEventListener('click',()=>dialog.close());
-    dialog.append(close,body);
-    document.body.append(dialog);
-    function el(tag,txt,parent=body){const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;parent.appendChild(e);return e;}
-    function draw(){
-      body.replaceChildren();
-      el('h2','PCLM Guided Practice');
-      el('p',pack.title+' · Training only — no official exam result or certificate');
-      if(index>=pack.items.length){
-        el('h3','Practice complete');
-        el('p',score+' / '+pack.items.length+' correct ('+Math.round(score/pack.items.length*100)+'%)');
-        const again=el('button','Practice again');again.type='button';again.className='btn btn-gold';again.onclick=()=>{index=0;score=0;answered=false;draw();};
-        return;
-      }
-      const item=pack.items[index];
-      el('p',item.subject+' · Question '+(index+1)+' of '+pack.items.length);
-      const bar=el('progress');bar.max=pack.items.length;bar.value=index;
-      el('h3',item.question);
-      const options=el('div');options.className='geti-pclm-options';
-      const feedback=el('p');feedback.setAttribute('aria-live','polite');
-      const next=el('button',index===pack.items.length-1?'Finish practice':'Next question');next.type='button';next.className='btn btn-gold';next.disabled=true;
-      item.options.forEach((option,i)=>{
-        const b=el('button',String.fromCharCode(65+i)+'. '+option,options);b.type='button';
-        b.addEventListener('click',()=>{
-          if(answered)return;answered=true;
-          if(i===0)score++;
-          feedback.textContent=i===0?'Correct! '+item.options[0]:'Review the correct answer: A. '+item.options[0];
-          [...options.children].forEach((node,j)=>{node.disabled=true;if(j===0)node.classList.add('geti-pclm-correct');});
-          next.disabled=false;
-        });
-      });
-      next.onclick=()=>{if(!answered)return;index++;answered=false;draw();};
-    }
-    dialog.addEventListener('close',()=>{dialog.remove();if(activeDialog===dialog)activeDialog=null;if(trigger.isConnected)trigger.focus();},{once:true});
-    draw();dialog.showModal();
-  }
-  document.addEventListener('input',event=>{if(Object.values(selectors).includes(event.target.id))sync();});
-  document.addEventListener('change',event=>{if(Object.values(selectors).includes(event.target.id))sync();});
-  document.addEventListener('click',event=>{
-    const trigger=event.target.closest?.('[data-pclm-training]');
-    if(trigger){event.preventDefault();launch(trigger.dataset.pclmTraining,trigger);}
-  });
-  sync();
 })();
 </script>
 </body>
