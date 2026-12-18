@@ -554,7 +554,7 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
 ;(()=>{
  const target=document.querySelector('#home .geti-home-v2-level');
  if(!target)return;
- if(!document.getElementById('geti-program-video'))target.insertAdjacentHTML('beforebegin',"<div id=\"geti-program-video\" style=\"width:100%;margin:18px auto 0;max-width:900px;overflow:hidden;border-radius:16px;background:#081b33\">\n  <video autoplay muted controls playsinline preload=\"auto\" aria-label=\"Global English Teaching Institute — Website overview and programs\" style=\"display:block;width:100%;max-height:72vh;aspect-ratio:16/9;object-fit:contain;background:#081b33\" src=\"https://getienglish.com/videos/global-english-teaching-institute-website-overview-and-programs~2.mp4#t=0.1\">\n    <a href=\"https://getienglish.com/videos/global-english-teaching-institute-website-overview-and-programs~2.mp4\">Watch the GETI website overview</a>\n  </video>\n</div>");
+ if(!document.getElementById('geti-program-video'))target.insertAdjacentHTML('beforebegin',"<div id=\"geti-program-video\" style=\"width:100%;margin:18px auto 0;max-width:900px;overflow:hidden;border-radius:16px;background:#081b33\">\n  <video autoplay muted controls playsinline preload=\"none\" aria-label=\"Global English Teaching Institute — Website overview and programs\" style=\"display:block;width:100%;max-height:72vh;aspect-ratio:16/9;object-fit:contain;background:#081b33\">\n    <a href=\"https://getienglish.com/videos/global-english-teaching-institute-website-overview-and-programs~2.mp4\">Watch the GETI website overview</a>\n  </video>\n</div>");
  const player=document.querySelector('#geti-program-video video');
  if(!player||player.dataset.playlist)return;
  player.dataset.playlist='4';
@@ -564,9 +564,10 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
  player.autoplay=true;
  player.addEventListener('play',()=>{player.autoplay=false},{once:true});
  const tracks=[["https://getienglish.com/videos/global-english-teaching-institute-website-overview-and-programs~2.mp4","https://raw.githubusercontent.com/Globalenglishteachinginstitute/geti-website/main/videos/global-english-teaching-institute-website-overview-and-programs%7E2.mp4"],["https://getienglish.com/videos/global-english-teaching-institute-tefl-tesol-certification-online-premium-international~2.mp4","https://raw.githubusercontent.com/Globalenglishteachinginstitute/geti-website/main/videos/global-english-teaching-institute-tefl-tesol-certification-online-premium-international%7E2.mp4"],["https://getienglish.com/videos/tefl-certification-website-tour-real-website-walkthrough-for-an-english-teaching-institute~2.mp4","https://raw.githubusercontent.com/Globalenglishteachinginstitute/geti-website/main/videos/tefl-certification-website-tour-real-website-walkthrough-for-an-english-teaching-institute%7E2.mp4"],["https://getienglish.com/videos/untitled-file~2.mp4","https://raw.githubusercontent.com/Globalenglishteachinginstitute/geti-website/main/videos/untitled-file%7E2.mp4"]];
- let index=0,backup=false,failures=0,playing=false,queued=null,activeURL=null;
+ let index=0,backup=false,failures=0,playing=false,queued=null,activeURL=null,started=false;
  function prepare(){
-  if(queued||navigator.connection?.saveData||!playing)return;
+  const rect=player.getBoundingClientRect();
+  if(queued||navigator.connection?.saveData||!playing||document.hidden||rect.bottom<=0||rect.top>=window.innerHeight||!Number.isFinite(player.duration)||player.duration-player.currentTime>15)return;
   const next=(index+1)%tracks.length;
   const q=queued={next,url:null,controller:new AbortController()};
   fetch(tracks[next][0],{signal:q.controller.signal}).then(r=>{
@@ -592,6 +593,8 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
   if(playing)player.play().catch(err=>{if(err.name==='NotAllowedError')playing=false});
  }
  player.addEventListener('playing',()=>{playing=true;failures=0;prepare()});
+ player.addEventListener('timeupdate',prepare);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)discard();});
  player.addEventListener('pause',()=>{if(!player.ended&&!player.error)playing=false});
  player.addEventListener('ended',()=>{playing=true;switchTo((index+1)%tracks.length)});
  function recover(){
@@ -602,11 +605,25 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
   const link=player.querySelector('a');
   if(link){link.style.cssText='display:block;color:white;text-align:center;padding:20px';player.replaceWith(link)}
  }
- player.addEventListener('error',recover);
- playing=true;
- if(player.error)recover();
- else if(player.paused)player.play().catch(err=>{if(err.name==='NotAllowedError')playing=false});
- else prepare();
+ player.addEventListener('error',()=>{if(started)recover()});
+ // Do not compete with homepage loading. Start the same playlist when its
+ // player approaches the viewport; preserve muted autoplay and all controls.
+ function start(){
+  if(started||document.hidden)return;
+  started=true;playing=true;
+  player.src=tracks[0][0]+'#t=0.1';
+  player.play().catch(err=>{if(err.name==='NotAllowedError')playing=false});
+ }
+ if('IntersectionObserver' in window){
+  const observer=new IntersectionObserver(entries=>{
+   if(entries.some(e=>e.isIntersecting)&&!document.hidden){start();observer.disconnect();}
+  },{rootMargin:'180px 0px'});
+  observer.observe(player);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!started){
+   const rect=player.getBoundingClientRect();
+   if(rect.bottom>0&&rect.top<window.innerHeight+180){start();observer.disconnect();}
+  }});
+ }else start();
  const exam=target.querySelector('button');
  exam?.addEventListener('click',()=>{playing=false;player.pause();discard()});
 })();
