@@ -29473,77 +29473,109 @@ customElements.define('geti-a4-view',class extends HTMLElement{
   const slots=Array.from(document.querySelectorAll('video.geti-first-video'));
   const toggle=document.getElementById('getiFirstVideoToggle');
   if(!slots.length||!toggle)return;
-  const visible=new Set(),playing=new Set(),failed=new Set(),clipCount=4;
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
-  let paused=motion.matches||Boolean(connection&&connection.saveData),cursor=0,lastGroup='',lastTurn=0;
-  const folder='videos/first-area-light-';
-  function clip(v){return Number(v.dataset.getiClip)||0}
-  function setPoster(v){v.poster=folder+clip(v)+'.webp';}
-  function stop(v,release){
-    playing.delete(v);v.pause();
-    if(release&&v.hasAttribute('src')){v.removeAttribute('src');v.load();}
-  }
-  function play(v){
-    if(playing.has(v)||failed.has(v))return;
-    v.muted=true;v.defaultMuted=true;v.playsInline=true;
-    if(!v.hasAttribute('src')){setPoster(v);v.src=folder+clip(v)+'.mp4';}
-    playing.add(v);
-    const p=v.play();
-    if(p&&p.catch)p.catch(()=>{playing.delete(v);});
-  }
-  function onscreen(v){
-    if(!v.getClientRects().length)return false;
+  const offsets=[0,31.667,60.292,86.792];
+  const states=new Map();
+  let paused=motion.matches||Boolean(connection&&connection.saveData);
+  function index(v){return Math.max(0,Math.min(3,Number(v.dataset.getiClip)||0));}
+  function setPoster(v){if(!v.hasAttribute('poster'))v.poster='videos/first-area-light-'+index(v)+'.webp';}
+  function visible(v,state){
+    if(!state.intersecting||!v.getClientRects().length)return false;
     const style=getComputedStyle(v);
     if(style.visibility==='hidden'||style.display==='none')return false;
     const card=v.closest('.geti-sample-feedback-card');
     if(card&&Number(getComputedStyle(card).opacity)<.4)return false;
     return true;
   }
-  function reconcile(){
-    if(document.hidden||document.body.classList.contains('geti-second-area-open')||paused){
-      Array.from(playing).forEach(v=>stop(v,false));return;
+  function enabled(v,state){
+    return !paused&&!document.hidden&&!document.body.classList.contains('geti-second-area-open')&&visible(v,state);
+  }
+  function stop(v,state,release){
+    state.want=false;
+    if(!v.paused)v.pause();
+    if(release&&v.hasAttribute('src')){
+      if(state.ready&&Number.isFinite(v.currentTime))state.position=v.currentTime;
+      state.ready=false;state.pending=false;
+      v.removeAttribute('src');v.preload='none';v.load();
     }
-    const eligible=slots.filter(v=>visible.has(v)&&onscreen(v)&&!failed.has(v));
-    const group=eligible.map(v=>slots.indexOf(v)).join(',');
+  }
+  function start(v,state){
+    state.want=true;state.inactiveSince=0;
+    if(state.failed||state.pending)return;
+    setPoster(v);
+    if(!v.hasAttribute('src')){
+      v.muted=true;v.defaultMuted=true;v.playsInline=true;v.loop=true;
+      v.preload='metadata';
+      v.src='videos/first-area-loop-'+(v.dataset.getiKind==='wide'?'wide':'small')+'.mp4';
+      v.load();return;
+    }
+    if(!state.ready||!v.paused)return;
+    state.pending=true;
+    const attempt=v.play();
+    if(attempt&&attempt.then)attempt.then(()=>{state.pending=false;if(!state.want)v.pause();}).catch(()=>{state.pending=false;if(state.want)state.failed=true;});
+    else state.pending=false;
+  }
+  function reconcile(){
     const now=Date.now();
-    if(group!==lastGroup){cursor=0;lastGroup=group;lastTurn=now;}
-    else if(now-lastTurn>=6500){cursor=(cursor+2)%Math.max(1,eligible.length);lastTurn=now;}
-    const chosen=new Set();
-    for(let i=0;i<Math.min(2,eligible.length);i++)chosen.add(eligible[(cursor+i)%eligible.length]);
-    Array.from(playing).forEach(v=>{if(!chosen.has(v))stop(v,false);});
-    chosen.forEach(play);
+    states.forEach((state,v)=>{
+      if(state.intersecting&&visible(v,state))setPoster(v);
+      if(enabled(v,state)){start(v,state);return;}
+      if(!state.inactiveSince)state.inactiveSince=now;
+      // Keep the current frame briefly, but release inactive decoders after 20 seconds.
+      stop(v,state,now-state.inactiveSince>=20000);
+    });
   }
   function showButton(){
     toggle.textContent=paused?'Play videos':'Pause videos';
     toggle.setAttribute('aria-pressed',String(paused));
   }
-  toggle.addEventListener('click',()=>{paused=!paused;if(!paused)failed.clear();showButton();reconcile();});
   slots.forEach(v=>{
-    v.addEventListener('ended',()=>{
-      playing.delete(v);
-      const count=v.dataset.getiKind==='wide'?3:clipCount;
-      v.dataset.getiClip=String((clip(v)+1)%count);
-      v.removeAttribute('src');setPoster(v);v.load();reconcile();
+    const state={position:offsets[index(v)],intersecting:false,inactiveSince:0,want:false,ready:false,pending:false,failed:false};
+    states.set(v,state);
+    v.loop=true;
+    v.addEventListener('loadedmetadata',()=>{
+      if(!v.hasAttribute('src'))return;
+      const target=Math.max(0,Math.min(state.position,Math.max(0,v.duration-.1)));
+      state.ready=true;
+      if(Number.isFinite(target)&&Math.abs(v.currentTime-target)>.05){try{v.currentTime=target;}catch(_){}}
+      if(enabled(v,state))start(v,state);
     });
-    v.addEventListener('error',()=>{failed.add(v);playing.delete(v);v.removeAttribute('src');v.load();});
+    v.addEventListener('error',()=>{
+      if(!v.hasAttribute('src'))return;
+      state.failed=true;stop(v,state,true);
+    });
+  });
+  toggle.addEventListener('click',()=>{
+    paused=!paused;
+    if(!paused)states.forEach(state=>{state.failed=false;});
+    showButton();reconcile();
   });
   if('IntersectionObserver' in window){
     const io=new IntersectionObserver(entries=>{
       entries.forEach(e=>{
-        if(e.isIntersecting&&e.intersectionRatio>=.12){visible.add(e.target);if(!e.target.poster)setPoster(e.target);}
-        else{visible.delete(e.target);stop(e.target,true);failed.delete(e.target);}
-      });reconcile();
+        const state=states.get(e.target);
+        if(e.isIntersecting&&e.intersectionRatio>=.12)state.intersecting=true;
+        else if(!e.isIntersecting)state.intersecting=false;
+      });
+      reconcile();
     },{threshold:[0,.12,.35]});
     slots.forEach(v=>io.observe(v));
   }else{
-    function scan(){slots.forEach(v=>{const r=v.getBoundingClientRect();if(r.bottom>0&&r.top<innerHeight&&r.width&&r.height){visible.add(v);if(!v.poster)setPoster(v);}else{visible.delete(v);stop(v,true);}});reconcile();}
+    const scan=()=>{
+      slots.forEach(v=>{const r=v.getBoundingClientRect();states.get(v).intersecting=Boolean(r.bottom>0&&r.top<innerHeight&&r.width&&r.height);});
+      reconcile();
+    };
     window.addEventListener('scroll',scan,{passive:true});window.addEventListener('resize',scan);scan();
   }
-  if(motion.addEventListener)motion.addEventListener('change',e=>{paused=e.matches||Boolean(connection&&connection.saveData);showButton();reconcile();});
+  if(motion.addEventListener)motion.addEventListener('change',e=>{
+    paused=e.matches||Boolean(connection&&connection.saveData);showButton();reconcile();
+  });
   document.addEventListener('visibilitychange',reconcile);
-  window.addEventListener('pagehide',()=>Array.from(playing).forEach(v=>stop(v,true)));
-  // A single lightweight timer also accounts for the existing feedback carousel.
+  window.addEventListener('pagehide',()=>states.forEach((state,v)=>stop(v,state,true)));
+  window.addEventListener('pageshow',reconcile);
+  // No timer changes a source or interrupts active playback. This only detects
+  // the existing feedback-card visibility changes and releases dormant media.
   setInterval(()=>{if(!document.hidden)reconcile();},1000);
   showButton();reconcile();
 })();
