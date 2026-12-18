@@ -118,7 +118,7 @@ label{display:block;margin:12px 0}#push{background:#095cc2;color:white;margin:10
 <header>Notifications<button id="close" aria-label="Close">×</button></header>
 <nav><button id="all">All</button><button id="new">Unread</button><button id="settings">⚙ Settings</button></nav>
 <div id="feed"><article></article><footer><button id="read">Mark all as read</button><button id="clear">Clear all</button></footer></div>
-<div id="prefs" hidden><strong>Notifications on this device</strong><br><button id="push">Enable notifications</button><small id="hint">On iPhone or iPad, use Safari → Share → Add to Home Screen, then open GETI from its icon.</small>
+<div id="prefs" hidden><strong>Notifications on this device</strong><br><p><a href="/email-preferences.html" style="display:inline-block;color:inherit;text-decoration:underline;font-weight:600">English and TESOL email reminders</a></p><button id="push">Enable notifications</button><small id="hint">On iPhone or iPad, use Safari → Share → Add to Home Screen, then open GETI from its icon.</small>
 <label>Sound <select aria-label="Sound"></select> <button id="play">▶ Listen</button></label>
 <label>Volume <input type="range" min="0" max="100"></label>
 <label><input type="checkbox" id="mute"> Silent mode in GETI</label>
