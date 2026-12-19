@@ -188,9 +188,9 @@ function getiClassicTeflDocument(c,details){
    colourRule?.name==='TESOL'?['#064b3b','#15966b','#087b58','#075b46','#15966b','#e8f7ef','#087b58','#9acbb2']:
    [shade(sat,23),shade(sat,47),shade(sat,33),shade(sat,25),shade(sat,47),shade(42,91),shade(sat,34),shade(32,72)];
  const [railA,railB,logo,h1Color,accent,hoursBg,hoursBorder,qrBorder]=palette;
- const paperLight=shade(42,97), paperTint=tefl?'#e1e9f8':hoursBg;
+ const paperLight=shade(45,94), paperTint=shade(42,88);
  const ink=shade(48,15), mutedInk=shade(44,23), darkAccent=shade(sat,30);
- const paperBackground=`linear-gradient(90deg,${paperLight} 0%,${paperLight} 61%,${paperTint} 61%,${paperTint} 100%)`;
+ const paperBackground=`linear-gradient(180deg,${paperLight} 0%,${paperTint} 100%)`;
  const fullPalette=doc.createElement('style');
  fullPalette.id='geti-exam-full-certificate-palette';
  fullPalette.textContent=`
