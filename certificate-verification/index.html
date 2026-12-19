@@ -97,6 +97,17 @@
 .preview-title{display:flex;align-items:center;gap:10px;margin:0 0 15px;color:#082e5d;font-weight:900;font-size:17px}
 .preview-title:before{content:'▣';font-size:22px;color:#b18a30}
 .certificate-preview{position:relative;overflow:hidden;max-width:800px;width:100%;aspect-ratio:1491/1055;margin:0 auto;background:#fff;border:1px solid #d9e1ea;border-radius:9px;box-shadow:0 12px 32px #082e5d22}
+
+/* Signature-only overlays for the existing watermarked certificate previews. */
+.certificate-preview{container-type:inline-size}
+.preview-signatures{position:absolute;inset:0;pointer-events:none}
+.preview-signatures .preview-sign-mask{position:absolute;background:#fff}
+.preview-signatures .preview-sign-line{position:absolute;background:#101f91}
+.certificate-preview.tesol .preview-sign-line{background:#111}
+.preview-signatures .preview-sign-image{position:absolute;display:block;object-fit:contain;object-position:center;max-width:none;max-height:none}
+.preview-signatures .preview-sign-label{position:absolute;display:block;text-align:center;font:700 .83cqw/1.2 Arial,Helvetica,sans-serif;color:#111;white-space:nowrap}
+.certificate-preview.tesol .preview-sign-label{font-size:.93cqw;font-style:italic;line-height:1.24}
+
 .certificate-template{width:100%;height:100%;display:block;object-fit:contain}
 .certificate-overlay{position:absolute;inset:0;pointer-events:none}
 .dynamic-name{position:absolute;display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:Georgia,serif;font-weight:800;line-height:1;background:rgba(255,255,255,.9);text-align:center;padding:0 1%}
@@ -207,11 +218,28 @@ function certificateTitle(value){const txt=clean(value),markers=['This certifica
 function addField(parent,label,value){const box=node('div','field');box.append(node('small','',label),node('strong','',clean(value)||'—'));parent.append(box)}
 function getIssueDate(c){const value=c.issue_date||c.date_of_issue||c.issueDate||c.issued_date||c.issued_at||c.created_at||c.date||'';if(!value)return '';const parsed=new Date(value);return Number.isNaN(parsed.getTime())?String(value):parsed.toLocaleDateString('en-US',{year:'numeric',month:'long',day:'2-digit'})}
 function getHours(c,details){const direct=c.hours||c.course_hours||c.training_hours||c.duration_hours||c.program_hours||'';const m=String(direct).match(/\d{1,4}/)||[c.certificate,c.type,c.program,details.title].join(' ').match(/\b(\d{1,4})\s*(?:-?\s*HOURS?|TEFL|TESOL)\b/i);return m?m[0].match(/\d+/)[0]:''}
+function addReferenceSignatureOverlay(preview,format){
+ const positions={"tefl":[{"mask":[[16.05,75.6,11.9,7.55],[13.7,82.05,15.65,4.5]],"line":[16.05,81.61245,10.6,0.14144],"center":21.35,"labels":[13.5,82.32,15.7,4.55],"image":[15.5273,73.89775,11.62888,8.22328]},{"mask":[[75.25,75.6,11.4,10.15],[73.5,82.05,16,4.6]],"line":[75.35,81.82461,10.6,0.14144],"center":80.65,"labels":[72.8,82.32,15.7,4.55],"image":[74.91133,71.49739,12.25642,11.7113]}],"tesol":[{"mask":[[50.8,74.55,11.55,6.85],[46.9,79.45,18.8,1.08],[46.8,80.5,18.5,6.95]],"line":[47.05,80.05658,18.3,0.13],"center":56.2,"labels":[46.8,80.9,18.8,6.2],"image":[50.3773,72.34188,11.62888,8.22328]},{"mask":[[77.1,74.9,9.65,8.2],[74.9,79.98,14.3,0.55],[72.85,80.55,17.8,7.45]],"line":[75,80.1273,14.1,0.13],"center":82.05,"labels":[72.65,81,18.8,6.5],"image":[76.31133,69.80008,12.25642,11.7113]}]};
+ const assets=['/assets/geti-media/64e0f4e172b2623f4a7b8ed0.png','/assets/geti-media/82f5c207404b213cde68f3a8.png'];
+ const names=['Moushi Amzara','White Amzhou'],roles=['Academic Director','Head of Certificate'];
+ const overlay=node('div','preview-signatures');overlay.setAttribute('aria-hidden','true');
+ const place=(el,rect)=>{['left','top','width','height'].forEach((k,i)=>el.style[k]=rect[i]+'%');return el};
+ positions[format].forEach((entry,i)=>{
+   entry.mask.forEach(rect=>overlay.append(place(node('span','preview-sign-mask'),rect)));
+   overlay.append(place(node('span','preview-sign-line'),entry.line));
+   const img=node('img','preview-sign-image');img.alt='';img.src=assets[i];overlay.append(place(img,entry.image));
+   const label=place(node('div','preview-sign-label'),entry.labels);
+   const lines=format==='tesol'?[names[i],roles[i],'Global English Teaching Institute','(GETI)']:[names[i],roles[i],'Global English Teaching Institute (GETI)'];
+   lines.forEach((line,j)=>{if(j)label.append(document.createElement('br'));label.append(document.createTextNode(line))});
+   overlay.append(label);
+ });
+ preview.append(overlay);
+}
 function makePreview(c,detail){const section=node('section','preview-section');section.append(node('h4','preview-title','Verified Digital Certificate'));const txt=[c.certificate,c.type,detail.title].join(' ').toUpperCase();const format=/\bTESOL\b|TEACHING ENGLISH TO SPEAKERS/.test(txt)?'tesol':/\bTEFL\b|TEACHING ENGLISH AS A FOREIGN/.test(txt)?'tefl':'other';const preview=node('div','certificate-preview '+format);const certificateURL='https://getienglish.com/certificate-verification/?verify='+encodeURIComponent(clean(c.id));
  if(format==='tefl'||format==='tesol'){
   const template=node('img','certificate-template');template.alt='GETI '+format.toUpperCase()+' certificate template';template.loading='lazy';template.src='https://getienglish.com/geti-'+format+'-original.png';
   // If a template is missing, show a clean illustrative preview, never a broken image.
-  template.onerror=()=>{preview.replaceChildren();buildFallback(preview,c,detail);preview.append(node('div','preview-watermark','SAMPLE'))};preview.append(template);
+  template.onerror=()=>{preview.replaceChildren();buildFallback(preview,c,detail);preview.append(node('div','preview-watermark','SAMPLE'))};preview.append(template);addReferenceSignatureOverlay(preview,format);
   preview.append(node('div','dynamic-name',clean(c.name)));
   const hours=getHours(c,detail);if(hours)preview.append(node('div','dynamic-hours',hours+' Hours'));
   preview.append(node('div','dynamic-id',clean(c.id)));const date=getIssueDate(c);if(date)preview.append(node('div','dynamic-date',date));
