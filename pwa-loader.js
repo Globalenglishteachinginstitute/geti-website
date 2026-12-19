@@ -683,6 +683,39 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
  const media='/videos/geti-programs-continuous-sound-20261220.mp4';
  let started=false,wanted=true,needsGesture=false,pending=false,serial=0,internalPause=false;
  const onHome=()=>!document.hidden&&!document.body.classList.contains('geti-second-area-open');
+ // Pause audio after 15 seconds of audible playback; continue the silent video.
+ const soundLimit=15000;
+ let soundRemaining=soundLimit,soundTimer=null,soundSince=null;
+ let actuallyPlaying=false,audible=!player.muted&&player.volume>0,soundExpired=false;
+ function stopSoundClock(){
+  if(soundTimer!==null){clearTimeout(soundTimer);soundTimer=null;}
+  if(soundSince!==null){
+   soundRemaining=Math.max(0,soundRemaining-(performance.now()-soundSince));
+   soundSince=null;
+  }
+ }
+ function muteAtLimit(){
+  stopSoundClock();soundRemaining=0;soundExpired=true;needsGesture=false;audible=false;
+  player.muted=true;
+ }
+ function syncSoundClock(){
+  const nowAudible=!player.muted&&player.volume>0;
+  if(nowAudible&&!audible){
+   stopSoundClock();soundRemaining=soundLimit;soundExpired=false;
+  }
+  audible=nowAudible;
+  if(!audible||!actuallyPlaying||player.paused||!onHome()){
+   stopSoundClock();return;
+  }
+  if(soundRemaining<=0){muteAtLimit();return;}
+  if(soundTimer!==null)return;
+  soundSince=performance.now();
+  soundTimer=setTimeout(muteAtLimit,soundRemaining);
+ }
+ player.addEventListener('playing',()=>{actuallyPlaying=true;syncSoundClock();});
+ player.addEventListener('waiting',()=>{actuallyPlaying=false;syncSoundClock();});
+ player.addEventListener('seeking',()=>{actuallyPlaying=false;syncSoundClock();});
+ player.addEventListener('seeked',()=>{actuallyPlaying=!player.paused&&player.readyState>=3;syncSoundClock();});
  function playVideo(allowFallback=true){
   if(!started||!wanted||!onHome())return Promise.resolve(false);
   const attempt=++serial;
@@ -706,7 +739,7 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
   });
  }
  function enableSound(event){
-  if(!event.isTrusted||event.target===player||!started||!wanted||!onHome())return;
+  if(soundExpired||!event.isTrusted||event.target===player||!started||!wanted||!onHome())return;
   if(!needsGesture&&!(player.paused&&!player.muted))return;
   player.muted=false;
   // Call play in the activation event, preserving the browser's sound permission.
@@ -714,19 +747,25 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
  }
  ['click','touchend','keydown'].forEach(type=>document.addEventListener(type,enableSound,{capture:true,passive:true}));
  player.addEventListener('play',()=>{if(onHome())wanted=true;});
- player.addEventListener('volumechange',()=>{if(!player.muted)needsGesture=false;});
+ player.addEventListener('volumechange',()=>{
+  if(!player.muted)needsGesture=false;
+  syncSoundClock();
+ });
  player.addEventListener('pause',()=>{
+  actuallyPlaying=false;syncSoundClock();
   const finishing=player.ended||(Number.isFinite(player.duration)&&player.duration-player.currentTime<.15);
   if(!internalPause&&!pending&&!finishing&&!player.error&&onHome())wanted=false;
   internalPause=false;
  });
  // Native loop is normally sufficient. Recover if a browser dispatches an ended event.
  player.addEventListener('ended',()=>{
+  actuallyPlaying=false;stopSoundClock();
   if(!wanted||!onHome())return;
   player.currentTime=0;
   playVideo();
  });
  function pauseInternally(){
+  actuallyPlaying=false;stopSoundClock();
   ++serial;pending=false;
   if(!player.paused){internalPause=true;player.pause();}
  }
@@ -742,6 +781,7 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
   else if(wanted&&player.paused&&!pending)playVideo();
  }
  player.addEventListener('error',()=>{
+  actuallyPlaying=false;stopSoundClock();
   wanted=false;
   const link=player.querySelector('a');
   if(link){link.href=media;link.style.cssText='display:block;color:white;text-align:center;padding:20px';player.replaceWith(link)}
