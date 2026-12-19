@@ -177,53 +177,47 @@ function getiClassicTeflDocument(c,details){
  }
  const hue=colourRule?colourRule.hue:([...colourKey].reduce((n,ch)=>(n*31+ch.charCodeAt(0))>>>0,7)%360);
  const sat=colourRule?.name==='EXPERT'?48:colourRule?.name==='MANAGEMENT'?34:64;
- const palette=colourRule?.name==='TEFL'?['#102b59','#2364ce','#164ca4','#123b7c','#2364ce','#edf4ff','#174ca4','#9db2d0','#2364ce']:
-   colourRule?.name==='TESOL'?['#064b3b','#15966b','#087b58','#075b46','#15966b','#e8f7ef','#087b58','#9acbb2','#15966b']:
-   [`hsl(${hue} ${sat}% 23%)`,`hsl(${hue} ${sat}% 47%)`,`hsl(${hue} ${sat}% 33%)`,`hsl(${hue} ${sat}% 25%)`,`hsl(${hue} ${sat}% 47%)`,`hsl(${hue} 42% 91%)`,`hsl(${hue} ${sat}% 34%)`,`hsl(${hue} 32% 72%)`,`hsl(${hue} ${sat}% 41%)`];
- const [railA,railB,logo,h1Color,accent,hoursBg,hoursBorder,qrBorder,eyebrowColor]=palette;
- const colorStyle=doc.createElement('style');colorStyle.id='geti-exam-specific-certificate-colors';
- colorStyle.textContent=`
- .rail{background:linear-gradient(180deg,${railA},${railB})!important}
- .logo{color:${logo}!important}.logo small{color:${railA}!important}
- .eyebrow{color:${eyebrowColor}!important}
- h1,.course{color:${h1Color}!important}
- .name{color:${logo}!important}
- .hours{background:${hoursBg}!important;border-left-color:${hoursBorder}!important;color:${railA}!important}
- .signature{border-bottom-color:${accent}!important}
- .qr{border:0!important;outline:0!important;box-shadow:none!important}
- .watermark{filter:${tefl?'none':`grayscale(100%) sepia(100%) hue-rotate(${hue-45}deg) saturate(240%)`}!important;opacity:.07!important}
- `;
- doc.head.appendChild(colorStyle);
- // Apply each programme palette to the certificate paper and its academic details,
- // not only to the narrow side rail. The layout and element positions remain unchanged.
+ // All certificate surfaces and text use shades of the same programme colour.
+ // Hex colours keep the palette compatible with browser and PDF renderers.
+ const shade=(s,l)=>{
+   const a=s*Math.min(l,100-l)/100;
+   const f=n=>{const k=(n+hue/30)%12;return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1)))/100).toString(16).padStart(2,'0');};
+   return '#'+f(0)+f(8)+f(4);
+ };
+ const palette=colourRule?.name==='TEFL'?['#102b59','#2364ce','#164ca4','#123b7c','#2364ce','#edf4ff','#174ca4','#9db2d0']:
+   colourRule?.name==='TESOL'?['#064b3b','#15966b','#087b58','#075b46','#15966b','#e8f7ef','#087b58','#9acbb2']:
+   [shade(sat,23),shade(sat,47),shade(sat,33),shade(sat,25),shade(sat,47),shade(42,91),shade(sat,34),shade(32,72)];
+ const [railA,railB,logo,h1Color,accent,hoursBg,hoursBorder,qrBorder]=palette;
+ const paperLight=shade(42,97), paperTint=tefl?'#e1e9f8':hoursBg;
+ const ink=shade(48,15), mutedInk=shade(44,23), darkAccent=shade(sat,30);
+ const paperBackground=`linear-gradient(90deg,${paperLight} 0%,${paperLight} 61%,${paperTint} 61%,${paperTint} 100%)`;
  const fullPalette=doc.createElement('style');
  fullPalette.id='geti-exam-full-certificate-palette';
  fullPalette.textContent=`
- .sheet{background:linear-gradient(90deg,#faf8f0 0%,#faf8f0 61%,${tefl?'#e1e9f8':hoursBg} 61%,${tefl?'#e1e9f8':hoursBg} 100%)!important}
+ .sheet{background:${paperBackground}!important;color:${ink}!important}
+ .sheet *{color:${ink};-webkit-text-fill-color:currentColor;text-shadow:none}
+ .rail{background:linear-gradient(180deg,${railA},${railB})!important}
+ .logo,.name{color:${logo}!important}.logo small{color:${railA}!important}
+ .eyebrow,.sample{color:${darkAccent}!important}
+ h1,.course,.header-center,.header-center strong,.header-center b{color:${h1Color}!important}
+ .header-center em,.header-center span,.tag,.label{color:${railA}!important}
  .brand{border-bottom-color:${qrBorder}!important}
  .details{border-top-color:${qrBorder}!important;border-bottom-color:${qrBorder}!important}
- .header-center,.header-center strong,.header-center b{color:${h1Color}!important}
- .header-center em,.header-center span,.tag{color:${railA}!important}
- .label{color:${railA}!important}
- .value{color:#172536!important}
- .intro,.desc,.footer,.auth-note{color:#263b54!important}
+ .value,.signatures strong{color:${ink}!important}
+ .intro,.desc,.footer,.auth-note,.signatures small{color:${mutedInk}!important}
  .hours{background:${hoursBg}!important;border-left:3px solid ${hoursBorder}!important;color:${railA}!important}
  .signature{border-bottom-color:${accent}!important}
  .qr{border:0!important;outline:0!important;box-shadow:none!important}
- .sample{color:${eyebrowColor}!important}
- .watermark{opacity:.07!important;left:23mm;top:92mm;width:175mm;height:155mm;object-fit:contain}
- @media print{.sheet{background:linear-gradient(90deg,#faf8f0 0%,#faf8f0 61%,${tefl?'#e1e9f8':hoursBg} 61%,${tefl?'#e1e9f8':hoursBg} 100%)!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}}
+ .sheet .watermark{filter:grayscale(100%) sepia(100%) hue-rotate(${hue-45}deg) saturate(240%)!important;opacity:.07!important;left:23mm;top:92mm;width:175mm;height:155mm;object-fit:contain}
+ @media print{.sheet{background:${paperBackground}!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}}
  `;
  doc.head.appendChild(fullPalette);
  const layout=doc.createElement('style');
  // All GETI examination certificates use one A4 portrait page. TESOL keeps
  // its own programme wording and colour palette, but no longer switches layout.
- layout.textContent='@page{size:A4 portrait;margin:0}.sheet{width:210mm;height:297mm;padding:15mm 19mm 16mm 29mm;box-sizing:border-box}.sheet .watermark{max-width:100%;max-height:100%;object-fit:contain}body,body *{color:#000!important}';
+ layout.textContent='@page{size:A4 portrait;margin:0}.sheet{width:210mm;height:297mm;padding:15mm 19mm 16mm 29mm;box-sizing:border-box}.sheet .watermark{max-width:100%;max-height:100%;object-fit:contain}';
  doc.head.appendChild(layout);
  const qrPosition=doc.createElement('style');qrPosition.textContent='.sheet .footer .qr{position:absolute;right:19mm;bottom:17mm;transform:none;width:25mm!important;height:25mm!important;box-sizing:border-box;border:0!important;outline:0!important;box-shadow:none!important;} .sheet .footer .qr,.sheet .footer .qr a,.sheet .footer .qr img{background:transparent!important;border:0!important;outline:0!important;box-shadow:none!important;border-radius:0!important;padding:0!important;} .sheet .footer .qr img{width:100%;height:100%;object-fit:contain;} .sheet .footer{padding-right:30mm;} .course{text-align:left;}';doc.head.appendChild(qrPosition);
- const officialBlackText=doc.createElement('style');
- officialBlackText.textContent='html body, html body *, html body *::before, html body *::after {color:#000!important;-webkit-text-fill-color:#000!important;text-shadow:none!important;}';
- doc.head.appendChild(officialBlackText);
  return '<!doctype html>'+doc.documentElement.outerHTML;
 }
 function getiExamCertificateFamily(value){
