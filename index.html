@@ -14231,7 +14231,17 @@ function buildGeti30QuestionSets(){
   const selected=getiHourCombine(domainBank,subject,rnd,usedQuestions);
   return selected.map(function(q){return geti30RandomizedChoices(q,rnd);});
  });
- geti30State.questionSets=geti30BalanceAnswerPositions(geti30State.questionSets,masterSeed);
+ // Persist the selected answer order in each new attempt, so display and grading
+ // use the same options even when the examination is resumed.
+ geti30State.questionSets=hours===20
+  ?geti30State.questionSets.map(items=>items.map(item=>{
+    if(!Array.isArray(item)||item.length<6)return item;
+    const correct=Number(item[5]);
+    if(!Number.isInteger(correct)||correct<0||correct>3)return item;
+    const choices=item.slice(1,5);
+    return [item[0],choices[correct],...choices.filter((_,i)=>i!==correct),0];
+   }))
+  :geti30BalanceAnswerPositions(geti30State.questionSets,masterSeed);
  geti30State.selectedQuestionHours=hours;
 }
 
