@@ -13236,17 +13236,18 @@ function selectGetiTeflCourse(index){
 
 let getiPassedSelectionSequence=0;
 function getiPassedExamKey(title,hours){
- let t=String(title||'').toLowerCase().replace(/[–—]/g,'-').trim();
+ let t=String(title||'').normalize('NFKC').toLowerCase().replace(/[–—−]/g,'-').trim();
  const m=t.match(/\b(\d{1,4})\s*[- ]?\s*(?:hours?|hrs?|h)\b/);
- const h=m?Number(m[1]):Number(hours)||0;
+ const explicit=String(hours??'').trim().match(/^(\d{1,4})(?:\s*[- ]?\s*(?:hours?|hrs?|h))?$/i);
  t=t.replace(/\b\d{1,4}\s*[- ]?\s*(?:hours?|hrs?|h)\b/g,' ').replace(/\bexam(?:ination)?\b/g,' ').replace(/[^a-z0-9]+/g,' ').trim();
+ const fixed={'a2':20,'english proficiency':120,'expert':420};
+ const h=m?Number(m[1]):Number(explicit?.[1])||fixed[t]||0;
  return t+'|'+h;
 }
 function getiPassedRecordMatches(r,exam,title,hours){
  if(String(r.status||'').trim().toUpperCase()!=='PASSED')return false;
  const selected=getiPassedExamKey(title||exam,hours);
- if(/(?:^|[^a-z0-9])20[\s-]*(?:hours?|hrs?|h)(?=$|[^a-z0-9])/i.test(String(title||exam)))return false;
- const h=r.hours||r.exam_hours||r.duration_hours||r.examHours||r.teflHours||0;
+ const h=getiRecordedExamHours(r)||r.teflHours||0;
  const primary=r.program||r.exam||r.examTitle||r.exam_title||r.exam_name||r.title||r.baseExam||r.base_exam;
  return !!primary&&getiPassedExamKey(primary,h)===selected;
 }
@@ -13296,16 +13297,27 @@ async function openGeti30Registration(examName,course){
     let current;
     try{current=await getiRegistrationSession();}catch(e){alert(e.message||e);return;}
     if(sequence!==getiPassedSelectionSequence)return;
-    const savedSession=loadGeti30Session(examName,selectedTitle);
+    let savedSession=loadGeti30Session(examName,selectedTitle);
+    if(savedSession && String(savedSession.student.email||'').toLowerCase()!==String(current.user.email||'').toLowerCase()){
+        clearGeti30Session(examName,selectedTitle);
+        savedSession=null;
+    }
+    // Check authoritative history before opening or resuming the exact examination.
+    const historyTitle=savedSession?.examTitle||selectedTitle;
+    const historyHours=savedSession?.teflHours||hours||getGetiExamHoursFromTitle(historyTitle)||(examName==="A2 Exam"?20:0);
+    if(historyHours||savedSession){
+        try{
+            const history=await getiGetPassedHistory(examName,historyTitle,historyHours,current.user.email);
+            if(sequence!==getiPassedSelectionSequence)return;
+            if(history.record){
+                getiShowPassedHistory(history,examName,historyTitle,historyHours,'geti30ExamPanel');
+                return;
+            }
+        }catch(e){if(sequence===getiPassedSelectionSequence)alert(e.message||e);return;}
+    }
     if(savedSession){
-        if(String(savedSession.student.email||'').toLowerCase()!==String(current.user.email||'').toLowerCase()){
-            clearGeti30Session(examName,selectedTitle);
-        }else{
-        // Resume an unfinished exam only. A PASSED exam is redirected to
-        // existing result checks before a new attempt is accepted.
         resumeGeti30Session(savedSession);
         return;
-        }
     }
     geti30State={
         exam:examName,
@@ -18145,9 +18157,16 @@ async function submitGeti30Registration(){
     }
 
     try{
-        // The shared registration function validates the real session and account email before submitting.
-        // Registration endpoint enforces the passed-exam and blocked-email checks.
-        const check=await getiCheckExamEmail(email,geti30State.examTitle);
+        const selectedExam=geti30State.exam,selectedTitle=geti30State.examTitle;
+        const sequence=getiPassedSelectionSequence;
+        const history=await getiGetPassedHistory(selectedExam,selectedTitle,examHours,email);
+        if(sequence!==getiPassedSelectionSequence||geti30State.exam!==selectedExam||geti30State.examTitle!==selectedTitle)return;
+        if(history.record){
+            getiShowPassedHistory(history,selectedExam,selectedTitle,examHours,'geti30ExamPanel');
+            return;
+        }
+        const check=await getiCheckExamEmail(email,selectedTitle);
+        if(sequence!==getiPassedSelectionSequence||geti30State.exam!==selectedExam||geti30State.examTitle!==selectedTitle)return;
 
         if(check.blocked){
             alert(
