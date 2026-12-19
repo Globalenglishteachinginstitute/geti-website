@@ -24,9 +24,9 @@ function getiClassicTeflDocument(c,details){
  const holder=doc.getElementById('student');
  if(holder){
    const metrics=document.createElement('canvas').getContext('2d');
-   metrics.font='bold 22pt "Times New Roman", Times, serif';
+   metrics.font='bold 29pt "Times New Roman", Times, serif';
    const width=metrics.measureText(holder.textContent.trim()).width;
-   const pt=Math.max(16,Math.min(22,22*(154*96/25.4)/Math.max(width,1)));
+   const pt=Math.max(16,Math.min(29,29*(154*96/25.4)/Math.max(width,1)));
    holder.style.cssText='font-size:'+pt.toFixed(2)+'pt!important;text-align:center;line-height:1.15;overflow-wrap:anywhere;text-wrap:balance';
  }
  put('certificate',String(c.id||'').toUpperCase());
