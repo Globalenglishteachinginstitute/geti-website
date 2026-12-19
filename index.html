@@ -11622,7 +11622,7 @@ async function submitRegistration(){
                && r.status==="PASSED";
     });
 
-    if(passed){
+    if(passed&&!getiAllowsTwentyHourRetake(examState.program,0)){
         alert("This candidate already passed this examination.");
         return;
     }
@@ -12371,7 +12371,7 @@ function showFinalResult(timeExpired){
         '<br>'+
 
         '<p>'+
-        'You cannot take this same GETI examination again after passing.'+
+        (getiAllowsTwentyHourRetake(record.program,record.hours)?'You may retake this 20-hour GETI examination. Your existing result remains saved.':'You cannot take this same GETI examination again after passing.')+
         '</p>'+
 
         '</div>';
@@ -13244,6 +13244,10 @@ function getiPassedExamKey(title,hours){
  const h=m?Number(m[1]):Number(explicit?.[1])||fixed[t]||0;
  return t+'|'+h;
 }
+function getiAllowsTwentyHourRetake(title,hours){
+ const explicit=String(hours??'').trim().match(/^(\d{1,4})(?:\s*[- ]?\s*(?:hours?|hrs?|h))?$/i);
+ return getiPassedExamKey(title,hours).endsWith('|20')&&(!explicit||Number(explicit[1])===0||Number(explicit[1])===20);
+}
 function getiPassedRecordMatches(r,exam,title,hours){
  if(String(r.status||'').trim().toUpperCase()!=='PASSED')return false;
  const selected=getiPassedExamKey(title||exam,hours);
@@ -13259,13 +13263,18 @@ async function getiGetPassedHistory(exam,title,hours,email){
  if(!Array.isArray(dataResult.results))throw new Error('Your examination history could not be verified. Please try again.');
  const matches=dataResult.results.filter(r=>getiPassedRecordMatches(r,exam,title,hours));
  matches.sort((a,b)=>(Date.parse(b.completed_at||b.created_at||b.date)||0)-(Date.parse(a.completed_at||a.created_at||a.date)||0));
- if(matches.length)return {record:matches[0],user:session.user};
- // Local history can stop a duplicate while server synchronization is pending, but cannot authorize an official transcript.
+ const retakeAllowed=getiAllowsTwentyHourRetake(title||exam,hours);
+ if(matches.length&&!retakeAllowed)return {record:matches[0],user:session.user};
+ // Keep completed candidate IDs so a completed local session is never resumed as a new retake.
+ const passedCandidateIds=new Set(matches.map(r=>String(r.candidate_id||r.id||'')).filter(Boolean));
  for(const key of ['GETI_30_EXAM_RECORDS','GETI_EXAM_RECORDS']){
   let records=[];try{records=JSON.parse(localStorage.getItem(key)||'[]');}catch(e){}
-  if(Array.isArray(records)&&records.some(r=>account&&String(r.email||'').trim().toLowerCase()===account&&getiPassedRecordMatches(r,exam,title,hours)))throw new Error('A passed result is saved on this device but has not been confirmed by the server. Open View Result or contact GETI support. A new attempt is not allowed.');
+  if(!Array.isArray(records))continue;
+  const localMatches=records.filter(r=>account&&String(r.email||'').trim().toLowerCase()===account&&getiPassedRecordMatches(r,exam,title,hours));
+  if(localMatches.length&&!retakeAllowed)throw new Error('A passed result is saved on this device but has not been confirmed by the server. Open View Result or contact GETI support. A new attempt is not allowed.');
+  localMatches.forEach(r=>{const id=String(r.candidate_id||r.id||'');if(id)passedCandidateIds.add(id);});
  }
- return {record:null,user:session.user};
+ return {record:null,user:session.user,retakeAllowed,passedCandidateIds:[...passedCandidateIds]};
 }
 function getiShowPassedHistory(history,exam,title,hours,panelId){
  const p=document.getElementById(panelId||'geti30ExamPanel');if(!p)return;
@@ -13312,6 +13321,10 @@ async function openGeti30Registration(examName,course){
             if(history.record){
                 getiShowPassedHistory(history,examName,historyTitle,historyHours,'geti30ExamPanel');
                 return;
+            }
+            if(savedSession&&history.retakeAllowed&&history.passedCandidateIds.includes(String(savedSession.student.id||savedSession.student.candidate_id||''))){
+                clearGeti30Session(examName,selectedTitle);
+                savedSession=null;
             }
         }catch(e){if(sequence===getiPassedSelectionSequence)alert(e.message||e);return;}
     }
@@ -18465,8 +18478,8 @@ function showGeti30FinalResult(){
     '</div>';
 
     // Always display the complete result immediately after submission.
-    // PASSED candidates remain permanently blocked from taking the same exam again
-    // by the registration check above; the result page itself provides the admin email action.
+    // The registration check locks already-passed exams except 20-hour retakes.
+    // The result page itself provides the admin email action.
     showGeti30ActualResult();
 
     /* Manual scrolling only during examinations. */
