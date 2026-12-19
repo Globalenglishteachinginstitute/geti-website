@@ -669,121 +669,89 @@ window.getiAppendTeflResultCertificate=async function(panel,record){
 ;(()=>{
  const target=document.querySelector('#home .geti-home-v2-level');
  if(!target)return;
- if(!document.getElementById('geti-program-video'))target.insertAdjacentHTML('beforebegin',"<div id=\"geti-program-video\" style=\"width:100%;margin:18px auto 0;max-width:900px;overflow:hidden;border-radius:16px;background:#081b33\">\n  <video autoplay controls playsinline preload=\"none\" aria-label=\"Global English Teaching Institute — Website overview and programs\" style=\"display:block;width:100%;max-height:72vh;aspect-ratio:16/9;object-fit:contain;background:#081b33\">\n    <a href=\"https://getienglish.com/videos/global-english-teaching-institute-website-overview-and-programs~2.mp4\">Watch the GETI website overview</a>\n  </video>\n</div>");
+ if(!document.getElementById('geti-program-video'))target.insertAdjacentHTML('beforebegin',"<div id=\"geti-program-video\" style=\"width:100%;margin:18px auto 0;max-width:900px;overflow:hidden;border-radius:16px;background:#081b33\">\n  <video autoplay loop controls playsinline preload=\"metadata\" aria-label=\"Global English Teaching Institute — Website overview and programs\" style=\"display:block;width:100%;max-height:72vh;aspect-ratio:16/9;object-fit:contain;background:#081b33\">\n    <a href=\"/videos/geti-programs-continuous-sound-20261220.mp4\">Watch the GETI website overview</a>\n  </video>\n</div>");
  const player=document.querySelector('#geti-program-video video');
  if(!player||player.dataset.playlist)return;
- player.dataset.playlist='4';
- // Request audible playback immediately; use muted autoplay only if the
- // browser requires a real user gesture before playing sound.
+ player.dataset.playlist='continuous';
+ // One continuous video keeps audio on the same media element from clip to clip.
+ // Native loop avoids a new autoplay decision at every clip boundary.
  player.defaultMuted=false;
  player.muted=false;
  player.playsInline=true;
+ player.loop=true;
  player.autoplay=false;
- const tracks=[["https://getienglish.com/videos/global-english-teaching-institute-website-overview-and-programs~2.mp4","https://raw.githubusercontent.com/Globalenglishteachinginstitute/geti-website/main/videos/global-english-teaching-institute-website-overview-and-programs%7E2.mp4"],["https://getienglish.com/videos/global-english-teaching-institute-tefl-tesol-certification-online-premium-international~2.mp4","https://raw.githubusercontent.com/Globalenglishteachinginstitute/geti-website/main/videos/global-english-teaching-institute-tefl-tesol-certification-online-premium-international%7E2.mp4"],["https://getienglish.com/videos/tefl-certification-website-tour-real-website-walkthrough-for-an-english-teaching-institute~2.mp4","https://raw.githubusercontent.com/Globalenglishteachinginstitute/geti-website/main/videos/tefl-certification-website-tour-real-website-walkthrough-for-an-english-teaching-institute%7E2.mp4"],["https://getienglish.com/videos/untitled-file~2.mp4","https://raw.githubusercontent.com/Globalenglishteachinginstitute/geti-website/main/videos/untitled-file%7E2.mp4"]];
- let index=0,backup=false,failures=0,playing=false,queued=null,activeURL=null,started=false;
- let wanted=true,needsGesture=false,attempt=0,pending=false,switching=false;
+ const media='/videos/geti-programs-continuous-sound-20261220.mp4';
+ let started=false,wanted=true,needsGesture=false,pending=false,serial=0,internalPause=false;
  const onHome=()=>!document.hidden&&!document.body.classList.contains('geti-second-area-open');
- function playTrack(allowFallback=true){
+ function playVideo(allowFallback=true){
   if(!started||!wanted||!onHome())return Promise.resolve(false);
-  const token=++attempt;
+  const attempt=++serial;
   pending=true;
   return Promise.resolve(player.play()).then(()=>{
-   if(token!==attempt)return false;
-   pending=false;playing=!player.paused;
+   if(attempt!==serial)return false;
+   pending=false;
    if(!player.muted)needsGesture=false;
    return true;
   }).catch(error=>{
-   if(token!==attempt)return false;
-   pending=false;playing=false;
+   if(attempt!==serial)return false;
+   pending=false;
    if(!wanted||!onHome())return false;
    if(error?.name==='NotAllowedError'&&allowFallback&&!player.muted){
     needsGesture=true;
     player.muted=true;
-    return playTrack(false);
+    return playVideo(false);
    }
-   // Some browsers also block muted autoplay in background tabs.
    if(error?.name==='NotAllowedError')needsGesture=true;
-   switching=false;
    return false;
   });
  }
  function enableSound(event){
-  // Be called synchronously from a trusted gesture, not a timer or synthetic click.
-  // Leave the native video controls free to control playback and volume.
   if(!event.isTrusted||event.target===player||!started||!wanted||!onHome())return;
   if(!needsGesture&&!(player.paused&&!player.muted))return;
   player.muted=false;
-  playTrack();
+  // Call play in the activation event, preserving the browser's sound permission.
+  playVideo();
  }
  ['click','touchend','keydown'].forEach(type=>document.addEventListener(type,enableSound,{capture:true,passive:true}));
- function prepare(){
-  const rect=player.getBoundingClientRect();
-  if(queued||navigator.connection?.saveData||!playing||document.hidden||rect.bottom<=0||rect.top>=window.innerHeight||!Number.isFinite(player.duration)||player.duration-player.currentTime>15)return;
-  const next=(index+1)%tracks.length;
-  const q=queued={next,url:null,controller:new AbortController()};
-  fetch(tracks[next][0],{signal:q.controller.signal}).then(r=>{
-   if(r.status!==200||!/^video\/|^application\/octet-stream/i.test(r.headers.get('content-type')||''))throw Error();
-   return r.blob();
-  }).then(blob=>{if(queued===q&&blob.size)q.url=URL.createObjectURL(blob)}).catch(()=>{});
- }
- function discard(){
-  if(!queued)return;
-  queued.controller.abort();
-  if(queued.url)URL.revokeObjectURL(queued.url);
-  queued=null;
- }
- function switchTo(next,mirror=false){
-  const previous=activeURL;
-  activeURL=null;
-  if(!mirror&&queued?.next===next&&queued.url){activeURL=queued.url;queued.url=null}
-  discard();
-  index=next;backup=mirror;switching=true;
-  player.setAttribute('aria-label','GETI video '+(index+1)+' of '+tracks.length);
-  player.src=activeURL||tracks[index][mirror?1:0];
-  if(previous)URL.revokeObjectURL(previous);
-  if(wanted&&onHome())playTrack();
- }
- player.addEventListener('playing',()=>{playing=true;switching=false;failures=0;prepare()});
  player.addEventListener('play',()=>{if(onHome())wanted=true;});
- player.addEventListener('timeupdate',prepare);
  player.addEventListener('volumechange',()=>{if(!player.muted)needsGesture=false;});
  player.addEventListener('pause',()=>{
-  playing=false;
-  if(!player.ended&&!player.error&&!switching&&!pending&&onHome())wanted=false;
+  const finishing=player.ended||(Number.isFinite(player.duration)&&player.duration-player.currentTime<.15);
+  if(!internalPause&&!pending&&!finishing&&!player.error&&onHome())wanted=false;
+  internalPause=false;
  });
- player.addEventListener('ended',()=>{if(wanted&&onHome())switchTo((index+1)%tracks.length)});
- function recover(){
-  if(activeURL)return switchTo(index);
-  if(!backup)return switchTo(index,true);
-  if(++failures<tracks.length)return switchTo((index+1)%tracks.length);
-  wanted=false;playing=false;discard();
-  const link=player.querySelector('a');
-  if(link){link.style.cssText='display:block;color:white;text-align:center;padding:20px';player.replaceWith(link)}
+ // Native loop is normally sufficient. Recover if a browser dispatches an ended event.
+ player.addEventListener('ended',()=>{
+  if(!wanted||!onHome())return;
+  player.currentTime=0;
+  playVideo();
+ });
+ function pauseInternally(){
+  ++serial;pending=false;
+  if(!player.paused){internalPause=true;player.pause();}
  }
- player.addEventListener('error',()=>{if(started)recover()});
  function start(){
   if(started||!onHome())return;
-  started=true;switching=true;
-  player.src=tracks[0][0]+'#t=0.1';
-  playTrack();
+  started=true;
+  player.src=media;
+  playVideo();
  }
  function reconcileHome(){
-  if(!onHome()){
-   ++attempt;pending=false;playing=false;discard();
-   if(!player.paused)player.pause();
-   return;
-  }
+  if(!onHome()){pauseInternally();return;}
   if(!started)start();
-  else if(wanted&&player.paused&&!pending)playTrack();
+  else if(wanted&&player.paused&&!pending)playVideo();
  }
- // Start as soon as the visitor enters the public home page, even when the
- // player is below the visible fold. Do not carry its audio into student/exam views.
+ player.addEventListener('error',()=>{
+  wanted=false;
+  const link=player.querySelector('a');
+  if(link){link.href=media;link.style.cssText='display:block;color:white;text-align:center;padding:20px';player.replaceWith(link)}
+ });
  document.addEventListener('visibilitychange',reconcileHome);
  new MutationObserver(reconcileHome).observe(document.body,{attributes:true,attributeFilter:['class']});
  window.addEventListener('pageshow',reconcileHome);
- window.addEventListener('pagehide',()=>{++attempt;pending=false;playing=false;player.pause();discard();});
+ window.addEventListener('pagehide',pauseInternally);
  const exam=target.querySelector('button');
- exam?.addEventListener('click',()=>{wanted=false;++attempt;pending=false;playing=false;player.pause();discard()});
+ exam?.addEventListener('click',()=>{wanted=false;pauseInternally()});
  reconcileHome();
 })();
 ;(()=>{if(document.getElementById('geti-eye-design'))return;const s=document.createElement('style');s.id='geti-eye-design';s.textContent="#getiFirstSignInPane #getiFirstLoginPassword{padding-right:52px!important;margin-bottom:0!important}\n#getiFirstLoginPassword::-ms-reveal{display:none}\n#getiFirstSignInPane .geti-password-input-wrap button.geti-password-toggle{\nposition:absolute!important;inset:50% 4px auto auto!important;transform:translateY(-50%)!important;display:grid!important;place-items:center!important;box-sizing:border-box!important;width:44px!important;min-width:44px!important;height:44px!important;padding:0!important;margin:0!important;background:transparent!important;box-shadow:none!important;border:0!important;border-radius:50%!important;color:#536174!important;font-size:0!important;line-height:0!important;letter-spacing:0!important;cursor:pointer!important;touch-action:manipulation}\n#getiFirstSignInPane button.geti-password-toggle::before{content:\"\";display:block;width:22px;height:22px;background:currentColor;mask:var(--eye) center/contain no-repeat;-webkit-mask:var(--eye) center/contain no-repeat}\n#getiFirstSignInPane button.geti-password-toggle{--eye:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%3E%3Cpath%20d%3D%22M2%2012Q12%20-2%2022%2012Q12%2026%202%2012Z%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%223%22%2F%3E%3C%2Fsvg%3E\")}\n#getiFirstSignInPane button.geti-password-toggle[aria-pressed=true]{--eye:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M3%203L21%2021M6%206.8Q3.5%208.6%202%2012Q8%2021%2016%2018M10%205.2Q17%204%2022%2012L19%2016M10%2010A3%203%200%200%200%2014%2014%22%2F%3E%3C%2Fsvg%3E\")}\n#getiFirstSignInPane .geti-password-input-wrap button.geti-password-toggle:is(:hover,:focus-visible){background:#edf3fb!important;color:#165abc!important}\n#getiFirstSignInPane .geti-password-input-wrap button.geti-password-toggle:focus-visible{outline:2px solid #165abc!important;outline-offset:-3px!important}";document.head.append(s)})();
