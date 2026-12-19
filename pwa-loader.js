@@ -468,7 +468,8 @@ html body #home .geti-home-v2-benefits article{border-color:${c}55!important}
 html body #home .geti-home-v2-benefits article strong{color:#fff!important}
 html body #home .geti-home-v2-benefits article span{color:#d4deea!important}
 html body #home .geti-home-v2-benefits article b{color:#f4c657!important}
-html body #home .geti-home-v2-hero-gallery-overlay{background:linear-gradient(120deg,${a}ee,${b}88,${a}55)!important}
+html body #home .geti-home-v2-hero-gallery-overlay{background:linear-gradient(90deg,${a}b8 0%,${a}94 34%,${b}38 57%,${a}00 78%)!important}
+@media(max-width:820px){html body #home .geti-home-v2-hero-gallery-overlay{background:linear-gradient(90deg,${a}ab 0%,${a}73 52%,${b}24 100%)!important}}
 
 html body #home .geti-home-v2-hero.geti-home-v2-hero-gallery{background:${a}!important}
 html body #home .geti-home-v2-program-list button{border-color:${b}44!important}
