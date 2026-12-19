@@ -29306,7 +29306,7 @@ module.exports = QRCode;
       if(wantPrint)printWindow=window.open('about:blank','_blank');
       try{
         if(String(record.status||'').toUpperCase()!=='PASSED')throw Error('A passing examination result is required.');
-        if(!verifiedDocumentId(record))await (panel._getiQrLookup||panel._getiTeflReady);
+        if(!verifiedDocumentId(record)){const pending=panel._getiQrLookup||panel._getiTeflReady;if(pending)await Promise.race([Promise.resolve(pending).catch(()=>{}),new Promise(resolve=>setTimeout(resolve,5000))]);}
         page=null;await openLetter();
         if(!page)throw Error('Recommendation preview unavailable.');
         if(page.querySelectorAll('.geti-lor-sign img[src]:not([src=""])').length!==2)throw Error('Signature images missing.');
@@ -29323,13 +29323,13 @@ module.exports = QRCode;
         }
         await Promise.all([...clone.querySelectorAll('img')].map(async i=>{if(!i.getAttribute('src'))throw Error('Document image missing');if(!i.complete||!i.naturalWidth){await i.decode();}if(!i.naturalWidth)throw Error('Document image could not be loaded');}));
         if(!fit(clone))throw Error('Layout overflow: document exceeds A4.');
-        let canvas;try{canvas=await html2canvas(clone,{scale:4,backgroundColor:'#fff',useCORS:true,logging:false,windowWidth:1000,windowHeight:1200,imageTimeout:20000});}catch(e){canvas=await html2canvas(clone,{scale:2.5,backgroundColor:'#fff',useCORS:true,logging:false,windowWidth:1000,windowHeight:1200,imageTimeout:20000});}if(!canvas.width||!canvas.height)throw Error('PDF rendering unavailable');
+        let canvas;try{canvas=await html2canvas(clone,{scale:2.5,backgroundColor:'#fff',useCORS:true,logging:false,windowWidth:1000,windowHeight:1200,imageTimeout:20000});}catch(e){canvas=await html2canvas(clone,{scale:1.5,backgroundColor:'#fff',useCORS:true,logging:false,windowWidth:1000,windowHeight:1200,imageTimeout:20000});}if(!canvas.width||!canvas.height)throw Error('PDF rendering unavailable');
         const pdf=new window.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true});
         pdf.addImage(canvas.toDataURL('image/png'),'PNG',0,0,210,297,undefined,'SLOW');
         if(pdf.getNumberOfPages()!==1)throw Error('Recommendation must fit on one A4 page.');
         if(qr&&qrLink){const a=qr.getBoundingClientRect(),b=clone.getBoundingClientRect();const qx=(a.left+a.width/2-b.left)*210/b.width-12.5,qy=(a.top+a.height/2-b.top)*297/b.height-12.5;pdf.addImage(getiLocalQr(qrLink),'PNG',qx,qy,25,25);pdf.link(qx,qy,25,25,{url:qrLink});}
         if(wantPrint&&printWindow){pdf.autoPrint();printWindow.location.href=pdf.output('bloburl');}
-        else {const filename='GETI-Recommendation-'+String(record.certificate_id||record.certificateId||candidate||'PASSED').replace(/[^a-zA-Z0-9_-]/g,'_')+'.pdf';const blob=pdf.output('blob');const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=filename;link.textContent='DOWNLOAD PDF AGAIN';link.style.cssText='display:block;margin:12px 0;text-decoration:underline';service.querySelector('.geti-lor-file-link')?.remove();link.className='geti-lor-file-link';service.append(link);link.click();setTimeout(()=>{URL.revokeObjectURL(url);link.remove();},300000);}
+        else {const filename='GETI-Recommendation-'+String(record.certificate_id||record.certificateId||candidate||'PASSED').replace(/[^a-zA-Z0-9_-]/g,'_')+'.pdf';const blob=pdf.output('blob');const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=filename;link.textContent='DOWNLOAD PDF AGAIN';link.style.cssText='display:block;margin:12px 0;text-decoration:underline';service.querySelector('.geti-lor-file-link')?.remove();link.className='geti-lor-file-link';service.append(link);const direct=document.createElement('a');direct.href=url;direct.download=filename;document.body.append(direct);direct.click();direct.remove();setTimeout(()=>{URL.revokeObjectURL(url);link.remove();},300000);}
         status.textContent='Recommendation PDF generated successfully.';
       }catch(e){if(printWindow)printWindow.close();status.textContent='Export unavailable: '+(e.message||e);}
       finally{host?.remove();exportingLetter=false;download.disabled=false;print.disabled=!page||!letterFits;}
