@@ -342,12 +342,99 @@ function next(i){return i<0?Math.floor(Math.random()*10):(i+1+Math.floor(Math.ra
 if(!locked())index=next(index);
 if(index<0)index=0;
 const style=document.createElement('style'),shadow=document.createElement('style'); 
-style.media='screen';document.head.append(style);ui.append(shadow);
+style.id='geti-site-appearance';style.media='screen';document.head.append(style);ui.append(shadow);
+// Theme screen-only website chrome, not the certificates or document renderers.
+const uiRoots=['#home','#getiSecondArea','#getiCertificateInfoView','nav.navbar','footer.footer','#getiInstallApp','#getiRobotLaunch','#getiRobotPanel','.modal','.geti-student-tools-menu'];
+const fixedArtwork=['#verifyResult','.certificate-verification-card','.verified-certificate-section','.verified-certificate-preview','.geti-official-document-panel','[id^="geti-premium-"]','geti-a4-view','.geti-paper-body','.geti-result-paper','.geti-academic-transcript','.geti-lor-page','.geti-cert-sample-card','#getiCertificateSamples','#getiMyCertificatePdfSection','.geti-my-result-documents','.geti-exam-result-certificate','.geti-paper-focus','.geti-premium-frame-dialog','.geti-detail','.certificate-preview','img','picture','svg','video','canvas','iframe','object','embed'];
+const withChildren=items=>items.flatMap(s=>[s,s+' *']).join(',');
+const guard=':where('+withChildren(uiRoots)+'):not(:where('+withChildren(fixedArtwork)+'))';
+const colors=new Map(),visited=new WeakSet();
+const paintProperty=/^(?:color|background(?:-color|-image)?|border(?:-(?:top|right|bottom|left|block|inline)(?:-start|-end)?(?:-color)?|-color)?|outline(?:-color)?|box-shadow|text-shadow|text-decoration-color|caret-color|accent-color|-webkit-text-fill-color|--g3(?:navy2?|blue|line|soft))$/i;
+function rgbHsl(r,g,b){
+ r/=255;g/=255;b/=255;
+ const hi=Math.max(r,g,b),lo=Math.min(r,g,b),diff=hi-lo,l=(hi+lo)/2;
+ if(!diff)return [0,0,l];
+ const h=60*(hi===r?(g-b)/diff:hi===g?(b-r)/diff+2:(r-g)/diff+4);
+ return [(h+360)%360,diff/(1-Math.abs(2*l-1)),l];
+}
+function readColor(token){
+ if(token[0]==='#'){
+  let s=token.slice(1);if(s.length===3||s.length===4)s=[...s].map(c=>c+c).join('');
+  if(s.length!==6&&s.length!==8)return null;
+  return [0,2,4].map(i=>parseInt(s.slice(i,i+2),16)).concat(s.length===8?parseInt(s.slice(6,8),16)/255:1);
+ }
+ const m=token.match(/^rgba?\(\s*(\d+(?:\.\d+)?)\s*[, ]\s*(\d+(?:\.\d+)?)\s*[, ]\s*(\d+(?:\.\d+)?)(?:\s*[,/]\s*(\d*\.?\d+%?))?\s*\)$/i);
+ if(!m)return null;
+ return [Number(m[1]),Number(m[2]),Number(m[3]),m[4]==null?1:m[4].endsWith('%')?parseFloat(m[4])/100:Number(m[4])];
+}
+function shadeForTheme(rgba,palette){
+ const [h,s,l]=rgbHsl(...rgba),[targetH,targetS]=rgbHsl(...readColor(palette[2]));
+ const sat=Math.min(.95,s*Math.max(.42,targetS/.72));
+ const chroma=(1-Math.abs(2*l-1))*sat,x=chroma*(1-Math.abs(targetH/60%2-1)),m=l-chroma/2;
+ const rgb=targetH<60?[chroma,x,0]:targetH<120?[x,chroma,0]:targetH<180?[0,chroma,x]:targetH<240?[0,x,chroma]:targetH<300?[x,0,chroma]:[chroma,0,x];
+ return 'rgba('+rgb.map(v=>Math.round((v+m)*255)).join(',')+','+rgba[3]+')';
+}
+function replaceBlue(value){
+ // Ignore quoted strings and image URLs; only replace CSS colour literals.
+ return value.replace(/url\((?:[^)"']|"[^"]*"|'[^']*')*\)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|rgba?\([^)]*\)|#[0-9a-f]{8}\b|#[0-9a-f]{6}\b|#[0-9a-f]{4}\b|#[0-9a-f]{3}\b/gi,token=>{
+  if(!/^(?:#|rgba?\()/i.test(token))return token;
+  const rgb=readColor(token);if(!rgb||rgb.slice(0,3).some(v=>!Number.isFinite(v)||v<0||v>255))return token;
+  const [h,s]=rgbHsl(...rgb);
+  if(h<185||h>265||s<.08)return token;
+  const key=rgb.map(v=>String(v)).join('_').replace(/\./g,'x'),name='--geti-ui-blue-'+key;
+  if(!colors.has(name))colors.set(name,rgb);
+  return 'var('+name+','+token+')';
+ });
+}
+function splitSelectorList(selector){
+ const list=[];let from=0,depth=0,quote='';
+ for(let i=0;i<selector.length;i++){const c=selector[i];if(c==='\\'){i++;continue}if(quote){if(c===quote)quote='';continue}if(c==='"'||c==="'"){quote=c;continue}if(c==='('||c==='[')depth++;else if(c===')'||c===']')depth--;else if(c===','&&!depth){list.push(selector.slice(from,i).trim());from=i+1}}
+ list.push(selector.slice(from).trim());return list.filter(Boolean);
+}
+function scopedSelector(selector){
+ return splitSelectorList(selector).map(s=>{
+  const match=s.match(/(::[\w-]+(?:\([^)]*\))?|:(?:before|after|first-line|first-letter))$/i);
+  if(match)return s.slice(0,match.index)+guard+match[0];
+  if(/::[\w-]+/.test(s))return '';
+  return s+guard;
+ }).filter(Boolean).join(',');
+}
+function themeRules(group){
+ let rules;try{rules=Array.from(group.cssRules||[])}catch{return}
+ for(let n=rules.length-1;n>=0;n--){
+  const rule=rules[n];if(visited.has(rule))continue;visited.add(rule);
+  if(rule.selectorText&&rule.style){
+   if(/#verifyResult\b|\.verified-certificate-|geti-a4-view|\.geti-paper-|\.geti-academic-transcript|\.geti-lor-page|\.geti-result-paper|\.certificate-preview|\.geti-cert-sample-card|#getiCertificateSamples|\.geti-my-result-documents|\.geti-exam-result-certificate/i.test(rule.selectorText))continue;
+   const declarations=[];
+   for(const prop of Array.from(rule.style)){
+    if(!paintProperty.test(prop))continue;
+    const before=rule.style.getPropertyValue(prop),after=replaceBlue(before);
+    if(after!==before)declarations.push(prop+':'+after+(rule.style.getPropertyPriority(prop)?' !important':''));
+   }
+   if(!declarations.length)continue;
+   const selector=scopedSelector(rule.selectorText);if(!selector)continue;
+   try{const pos=group.insertRule('@media screen{'+selector+'{'+declarations.join(';')+'}}',n+1);visited.add(group.cssRules[pos])}catch{}
+  }else if(rule.cssRules&&!/print/i.test(rule.conditionText||'')&&!/^@(?:keyframes|-webkit-keyframes)/i.test(rule.cssText||'')){themeRules(rule)}
+ }
+}
+function themeWebsite(){
+ for(const sheet of Array.from(document.styleSheets))if(sheet.ownerNode!==style)themeRules(sheet);
+ for(const element of document.querySelectorAll('[style]'+guard)){
+  for(const prop of Array.from(element.style)){
+   if(!paintProperty.test(prop))continue;
+   const before=element.style.getPropertyValue(prop);
+   if(before.includes('--geti-ui-blue-'))continue;
+   const after=replaceBlue(before);if(after!==before)element.style.setProperty(prop,after,element.style.getPropertyPriority(prop));
+  }
+ }
+}
+function themeVariables(){return ':root{'+Array.from(colors,([name,rgb])=>name+':'+shadeForTheme(rgb,themes[index])).join(';')+'}'}
+
 function apply(){
  try{localStorage.setItem(key,JSON.stringify({mode:'auto',index}))}catch{}
  const [,a,b,c,d]=themes[index],gradient='linear-gradient(120deg,'+a+','+b+')';
- shadow.textContent=`#bell,#push,button.active{background:${b};color:white}#bell{border-color:${c}}header,#appearance strong{color:${a}}article button.unread,nav button:hover{background:${d};color:${a}}article button.unread:after{background:${b}}input{accent-color:${b}}`;
- style.textContent=`
+ shadow.textContent=`:host{color:${a}}section,aside,#bell{border-color:${b}45;box-shadow:0 6px 32px ${a}25}button,select{background:${d};color:${a}}button:hover,article button.unread,nav button:hover{background:${c};color:${a}}#bell,#push,button.active{background:${b};color:white}#bell{border-color:${c}}header,#appearance strong{color:${a}}article button{color:${a}}article button.unread:after{background:${b}}small{color:${a}}input{accent-color:${b}}`;
+ style.textContent=themeVariables()+`
 html body #home.geti-home-v2,html body #getiSecondArea .geti-second-area-quicklinks{background:linear-gradient(180deg,${d},white 68%,${d})!important}
 html body nav.geti-home-complete-nav,html body #navMenu.geti-home-complete-menu{background:${d}!important;border-color:${b}!important}
 html body #navMenu#navMenu li button,html body nav.geti-home-complete-nav .geti-home-menu-toggle{background:${d}!important;color:${a}!important;border-color:${b}!important}
@@ -361,11 +448,32 @@ html body #home .geti-first-quick-card strong,html body #getiSecondArea .geti-se
 html body :is(#home,#getiSecondArea) .geti-first-quick-card .geti-first-quick-icon{background:${d}!important;color:${b}!important}
 html body #home .geti-first-auth-form input:focus{border-color:${b}!important;box-shadow:0 0 0 3px ${b}24!important}
 @media(prefers-reduced-motion:no-preference){#home .geti-first-primary-auth,#navMenu li button{transition:background-color .22s,color .22s,box-shadow .22s}#home .geti-first-primary-auth:hover{box-shadow:0 4px 16px ${b}55!important}}
+
+/* Large, visible UI surfaces and floating controls are explicitly synchronized. */
+html body #getiInstallApp#getiInstallApp,html body #getiRobotLaunch#getiRobotLaunch{background:${gradient}!important;color:#fff!important;border-color:${c}!important;box-shadow:0 8px 24px ${a}44!important}
+html body #getiInstallApp#getiInstallApp:hover,html body #getiRobotLaunch#getiRobotLaunch:hover{background:${b}!important}
+html body #getiRobotPanel{border-color:${b}66!important;box-shadow:0 16px 50px ${a}44!important}
+html body #getiRobotPanel .geti-robot-head,html body #getiRobotPanel .geti-robot-bubble.user,html body #getiRobotForm button{background:${gradient}!important;color:#fff!important}
+html body #getiRobotMessages{background:${d}!important}
+html body #getiRobotPanel .geti-robot-bubble.bot{background:${d}!important;color:${a}!important}
+html body #getiRobotPanel .geti-robot-quick button,html body #getiRobotInput{border-color:${b}66!important;color:${a}!important}
+html body #home .geti-home-v2-benefits,html body #home .geti-home-v2-cta,html body #home .geti-long-v3-dark,html body #home .geti-long-v3-gallery-message,html body #home .geti-long-v3-final-cta{background:${gradient}!important;color:#fff!important}
+html body #home .geti-home-v2-benefits article{border-color:${c}55!important}
+html body #home .geti-home-v2-benefits article strong{color:#fff!important}
+html body #home .geti-home-v2-benefits article span{color:${d}!important}
+html body #home .geti-home-v2-benefits article b{color:${c}!important}
+html body #home .geti-home-v2-hero-gallery-overlay{background:linear-gradient(120deg,${a}ee,${b}88,${a}55)!important}
+html body #home .geti-long-v3{--g3navy:${a};--g3navy2:${b};--g3blue:${b};--g3line:${b}44;--g3soft:${d}}
+html body #home .geti-home-v2-hero.geti-home-v2-hero-gallery{background:${a}!important}
+html body #home .geti-home-v2-program-list button{border-color:${b}44!important}
+html body #home .geti-home-v2-program-list button:hover{border-color:${b}!important}
 `;
 }
-apply();
+themeWebsite();apply();
+// Later inline styles and deferred UI are included after loading, without changing the selected theme.
+window.addEventListener('load',()=>{themeWebsite();apply()},{once:true});
 window.addEventListener('pageshow',event=>{
- if(event.persisted&&!locked()){index=next(index);apply()}
+ if(event.persisted&&!locked()){index=next(index);themeWebsite();apply()}
 });
 })();
 
