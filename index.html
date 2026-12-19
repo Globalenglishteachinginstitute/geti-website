@@ -29826,10 +29826,10 @@ customElements.define('geti-a4-view',class extends HTMLElement{
 </script>
 
 <style id="geti-verification-premium-panel">
-/* Only the premium document panel and register footer in verification results. */
+/* Certificate document panels and register footer: verification results only. */
 #verifyResult a[href^="#geti-premium-"]{display:flex!important;align-items:center;justify-content:center;max-width:860px;margin:18px auto 14px!important;min-height:48px;padding:12px 16px;border:1px solid #c7d4e5;border-radius:9px;background:#f1f6fc;color:#123b70!important;font:700 14px/1.35 Arial,sans-serif;text-align:center;text-decoration:none!important;box-sizing:border-box}
 #verifyResult a[href^="#geti-premium-"]:hover{background:#e5effa;border-color:#8eafd2}
-#verifyResult [id^="geti-premium-"]{box-sizing:border-box!important;max-width:860px;margin:20px auto 0!important;padding:0!important;border:1px solid #cbd8e6;border-radius:12px;background:#fff;overflow:hidden;box-shadow:0 5px 19px #15365d12}
+#verifyResult [id^="geti-premium-"],#verifyResult .geti-official-document-panel{box-sizing:border-box!important;max-width:860px;margin:20px auto 0!important;padding:0!important;border:1px solid #cbd8e6;border-radius:12px;background:#fff;overflow:hidden;box-shadow:0 5px 19px #15365d12}
 #verifyResult [id^="geti-premium-"]>.verified-certificate-section{box-sizing:border-box;width:100%!important;margin:0!important;padding:0!important;border:0!important}
 #verifyResult .geti-premium-panel-toolbar{box-sizing:border-box;display:flex!important;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px!important;margin:0!important;padding:14px 16px!important;background:#103b70;border-bottom:3px solid #d4ae57;text-align:left}
 #verifyResult .geti-premium-panel-toolbar strong{display:block!important;flex:0 1 auto;padding:0!important;margin:0!important;background:transparent!important;border:0!important;color:#fff!important;font:700 14px/1.35 Arial,sans-serif!important;letter-spacing:.07em!important}
@@ -29840,7 +29840,7 @@ customElements.define('geti-a4-view',class extends HTMLElement{
 #verifyResult .geti-premium-panel-actions button:hover{filter:brightness(.94)}
 #verifyResult .geti-premium-panel-actions button:disabled{opacity:.65;cursor:wait}
 #verifyResult .geti-premium-panel-actions button:focus-visible,#verifyResult a[href^="#geti-premium-"]:focus-visible{outline:2px solid #e6b95e!important;outline-offset:3px}
-#verifyResult [id^="geti-premium-"] geti-a4-view{margin:0!important;background:#eef2f6!important;border:0!important;border-radius:0!important}
+#verifyResult [id^="geti-premium-"] geti-a4-view,#verifyResult .geti-official-document-panel geti-a4-view{margin:0!important;background:#eef2f6!important;border:0!important;border-radius:0!important}
 #verifyResult .geti-premium-frame{display:block!important;box-sizing:border-box;max-width:100%!important;margin:0 auto!important;background:#fff!important}
 #verifyResult .geti-premium-panel-error{margin:0;padding:9px 16px;color:#9b2828;background:#fff5f5;font:500 12px/1.5 Arial,sans-serif}
 #verifyResult .verify-record-foot{box-sizing:border-box;max-width:860px;margin:16px auto 0!important;padding:12px 14px!important;display:flex!important;justify-content:space-between;align-items:center;gap:8px 16px;flex-wrap:wrap;border:1px solid #d6e5dc!important;border-radius:8px;background:#f3f9f5;color:#335844!important;font:600 11px/1.5 Arial,sans-serif!important}
@@ -29906,8 +29906,25 @@ dialog.geti-premium-frame-dialog iframe{display:block;width:100%!important;max-w
   if(frame)frame.classList.add('geti-premium-frame');
   const larger=button('View larger');larger.addEventListener('click',()=>svg?next.click():enlargeFrame(frame,larger));actions.append(larger)
  }
+ function decorateOfficial(toolbar){
+  if(toolbar.dataset.getiPanelDecorated)return;
+  const heading=toolbar.querySelector('strong');
+  const panel=toolbar.closest('.verified-certificate-section');
+  if(!heading||!panel||!/^OFFICIAL GETI CERTIFICATE(?:\s*·\s*View Only)?$/i.test(heading.textContent.trim()))return;
+  // Keep official documents view-only and leave the paper, signatures and record unchanged.
+  toolbar.dataset.getiPanelDecorated='1';
+  panel.classList.add('geti-official-document-panel');
+  toolbar.classList.add('geti-premium-panel-toolbar');
+  heading.textContent='CERTIFICATE';
+  const viewer=toolbar.nextElementSibling;
+  if(viewer?.matches('geti-a4-view')){
+   const actions=document.createElement('span');actions.className='geti-premium-panel-actions';
+   const larger=button('View larger');larger.addEventListener('click',()=>viewer.click());actions.append(larger);toolbar.append(actions);
+  }
+ }
  function enhance(){
   box.querySelectorAll('[id^="geti-premium-"] .verified-certificate-toolbar,.geti-premium-download-toolbar').forEach(decorate);
+  box.querySelectorAll('.verified-certificate-section .verified-certificate-toolbar').forEach(decorateOfficial);
  }
  enhance();new MutationObserver(enhance).observe(box,{childList:true,subtree:true})
 })();
