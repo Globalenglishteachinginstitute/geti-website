@@ -349,7 +349,7 @@ const fixedArtwork=['#verifyResult','.certificate-verification-card','.verified-
 const withChildren=items=>items.flatMap(s=>[s,s+' *']).join(',');
 const guard=':where('+withChildren(uiRoots)+'):not(:where('+withChildren(fixedArtwork)+'))';
 const colors=new Map(),visited=new WeakSet();
-const paintProperty=/^(?:color|background(?:-color|-image)?|border(?:-(?:top|right|bottom|left|block|inline)(?:-start|-end)?(?:-color)?|-color)?|outline(?:-color)?|box-shadow|text-shadow|text-decoration-color|caret-color|accent-color|-webkit-text-fill-color|--g3(?:navy2?|blue|line|soft))$/i;
+const paintProperty=/^(?:background(?:-color|-image)?|border(?:-(?:top|right|bottom|left|block|inline)(?:-start|-end)?(?:-color)?|-color)?|outline(?:-color)?|box-shadow|accent-color)$/i;
 function rgbHsl(r,g,b){
  r/=255;g/=255;b/=255;
  const hi=Math.max(r,g,b),lo=Math.min(r,g,b),diff=hi-lo,l=(hi+lo)/2;
@@ -386,6 +386,11 @@ function replaceBlue(value){
   return 'var('+name+','+token+')';
  });
 }
+// Keep the original text variables intact; only remap them when used by a surface.
+function replaceSurface(value){
+ const surfaces={'navy':'dark','navy2':'main','blue':'main','line':'line','soft':'light'};
+ return replaceBlue(value).replace(/var\(--g3(navy2?|blue|line|soft)\)/g,(token,key)=>'var(--geti-ui-'+surfaces[key]+','+token+')');
+}
 function splitSelectorList(selector){
  const list=[];let from=0,depth=0,quote='';
  for(let i=0;i<selector.length;i++){const c=selector[i];if(c==='\\'){i++;continue}if(quote){if(c===quote)quote='';continue}if(c==='"'||c==="'"){quote=c;continue}if(c==='('||c==='[')depth++;else if(c===')'||c===']')depth--;else if(c===','&&!depth){list.push(selector.slice(from,i).trim());from=i+1}}
@@ -408,7 +413,7 @@ function themeRules(group){
    const declarations=[];
    for(const prop of Array.from(rule.style)){
     if(!paintProperty.test(prop))continue;
-    const before=rule.style.getPropertyValue(prop),after=replaceBlue(before);
+    const before=rule.style.getPropertyValue(prop),after=replaceSurface(before);
     if(after!==before)declarations.push(prop+':'+after+(rule.style.getPropertyPriority(prop)?' !important':''));
    }
    if(!declarations.length)continue;
@@ -423,8 +428,8 @@ function themeWebsite(){
   for(const prop of Array.from(element.style)){
    if(!paintProperty.test(prop))continue;
    const before=element.style.getPropertyValue(prop);
-   if(before.includes('--geti-ui-blue-'))continue;
-   const after=replaceBlue(before);if(after!==before)element.style.setProperty(prop,after,element.style.getPropertyPriority(prop));
+   if(before.includes('--geti-ui-'))continue;
+   const after=replaceSurface(before);if(after!==before)element.style.setProperty(prop,after,element.style.getPropertyPriority(prop));
   }
  }
 }
@@ -433,19 +438,20 @@ function themeVariables(){return ':root{'+Array.from(colors,([name,rgb])=>name+'
 function apply(){
  try{localStorage.setItem(key,JSON.stringify({mode:'auto',index}))}catch{}
  const [,a,b,c,d]=themes[index],gradient='linear-gradient(120deg,'+a+','+b+')';
- shadow.textContent=`:host{color:${a}}section,aside,#bell{border-color:${b}45;box-shadow:0 6px 32px ${a}25}button,select{background:${d};color:${a}}button:hover,article button.unread,nav button:hover{background:${c};color:${a}}#bell,#push,button.active{background:${b};color:white}#bell{border-color:${c}}header,#appearance strong{color:${a}}article button{color:${a}}article button.unread:after{background:${b}}small{color:${a}}input{accent-color:${b}}`;
+ shadow.textContent=`:host{color:#132c4d}section,aside,#bell{border-color:${b}45;box-shadow:0 6px 32px ${a}25}button,select{background:${d};color:#17457d}button:hover,article button.unread,nav button:hover{background:${c};color:#17457d}#bell,#push,button.active{background:${b};color:white}#bell{border-color:${c}}header,#appearance strong{color:#132c4d}article button{color:#172944}article button.unread:after{background:${b}}small{color:#536b89}input{accent-color:${b}}`;
  style.textContent=themeVariables()+`
+:root{--geti-ui-dark:${a};--geti-ui-main:${b};--geti-ui-line:${b}44;--geti-ui-light:${d}}
 html body #home.geti-home-v2,html body #getiSecondArea .geti-second-area-quicklinks{background:linear-gradient(180deg,${d},white 68%,${d})!important}
 html body nav.geti-home-complete-nav,html body #navMenu.geti-home-complete-menu{background:${d}!important;border-color:${b}!important}
-html body #navMenu#navMenu li button,html body nav.geti-home-complete-nav .geti-home-menu-toggle{background:${d}!important;color:${a}!important;border-color:${b}!important}
+html body #navMenu#navMenu li button,html body nav.geti-home-complete-nav .geti-home-menu-toggle{background:${d}!important;color:#082e5d!important;border-color:${b}!important}
 html body #navMenu#navMenu li button:is(:hover,:focus-visible,.geti-home-nav-create),html body #home .geti-first-primary-auth,html body #home .geti-first-auth-tabs button.active,html body #getiSecondArea #getiStudentToolsBtn{background:${b}!important;color:white!important;border-color:${b}!important}
 html body #home #verify.geti-home-v2-verify,html body #home .geti-home-v2-footer,html body #getiSecondArea .geti-second-area-entrybar{background:${gradient}!important;color:white!important}
 html body #home #verify .geti-home-v2-section-title :is(h2,p),html body #getiSecondArea .geti-second-area-entrybar-inner>strong{color:white!important}
-html body #home .geti-home-v2-gold,html body #home .geti-home-v2-verify-btn{background:${c}!important;color:${a}!important;border-color:${c}!important}
-html body #home .geti-home-v2-hero-copy h1 em{color:${c}!important}
+html body #home .geti-home-v2-gold,html body #home .geti-home-v2-verify-btn{background:${c}!important;color:#082e5d!important;border-color:${c}!important}
+html body #home .geti-home-v2-hero-copy h1 em{color:#f4c557!important}
 html body #home :is(.geti-long-v3-program-card,.geti-home-v2-account,.geti-first-quick-card),html body #getiSecondArea .geti-second-area-quicklinks .geti-first-quick-card{border-color:${b}55!important;box-shadow:0 5px 16px ${a}12!important}
-html body #home .geti-first-quick-card strong,html body #getiSecondArea .geti-second-area-quicklinks .geti-first-quick-card strong{color:${a}!important}
-html body :is(#home,#getiSecondArea) .geti-first-quick-card .geti-first-quick-icon{background:${d}!important;color:${b}!important}
+html body #home .geti-first-quick-card strong,html body #getiSecondArea .geti-second-area-quicklinks .geti-first-quick-card strong{color:#082e5d!important}
+html body :is(#home,#getiSecondArea) .geti-first-quick-card .geti-first-quick-icon{background:${d}!important;color:#1557d0!important}
 html body #home .geti-first-auth-form input:focus{border-color:${b}!important;box-shadow:0 0 0 3px ${b}24!important}
 @media(prefers-reduced-motion:no-preference){#home .geti-first-primary-auth,#navMenu li button{transition:background-color .22s,color .22s,box-shadow .22s}#home .geti-first-primary-auth:hover{box-shadow:0 4px 16px ${b}55!important}}
 
@@ -455,15 +461,15 @@ html body #getiInstallApp#getiInstallApp:hover,html body #getiRobotLaunch#getiRo
 html body #getiRobotPanel{border-color:${b}66!important;box-shadow:0 16px 50px ${a}44!important}
 html body #getiRobotPanel .geti-robot-head,html body #getiRobotPanel .geti-robot-bubble.user,html body #getiRobotForm button{background:${gradient}!important;color:#fff!important}
 html body #getiRobotMessages{background:${d}!important}
-html body #getiRobotPanel .geti-robot-bubble.bot{background:${d}!important;color:${a}!important}
-html body #getiRobotPanel .geti-robot-quick button,html body #getiRobotInput{border-color:${b}66!important;color:${a}!important}
+html body #getiRobotPanel .geti-robot-bubble.bot{background:${d}!important;color:#082e5d!important}
+html body #getiRobotPanel .geti-robot-quick button,html body #getiRobotInput{border-color:${b}66!important;color:#082e5d!important}
 html body #home .geti-home-v2-benefits,html body #home .geti-home-v2-cta,html body #home .geti-long-v3-dark,html body #home .geti-long-v3-gallery-message,html body #home .geti-long-v3-final-cta{background:${gradient}!important;color:#fff!important}
 html body #home .geti-home-v2-benefits article{border-color:${c}55!important}
 html body #home .geti-home-v2-benefits article strong{color:#fff!important}
-html body #home .geti-home-v2-benefits article span{color:${d}!important}
-html body #home .geti-home-v2-benefits article b{color:${c}!important}
+html body #home .geti-home-v2-benefits article span{color:#d4deea!important}
+html body #home .geti-home-v2-benefits article b{color:#f4c657!important}
 html body #home .geti-home-v2-hero-gallery-overlay{background:linear-gradient(120deg,${a}ee,${b}88,${a}55)!important}
-html body #home .geti-long-v3{--g3navy:${a};--g3navy2:${b};--g3blue:${b};--g3line:${b}44;--g3soft:${d}}
+
 html body #home .geti-home-v2-hero.geti-home-v2-hero-gallery{background:${a}!important}
 html body #home .geti-home-v2-program-list button{border-color:${b}44!important}
 html body #home .geti-home-v2-program-list button:hover{border-color:${b}!important}
