@@ -315,6 +315,16 @@ function splitCertificate(value){
   return {title:t||"GETI Certificate",description:""};
 }
 
+function getiDisplayWording(value){
+  return String(value==null?'':value)
+    .replace(/\bCPD Accreditation International\b/gi,'CPDAI')
+    .replace(/\bInternational Teacher Accreditation Council(?:\s*\(ITAC\))?/gi,'ITAC')
+    .replace(/\binternational[- ]style\b/gi,'professionally formatted')
+    .replace(/\binternational(?:ly)?\b/gi,function(word){
+      var replacement=/ly$/i.test(word)?'globally':'global';
+      return word===word.toUpperCase()?replacement.toUpperCase():word.charAt(0)===word.charAt(0).toUpperCase()?replacement.charAt(0).toUpperCase()+replacement.slice(1):replacement;
+    });
+}
 function resultCard(c){
   var cert=splitCertificate(c&&c.certificate);
   var date=c&&(
@@ -336,11 +346,11 @@ function resultCard(c){
       '<div class="detail"><span>Certificate Holder</span><strong>'+esc(c&&c.name||"—")+'</strong></div>'+
       '<div class="detail"><span>Nationality</span><strong>'+esc(c&&c.nationality||"—")+'</strong></div>'+
       '<div class="detail"><span>Certificate ID</span><strong>'+esc(c&&c.id||"—")+'</strong></div>'+
-      '<div class="detail"><span>Certificate Type</span><strong>'+esc(c&&c.type||"—")+'</strong></div>'+
-      '<div class="detail"><span>Certificate Awarded</span><strong>'+esc(cert.title||"GETI Certificate")+'</strong></div>'+
+      '<div class="detail"><span>Certificate Type</span><strong>'+esc(getiDisplayWording(c&&c.type||"—"))+'</strong></div>'+
+      '<div class="detail"><span>Certificate Awarded</span><strong>'+esc(getiDisplayWording(cert.title||"GETI Certificate"))+'</strong></div>'+
       '<div class="detail"><span>Issue Date</span><strong>'+esc(dateText||"—")+'</strong></div>'+
     '</div>'+
-    (cert.description?'<div class="certificate-line">'+esc(cert.description)+'</div>':'')+
+    (cert.description?'<div class="certificate-line">'+esc(getiDisplayWording(cert.description))+'</div>':'')+
     '<div class="result-foot">'+
       '<span>Verified in the official GETI certificate register</span>'+
       '<span>Global English Teaching Institute (GETI)</span>'+
