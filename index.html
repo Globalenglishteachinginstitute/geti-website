@@ -342,6 +342,7 @@ button,input,textarea{
 .myresult-shell{width:min(820px,96%);margin:30px auto;background:#f5f8fc;border-radius:16px;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.38)}
 .myresult-head{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:19px 22px;background:linear-gradient(135deg,#082e5d,#0d65a4);color:#fff}.myresult-head strong{font-size:1.08rem;letter-spacing:.08em}.myresult-head button{border:0;background:transparent;color:#fff;font-size:1.7rem;cursor:pointer}
 .myresult-body{padding:26px}.myresult-private-note{margin:0 0 20px;padding:13px 15px;border-left:4px solid #c99d2d;background:#fff8e5;color:#604c1d;line-height:1.55}
+.geti-mg-fee-notice{margin:12px 0;padding:12px 14px;border:1px solid #e5d1a2;border-radius:9px;background:#fff8e5;color:#604c1d;font:600 14px/1.5 Arial,sans-serif;text-align:left}
 .myresult-login{max-width:520px;margin:auto;padding:22px;border:1px solid #d5e0eb;border-radius:12px;background:#fff}.myresult-login h2{margin:0 0 8px;color:#082e5d}.myresult-login input{width:100%;margin-top:11px;padding:13px;border:1px solid #c8d5e2;border-radius:8px;font-size:1rem}.myresult-login button,.myresult-refresh{width:100%;margin-top:13px;padding:13px;border:0;border-radius:8px;background:#082e5d;color:#fff;font-weight:900;cursor:pointer}
 .myresult-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px;padding:15px;border-radius:11px;background:#e8f2fb;color:#173f68}.myresult-list{display:grid;gap:13px}.myresult-card{padding:17px 18px;border:1px solid #d8e2ec;border-left:6px solid #71839a;border-radius:11px;background:#fff;box-shadow:0 6px 18px rgba(8,46,93,.06)}.myresult-card.passed{border-left-color:#21864d}.myresult-card.failed{border-left-color:#b62c3b}.myresult-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.myresult-card h3{margin:0;color:#082e5d;font-size:1rem}.myresult-status{padding:6px 10px;border-radius:999px;color:#fff;font-size:.72rem;font-weight:900;white-space:nowrap}.myresult-status.passed{background:#21864d}.myresult-status.failed{background:#b62c3b}.myresult-meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:13px}.myresult-meta span{padding:9px;border-radius:7px;background:#f2f6fa;color:#607286;font-size:.72rem}.myresult-meta strong{display:block;margin-top:3px;color:#173b63;font-size:.86rem}.myresult-empty{padding:36px 18px;text-align:center;border:1px dashed #b9c9d8;border-radius:12px;background:#fff;color:#607286}
 @media(max-width:650px){.hero-take-exam-wrap{display:grid}.hero-take-exam-btn{width:100%}.myresult-body{padding:18px 13px}.myresult-meta{grid-template-columns:1fr}.myresult-card-head{display:block}.myresult-status{display:inline-block;margin-top:9px}}
@@ -16919,6 +16920,18 @@ function getiRecordedExamHours(r){
     return 0;
 }
 
+window.getiMalagasyCertificateFeeMessage=function(record){
+    if(String(record?.status||'').trim().toUpperCase()!=='PASSED')return '';
+    const values=[record?.nationality,record?.nationalite,record?.nationalité];
+    let nationality=values.find(v=>String(v??'').trim());
+    if(!nationality&&typeof getiNormalizePublicRecord==='function'){
+        try{nationality=getiNormalizePublicRecord(record)?.nationality;}catch(_){}
+    }
+    const value=String(nationality||record?.country||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+    if(!/^(malagasy|malgache|madagascar|madagasikara)$/.test(value))return '';
+    return 'The certificate fee starts at $20 and varies depending on the number of training hours.';
+};
+
 function renderMyResults(results,user){
     const body=document.getElementById("myResultBody");
     results=Array.isArray(results)?results.slice():[];
@@ -16941,7 +16954,7 @@ function renderMyResults(results,user){
         const resultDate=result.completed_at||result.created_at||result.date;
         const date=resultDate&&Number.isFinite(Date.parse(resultDate))?new Date(resultDate).toLocaleDateString("en-GB",{year:"numeric",month:"long",day:"2-digit"}):"Not available";
         html+='<article class="myresult-card '+(passed?'passed':'failed')+'"><div class="myresult-card-head"><h3>'+escapeHTML(getiDisplayWording(result.program||result.exam||"GETI Examination"))+'</h3><span class="myresult-status '+(passed?'passed':'failed')+'">'+(passed?'PASSED':pending?'PENDING REVIEW':'NOT PASSED')+'</span></div>'+
-            '<div class="myresult-meta"><span>Duration<strong>'+escapeHTML(duration?(duration+(/hours?|hrs?|h$/i.test(duration)?'':' Hours')):'Not recorded')+'</strong></span><span>Final Score<strong>'+escapeHTML(String(result.percentage??'—'))+(result.percentage==null?'':'%')+'</strong></span><span>Candidate ID<strong>'+escapeHTML(result.candidate_id||"")+'</strong></span>'+(result.certificate_id?'<span>Certificate ID<strong>'+escapeHTML(result.certificate_id)+'</strong></span>':'')+'<span>Completion Date<strong>'+escapeHTML(date)+'</strong></span></div>'+(passed?'<div class="geti-passed-mail-action"><button type="button" class="geti-passed-email-retry" data-geti-candidate="'+escapeHTML(result.candidate_id||'')+'" onclick="getiRetryPassedEmail(this)">RESEND PASSED EMAIL</button><p class="geti-passed-mail-note" aria-live="polite">Email is sent from certificate@getienglish.com after a verified PASSED result. Use resend if you did not receive it. Check spam first.</p></div>':'')+(!['PENDING REVIEW','PENDING ACADEMIC REVIEW'].includes(state)?'<div class="geti-history-document-bar" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid #c5d0df"><button type="button" class="myresult-refresh" data-geti-doc="transcript-view">VIEW TRANSCRIPT</button><button type="button" class="myresult-refresh" data-geti-doc="transcript-download">DOWNLOAD TRANSCRIPT (PDF)</button>'+(passed?'<button type="button" class="myresult-refresh" data-geti-doc="recommendation-view">VIEW LETTER OF RECOMMENDATION</button><button type="button" class="myresult-refresh" data-geti-doc="recommendation-download">DOWNLOAD RECOMMENDATION (PDF)</button>':'')+(passed?'<button type="button" class="myresult-refresh" data-geti-doc="all-view">VIEW RESULT</button><button type="button" class="myresult-refresh" data-geti-doc="certificate-view">VIEW CERTIFICATE</button><button type="button" class="myresult-refresh" data-geti-doc="certificate-download">DOWNLOAD CERTIFICATE (PDF)</button>':'')+'</div>':'')+'</article>';
+            '<div class="myresult-meta"><span>Duration<strong>'+escapeHTML(duration?(duration+(/hours?|hrs?|h$/i.test(duration)?'':' Hours')):'Not recorded')+'</strong></span><span>Final Score<strong>'+escapeHTML(String(result.percentage??'—'))+(result.percentage==null?'':'%')+'</strong></span><span>Candidate ID<strong>'+escapeHTML(result.candidate_id||"")+'</strong></span>'+(result.certificate_id?'<span>Certificate ID<strong>'+escapeHTML(result.certificate_id)+'</strong></span>':'')+'<span>Completion Date<strong>'+escapeHTML(date)+'</strong></span></div>'+(window.getiMalagasyCertificateFeeMessage(result)?'<p class="geti-mg-fee-notice" role="status">'+escapeHTML(window.getiMalagasyCertificateFeeMessage(result))+'</p>':'')+(passed?'<div class="geti-passed-mail-action"><button type="button" class="geti-passed-email-retry" data-geti-candidate="'+escapeHTML(result.candidate_id||'')+'" onclick="getiRetryPassedEmail(this)">RESEND PASSED EMAIL</button><p class="geti-passed-mail-note" aria-live="polite">Email is sent from certificate@getienglish.com after a verified PASSED result. Use resend if you did not receive it. Check spam first.</p></div>':'')+(!['PENDING REVIEW','PENDING ACADEMIC REVIEW'].includes(state)?'<div class="geti-history-document-bar" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid #c5d0df"><button type="button" class="myresult-refresh" data-geti-doc="transcript-view">VIEW TRANSCRIPT</button><button type="button" class="myresult-refresh" data-geti-doc="transcript-download">DOWNLOAD TRANSCRIPT (PDF)</button>'+(passed?'<button type="button" class="myresult-refresh" data-geti-doc="recommendation-view">VIEW LETTER OF RECOMMENDATION</button><button type="button" class="myresult-refresh" data-geti-doc="recommendation-download">DOWNLOAD RECOMMENDATION (PDF)</button>':'')+(passed?'<button type="button" class="myresult-refresh" data-geti-doc="all-view">VIEW RESULT</button><button type="button" class="myresult-refresh" data-geti-doc="certificate-view">VIEW CERTIFICATE</button><button type="button" class="myresult-refresh" data-geti-doc="certificate-download">DOWNLOAD CERTIFICATE (PDF)</button>':'')+'</div>':'')+'</article>';
     });
     body.innerHTML=html+'</div>';
     const cards=body.querySelectorAll('.myresult-card');
@@ -29360,6 +29373,16 @@ module.exports = QRCode;
       panel.querySelectorAll('.geti-tr-preview,.geti-academic-transcript,.geti-tr-actions,.geti-lor-service,.geti-final-certificate-contact').forEach(e=>e.remove());
       if(record.email&&String(record.status||'').match(/^(PASSED|FAILED)$/i)&&typeof window.saveGetiResultToSupabase==='function')window.saveGetiResultToSupabase(record);
       return;
+    }
+    // Inform only confirmed Malagasy candidates; never change the payment or issuance flow.
+    const resultBox=panel.classList.contains('geti-my-result-documents')?null:panel.querySelector(':scope > .result-box');
+    if(resultBox){
+      const feeMessage=window.getiMalagasyCertificateFeeMessage?.(record)||'';
+      let feeNotice=resultBox.querySelector('.geti-mg-fee-notice');
+      if(feeMessage){
+        if(!feeNotice){feeNotice=document.createElement('p');feeNotice.className='geti-mg-fee-notice';feeNotice.setAttribute('role','status');resultBox.append(feeNotice);}
+        feeNotice.textContent=feeMessage;
+      }else feeNotice?.remove();
     }
     const isMalagasy=window.getiIsMalagasyCandidate(record);
     if(String(record.status||'').toUpperCase()==='PASSED' && isMalagasy && !window.getiValidCertificateId(record.sheetVerifiedCertificate||record.certificate_id||record.certificateId)){
