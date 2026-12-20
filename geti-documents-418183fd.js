@@ -27,7 +27,8 @@ function getiClassicTeflDocument(c,details){
    metrics.font='bold 29pt "Times New Roman", Times, serif';
    const width=metrics.measureText(holder.textContent.trim()).width;
    const pt=Math.max(16,Math.min(29,29*(154*96/25.4)/Math.max(width,1)));
-   holder.style.cssText='font-size:'+pt.toFixed(2)+'pt!important;text-align:center;line-height:1.15;overflow-wrap:anywhere;text-wrap:balance';
+   const alignLeft=details?.alignHolderLeft===true;
+   holder.style.cssText='font-size:'+pt.toFixed(2)+'pt!important;text-align:'+(alignLeft?'left':'center')+';line-height:1.15;overflow-wrap:anywhere;text-wrap:'+(alignLeft?'wrap':'balance');
  }
  put('certificate',String(c.id||'').toUpperCase());
  put('candidate',String(c.candidate_id||c.candidateId||''));
@@ -400,7 +401,7 @@ window.getiRenderOfficialExam=function(section,cert){
   cert=getiNormalizePublicRecord(cert);
   const program=String(cert.program||cert.certificate||'').trim();
   if(!/^GETI-CERT\d{5,12}$/.test(id)||!cert.name||!program)throw Error('Official examination certificate details are incomplete.');
-  const html=getiClassicTeflDocument({...cert,id},{title:program});
+  const html=getiClassicTeflDocument({...cert,id},{title:program,alignHolderLeft:true});
   const frame=document.createElement('iframe');frame.title=getiDisplayWording(program)+' Certificate';
   // Display the certificate automatically as soon as its official record is verified.
   // No separate VIEW CERTIFICATE action is required.
