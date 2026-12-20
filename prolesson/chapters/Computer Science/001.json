@@ -1,0 +1,444 @@
+{
+  "title": "Computational Thinking",
+  "subtitle": "Computer Science • Solving problems systematically through decomposition, abstraction and algorithms",
+  "objectives": [
+    "Describe computational thinking and its relationship to programming.",
+    "Decompose a problem into manageable subtasks.",
+    "Identify useful patterns and create appropriate abstractions.",
+    "Write precise algorithms using sequence, selection and repetition.",
+    "Trace, test and improve solutions, including boundary cases."
+  ],
+  "sections": [
+    {
+      "heading": "1. What computational thinking is",
+      "paragraphs": [
+        "Computational thinking is a way of organizing problems and possible solutions so that a person or computational system can carry out the required steps. It involves understanding a problem, selecting relevant information, expressing a solution precisely and checking the result. Programming is one way to implement that solution, but computational thinking is not identical to writing source code. You can design and test an algorithm using paper, diagrams or pseudocode before choosing a programming language.",
+        "Suppose a fictional community library wishes to determine how many copies of a requested book are currently available. A staff member could verbally explain the task, but a computer needs explicit representations and instructions. First decide what counts as available. A copy may be on the shelf, borrowed, reserved or temporarily unavailable. Only copies with the agreed availability status should be counted. Next decide how records are represented. Finally write a process that examines the records and returns the correct total.",
+        "A useful initial problem statement identifies inputs, outputs and constraints. For the library task, inputs are records identifying each distinct copy and its status. The output is a nonnegative count of available copies of the requested title or identifier. Constraints include handling an empty list, preventing duplicate records from being counted twice when duplicates are possible, and respecting the organization's data access requirements. If the records are unreliable, the algorithm alone cannot guarantee a true count.",
+        "Computational thinking encourages systematic reasoning without assuming every human problem can or should be automated. A decision about whether an injured person needs professional care, for example, is not merely a convenient counting exercise. In settings with important human consequences, define the system's role carefully and involve appropriate expertise. Computation can support clearly specified tasks, but its outputs remain dependent on data, assumptions and design decisions."
+      ],
+      "table": {
+        "headers": [
+          "Term",
+          "Meaning",
+          "Library example"
+        ],
+        "rows": [
+          [
+            "Input",
+            "Information supplied to a process",
+            "Records of book copies"
+          ],
+          [
+            "Output",
+            "Result produced by the process",
+            "Number of available copies"
+          ],
+          [
+            "Constraint",
+            "Condition or limit on the solution",
+            "Do not double-count a copy"
+          ],
+          [
+            "Algorithm",
+            "Precise steps for solving a class of problems",
+            "Examine each record and count matches"
+          ]
+        ]
+      }
+    },
+    {
+      "heading": "2. Decomposition: divide the problem into subtasks",
+      "paragraphs": [
+        "Decomposition means dividing a complex problem into parts that are easier to reason about. A school wants a simple program to calculate whether students have completed a set of assigned practice tasks. A broad instruction such as 'Manage student progress' is too vague for immediate implementation. Break the problem into obtaining task records, checking whether each record is valid, determining which tasks are complete, calculating a completion percentage and displaying the result.",
+        "Each subtask can have its own inputs and outputs. A function to count completed tasks might take a list of task statuses and return an integer. A separate function to calculate a percentage might take the completed count and total count and return a number, provided the total is greater than zero. If there are no assigned tasks, the program should represent that situation explicitly rather than perform division by zero. Decomposition helps reveal these boundaries.",
+        "Design components with well-defined responsibilities. If the same function reads a file, changes task records, calculates the percentage and sends a message, testing becomes harder because several unrelated operations are combined. For a small exercise, a simple direct solution may still be suitable. The aim is useful separation, not creating more components than the problem needs.",
+        "Decomposition also supports collaboration. A teammate can design the display while another designs the counting function, provided they agree on how the functions communicate. For example, the counting function returns the completed count and total; the display component handles the wording and number format. Agree on unusual cases, such as a missing record or an empty list, before connecting the components."
+      ],
+      "table": {
+        "headers": [
+          "Subtask",
+          "Input",
+          "Output"
+        ],
+        "rows": [
+          [
+            "Read assigned tasks",
+            "Authorized task data",
+            "List of task records"
+          ],
+          [
+            "Validate records",
+            "List of task records",
+            "Valid records or error report"
+          ],
+          [
+            "Count completion",
+            "Valid task statuses",
+            "Completed and total counts"
+          ],
+          [
+            "Calculate percentage",
+            "Completed count, total count",
+            "Percentage or no tasks status"
+          ],
+          [
+            "Display",
+            "Calculated result",
+            "Readable progress message"
+          ]
+        ]
+      }
+    },
+    {
+      "heading": "3. Pattern recognition and abstraction",
+      "paragraphs": [
+        "Pattern recognition involves noticing similarities, repeated structures or relationships that can support a solution. Suppose a student writes three procedures: one to count available books, one to count completed tasks and one to count orders awaiting shipment. Although the domains differ, each procedure examines records and counts those that satisfy a condition. Recognizing this pattern can help the student reuse an idea rather than invent every solution from the beginning.",
+        "Abstraction means emphasizing relevant properties and hiding or ignoring details that are unnecessary for the current purpose. In the book availability task, the colour of a book cover is normally irrelevant. Its copy identifier, book identifier and availability status are relevant. Abstracting a copy as a record with these fields makes the problem manageable. If the task changes to finding a particular cover edition, information previously ignored may become necessary.",
+        "Abstraction is not the same as pretending differences do not exist. A completed task status may have only two values, complete and incomplete, while an order may have many statuses, including pending, packed, shipped, cancelled and returned. A general counting algorithm can still be reused if the condition is defined appropriately. A careless abstraction that treats every non-shipped order as pending incorrectly includes cancelled orders.",
+        "A simple abstraction for a two-dimensional map might represent locations as points and routes as connections. For a walking route exercise, include relevant paths and avoid claiming straight-line distance is the same as the route distance. The most useful model depends on the question. A detailed map with every tree may be unnecessary for estimating the shortest route, but a model that omits barriers could be misleading. State what the abstraction includes and excludes."
+      ],
+      "table": {
+        "headers": [
+          "Problem",
+          "Useful representation",
+          "Detail usually irrelevant to this task"
+        ],
+        "rows": [
+          [
+            "Count available library copies",
+            "Copy identifiers and statuses",
+            "Cover colour"
+          ],
+          [
+            "Count completed tasks",
+            "Task identifiers and completion status",
+            "Worksheet font"
+          ],
+          [
+            "Identify pending orders",
+            "Order identifiers and status",
+            "Background colour of receipt"
+          ],
+          [
+            "Plan a simple route",
+            "Locations and valid connections",
+            "Decorations around the map"
+          ]
+        ]
+      }
+    },
+    {
+      "heading": "4. Algorithms: sequence, selection and repetition",
+      "paragraphs": [
+        "An algorithm gives a finite, precise procedure for solving a problem or producing a result. In introductory computing, three common control structures are sequence, selection and repetition. Sequence means performing steps in a specified order. Selection means choosing between actions according to a condition. Repetition means performing steps repeatedly, for example for each record in a list.",
+        "Consider an algorithm to calculate the total price of items in a shopping basket without tax, discounts or other charges. Initialize the total to zero. For each item, multiply its quantity by its unit price and add the result to the total. When all items have been processed, return the total. Initializing the total before repetition is important; otherwise a program may use an undefined value or a value left over from a previous calculation.",
+        "Selection is useful when a rule changes the next action. Suppose the store's fictional practice policy charges a fixed delivery fee of five currency units when the basket total is below fifty, and no delivery fee otherwise. After calculating the basket total, test whether total < 50. If true, set the delivery fee to five; otherwise set it to zero. Add the fee exactly once. A basket totaling exactly fifty receives free delivery under this particular rule. This boundary case is useful for testing.",
+        "Pseudocode is a readable description of a computational process without requiring the exact syntax of a programming language. Conventions vary. A line such as 'FOR EACH item IN basket' describes iteration. 'IF total < 50 THEN' describes a selection. In code, a programming language has specific syntax and data types. In pseudocode, clarity and correct logic are the priority. Use consistent names so a reader can trace values from step to step."
+      ],
+      "table": {
+        "headers": [
+          "Structure",
+          "Example instruction",
+          "Effect"
+        ],
+        "rows": [
+          [
+            "Sequence",
+            "SET total TO 0; THEN read basket",
+            "Establish initial state"
+          ],
+          [
+            "Repetition",
+            "FOR EACH item IN basket",
+            "Process all items"
+          ],
+          [
+            "Selection",
+            "IF total < 50",
+            "Choose based on condition"
+          ],
+          [
+            "Return",
+            "RETURN total + deliveryFee",
+            "Provide final result"
+          ]
+        ]
+      }
+    },
+    {
+      "heading": "5. Trace an algorithm step by step",
+      "paragraphs": [
+        "Tracing means following an algorithm manually and recording the values of variables as the steps execute. A variable is a named storage location or binding that represents a value in the current computation. In a sum algorithm, total changes each time a new item is processed. A trace table can make the intermediate state visible and reveal errors that are not obvious from reading the algorithm alone.",
+        "Suppose a basket contains two notebooks costing four units each, one pen costing three units and three folders costing five units each. The algorithm starts with total equal to zero. The notebooks contribute eight, so total becomes eight. The pen contributes three, giving eleven. The folders contribute fifteen, giving twenty-six. Since twenty-six is less than fifty, the specified demonstration delivery fee is five units. The final amount is thirty-one units.",
+        "Now imagine an incorrect algorithm that resets total to zero inside the repetition before processing each item. After the notebooks, total becomes eight. Before the pen it resets, so the new total is three rather than eleven. Before the folders it resets again, producing fifteen. The final result ignores the previous items. A trace makes the error visible and suggests moving the initialization outside the loop.",
+        "Trace selection as well as repetition. If a task's completed count is four and its total count is five, a percentage calculation returns eighty percent. If the total count is zero, the algorithm should skip division and return an explicit status such as 'No assigned tasks.' If a list contains an invalid status, the specification should say whether to report the error, reject the record or handle it in another defined way. Do not silently assume unknown values are correct."
+      ],
+      "table": {
+        "headers": [
+          "Step",
+          "Item quantity × price",
+          "Total before",
+          "Total after"
+        ],
+        "rows": [
+          [
+            "Initialize",
+            "—",
+            "—",
+            "0"
+          ],
+          [
+            "Notebooks",
+            "2 × 4 = 8",
+            "0",
+            "8"
+          ],
+          [
+            "Pen",
+            "1 × 3 = 3",
+            "8",
+            "11"
+          ],
+          [
+            "Folders",
+            "3 × 5 = 15",
+            "11",
+            "26"
+          ],
+          [
+            "Delivery fee",
+            "5",
+            "26",
+            "31"
+          ]
+        ]
+      }
+    },
+    {
+      "heading": "6. Testing, edge cases and solution evaluation",
+      "paragraphs": [
+        "A solution that works for one example is not necessarily correct for all inputs. Testing involves selecting inputs and expected outputs to see whether the implementation behaves according to its specification. Begin with ordinary cases, then try boundary cases and unusual valid cases. If a program accepts only positive quantities, test zero or a negative quantity as invalid input. The correct response depends on the established specification, not on a rule invented after observing the result.",
+        "For the fictional basket policy, test totals below fifty, exactly fifty and above fifty. Expected amounts are computed independently from the rules. Below the boundary, the five-unit fee applies; at and above the boundary it does not. An empty basket requires a separate specification: in a real checkout an empty basket might prevent the transaction, while a simple fee function may calculate differently. In this chapter's demonstration, the calculator reports 'No items' instead of charging delivery on an empty basket.",
+        "Use meaningful tests for counting problems. If a list has no matching records, the returned count should be zero. If every record matches, it should equal the list length, assuming records are distinct. An input with duplicated identifiers may require validation to avoid double-counting. Include a test in which repeated copies of a title each have their own unique identifiers, so you do not accidentally count only distinct titles when the purpose is counting copies.",
+        "Efficiency describes resources used by an algorithm, such as time and memory. A straightforward counting algorithm examines each record once, so for a list with n records it takes a number of examinations proportional to n. A more complex solution may be wasteful if it repeatedly scans the same list without need. Nevertheless, correctness, simplicity, maintainability and the actual requirements all matter. An efficient incorrect algorithm is not a good solution.",
+        "Testing and debugging are related but distinct. Testing reveals whether behavior differs from expectations. Debugging investigates and corrects the cause of a defect. After a change, rerun relevant tests, including cases that passed before the change, to check that the correction did not introduce another problem."
+      ],
+      "table": {
+        "headers": [
+          "Test input",
+          "Expected result",
+          "Purpose"
+        ],
+        "rows": [
+          [
+            "Basket subtotal 49",
+            "Total 54",
+            "Just below fee boundary"
+          ],
+          [
+            "Basket subtotal 50",
+            "Total 50",
+            "At boundary"
+          ],
+          [
+            "Basket subtotal 51",
+            "Total 51",
+            "Above boundary"
+          ],
+          [
+            "Empty basket",
+            "No items status",
+            "Special valid case"
+          ],
+          [
+            "Negative quantity",
+            "Validation error",
+            "Invalid input under the exercise rules"
+          ]
+        ]
+      }
+    },
+    {
+      "heading": "7. Guided computational exercises",
+      "paragraphs": [
+        "Use paper or a spreadsheet to trace the algorithms. State assumptions and expected outputs before inspecting the suggested answers."
+      ],
+      "exercises": [
+        {
+          "question": "Decompose a program that counts overdue practice tasks.",
+          "answer": "Read authorized records, validate dates and statuses, determine which incomplete tasks have passed their deadline, count them and display the result."
+        },
+        {
+          "question": "A list contains available, borrowed, available, reserved. Count the available copies.",
+          "answer": "Two copies are available; examine every status and increase the counter only when it is available."
+        },
+        {
+          "question": "Why should a counter start at zero before reading the list?",
+          "answer": "The initial value represents no matching records processed. Resetting it inside the loop discards earlier matches."
+        },
+        {
+          "question": "Which information is relevant when counting available copies of one book?",
+          "answer": "The book identifier, copy identifiers and availability statuses; ensure the records are suitable and unique."
+        },
+        {
+          "question": "A basket contains 3 items at 7 units each and 2 items at 4 units each. Find the subtotal.",
+          "answer": "3 × 7 + 2 × 4 = 29 units."
+        },
+        {
+          "question": "Use the demonstration delivery rule for that subtotal.",
+          "answer": "Since 29 is below 50, add 5 once; the resulting total is 34 units."
+        },
+        {
+          "question": "What is the expected total for a nonempty basket with subtotal exactly 50?",
+          "answer": "50 units, since the fee applies only below the boundary."
+        },
+        {
+          "question": "A student calculates completed tasks divided by total tasks when the total is zero. Revise the algorithm.",
+          "answer": "Test whether total is zero before division. If it is, return a No assigned tasks status."
+        },
+        {
+          "question": "Explain the difference between testing and debugging.",
+          "answer": "Testing checks expected behavior; debugging identifies and corrects a cause of an observed defect."
+        },
+        {
+          "question": "A library has two distinct copies of the same title. Should a count of available copies merge them?",
+          "answer": "No. If the copies have distinct identifiers and both are available, count both."
+        },
+        {
+          "question": "Give an example of a repeated pattern in two different problems.",
+          "answer": "Counting completed tasks and counting available copies both iterate through records and count those satisfying a condition."
+        },
+        {
+          "question": "Why is an abstraction that omits closed paths unsuitable for a walking-route planner?",
+          "answer": "A route based on incomplete connections may incorrectly suggest that an inaccessible path can be used."
+        }
+      ]
+    },
+    {
+      "heading": "8. Chapter checkpoint",
+      "paragraphs": [
+        "Design an algorithm that counts the number of valid completed training activities from a fictional list. Define the record fields, statuses and output. Decompose the task, choose a relevant abstraction, write sequence, repetition and selection steps, and trace one sample list. Then create at least four tests, including an empty list, no matching records, all matching records and an invalid status. Explain how your solution responds to each case."
+      ]
+    }
+  ],
+  "summary": [
+    "Computational thinking begins with a defined problem, inputs, outputs and constraints.",
+    "Decomposition separates a problem into manageable responsibilities.",
+    "Pattern recognition supports reuse; abstraction emphasizes relevant details.",
+    "Algorithms use precise control structures and can be traced.",
+    "Boundary tests and debugging help establish correctness and improve solutions."
+  ],
+  "assessment": [
+    {
+      "question": "What is decomposition?",
+      "options": [
+        "Adding random steps",
+        "Dividing a problem into manageable parts",
+        "Ignoring all input",
+        "Choosing a font"
+      ],
+      "correct": 1,
+      "explanation": "Decomposition separates complex problems into simpler subtasks."
+    },
+    {
+      "question": "What does abstraction emphasize?",
+      "options": [
+        "Every possible detail",
+        "Only decorative information",
+        "Relevant features of a problem",
+        "The longest code"
+      ],
+      "correct": 2,
+      "explanation": "Abstraction keeps information needed for the intended task."
+    },
+    {
+      "question": "Which structure repeats instructions for each record?",
+      "options": [
+        "Repetition",
+        "A single assignment",
+        "A comment",
+        "A return only"
+      ],
+      "correct": 0,
+      "explanation": "Iteration processes a sequence of records."
+    },
+    {
+      "question": "Where should a sum variable normally be initialized?",
+      "options": [
+        "After returning the result",
+        "Inside each iteration resetting it",
+        "Only after the first item",
+        "Before the repetition"
+      ],
+      "correct": 3,
+      "explanation": "Initializing before iteration preserves accumulated values."
+    },
+    {
+      "question": "What is a boundary case when a fee applies below 50?",
+      "options": [
+        "A colour setting",
+        "A total of exactly 50",
+        "A computer's model",
+        "A document title"
+      ],
+      "correct": 1,
+      "explanation": "Exactly 50 tests the change in the stated condition."
+    },
+    {
+      "question": "Why use a trace table?",
+      "options": [
+        "To replace problem definition",
+        "To hide variable values",
+        "To see intermediate values step by step",
+        "To guarantee all possible tests pass"
+      ],
+      "correct": 2,
+      "explanation": "Tracing makes state changes visible."
+    },
+    {
+      "question": "What is expected when a distinct-record list has no matching items?",
+      "options": [
+        "Zero",
+        "One",
+        "List length",
+        "An unrelated number"
+      ],
+      "correct": 0,
+      "explanation": "No matching items means the count is zero."
+    },
+    {
+      "question": "What does debugging involve?",
+      "options": [
+        "Selecting a theme",
+        "Formatting a report",
+        "Adding duplicate records",
+        "Investigating and correcting a defect"
+      ],
+      "correct": 3,
+      "explanation": "Debugging addresses the cause of an observed failure."
+    },
+    {
+      "question": "Why test after correcting a defect?",
+      "options": [
+        "To avoid documenting the problem",
+        "To check the fix and earlier behavior",
+        "To ensure no data is used",
+        "To remove all constraints"
+      ],
+      "correct": 1,
+      "explanation": "Rerunning relevant tests checks the correction and regressions."
+    },
+    {
+      "question": "What is an appropriate response to division by zero in a progress calculation?",
+      "options": [
+        "Return one hundred percent",
+        "Ignore the denominator",
+        "Use an explicit no-tasks status before dividing",
+        "Invent an assigned task"
+      ],
+      "correct": 2,
+      "explanation": "Handle the empty assignment case deliberately."
+    }
+  ]
+}
