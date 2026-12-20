@@ -1,0 +1,448 @@
+{
+  "title": "Data Collection",
+  "subtitle": "Data Science • Collecting relevant, trustworthy and well-documented observations",
+  "objectives": [
+    "Translate a question into measurable data requirements.",
+    "Distinguish data sources, collection methods, populations and samples.",
+    "Recognize measurement errors, selection bias and missing records.",
+    "Design a practical collection instrument and data dictionary.",
+    "Document consent, privacy, quality checks and collection limitations."
+  ],
+  "sections": [
+    {
+      "heading": "1. From a research question to data requirements",
+      "paragraphs": [
+        "Data collection is the purposeful process of obtaining observations that help answer a question. It is the first link in a chain that includes storage, cleaning, analysis, interpretation and communication. Accurate analysis cannot fully repair a collection process that recorded the wrong information or omitted essential groups. A data scientist therefore needs to understand where the data came from, how observations were defined and why they are relevant.",
+        "Imagine a fictional community library wants to understand whether it should offer additional evening study sessions. The question is not simply 'Collect library statistics.' A more useful question could be 'How many people currently request evening study spaces on weekdays, and which times are most frequently requested?' The library might record availability requests, day of the week, preferred time and whether a study space was available. It does not need to collect personal addresses or sensitive background information merely to estimate demand.",
+        "Define the unit of observation: the entity or event represented by each record. In the library example, each record may represent a single request, not a unique person. One visitor can submit multiple requests. Consequently, the number of requests is not the same as the number of distinct visitors. If distinct visitor counts are necessary, design a suitable authorized method that minimizes unnecessary personal identification. Do not infer unique people by counting transaction rows.",
+        "Data requirements should include variables, units, possible values, time period and relevant population. For example, preferred start time should use a consistent time format, attendance should be measured in people rather than bookings if that is the intended variable, and the status of a request should have documented allowed values. Clear definitions make data from different collectors comparable."
+      ],
+      "table": {
+        "headers": [
+          "Requirement",
+          "Example for library case",
+          "Reason"
+        ],
+        "rows": [
+          [
+            "Question",
+            "Which evening times are requested?",
+            "Defines decision focus"
+          ],
+          [
+            "Observation unit",
+            "One request",
+            "Avoid confusing requests with people"
+          ],
+          [
+            "Variable",
+            "Preferred start time",
+            "Measures demand timing"
+          ],
+          [
+            "Scope",
+            "Weekday requests during June",
+            "Defines period and population"
+          ],
+          [
+            "Output",
+            "Frequency by time interval",
+            "Supports planning discussion"
+          ]
+        ]
+      }
+    },
+    {
+      "heading": "2. Primary and secondary data sources",
+      "paragraphs": [
+        "Primary data are collected specifically for the current inquiry, such as a short survey of library visitors about preferred study-session times. Secondary data already exist because they were collected for another purpose, such as an existing room booking register or a published population table. Either source can be useful. Primary data can be tailored to the current question but may take time and resources. Secondary data may be readily available but may not contain the right definitions, coverage or detail.",
+        "Common collection methods include surveys, interviews, direct observation, administrative records and automated measurement. A structured questionnaire can collect comparable responses from many participants. An interview may yield explanations and context, but requires a systematic approach to recording and interpretation. Direct observation may capture behavior without relying on self-reported memory, yet the circumstances and observer's decisions still affect the data. Automated logs can record events at scale, but only events the system is configured to capture.",
+        "Evaluate existing data before reuse. Check the date, scope, recording process, units, missing values, permissions and definitions. Suppose a booking register contains only successful reservations. It cannot show all people who wanted a room but could not obtain one. A secondary dataset may be highly accurate for its original purpose while being incomplete for a different question.",
+        "Document provenance: the origin and history of a dataset. Record who or what collected it, when, how the data were produced, any filtering or transformation, and restrictions on its use. If combining several sources, check whether they define the same variables consistently. A month-based summary cannot always be merged directly with a week-based summary; differences in coverage or units need explicit handling."
+      ],
+      "table": {
+        "headers": [
+          "Method",
+          "Strength",
+          "Limitation"
+        ],
+        "rows": [
+          [
+            "Survey",
+            "Comparable reported answers",
+            "Nonresponse and interpretation"
+          ],
+          [
+            "Interview",
+            "Context and detailed explanation",
+            "Requires careful recording"
+          ],
+          [
+            "Observation",
+            "Direct evidence of events",
+            "Limited coverage or observer effects"
+          ],
+          [
+            "Administrative records",
+            "Operational history",
+            "Designed for another purpose"
+          ],
+          [
+            "Automated logs",
+            "Frequent event capture",
+            "Only configured events are recorded"
+          ]
+        ]
+      }
+    },
+    {
+      "heading": "3. Population, sampling and selection bias",
+      "paragraphs": [
+        "A population is the complete set of entities or events relevant to a defined question. A sample is the subset observed. For an inquiry about all learners enrolled in a fictional evening programme during June, the population is those eligible learners, not only those who happen to attend on the day of a survey. Define inclusion and exclusion criteria before collection.",
+        "A census aims to collect information about every member of the defined population. It can be practical for a very small group, but even a census can suffer from incomplete coverage, nonresponse and measurement errors. Sampling can reduce collection effort. A sampling frame is the operational list or mechanism used to identify possible participants. A frame missing some members cannot give those members a chance of selection.",
+        "Simple random sampling selects units using a random process under which each eligible unit has an equal chance of selection. Stratified sampling separates a population into groups relevant to the study and samples within those groups. For example, a training provider could sample separately from weekday and weekend classes to ensure both schedules are represented. Sampling fractions and weighting may need to be considered when estimating population totals or proportions.",
+        "Convenience sampling selects accessible participants, such as people present in one room at one time. It can provide useful exploratory feedback, but the results may not represent the entire population. Voluntary response, nonresponse and coverage differences can produce selection bias. A large sample does not automatically solve these problems. For example, collecting ten thousand online responses from frequent visitors may omit people without reliable internet access."
+      ],
+      "table": {
+        "headers": [
+          "Approach",
+          "Illustration",
+          "Key consideration"
+        ],
+        "rows": [
+          [
+            "Census",
+            "Survey all 60 eligible learners",
+            "Check who did not respond"
+          ],
+          [
+            "Simple random sample",
+            "Randomly choose from complete list",
+            "Frame must cover population"
+          ],
+          [
+            "Stratified sample",
+            "Sample weekday and weekend groups",
+            "Consider group sizes"
+          ],
+          [
+            "Convenience sample",
+            "Ask people in one current class",
+            "Limited representativeness"
+          ]
+        ]
+      }
+    },
+    {
+      "heading": "4. Variables, instruments and measurement quality",
+      "paragraphs": [
+        "Variables represent characteristics recorded for each observed unit. Categorical variables classify observations, such as request fulfilled or not fulfilled. Numerical variables describe quantities, such as waiting time in minutes. Dates and times require a documented format and time zone where relevant. Ordinal categories have an order, such as very dissatisfied, dissatisfied, neutral, satisfied and very satisfied, but their spacing should not automatically be assumed equal.",
+        "An effective collection instrument makes questions clear and consistent. Avoid asking two things in one question, such as 'Were staff helpful and opening hours suitable?' A respondent may hold different views about staff and hours. Split the question into independent items. Avoid leading wording such as 'How excellent was our service?' Use neutral language and response options suitable for the question.",
+        "Define measurement procedures. If a waiting time begins when a visitor joins a queue and ends when service begins, every collector must use those events. If one collector starts timing when a visitor enters a building and another starts timing upon joining a queue, the measurements cannot be reliably compared. Record units and collection conditions, and use consistent tools where possible.",
+        "Measurement errors can arise from inaccurate instruments, inconsistent recording, misunderstanding or recall difficulties. A pilot collection with a small group can identify problems before full data collection begins. Ask whether participants understand the questions, whether the form saves correctly and whether responses fit the documented categories. After making changes, update the instrument version and note which version was used."
+      ],
+      "table": {
+        "headers": [
+          "Variable",
+          "Type",
+          "Example values or unit"
+        ],
+        "rows": [
+          [
+            "request_status",
+            "Categorical",
+            "fulfilled, not_fulfilled"
+          ],
+          [
+            "wait_minutes",
+            "Numerical",
+            "0, 7, 15 minutes"
+          ],
+          [
+            "request_date",
+            "Date",
+            "2027-01-12"
+          ],
+          [
+            "satisfaction",
+            "Ordinal",
+            "dissatisfied, neutral, satisfied"
+          ],
+          [
+            "time_slot",
+            "Categorical",
+            "18:00–19:00, 19:00–20:00"
+          ]
+        ]
+      }
+    },
+    {
+      "heading": "5. Data dictionaries, validation and missing data",
+      "paragraphs": [
+        "A data dictionary records what each field means, how it is represented and which values are valid. It serves as a contract between collectors, analysts and software systems. For example, requests recorded with a field named wait_minutes should use minutes rather than seconds or hours. If a request was never fulfilled, the waiting time may need a separate status rather than a misleading zero. State how not applicable, not collected and unknown values are recorded.",
+        "Validation checks help identify possible errors before or after collection. A numerical range check may flag negative waiting times because a duration should not be negative under the defined measurement method. A category check may identify an unexpected spelling of fulfilled. A date check may identify a record outside the stated collection period. A unique identifier can help detect accidental duplicates, although different events can legitimately have similar values.",
+        "Missing data occur when an expected value is not available. A blank satisfaction answer must not automatically be coded as dissatisfied or satisfied. Different missingness reasons may matter: the participant declined, the question was not applicable, the collection system failed or the observation was genuinely unknown. Report the amount and relevant pattern of missingness, and choose a later analysis method that fits the evidence and assumptions.",
+        "Preserve the distinction between original observations and corrected records. Do not simply overwrite uncertain values to make a dataset look tidy. Record the correction, its rationale and whether supporting evidence exists. For example, a value of 600 minutes might be suspicious, but it should be checked against source documentation rather than automatically changed to 60. Use documented rules consistently and maintain a suitable audit trail."
+      ],
+      "table": {
+        "headers": [
+          "Field",
+          "Definition",
+          "Allowed representation"
+        ],
+        "rows": [
+          [
+            "request_id",
+            "Identifier for request event",
+            "Unique nonempty code"
+          ],
+          [
+            "date",
+            "Date received",
+            "YYYY-MM-DD"
+          ],
+          [
+            "preferred_slot",
+            "Requested evening period",
+            "Defined time category"
+          ],
+          [
+            "status",
+            "Outcome",
+            "fulfilled / not_fulfilled / pending"
+          ],
+          [
+            "wait_minutes",
+            "Measured waiting duration",
+            "Nonnegative number or documented missing value"
+          ]
+        ]
+      }
+    },
+    {
+      "heading": "6. Worked collection plan: study-space demand",
+      "paragraphs": [
+        "A fictional library has three evening time slots. It wants to study weekday requests across four weeks. A request represents each recorded attempt to reserve an evening study space, including requests that cannot be fulfilled. The collection plan specifies the purpose, unit, eligible events, time period, variables and how staff handle duplicate entries. It also records whether requests originate from desk enquiries or the authorized booking system.",
+        "The form contains five fields: a unique request event identifier, request date, preferred time slot, channel type and outcome. It does not require a full name, home address or identification number for this demand analysis. If operational booking records already include contact information for legitimate purposes, the analytical collection should use only the necessary authorized fields. Do not create an unsecured duplicate containing unnecessary details.",
+        "Pilot the form for two days. Staff enter a mixture of test cases including fulfilled requests, unavailable slots and a pending request. Check that the system produces a unique identifier, accepts only defined slot categories and preserves the status accurately. If the form fails to record unsuccessful booking attempts, revise that part of the workflow; the original question depends on both fulfilled and unfulfilled demand.",
+        "At the end of each day review the number of records, status values, duplicate identifiers and missing time slots. Follow up on clearly documented anomalies through authorized procedures. After four weeks, summarize requests per slot and outcome. For example, if a fictional report records forty requests for 18:00–19:00, of which thirty are fulfilled, the observed fulfillment proportion is 30/40 = 75%. This describes recorded requests, not necessarily the proportion of individual visitors whose needs were met.",
+        "Report limitations honestly. The collected records only reflect requests received through the included channels during the study period. People who did not attempt a reservation, or who could not access the booking system, may be absent. If the library needs to understand unmet needs beyond recorded demand, consider a separate accessible survey with a defined population and suitable sampling process. Avoid concluding that no additional need exists simply because it was not recorded."
+      ],
+      "table": {
+        "headers": [
+          "Step",
+          "Action",
+          "Quality evidence"
+        ],
+        "rows": [
+          [
+            "Plan",
+            "Specify scope and event unit",
+            "Documented collection plan"
+          ],
+          [
+            "Pilot",
+            "Enter controlled test cases",
+            "Correct field behavior"
+          ],
+          [
+            "Collect",
+            "Record included requests",
+            "Consistent procedure"
+          ],
+          [
+            "Monitor",
+            "Check missing and duplicate records",
+            "Daily quality log"
+          ],
+          [
+            "Summarize",
+            "Count request outcomes by slot",
+            "Defined denominator"
+          ]
+        ]
+      }
+    },
+    {
+      "heading": "7. Guided practice",
+      "paragraphs": [
+        "Complete the following examples. Use fictional data and document the assumptions behind your calculations."
+      ],
+      "exercises": [
+        {
+          "question": "A dataset has one row per order. Can the number of rows be interpreted as the number of unique customers?",
+          "answer": "No. One customer may submit multiple orders; unique customer counts require a suitable authorized identifier or aggregation."
+        },
+        {
+          "question": "Classify a newly designed survey for an current project.",
+          "answer": "It provides primary data because it is collected for the current purpose."
+        },
+        {
+          "question": "An existing register records only successful requests. What cannot be estimated directly?",
+          "answer": "All unmet requests or total demand, because unsuccessful attempts are not recorded."
+        },
+        {
+          "question": "Define a population for a study of weekend adult classes in July.",
+          "answer": "All learners eligible in the identified weekend adult classes during July."
+        },
+        {
+          "question": "Why might a survey of one weekday class fail to represent all classes?",
+          "answer": "It omits other schedules and may involve convenience sampling rather than representative selection."
+        },
+        {
+          "question": "Correct a question asking whether food and service were good.",
+          "answer": "Use separate neutral questions about the food and the service."
+        },
+        {
+          "question": "A time variable is recorded in minutes by one team and seconds by another. What should happen?",
+          "answer": "Check definitions, convert values appropriately to a consistent documented unit, and preserve source information."
+        },
+        {
+          "question": "A satisfaction field is blank. Should it automatically become dissatisfied?",
+          "answer": "No. Record missingness according to the data dictionary and do not invent a response."
+        },
+        {
+          "question": "A library fulfills 30 of 40 requests. Compute the proportion.",
+          "answer": "30 / 40 = 0.75 = 75% of recorded requests."
+        },
+        {
+          "question": "A unique request identifier appears twice. What is an appropriate check?",
+          "answer": "Determine whether it is an accidental duplicate or a legitimate issue with identification; document any correction."
+        },
+        {
+          "question": "Why run a pilot before full collection?",
+          "answer": "To detect unclear questions, instrument errors and inconsistent procedures before collecting more data."
+        },
+        {
+          "question": "Which fields should be collected for a simple demand count?",
+          "answer": "Necessary variables such as request identifier, date, time slot and outcome; avoid unnecessary sensitive identifiers."
+        }
+      ]
+    },
+    {
+      "heading": "8. Chapter checkpoint",
+      "paragraphs": [
+        "Create a collection plan for a fictional study of service waiting times. State the question, target population, unit of observation, collection period and sampling method. Develop a five-field data dictionary and define exactly when waiting begins and ends. Include validation rules, a missing-value convention and a pilot plan. Identify how you would protect participants' information and describe limitations that may affect any resulting conclusion."
+      ]
+    }
+  ],
+  "summary": [
+    "Collect data to answer a defined question, not merely because it is available.",
+    "Define variables, units, population and collection method before recording observations.",
+    "Sampling and measurement processes can introduce bias.",
+    "Data collection requires validation, documentation and appropriate privacy protection.",
+    "Report limitations and avoid claims that exceed the evidence."
+  ],
+  "assessment": [
+    {
+      "question": "What is a unit of observation?",
+      "options": [
+        "A chart colour",
+        "Entity or event represented by one record",
+        "A sorting algorithm",
+        "A password"
+      ],
+      "correct": 1,
+      "explanation": "The unit defines what each observation represents."
+    },
+    {
+      "question": "Which is primary data for a current study?",
+      "options": [
+        "An old report",
+        "A previous register",
+        "A newly administered relevant survey",
+        "An unrelated textbook"
+      ],
+      "correct": 2,
+      "explanation": "Primary data are collected for the current purpose."
+    },
+    {
+      "question": "What is a population?",
+      "options": [
+        "All entities or events relevant to a defined question",
+        "Only the first recorded response",
+        "A random number",
+        "A table header"
+      ],
+      "correct": 0,
+      "explanation": "The population is the defined full set of interest."
+    },
+    {
+      "question": "What can create selection bias?",
+      "options": [
+        "Clear units",
+        "Consistent dates",
+        "Neutral questions",
+        "Systematically excluding eligible groups"
+      ],
+      "correct": 3,
+      "explanation": "Coverage and selection problems affect representativeness."
+    },
+    {
+      "question": "What does a data dictionary describe?",
+      "options": [
+        "Device colour",
+        "Fields, definitions and valid values",
+        "Only the final summary",
+        "All possible websites"
+      ],
+      "correct": 1,
+      "explanation": "It documents the meaning and representation of fields."
+    },
+    {
+      "question": "What should happen to an unexplained missing answer?",
+      "options": [
+        "Invent a value",
+        "Always record zero",
+        "Keep a documented missing representation",
+        "Automatically classify it as positive"
+      ],
+      "correct": 2,
+      "explanation": "Missing information should not be fabricated."
+    },
+    {
+      "question": "What is useful for finding problems before full collection?",
+      "options": [
+        "Pilot test",
+        "Unverified conclusion",
+        "Ignoring errors",
+        "Random editing"
+      ],
+      "correct": 0,
+      "explanation": "A pilot reveals instrument and process issues."
+    },
+    {
+      "question": "Why document provenance?",
+      "options": [
+        "To remove all evidence",
+        "To hide the collection method",
+        "To increase file size",
+        "To record data origin and processing history"
+      ],
+      "correct": 3,
+      "explanation": "Provenance supports interpretation and reproducibility."
+    },
+    {
+      "question": "Thirty of forty requests fulfilled represents what proportion?",
+      "options": [
+        "25%",
+        "75%",
+        "40%",
+        "100%"
+      ],
+      "correct": 1,
+      "explanation": "30 divided by 40 equals 0.75."
+    },
+    {
+      "question": "What should a demand report clearly state?",
+      "options": [
+        "All visitors definitely have identical needs",
+        "The sample proves every claim",
+        "What was measured and what may be missing",
+        "A guaranteed future outcome"
+      ],
+      "correct": 2,
+      "explanation": "Transparent scope and limitations prevent overinterpretation."
+    }
+  ]
+}
