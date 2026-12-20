@@ -13,7 +13,8 @@ const ctx=vm.createContext({SUBJECTS:programmes,$:id=>nodes[id],el:mock,window:{
 const reader=script.slice(script.indexOf('let chapterRequest=0;'),script.indexOf('function renderSubjects'));
 vm.runInContext(reader+';globalThis.openChapter=openChapter;',ctx);
 const cat='English Proficiency A1';let total=0;
-(async()=>{for(let i=0;i<10;i++){
+const chapterCount=fs.readdirSync(path.join(__dirname,'chapters',cat)).filter(name=>/^\d{3}\.json$/.test(name)).length;assert.ok(chapterCount>=13);
+(async()=>{for(let i=0;i<chapterCount;i++){
 const name=programmes[cat][i];await ctx.openChapter(cat,i);
 const paper=nodes.readerPaper;
 const lesson=JSON.parse(fs.readFileSync(path.join(__dirname,'chapters',cat,String(i+1).padStart(3,'0')+'.json'),'utf8'));
@@ -21,6 +22,7 @@ assert.equal(walk(paper,n=>n.tag==='h1')[0].textContent,name);
 assert.ok(walk(paper,n=>n.tag==='table').length>=2);
 assert.equal(walk(paper,n=>n.tag==='details').length,0);
 assert.equal(lesson.assessment.length,10);
+if(i>=10){const words=(v)=>typeof v==='string'?(v.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu)||[]).length:Array.isArray(v)?v.reduce((n,x)=>n+words(x),0):v&&typeof v==='object'?Object.values(v).reduce((n,x)=>n+words(x),0):0;assert.ok(words(lesson)>=3000,`${lesson.title} must have 3000 words`);}
 assert.equal(walk(paper,n=>n.type==='radio').length,40);
 assert.equal(walk(paper,n=>n.type==='checkbox').length,lesson.objectives.length);
 assert.ok(walk(paper,n=>n.className==='book-answer').length>=22);
@@ -36,7 +38,7 @@ assert.doesNotMatch(JSON.stringify(lesson),/Madagascar|Malagasy|Antananarivo/i);
 if(lesson.alphabetGrid){assert.equal(walk(paper,n=>n.className.startsWith('alphabet-letter')).length,26);assert.equal(walk(paper,n=>n.className.includes('alphabet-vowel')).length,5)}
 total++;
 }
-forceUnavailable=true;await ctx.openChapter(cat,10);assert.equal(walk(nodes.readerPaper,n=>n.tag==='p')[0].textContent,'Lesson not yet available.');
+forceUnavailable=true;await ctx.openChapter(cat,chapterCount);assert.equal(walk(nodes.readerPaper,n=>n.tag==='p')[0].textContent,'Lesson not yet available.');
 assert.ok(index.includes('@media print')&&index.includes('#readerPaper thead{display:table-header-group}'));
 console.log(JSON.stringify({programmes:40,modules:count,chaptersTested:total,assessmentQuestions:total*10,printHandlers:prints,loading:'PASS',contentsLinks:'PASS',tablesAndVisibleAnswers:'PASS',assessmentScoring:'PASS',checklist:'PASS',alphabetGrid:'PASS',askQuestionPanel:'PASS',missingChapter:'PASS',actualBrowserPrint:'NOT TESTED by this simulated test'},null,2));
 })().catch(e=>{console.error(e);process.exitCode=1});
