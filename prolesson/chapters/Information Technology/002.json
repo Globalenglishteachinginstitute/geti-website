@@ -1,0 +1,385 @@
+{
+  "title": "Operating Systems",
+  "subtitle": "Information Technology • How system software manages programs, memory, files, devices and controlled access",
+  "objectives": [
+    "Explain how operating systems mediate between applications and computer hardware.",
+    "Distinguish programs, processes and threads and describe basic scheduling behavior.",
+    "Compare working memory, virtual memory and persistent storage.",
+    "Explain file systems, permissions, device drivers and system startup.",
+    "Use a safe, evidence-based approach to diagnosing common operating-system problems."
+  ],
+  "sections": [
+    {
+      "heading": "The operating system as a resource manager",
+      "paragraphs": [
+        "An operating system, or OS, provides an environment in which applications can run and people can interact with a computing device. It manages shared resources such as processor time, memory, storage, network connections and input or output devices. Applications usually rely on services supplied by the operating system instead of directly controlling all hardware. This separation makes it possible for multiple programs to operate under common rules.",
+        "Imagine a desktop computer running a spreadsheet, a web browser and a document editor. The user opens the editor, types a paragraph, saves the document and returns to the browser. The keyboard must deliver input to the active application, the display must show the relevant windows, the processor must execute instructions from several programs and the storage device must write the requested file. The operating system coordinates these resources. It cannot make hardware limitations disappear, but it provides abstractions that make resources easier and safer to use.",
+        "The kernel is the central part of many operating systems, with privileged responsibility for fundamental resource management. Other system components provide services and user interfaces. In typical general-purpose systems, application code runs with restricted privileges and requests protected operations through controlled interfaces. A system call is one means by which a program requests an operating-system service. Opening a file, creating a process or communicating with a network endpoint may lead to system calls, often through libraries that simplify application development.",
+        "The operating system is distinct from firmware, hardware and user applications. Firmware may initialize a device or help manage startup. Hardware consists of physical components such as the processor and storage drive. A word processor is an application that depends on system services to work with files and input. The boundaries vary between system designs, so it is useful to describe roles rather than assuming identical architecture everywhere.",
+        "Operating systems have different purposes. A desktop system prioritizes interactive tasks and a usable graphical or command-line environment. A server system often emphasizes shared network services, availability and remote administration. Mobile systems manage applications along with battery-powered hardware and touch interfaces. Embedded systems may perform dedicated functions. Some real-time operating systems support predictable timing requirements, which is different from simply trying to maximize average speed. These categories overlap; the best choice depends on workload, supported software, hardware, management needs and security requirements."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Component",
+            "Role",
+            "Example in an ordinary workstation"
+          ],
+          "rows": [
+            [
+              "Hardware",
+              "Physical computation, storage and input/output",
+              "Processor, memory modules, keyboard"
+            ],
+            [
+              "Firmware",
+              "Low-level code supporting hardware operation and startup",
+              "UEFI firmware on a compatible computer"
+            ],
+            [
+              "Operating-system kernel",
+              "Controls fundamental resources and protected operations",
+              "Scheduling processes or managing memory"
+            ],
+            [
+              "System services",
+              "Provide shared functions beyond individual apps",
+              "Printing services or network configuration"
+            ],
+            [
+              "Application",
+              "Performs user-oriented tasks",
+              "Spreadsheet or document editor"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Programs, processes and threads",
+      "paragraphs": [
+        "A program is stored instructions and related information. A process is an active instance of a program with execution state and associated resources. Opening two separate instances of a program may create separate processes, depending on the application's design. Threads are streams of execution within a process; multiple threads in the same process commonly share memory and other process resources. A process may have one or more threads.",
+        "A browser may use several processes, such as those supporting user interfaces and isolated web content. An editor may use a background thread to perform some operation while the user continues typing. These examples illustrate design possibilities, not a guarantee that every product uses the same architecture. Process and thread management allows the system to allocate processor time while protecting appropriate boundaries between programs.",
+        "Scheduling determines which eligible execution unit receives processor time. In a simplified model, one process may be running, ready to run or waiting for an event such as input or completion of storage operations. Real operating systems typically use more detailed state descriptions and may schedule threads rather than whole processes. Frequent switching between tasks gives the impression that many programs are executing at once on a single execution core. Multiple cores can actually execute multiple instruction streams concurrently within hardware and system constraints.",
+        "Suppose three independent tasks A, B and C arrive at the same time, require respectively four, two and three equal units of processor service, and never block. A simplified round-robin scheduler allows up to two units at each turn, visiting tasks in A, B, C order. A uses two units, then B completes in two, then C uses two. A then uses its final two units, and C uses its final one. Ignoring switching overhead, the total service time is nine units. B completes at time four, A at time eight and C at time nine. This is a teaching model, not a prediction of how a particular production operating system schedules real workloads.",
+        "A process waiting for input does not necessarily consume continuous processor time. One that appears unresponsive may be awaiting a device, network response or another task. It may also be performing an intensive computation. A system monitor can help distinguish these situations, but no single utilization reading proves the cause. Ending a process abruptly can lose unsaved work, so use appropriate recovery procedures and authorization before terminating it."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Elapsed interval",
+            "Task served",
+            "Remaining service afterward"
+          ],
+          "rows": [
+            [
+              "0 to 2",
+              "A",
+              "A: 2, B: 2, C: 3"
+            ],
+            [
+              "2 to 4",
+              "B",
+              "A: 2, B: 0, C: 3"
+            ],
+            [
+              "4 to 6",
+              "C",
+              "A: 2, B: 0, C: 1"
+            ],
+            [
+              "6 to 8",
+              "A",
+              "A: 0, B: 0, C: 1"
+            ],
+            [
+              "8 to 9",
+              "C",
+              "A: 0, B: 0, C: 0"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Memory management and storage",
+      "paragraphs": [
+        "Random access memory, or RAM, usually holds instructions and data that need to be accessed quickly while the computer runs. Ordinary RAM is volatile: its contents normally disappear when power is removed. Persistent storage, such as an SSD, retains saved files across shutdowns under normal operating conditions. Storage is typically larger than RAM and has different performance characteristics. Saving a document records information to persistent storage; merely keeping an unsaved document open does not guarantee retention.",
+        "Many operating systems support virtual memory, which lets programs work with virtual addresses mapped to physical memory or other backing arrangements. This supports features such as process isolation and flexible allocation. A page is a unit of memory mapping in many architectures. Some systems can move eligible pages between RAM and a backing store when needed. The details differ by OS and configuration. Paging activity can become expensive if a workload repeatedly needs data that is not resident in memory. Virtual memory is not equivalent to installing unlimited physical RAM.",
+        "Imagine a training center workstation with eight GiB of installed RAM. Its simplified example budget reserves two GiB for system use and allows six GiB for applications. Three applications require one, two and two GiB respectively in this illustrative calculation. The combined application demand is five GiB, leaving one GiB under the assumed budget. Starting another task requiring two GiB would exceed that simplified allowance by one GiB. Actual systems track cached, shared, compressed and reserved memory in more complex ways; the example is designed to teach resource reasoning rather than predict exact system monitor readings.",
+        "A common confusion is interpreting all used memory as a fault. An operating system may use otherwise available RAM for caches that help performance and release some of that memory as needed. Greater concern is sustained memory pressure accompanied by slow responses or repeated paging. Conversely, a computer with free RAM may still be slow because of a storage problem or processor-intensive task. Investigate the relevant indicators together."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Resource",
+            "Main role",
+            "What to examine when troubleshooting"
+          ],
+          "rows": [
+            [
+              "RAM",
+              "Fast working storage for active computation",
+              "Available memory, memory pressure and workload"
+            ],
+            [
+              "Persistent storage",
+              "Retains files and installed software",
+              "Available capacity, device health and errors"
+            ],
+            [
+              "Virtual memory",
+              "Maps program address spaces to managed resources",
+              "Paging behavior or memory pressure indicators"
+            ],
+            [
+              "Processor",
+              "Executes instructions",
+              "Utilization over time and relevant active tasks"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "File systems, devices and permissions",
+      "paragraphs": [
+        "A file system organizes persistent data and metadata so files and directories can be located and accessed. Metadata may include file name, size, timestamps and access-related information. A path identifies a location within a file-system hierarchy. Exact syntax differs across platforms. For example, a Unix-like system may use a path such as /home/lee/notes.txt, while a Windows-style path might be C:/Users/Lee/notes.txt. These are invented examples; typical operating systems differ in their path separators, access rules and naming restrictions.",
+        "An absolute path specifies a location from a defined root or drive context; a relative path is interpreted in relation to a current location. If the current directory is /home/lee and a relative path is projects/report.txt, the example refers to /home/lee/projects/report.txt. Applications and operating systems may support shortcuts, links, mounted devices and remote file systems that alter how a path is resolved.",
+        "Permissions govern authorized actions. A basic file access model may distinguish reading a file, writing or modifying it, and executing it as a program. Directory permissions have different implications, such as access to entries. Other models use access control lists or additional policies. A standard user account should have only the access necessary for its assigned work. Administrator privileges allow important configuration actions but should not be used casually to bypass an unexplained denial. Verify the intended owner and policy before requesting a permission change.",
+        "A device driver allows the operating system to interact with a particular device or class of devices under its architecture. A printer problem may involve a driver, a print service, network connectivity, a paper jam or a job configuration error. If a driver is needed, obtain an appropriate supported version through an authorized channel, not an unknown download site. An input device may also depend on firmware and physical connections; software alone cannot repair every hardware failure."
+      ]
+    },
+    {
+      "heading": "Startup, updates and recovery",
+      "paragraphs": [
+        "A typical startup sequence begins with firmware initialization. A boot loader or equivalent startup mechanism loads the operating system, which initializes the resources and services necessary for its operating environment. The precise sequence depends on the platform, configuration and security mechanisms. A login or graphical desktop may be presented when required services are ready. Startup difficulties may occur before the OS loads, while a driver initializes, or during sign-in or application startup. The observed stage helps narrow the investigation.",
+        "Updates can address software defects, security vulnerabilities and compatibility issues. In managed settings, approved updates are deployed according to organizational policy, taking into account supported devices, backups, maintenance windows and restart requirements. An unsupported operating system may lack important security updates; plan a supported migration through responsible administrators. Never disable security protection or download unverified system images simply to make an application install.",
+        "A backup is a recoverable copy of important data. Synchronization alone does not necessarily provide appropriate backup history or protection against accidental deletion. Recovery might involve restoring a verified file version or reinstalling a supported operating system through an approved procedure. Test recoverability without exposing real confidential data or risking the only available copy. Confirm that a backup exists and that restoration is authorized before destructive work."
+      ]
+    },
+    {
+      "heading": "Diagnosing a workstation safely",
+      "paragraphs": [
+        "Suppose an employee reports that a workstation became slow while editing a report, downloading a large approved dataset and running another program. Begin by asking when the problem began and whether it affects one application or the entire system. Encourage saving work if possible. Observe available system indicators using an approved monitoring tool. If CPU usage is high for a sustained period, identify the associated authorized process and workload; if available memory is low and paging is heavy, investigate memory demand; if storage capacity is exhausted, identify appropriate approved cleanup or archiving options. Do not remove unfamiliar system files.",
+        "Reproduce the issue only when safe, record relevant times and error messages, and change one approved variable at a time. If the symptom disappears after closing a demanding application, the observation suggests a resource-related possibility but does not prove it. Document what was observed, what was changed, and whether the problem returned. If troubleshooting involves suspected data loss, security incidents, unknown configuration or hardware failure, escalate rather than experimenting on production systems."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Observation",
+            "Possible explanation",
+            "Low-risk initial action"
+          ],
+          "rows": [
+            [
+              "One application stops responding while others work",
+              "Application issue, waiting or heavy task",
+              "Preserve other work, review status and approved recovery guidance"
+            ],
+            [
+              "Multiple programs slow with sustained memory pressure",
+              "Workload may exceed available memory resources",
+              "Save work and close unnecessary applications normally"
+            ],
+            [
+              "A known printer shows offline",
+              "Connectivity, power or print-service problem",
+              "Check device status and physical/network connection according to policy"
+            ],
+            [
+              "An authorized file returns access denied",
+              "Permission or location issue",
+              "Confirm account, path and intended access, then consult owner or support"
+            ],
+            [
+              "System cannot find the startup drive",
+              "Storage or boot configuration issue",
+              "Record the message and seek qualified support before repair"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "1. What role does an OS play when an editor saves a file?",
+          "answer": "It provides file-system and storage services and enforces applicable access controls; the editor requests the operation."
+        },
+        {
+          "question": "2. Distinguish a stored program from a process.",
+          "answer": "A program contains instructions, whereas a process is a running instance with execution state and associated resources."
+        },
+        {
+          "question": "3. Why can an application wait without continuously using the processor?",
+          "answer": "It may wait for input, a device operation or another event while the scheduler runs eligible execution units."
+        },
+        {
+          "question": "4. In the scheduling model, which task finishes first and at what time?",
+          "answer": "B finishes first at elapsed time four, because it receives its full two units after A's first turn."
+        },
+        {
+          "question": "5. Calculate total service time of tasks A, B and C.",
+          "answer": "4 + 2 + 3 = 9 time units, ignoring overhead."
+        },
+        {
+          "question": "6. If the illustrative application allowance is six GiB and programs require five, how much remains?",
+          "answer": "One GiB under the simplified assumptions."
+        },
+        {
+          "question": "7. Why does adding a two-GiB task exceed that allowance?",
+          "answer": "Five plus two equals seven GiB, which exceeds six by one GiB."
+        },
+        {
+          "question": "8. What location does projects/report.txt identify from /home/lee in the example?",
+          "answer": "/home/lee/projects/report.txt, assuming the ordinary relative-path interpretation in the example."
+        },
+        {
+          "question": "9. A file is denied to a standard user. Should the user bypass permission controls?",
+          "answer": "No. Verify the account, correct path and authorized need, then request appropriate access through the owner or support."
+        },
+        {
+          "question": "10. A printer stops working after an update. What should be checked?",
+          "answer": "The device and connections, print job status, approved driver compatibility and relevant error messages."
+        },
+        {
+          "question": "11. Why distinguish synchronization from backup?",
+          "answer": "A synchronized deletion or modification can propagate; a suitable backup provides recoverable copies under a defined plan."
+        },
+        {
+          "question": "12. Name two facts to document before escalating a startup failure.",
+          "answer": "The observed stage or error message, when the failure began, any approved recent changes, and whether the problem recurs."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What is a primary function of an operating system?",
+      "options": [
+        "Writing all user documents automatically",
+        "Managing computer resources and providing application services",
+        "Replacing all hardware",
+        "Storing only photographs"
+      ],
+      "correct": 1,
+      "explanation": "System software coordinates resources and gives applications controlled access."
+    },
+    {
+      "question": "What is a process?",
+      "options": [
+        "A running program instance with associated state and resources",
+        "A disconnected keyboard",
+        "An unused directory",
+        "A printed report"
+      ],
+      "correct": 0,
+      "explanation": "A process represents active execution rather than stored instructions alone."
+    },
+    {
+      "question": "Which item normally retains saved files when power is removed?",
+      "options": [
+        "Unsaved contents of ordinary RAM",
+        "A processor register",
+        "Persistent storage",
+        "A transient process stack"
+      ],
+      "correct": 2,
+      "explanation": "Persistent storage retains data under normal shutdown conditions."
+    },
+    {
+      "question": "In the example, when does task A finish?",
+      "options": [
+        "Time 4",
+        "Time 6",
+        "Time 9",
+        "Time 8"
+      ],
+      "correct": 3,
+      "explanation": "Its remaining two units run from time six to time eight."
+    },
+    {
+      "question": "What does virtual memory provide?",
+      "options": [
+        "Managed address-space mappings and related memory mechanisms",
+        "Unlimited physical RAM",
+        "Guaranteed absence of slowdowns",
+        "Automatic backup of all unsaved work"
+      ],
+      "correct": 0,
+      "explanation": "Virtual memory is an abstraction and management mechanism, not infinite hardware capacity."
+    },
+    {
+      "question": "What is a relative path interpreted against?",
+      "options": [
+        "Always the entire internet",
+        "A current location or other defined base context",
+        "Only the processor's serial number",
+        "A random drive"
+      ],
+      "correct": 1,
+      "explanation": "Relative paths depend on the context from which they are resolved."
+    },
+    {
+      "question": "What is the usual purpose of a device driver?",
+      "options": [
+        "To create a new physical printer",
+        "To delete all files",
+        "To enable interaction with compatible hardware under the OS architecture",
+        "To eliminate all authentication"
+      ],
+      "correct": 2,
+      "explanation": "Drivers provide system-level communication with devices."
+    },
+    {
+      "question": "Which approach is safest for an unexpected access denial?",
+      "options": [
+        "Disable security protections",
+        "Run all applications as administrator permanently",
+        "Share a password",
+        "Verify intended authorization and consult responsible support"
+      ],
+      "correct": 3,
+      "explanation": "Access controls must be respected while diagnosing the issue."
+    },
+    {
+      "question": "What is a useful indicator of a memory-related slowdown?",
+      "options": [
+        "Sustained memory pressure alongside heavy paging or relevant symptoms",
+        "The color of the desktop",
+        "The file name alone",
+        "The device's brand only"
+      ],
+      "correct": 0,
+      "explanation": "Resource indicators need to be interpreted in context."
+    },
+    {
+      "question": "Before a destructive recovery procedure, what should be established?",
+      "options": [
+        "That no one has saved files",
+        "Authorization and an appropriate verified recoverable backup",
+        "That the screen is bright",
+        "That all user accounts are deleted"
+      ],
+      "correct": 1,
+      "explanation": "Recovery should minimize the risk of losing important data."
+    }
+  ],
+  "summary": [
+    "Operating systems provide shared services and manage processor execution, memory, file systems, devices and access controls.",
+    "Diagnosis should be based on evidence, authorized actions, protection of user data and appropriate escalation.",
+    "Further reading: IBM, What is an operating system?, https://www.ibm.com/think/topics/operating-systems . Platform-specific administration should follow the supported operating system's official documentation."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — How operating systems manage resources",
+      "lang": "en-US",
+      "transcript": "Think of a computer with a browser, a spreadsheet and a document editor open. All three need the processor, memory and possibly storage. If each application tried to control the hardware without coordination, their activities could conflict. An operating system provides shared services and manages those resources.\nWhen you open a document editor, you start a process. The program is stored instructions, while the process is an active instance with its own state and resources. The scheduler gives eligible execution units processor time. A task waiting for a storage operation may need to wait while another task runs.\nNow think about memory. Suppose a simplified computer has an allowance of six units of working memory for applications. Three applications need one, two and two units. Together they need five units. If a fourth application needs two more, the demand becomes seven. That exceeds the allowance by one. An actual operating system manages memory in a more complex way, but this shows why the workload matters.\nHere is a common mistake: people sometimes think memory and storage are interchangeable. Ordinary RAM holds active information and normally loses its contents when power is removed. A saved file belongs on persistent storage. Virtual memory manages address spaces and may use backing storage, but it does not provide unlimited fast memory.\nLet's try a question. If one application stops responding while the other applications work normally, does that prove that the whole operating system has failed? Pause and think. No. That particular application might be waiting, busy or experiencing an error. Observe its status and save work before taking any approved recovery action.\nRemember the main idea. The operating system coordinates the processor, memory, storage, devices and controlled access. When troubleshooting, look for evidence about the resource or service involved rather than making risky changes at random.",
+      "src": "audio/information-technology-002-01.mp3"
+    }
+  ]
+}
