@@ -8211,7 +8211,7 @@ button[aria-busy="true"],a[aria-busy="true"]{cursor:progress!important}
               <input id="getiSignupCodeInput" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Enter code" aria-label="Confirmation code" onkeydown="if(event.key==='Enter'){event.preventDefault();getiConfirmSignupCode();}">
             </label>
             <button id="getiConfirmCodeBtn" class="geti-first-primary-auth full geti-signup-continue" type="button" onclick="getiConfirmSignupCode()">CONTINUE</button>
-            <p class="geti-signup-help">Enter the code from the email we sent you. The newest code is the one that works.</p>
+            <p class="geti-signup-help">Enter the newest confirmation code from your email within 15 minutes. The resend countdown only indicates when you can request a new code.</p>
             <div class="geti-signup-code-actions">
               <button type="button" id="getiResendCodeBtn" onclick="getiResendSignupCode()">SEND CODE AGAIN</button>
               <button type="button" onclick="getiChangeSignupEmail()">CHANGE EMAIL</button>
@@ -10502,7 +10502,7 @@ win.onload=function(){setTimeout(function(){win.print();},400);};
     try{
       var result=await GETI_SB.auth.resetPasswordForEmail(email);
       if(result&&result.error)throw result.error;
-      try{sessionStorage.setItem('GETI_RECOVERY_EMAIL',email);sessionStorage.setItem('GETI_RECOVERY_DEADLINE',String(Date.now()+300000));}catch(e){}
+      try{sessionStorage.setItem('GETI_RECOVERY_EMAIL',email);sessionStorage.setItem('GETI_RECOVERY_DEADLINE',String(Date.now()+900000));}catch(e){}
       message('<div class="ok">If this email belongs to a GETI account, a recovery email has been requested. Check Inbox and Spam/Junk.</div>'+
         '<label class="geti-first-field full" style="display:block;margin-top:12px"><span>6-digit confirmation code</span><input id="getiRecoveryOtp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="000000"></label>'+
         '<button type="button" class="geti-first-primary-auth full" style="margin-top:10px" onclick="getiVerifyPasswordRecoveryCode()">VERIFY CODE</button>');
@@ -20842,7 +20842,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
   function startResendCooldown(seconds){
     clearInterval(resendTimer);resendSeconds=seconds||60;
     var btn=el('getiResendCodeBtn');
-    function tick(){if(!btn)return; if(resendSeconds>0){btn.disabled=true;btn.textContent='SEND CODE AGAIN ('+resendSeconds+'s)';resendSeconds--;}else{btn.disabled=false;btn.textContent='SEND CODE AGAIN';clearInterval(resendTimer);}}
+    function tick(){if(!btn)return; if(resendSeconds>0){btn.disabled=true;btn.textContent='RESEND AVAILABLE IN '+resendSeconds+'s';resendSeconds--;}else{btn.disabled=false;btn.textContent='SEND CODE AGAIN';clearInterval(resendTimer);}}
     tick();resendTimer=setInterval(tick,1000);
   }
 
@@ -20862,7 +20862,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
       try{localStorage.setItem('GETI_CERT_EVER_CREATED','yes');}catch(e){}
       status.innerHTML='';
       setCodeStep(true,address);
-      signupDeadline=Date.now()+300000;startResendCooldown(60);
+      signupDeadline=Date.now()+900000;startResendCooldown(60);
     }catch(err){status.innerHTML='<span class="bad">'+esc(String(err.message||'Unable to create account.'))+'</span>';}
   };
 
@@ -20921,7 +20921,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
     if(!pendingEmail){if(status)status.innerHTML='<span class="bad">Please create your account first.</span>';return;}
     if(btn&&btn.disabled)return;
     if(status)status.innerHTML='<span class="ok">Sending a new confirmation code...</span>';
-    try{await api({action:'resend_code',email:pendingEmail});signupDeadline=Date.now()+300000;var oldCode=el('getiSignupCodeInput');if(oldCode)oldCode.value='';if(status)status.innerHTML='<span class="ok">A new confirmation code was sent to your email.</span>';startResendCooldown(60);}catch(err){if(status)status.innerHTML='<span class="bad">'+esc(String(err.message||'Unable to resend confirmation code.'))+'</span>';startResendCooldown(30);}
+    try{await api({action:'resend_code',email:pendingEmail});signupDeadline=Date.now()+900000;var oldCode=el('getiSignupCodeInput');if(oldCode)oldCode.value='';if(status)status.innerHTML='<span class="ok">A new confirmation code was sent to your email.</span>';startResendCooldown(60);}catch(err){if(status)status.innerHTML='<span class="bad">'+esc(String(err.message||'Unable to resend confirmation code.'))+'</span>';startResendCooldown(30);}
   };
 
   window.getiChangeSignupEmail=function(){
@@ -22210,7 +22210,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
         sec--;
         if(!btn)return;
         if(sec<=0){clearInterval(resendTimer);resendBusy=false;btn.disabled=false;btn.textContent='SEND CODE AGAIN';}
-        else{btn.disabled=true;btn.textContent='SEND CODE AGAIN ('+sec+'s)';}
+        else{btn.disabled=true;btn.textContent='RESEND AVAILABLE IN '+sec+'s';}
       },1000);
     }catch(e){
       resendBusy=false;
@@ -22306,7 +22306,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
     var email='',deadline=0;
     try{
       var saved=JSON.parse(localStorage.getItem('GETI_PENDING_EMAIL_VERIFY')||'null');
-      if(saved&&saved.email&&Date.now()-Number(saved.createdAt)<24*60*60*1000){email=String(saved.email);deadline=Number(saved.createdAt)+300000}
+      if(saved&&saved.email&&Date.now()-Number(saved.createdAt)<24*60*60*1000){email=String(saved.email);deadline=Number(saved.createdAt)+900000}
       else if(saved)localStorage.removeItem('GETI_PENDING_EMAIL_VERIFY');
       email=email||sessionStorage.getItem('GETI_PENDING_SIGNUP_EMAIL')||'';
     }catch(e){}
@@ -22453,7 +22453,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
       await accountApi({action:'resend_code',email:p.email});
       savePending(p.email);
       if(status)status.innerHTML='<span class="ok">✓ New code sent. Use only the newest code.</span>';
-      var sec=60;clearInterval(resendTimer);resendTimer=setInterval(function(){sec--;if(!btn)return;if(sec<=0){clearInterval(resendTimer);resendBusy=false;btn.disabled=false;btn.textContent='SEND CODE AGAIN'}else btn.textContent='SEND CODE AGAIN ('+sec+'s)'},1000);
+      var sec=60;clearInterval(resendTimer);resendTimer=setInterval(function(){sec--;if(!btn)return;if(sec<=0){clearInterval(resendTimer);resendBusy=false;btn.disabled=false;btn.textContent='SEND CODE AGAIN'}else btn.textContent='RESEND AVAILABLE IN '+sec+'s'},1000);
     }catch(e){resendBusy=false;if(btn){btn.disabled=false;btn.textContent='SEND CODE AGAIN'}if(status)status.innerHTML='<span class="bad">'+esc(e.message||'Unable to send code.')+'</span>'}
   };
   window.getiChangeSignupEmail=function(){clearPending();showCreateForm();setTextStatus('getiSignupCodeStatus','');var e=el('getiFirstCreateEmail');if(e)setTimeout(function(){e.focus()},50)};
@@ -22476,7 +22476,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
       +'<label class="geti-signup-code-field" for="getiSimpleForgotCode"><span>Confirmation code</span>'
       +'<input id="getiSimpleForgotCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{6,8}" placeholder="Enter 6- or 8-digit code" ></label>'
       +'<button id="getiSimpleForgotVerifyBtn" class="geti-first-primary-auth full geti-signup-continue" type="button" onclick="getiSimpleForgotVerifyCode()">CONTINUE</button>'
-      +'<p class="geti-signup-help">Enter the newest code sent to your email. Older codes may no longer work.</p>'
+      +'<p class="geti-signup-help">Enter the newest recovery code from your email within 15 minutes. The resend countdown does not indicate code expiration.</p>'
       +'<div class="geti-signup-code-actions"><button type="button" id="getiSimpleForgotResendBtn" onclick="getiSimpleForgotSendCode(true)">SEND CODE AGAIN</button><button type="button" onclick="getiSimpleForgotChangeEmail()">CHANGE EMAIL</button></div>'
       +'</div>'
       +'<div id="getiSimpleForgotPasswordStep" hidden>'
@@ -22513,7 +22513,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
     forgotSendBusy=true;if(btn)btn.disabled=true;if(status)status.innerHTML='<span class="ok">Sending confirmation code...</span>';
     try{
       recoveryVerifiedEmail='';
-      await accountApi({action:'send_password_reset_code',email:email});forgotDeadline=Date.now()+300000;
+      await accountApi({action:'send_password_reset_code',email:email});forgotDeadline=Date.now()+900000;
       try{sessionStorage.setItem('GETI_RESET_EMAIL',email);sessionStorage.removeItem('GETI_RESET_TICKET')}catch(e){}
       var a=el('getiSimpleForgotEmailStep'),b=el('getiSimpleForgotCodeStep'),c=el('getiSimpleForgotPasswordStep'),d=el('getiSimpleForgotEmailDisplay'),code=el('getiSimpleForgotCode');
       if(a)a.hidden=true;if(b)b.hidden=false;if(c)c.hidden=true;if(d)d.textContent=email;if(code){code.value='';setTimeout(function(){code.focus()},80)}
@@ -26462,7 +26462,7 @@ body.geti-inside-portal-open #geti30ExamPanel .registration-form{max-width:100%!
         '<label class="geti-first-field full" style="display:block;margin-top:12px"><span>6-digit recovery code</span><input id="getiRecoveryOtp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="Enter the 6-digit code"></label>'+
         '<button type="button" class="geti-first-primary-auth full" style="margin-top:10px" onclick="getiVerifyPasswordRecoveryCode()">VERIFY CODE</button>'+
         '<p style="font-size:12px;margin-top:8px">If no code arrives, check Spam/Junk or contact GETI support.</p>');
-      try{sessionStorage.setItem('GETI_RECOVERY_EMAIL',address);sessionStorage.setItem('GETI_RECOVERY_DEADLINE',String(Date.now()+300000));}catch(e){}
+      try{sessionStorage.setItem('GETI_RECOVERY_EMAIL',address);sessionStorage.setItem('GETI_RECOVERY_DEADLINE',String(Date.now()+900000));}catch(e){}
     }catch(err){
       statusMessage(status,'<span class="bad">'+safeText(err&&err.message||'Unable to send the recovery email. Please try again later.')+'</span>');
     }
