@@ -121,6 +121,8 @@ img.thumb{width:72px;height:52px;object-fit:cover;border-radius:6px;border:1px s
   .brand small,.online{display:none}
 }
 @media(max-width:520px){.grid4{grid-template-columns:1fr 1fr}.form-grid{grid-template-columns:1fr}.quick{grid-template-columns:1fr}.topbar{padding:0 10px}.brand strong{font-size:13px}.content{padding:12px}}
+
+.academic-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}.academic-stats>div{background:#f0f6ff;border:1px solid #d5e3f4;border-radius:10px;padding:14px;color:#08264d}.academic-stats strong{display:block;font-size:26px;margin-top:5px}.academic-table td small{display:block;color:#52677e;margin-top:5px;overflow-wrap:anywhere}.academic-table td{vertical-align:middle}.academic-detail{padding:18px;background:#f5f8fc;border-radius:8px;white-space:normal}.academic-detail h3{margin:18px 0 8px;color:#0d376c}.academic-table td{white-space:normal}.academic-table td:first-child{min-width:170px}
 </style>
 
 <style id="geti-restored-certificate-sheet-ui">
@@ -586,7 +588,7 @@ async function call(url,body,withToken=true){
   const attempts = isLogin ? 3 : 1;
   for(let attempt=0;attempt<attempts;attempt++){
     const controller=new AbortController();
-    const timer=setTimeout(()=>controller.abort(),20000);
+    const timer=setTimeout(()=>controller.abort(),body.action === "sheet_proxy" ? 35000 : 20000);
     try{
       const headers={"Content-Type":isLogin?"text/plain;charset=UTF-8":"application/json","apikey":APIKEY};
       if(withToken&&token)headers["x-admin-token"]=token;
@@ -598,6 +600,7 @@ async function call(url,body,withToken=true){
     }catch(e){
       const networkError=e instanceof TypeError || e.name==="AbortError";
       if(!networkError)throw e;
+      if(attempt+1===attempts && body.action === "sheet_proxy")throw new Error("Google Sheet connection timed out or is unavailable. Please try again.");
       if(attempt+1===attempts)throw new Error("Cannot reach GETI administration API. Check the network or server availability (DNS, HTTPS or CORS). No password verification was completed.");
       await new Promise(resolve=>setTimeout(resolve,800*(attempt+1)));
     }finally{clearTimeout(timer)}
@@ -832,10 +835,28 @@ function academicLetters(r){
     (l.verified_achievement?'<br><b>Recorded achievement:</b> '+esc(l.verified_achievement):"")+
     (l.reference?'<br>'+academicLink("https://getienglish.com/?recommendation="+encodeURIComponent(l.reference),"CHECK LETTER RECORD"):"")+'</div>').join("");
 }
+function academicDocumentLinks(url,name){
+ return academicLink(url,"VIEW PDF")+' <button class="btn primary" onclick="academicDownload('+jsArg(url)+','+jsArg(name)+',this)">DOWNLOAD PDF</button>';
+}
+async function academicDownload(url,name,button){
+ button.disabled=true;const old=button.textContent;button.textContent="Downloading…";
+ try{if(!academicStoredURL(url))throw Error("Invalid document URL");const response=await fetch(url);if(!response.ok)throw Error("Document unavailable or link expired");const blob=await response.blob();const header=await blob.slice(0,5).text();if(header!=="%PDF-")throw Error("Stored file is not a PDF");const local=URL.createObjectURL(blob);const a=document.createElement("a");a.href=local;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(local),30000);}catch(e){alert(e.message);}finally{button.disabled=false;button.textContent=old;}
+}
+function academicDocumentSummary(r){
+ const cert=Array.isArray(r.pdfs)?r.pdfs.length:null;
+ const subjects=Array.isArray(r.subjects)?r.subjects.length:0;
+ const letters=Array.isArray(r.recommendations)?r.recommendations.length:null;
+ return '<div class="academic-doc-summary"><small>Certificate: '+(cert===null?'Unavailable':cert+' stored PDF(s)')+'</small><small>Transcript: '+(subjects?'Recorded scores':'No recorded scores')+'</small><small>Recommendation: '+(letters===null?'Unavailable':letters+' recorded')+'</small></div>';
+}
+function academicPrintTranscript(id){
+ const r=academicRows.find(x=>Number(x.id)===id);if(!r||!Array.isArray(r.subjects)||!r.subjects.length)return;
+ const w=window.open('','_blank');if(!w){alert('Allow pop-ups to print the transcript.');return;}
+ w.document.write('<!doctype html><html><head><title>GETI Recorded Transcript</title><style>body{font:15px Arial;color:#08264d;margin:40px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccd5e0;padding:10px;text-align:left}</style></head><body><h1>GETI — Recorded Transcript</h1><p>Administrative copy — not an official issued PDF</p><p><b>Student:</b> '+esc(r.name||'')+'<br><b>Candidate:</b> '+esc(r.candidate_id||'')+'<br><b>Programme:</b> '+esc(r.program||'')+'<br><b>Result:</b> '+esc(r.status||'')+'</p>'+academicTranscript(r)+'</body></html>');w.document.close();w.focus();w.print();
+}
 function academicFiles(r){
   const files=Array.isArray(r.pdfs)?r.pdfs:null, certs=Array.isArray(r.certificate_files)?r.certificate_files:null;
-  let html=files===null?'<p>Uploaded PDF lookup unavailable.</p>':files.length?files.map(f=>'<div style="margin:6px 0"><b>'+esc(f.file_name||"PDF document")+'</b> <span class="count">'+esc(d(f.uploaded_at))+'</span> <button class="btn" onclick="academicOpenPdf('+Number(f.id)+','+Number(r.id)+')">OPEN STORED PDF</button> <span class="status" id="academicFile'+Number(f.id)+'"></span></div>').join(""):'<p>No uploaded certificate PDF recorded.</p>';
-  html+=certs===null?'<p>Certificate-file register unavailable.</p>':certs.map(f=>{const url=academicStoredURL(f.file_url);return '<div>Certificate file '+esc(f.id)+' · '+(f.sent?'Sent':'Not marked sent')+(url?' '+academicLink(url,"OPEN FILE"):' · No trusted stored link available')+'</div>'}).join("");
+  let html=files===null?'<p>Uploaded PDF lookup unavailable.</p>':files.length?files.map(f=>'<div style="margin:6px 0"><b>'+esc(f.file_name||"PDF document")+'</b> <span class="count">'+esc(d(f.uploaded_at))+'</span> <button class="btn" onclick="academicOpenPdf('+Number(f.id)+','+Number(r.id)+')">VIEW / DOWNLOAD PDF</button> <span class="status" id="academicFile'+Number(f.id)+'"></span></div>').join(""):'<p>No uploaded certificate PDF recorded.</p>';
+  html+=certs===null?'<p>Certificate-file register unavailable.</p>':certs.map(f=>{const url=academicStoredURL(f.file_url);return '<div>Certificate file '+esc(f.id)+' · '+(f.sent?'Sent':'Not marked sent')+(url?' '+academicDocumentLinks(url,"Certificate.pdf"):' · No trusted stored link available')+'</div>'}).join("");
   const logs=r.transcript_delivery;
   html+='<p>Transcript email: '+(logs===null?'status unavailable':logs.length?esc(logs[0].state||"Unknown")+(logs[0].sent_at?' · '+esc(d(logs[0].sent_at)):''):'no delivery record')+'.</p>';
   if(Array.isArray(r.certificate_jobs)&&r.certificate_jobs.length)html+='<p>Certificate generation: '+r.certificate_jobs.map(j=>esc(j.status||"Unknown")).join(", ")+'</p>';
@@ -850,41 +871,41 @@ async function academicOpenPdf(fileId,resultId){
     const r=await admin("academic_pdf_url",{candidate_id:row.candidate_id,file_id:fileId});
     const url=academicStoredURL(r.url);
     if(!url)throw Error("The server did not return a valid stored PDF link.");
-    if(target.isConnected)target.innerHTML=academicLink(url,"VIEW PDF (2 MIN LINK)");
+    if(target.isConnected)target.innerHTML=academicDocumentLinks(url,"Certificate.pdf");
   }catch(e){if(target.isConnected)target.textContent=e.message;}
 }
 function academicToggle(id){
   if(academicDetails.has(id))academicDetails.delete(id);else academicDetails.add(id);
   renderAcademicRecords();
 }
+let academicPage=1;
+function academicFilter(){academicPage=1;academicDetails.clear();renderAcademicRecords();}
+function academicMove(n){academicPage+=n;academicDetails.clear();renderAcademicRecords();}
 function renderAcademicRecords(){
-  const body=document.getElementById("academicRows"), count=document.getElementById("academicCount");
-  if(!body||!count)return;
-  const q=String(document.getElementById("academicQ")?.value||"").trim().toLowerCase();
-  const status=document.getElementById("academicStatus")?.value||"ALL";
-  const rows=academicRows.filter(r=>(status==="ALL"||academicNorm(r.status)===status)&&(!q||[r.candidate_id,r.name,r.email,r.program,r.certificate_id,...(r.recommendations||[]).map(l=>l.reference)].join(" ").toLowerCase().includes(q)));
-  const passed=academicRows.filter(r=>academicNorm(r.status)==="PASSED").length, failed=academicRows.filter(r=>academicNorm(r.status)==="FAILED").length;
-  count.textContent=rows.length+" shown · "+academicRows.length+" loaded · "+passed+" passed · "+failed+" failed";
-  document.getElementById("academicRegistryStatus").textContent=academicRegistry===null?"Official certificate registry not loaded; recorded IDs are not verified here.":academicRegistry.length+" certificate register records loaded; certificate matches require the same ID and name. Use SHEET STUDENTS for the full register.";
-  document.getElementById("academicLoadStatus").textContent=academicLoadError||(academicUnavailable.length?"Some document data could not be checked: "+academicUnavailable.join(", "):"");
-  body.innerHTML=rows.length?rows.map(r=>{
-    const id=Number(r.id), show=academicDetails.has(id), letters=r.recommendations;
-    const letterSummary=letters===null?"Unavailable":letters.some(l=>academicNorm(l.status)==="ISSUED")?"Issued letter recorded":letters.length?"Letter record exists":"No official letter recorded";
-    const score=r.percentage==null?"—":esc(r.percentage)+"%";
-    const badge=academicNorm(r.status)==="PASSED"?"pass":academicNorm(r.status)==="FAILED"?"fail":"pending";
-    const pdfCount=Array.isArray(r.pdfs)?r.pdfs.length+" stored PDF(s)":"PDF lookup unavailable";
-    return '<tr><td><b>'+esc(r.candidate_id||"—")+'</b><br>'+esc(d(r.created_at))+'</td><td><b>'+esc(r.name||"—")+'</b><br><span class="count">'+esc(r.email||"")+'</span></td><td>'+esc(r.program||"—")+(r.exam_hours?'<br>'+esc(r.exam_hours):"")+'</td><td><b>'+score+'</b><br><span class="badge '+badge+'">'+esc(r.status||"—")+'</span></td><td>'+academicCert(r)+'<br><span class="count">'+esc(pdfCount)+'</span></td><td>'+esc(letterSummary)+'</td><td><button class="btn" aria-expanded="'+show+'" onclick="academicToggle('+id+')">'+(show?"CLOSE":"VIEW RESULTS & DOCUMENTS")+'</button></td></tr>'+
-      (show?'<tr><td colspan="7"><section style="padding:12px"><h3>Academic transcript — recorded examination results</h3><p class="count">Administrative view of stored scores; no new official transcript or certificate is issued by this page.</p>'+academicTranscript(r)+'<h3>Certificate files and delivery</h3>'+academicFiles(r)+'<h3>Letter of recommendation</h3>'+academicLetters(r)+'</section></td></tr>':"");
-  }).join(""):'<tr><td colspan="7" class="empty">No results match the current filters.</td></tr>';
+ const body=document.getElementById("academicRows"), count=document.getElementById("academicCount"); if(!body||!count)return;
+ const q=(document.getElementById("academicQ").value||"").trim().toLowerCase(), status=document.getElementById("academicStatus").value, size=Number(document.getElementById("academicSize").value)||25;
+ const rows=academicRows.filter(r=>(status==="ALL"||academicNorm(r.status)===status)&&(!q||[r.candidate_id,r.name,r.email,r.program,r.exam_hours,r.certificate_id,...(r.recommendations||[]).map(l=>l.reference)].join(" ").toLowerCase().includes(q)));
+ const passed=academicRows.filter(r=>academicNorm(r.status)==="PASSED").length, failed=academicRows.filter(r=>academicNorm(r.status)==="FAILED").length;
+ document.getElementById("academicStats").innerHTML=[["Total examinations",academicRows.length],["Passed",passed],["Failed",failed]].map(([k,v])=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>').join("");
+ const pages=Math.max(1,Math.ceil(rows.length/size));academicPage=Math.max(1,Math.min(pages,academicPage));
+ count.textContent=rows.length+" matching records · Page "+academicPage+" / "+pages;
+ document.getElementById("academicPrev").disabled=academicPage===1;document.getElementById("academicNext").disabled=academicPage===pages;
+ document.getElementById("academicRegistryStatus").textContent=academicRegistry===null?"Certificate registry unavailable or loading. Recorded IDs are not verified here.":academicRegistry.length+" certificate register records loaded.";
+ document.getElementById("academicLoadStatus").textContent=academicLoadError||(academicUnavailable.length?"Some document data unavailable: "+academicUnavailable.join(", "):"");
+ body.innerHTML=rows.length?rows.slice((academicPage-1)*size,academicPage*size).map(r=>{
+ const id=Number(r.id),show=academicDetails.has(id), st=academicNorm(r.status), badge=st==="PASSED"?"pass":st==="FAILED"?"fail":"pending";
+ const cert=r.certificate_id?esc(r.certificate_id):"—";
+ return '<tr><td><b>'+esc(r.name||"—")+'</b><small>'+esc(r.email||"")+'</small></td><td>'+esc(r.program||"—")+'<small>'+esc(r.exam_hours||"")+'</small></td><td><span class="badge '+badge+'">'+esc(st||"—")+'</span><small>'+(r.percentage==null?"Score unavailable":esc(r.percentage)+"%")+'</small></td><td>'+cert+'<small>'+ (academicRegisterMatch(r)?"Register match":r.certificate_id?"Not verified":"No ID")+'</small></td><td><button class="btn" aria-expanded="'+show+'" onclick="academicToggle('+id+')">'+(show?"Close":"View details")+'</button>'+academicDocumentSummary(r)+'</td></tr>'+(show?'<tr><td colspan="5"><div class="academic-detail"><p><b>Candidate:</b> '+esc(r.candidate_id||"—")+' · '+esc(d(r.created_at))+'</p><h3>Certificate & verification</h3>'+academicCert(r)+'<h3>Stored documents & delivery</h3>'+academicFiles({...r,transcript_delivery:r.transcript_delivery??null})+'<h3>Transcript — recorded scores</h3>'+academicTranscript(r)+(Array.isArray(r.subjects)&&r.subjects.length?'<button class="btn primary" onclick="academicPrintTranscript('+id+')">PRINT / SAVE RECORDED TRANSCRIPT AS PDF</button>':'')+'<h3>Letter of recommendation</h3>'+academicLetters(r)+'</div></td></tr>':"");
+ }).join(""):'<tr><td colspan="5" class="empty">No matching records.</td></tr>';
 }
 async function academicRecords(){
   const run=++academicRun;
-  academicRows=[];academicRegistry=null;academicDetails.clear();academicLoadError="Loading…";academicUnavailable=[];
+  academicRows=[];academicPage=1;academicRegistry=null;academicDetails.clear();academicLoadError="Loading…";academicUnavailable=[];
   setActive("academicrecords");
   content(pageHead("Academic Records","Completed examinations, recorded transcripts, certificates and official recommendation letters.",'<button class="btn" onclick="academicRecords()">REFRESH</button> <button class="btn" onclick="openPage(\'sheetstudents\')">SHEET STUDENTS</button>')+
     '<div class="notice" id="academicRegistryStatus">Loading official certificate registry…</div><div class="status" id="academicLoadStatus" role="status">Loading…</div>'+
-    '<div class="search-row"><input id="academicQ" class="search" placeholder="Find name, email, programme, candidate, certificate or letter ID" oninput="renderAcademicRecords()"><label>Result <select id="academicStatus" onchange="renderAcademicRecords()"><option>ALL</option><option>PASSED</option><option>FAILED</option></select></label><span class="count" id="academicCount"></span></div>'+
-    '<div class="table-wrap"><table><thead><tr><th>Candidate / date</th><th>Student</th><th>Examination</th><th>Result</th><th>Certificate</th><th>Recommendation</th><th>Details</th></tr></thead><tbody id="academicRows"></tbody></table></div>');
+    '<div id="academicStats" class="academic-stats"></div><div class="search-row"><input id="academicQ" class="search" placeholder="Search student, email, programme or ID" oninput="academicFilter()"><label>Result <select id="academicStatus" onchange="academicFilter()"><option>ALL</option><option>PASSED</option><option>FAILED</option></select></label><label>Rows <select id="academicSize" onchange="academicFilter()"><option>10</option><option selected>25</option><option>50</option><option>100</option></select></label></div>'+
+    '<div class="table-wrap academic-table"><table><thead><tr><th>Student</th><th>Examination</th><th>Result</th><th>Certificate ID</th><th>Documents</th></tr></thead><tbody id="academicRows"></tbody></table></div><div class="search-row"><button class="btn" id="academicPrev" onclick="academicMove(-1)" disabled>Previous</button><span class="count" id="academicCount"></span><button class="btn" id="academicNext" onclick="academicMove(1)" disabled>Next</button></div>');
   const registryPromise=sheetJsonp("list_certificates",{}).then(r=>{
     if(!r||r.success===false||!Array.isArray(r.records))throw Error("Official certificate registry unavailable");
     if(academicIsActive(run)){academicRegistry=r.records;renderAcademicRecords();}
@@ -986,31 +1007,31 @@ async function certificates(){
   content(notice("Loading certificate queue..."));
   try{
     const res=await getResults(true);
-    const users=await getUsers(false);
+    const users=await getUsers(false).catch(()=>[]);
     const byEmail=Object.fromEntries(users.map(u=>[String(u.email||"").toLowerCase(),u]));
-    const rows=res.filter(r=>String(r.status).toUpperCase()==="PASSED"&&!String(r.certificate_id||"").trim()).sort((a,b)=>new Date(a.created_at||0)-new Date(b.created_at||0));
+    const rows=res.filter(r=>String(r.status||"").trim().toUpperCase()==="PASSED").sort((a,b)=>new Date(a.created_at||0)-new Date(b.created_at||0));
     window._certRows=rows;window._userByEmail=byEmail;
-    content(pageHead("Certificate Queue","Passed students awaiting a Certificate ID.",'<button class="btn" onclick="certificates()">REFRESH</button>')+
-      '<div class="search-row"><input class="search" id="certQ" placeholder="Search student, exam or Candidate ID..." oninput="renderCerts()"><span class="count" id="certQueueCount"></span></div>'+
+    content(pageHead("Certificate Queue","All passed students — pending and recorded certificate IDs.",'<button class="btn" onclick="certificates()">REFRESH</button>')+
+      '<div class="search-row"><input class="search" id="certQ" placeholder="Search student, exam or Candidate ID..." oninput="renderCerts()"><select id="certFilter" onchange="renderCerts()"><option value="all">All passed</option><option value="pending">Awaiting ID</option><option value="issued">ID recorded</option></select><span class="count" id="certQueueCount"></span></div>'+
       '<div class="table-wrap"><table><thead><tr><th>Candidate ID</th><th>Student</th><th>Exam</th><th>Score</th><th>Date</th><th>Status</th><th>Action</th></tr></thead><tbody id="certRows"></tbody></table></div>');
     renderCerts()
   }catch(e){content(notice(e.message,"error"))}
 }
 function renderCerts(){
   const q=(document.getElementById("certQ")?.value||"").toLowerCase();
-  const rows=(window._certRows||[]).filter(r=>!q||[r.candidate_id,r.name,r.email,r.program].join(" ").toLowerCase().includes(q));
-  document.getElementById("certQueueCount").textContent=rows.length+" awaiting certificate";
+  const all=window._certRows||[]; const filter=document.getElementById("certFilter").value; const rows=all.filter(r=>(filter==="all"||(filter==="issued"?!!String(r.certificate_id||"").trim():!String(r.certificate_id||"").trim()))&&(!q||[r.candidate_id,r.name,r.email,r.program,r.certificate_id].join(" ").toLowerCase().includes(q)));
+  document.getElementById("certQueueCount").textContent=all.filter(r=>!String(r.certificate_id||"").trim()).length+" awaiting ID · "+all.filter(r=>String(r.certificate_id||"").trim()).length+" ID recorded · "+rows.length+" shown";
   document.getElementById("certRows").innerHTML=rows.length?rows.map(r=>{
     const u=(window._userByEmail||{})[String(r.email||"").toLowerCase()];
     return '<tr><td><b>'+esc(r.candidate_id||"—")+'</b></td>'+
       '<td><b>'+esc(r.name||"Student")+'</b><br><span class="count">'+esc(r.email||"")+'</span></td>'+
       '<td>'+esc(r.program||"—")+'</td><td><b>'+Math.round(Number(r.percentage||0))+'%</b></td>'+
-      '<td>'+esc(d(r.created_at))+'</td><td><span class="badge pending">AWAITING CERTIFICATE</span></td>'+
+      '<td>'+esc(d(r.created_at))+'</td><td>'+(String(r.certificate_id||"").trim()?'<span class="badge pass">ID RECORDED</span><br>'+esc(r.certificate_id):'<span class="badge pending">AWAITING CERTIFICATE</span>')+'</td>'+
       '<td><div class="geti-action-row">'+
         (u?'<button class="btn" onclick="goMessage('+jsArg(u.id)+','+jsArg(u.email)+','+jsArg(u.full_name||r.name||"Student")+')">MESSAGE / SEND FILE</button>':'<span class="count">No linked account</span>')+
-        '<button class="btn danger" onclick="deleteExamResult('+Number(r.id)+','+jsArg(r.candidate_id||"")+')">DELETE</button>'+
+        (String(r.certificate_id||'').trim()?'<button class="btn" onclick="getiShowCertQR('+jsArg(r.certificate_id)+')">VERIFY ID</button>':'')+'<button class="btn" onclick="openPage(\'academicrecords\')">ACADEMIC RECORDS</button>'+ 
       '</div></td></tr>';
-  }).join(""):'<tr><td colspan="7" class="empty">Queue is clear.</td></tr>';
+  }).join(""):'<tr><td colspan="7" class="empty">No matching passed students.</td></tr>';
 }
 
 async function registrations(){
@@ -1467,16 +1488,34 @@ async function sheetStudents(){
   );
   await loadSheetStudents()
 }
+let sheetLoadVersion=0;
 async function loadSheetStudents(){
   const table=document.getElementById("sheetTable"),sum=document.getElementById("sheetSummary");
-  if(table)table.innerHTML=notice("Loading certificate records from Google Sheet...");
+  if(!table||!sum)return;
+  const version=++sheetLoadVersion;
+  const active=()=>version===sheetLoadVersion&&document.getElementById("sheetTable")===table;
+  sum.textContent="Loading Google Sheet…";
+  table.innerHTML=notice("Loading certificate records from Google Sheet...");
   try{
-    const r=await sheetJsonp("list_certificates",{});
-    if(!r||r.success===false)throw new Error(r?.message||"Unable to read Google Sheet.");
-    sheetRows=Array.isArray(r.records)?r.records:[];
-    renderSheetStudents(sheetRows)
+    const response=await sheetJsonp("list_certificates",{});
+    let r=response;
+    for(let i=0;i<4;i++){
+      if(typeof r==="string"){r=JSON.parse(r);continue;}
+      if(!r||r.success===false||r.ok===false||r.error)throw new Error(r?.message||r?.error||"Google Sheet request failed.");
+      if(Array.isArray(r)||Array.isArray(r.records)||Array.isArray(r.rows))break;
+      if(r.data!==undefined){r=r.data;continue;}
+      if(r.result!==undefined){r=r.result;continue;}
+      break;
+    }
+    const records=Array.isArray(r)?r:r?.records||r?.rows;
+    if(!Array.isArray(records))throw new Error("The authenticated sheet_proxy did not return certificate records. Check the GETI admin backend and Google Apps Script deployment.");
+    if(!active())return;
+    sheetRows=records;
+    filterSheetStudents();
   }catch(e){
-    sheetRows=[];if(sum)sum.textContent="Google Sheet could not be loaded.";if(table)table.innerHTML=notice(e.message,"error")
+    if(!active())return;
+    sheetRows=[];sum.textContent="Google Sheet unavailable";
+    table.innerHTML=notice(e.message||"Unable to load Google Sheet.","error")+'<button class="btn primary" onclick="loadSheetStudents()">TRY AGAIN</button>';
   }
 }
 function filterSheetStudents(){
