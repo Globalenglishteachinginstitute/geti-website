@@ -8212,10 +8212,10 @@ button[aria-busy="true"],a[aria-busy="true"]{cursor:progress!important}
               <input id="getiSignupCodeInput" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Enter code" aria-label="Confirmation code" onkeydown="if(event.key==='Enter'){event.preventDefault();getiConfirmSignupCode();}">
             </label>
             <button id="getiConfirmCodeBtn" class="geti-first-primary-auth full geti-signup-continue" type="button" onclick="getiConfirmSignupCode()">CONTINUE</button>
-            <p class="geti-signup-help">Enter the newest confirmation code from your email within 15 minutes. The resend countdown only indicates when you can request a new code.</p>
+            <p class="geti-signup-help">Enter the newest confirmation code within 15 minutes. If you have not received it, select RESEND CODE.</p>
             <div class="geti-signup-code-actions">
               <button type="button" onclick="getiChangeSignupEmail()">CHANGE EMAIL</button>
-              <button type="button" id="getiResendCodeBtn" onclick="getiResendSignupCode()" aria-describedby="getiResendCodeWait" disabled>RESEND CODE</button>
+              <button type="button" id="getiResendCodeBtn" onclick="getiResendSignupCode()" aria-describedby="getiResendCodeWait">RESEND CODE</button>
             </div>
             <p id="getiResendCodeWait" class="geti-code-resend-wait" hidden></p>
             <div id="getiSignupCodeStatus" class="geti-first-login-status" aria-live="polite"></div>
@@ -22503,38 +22503,43 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
       var m=String(e.message||'Invalid or expired confirmation code.');
       if(/expired|invalid|token|otp_expired/i.test(m))m='This code was rejected or has expired for '+p.email+'. Select RESEND CODE once, check the newest email (also Spam), and enter the complete 6- or 8-digit code. Older codes will not work.';
       if(status)status.innerHTML='<span class="bad">'+esc(m)+'</span>';
-    }finally{confirmBusy=false;if(btn){btn.disabled=false;btn.textContent='CONTINUE'}if(input)input.disabled=false}
+    }finally{confirmBusy=false;if(btn){btn.disabled=false;btn.textContent='CONTINUE'}if(input)input.disabled=false;if(readPending().email)syncSignupResend();}
   };
 
   var resendBusy=false,resendTimer=null;
-  function syncResendButton(id,waitId,deadline,timer){
+  // The 15-minute timer is OTP validity, not a resend lock. The account
+  // service still enforces its own email delivery limits.
+  function syncResendButton(id,waitId,deadline,timer,isBusy){
     clearInterval(timer);timer=null;
     var btn=el(id),wait=el(waitId);if(!btn)return null;
     function tick(){
       var seconds=Math.max(0,Math.ceil((deadline-Date.now())/1000));
-      btn.disabled=seconds>0;
+      btn.disabled=!!isBusy();
       btn.textContent='RESEND CODE';
-      if(wait){wait.hidden=seconds===0;wait.textContent=seconds>0?'Resend available in '+seconds+'s.':'';}
+      if(wait){
+        wait.hidden=!deadline;
+        wait.textContent=seconds>0?'Code expires in '+seconds+'s.':deadline?'Code expired. Request a new code.':'';
+      }
       if(!seconds&&timer){clearInterval(timer);timer=null;}
       return seconds;
     }
     if(tick()>0)timer=setInterval(tick,1000);
     return timer;
   }
-  function syncSignupResend(){resendTimer=syncResendButton('getiResendCodeBtn','getiResendCodeWait',readPending().deadline,resendTimer);}
+  function syncSignupResend(){resendTimer=syncResendButton('getiResendCodeBtn','getiResendCodeWait',readPending().deadline,resendTimer,function(){return resendBusy||confirmBusy;});}
   window.getiResendSignupCode=async function(){
     if(resendBusy||confirmBusy)return;
     var p=readPending(),status=el('getiSignupCodeStatus'),btn=el('getiResendCodeBtn'),input=el('getiSignupCodeInput');
     if(!p.email){if(status)status.innerHTML='<span class="bad">Create your account again first.</span>';return}
-    if(Date.now()<p.deadline){syncSignupResend();return;}
-    resendBusy=true;if(btn)btn.disabled=true;if(input)input.value='';
+    resendBusy=true;if(btn)btn.disabled=true;
     if(status)status.innerHTML='<span class="ok">Sending a new confirmation code...</span>';
     try{
       await accountApi({action:'resend_code',email:p.email});
       savePending(p.email);
+      if(input){input.value='';input.focus();}
       if(status)status.innerHTML='<span class="ok">✓ New code sent. Use only the newest code.</span>';
-      resendBusy=false;syncSignupResend();
-    }catch(e){resendBusy=false;syncSignupResend();if(status)status.innerHTML='<span class="bad">'+esc(e.message||'Unable to send code.')+'</span>'}
+    }catch(e){if(status)status.innerHTML='<span class="bad">'+esc(e.message||'Unable to send code.')+'</span>'}
+    finally{resendBusy=false;syncSignupResend();}
   };
   window.getiChangeSignupEmail=function(){if(resendBusy||confirmBusy)return;clearPending();showCreateForm();setTextStatus('getiSignupCodeStatus','');var e=el('getiFirstCreateEmail');if(e)setTimeout(function(){e.focus()},50)};
 
@@ -22556,8 +22561,8 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
       +'<label class="geti-signup-code-field" for="getiSimpleForgotCode"><span>Confirmation code</span>'
       +'<input id="getiSimpleForgotCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{6,8}" placeholder="Enter 6- or 8-digit code" ></label>'
       +'<button id="getiSimpleForgotVerifyBtn" class="geti-first-primary-auth full geti-signup-continue" type="button" onclick="getiSimpleForgotVerifyCode()">CONTINUE</button>'
-      +'<p class="geti-signup-help">Enter the newest recovery code from your email within 15 minutes. The resend countdown does not indicate code expiration.</p>'
-      +'<div class="geti-signup-code-actions"><button type="button" onclick="getiSimpleForgotChangeEmail()">CHANGE EMAIL</button><button type="button" id="getiSimpleForgotResendBtn" onclick="getiSimpleForgotSendCode(true)" aria-describedby="getiSimpleForgotResendWait" disabled>RESEND CODE</button></div>'
+      +'<p class="geti-signup-help">Enter the newest recovery code within 15 minutes. If you have not received it, select RESEND CODE.</p>'
+      +'<div class="geti-signup-code-actions"><button type="button" onclick="getiSimpleForgotChangeEmail()">CHANGE EMAIL</button><button type="button" id="getiSimpleForgotResendBtn" onclick="getiSimpleForgotSendCode(true)" aria-describedby="getiSimpleForgotResendWait">RESEND CODE</button></div>'
       +'<p id="getiSimpleForgotResendWait" class="geti-code-resend-wait" hidden></p>'
       +'</div>'
       +'<div id="getiSimpleForgotPasswordStep" hidden>'
@@ -22586,20 +22591,17 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
     var input=el('getiSimpleForgotEmail');if(input)setTimeout(function(){input.focus()},80);
   };
   function forgotEmail(){var e=el('getiSimpleForgotEmail');var v=String(e&&e.value||'').trim().toLowerCase();if(!v){try{v=sessionStorage.getItem('GETI_RESET_EMAIL')||''}catch(x){}}return v}
-  var forgotDeadline=0,forgotResendTimer=null,forgotWaitEmail='';
+  var forgotDeadline=0,forgotResendTimer=null;
   var forgotSendBusy=false;
-  function syncForgotResend(){forgotResendTimer=syncResendButton('getiSimpleForgotResendBtn','getiSimpleForgotResendWait',forgotDeadline,forgotResendTimer);}
+  function syncForgotResend(){forgotResendTimer=syncResendButton('getiSimpleForgotResendBtn','getiSimpleForgotResendWait',forgotDeadline,forgotResendTimer,function(){return forgotSendBusy||forgotVerifyBusy;});}
   window.getiSimpleForgotSendCode=async function(resend){
     if(forgotSendBusy||forgotVerifyBusy)return;
     var email=forgotEmail(),status=el('getiFirstResetStatus'),btn=el('getiSimpleForgotSendBtn'),resendBtn=el('getiSimpleForgotResendBtn');
     if(!validEmail(email)){if(status)status.innerHTML='<span class="bad">Enter a valid email address.</span>';return}
-    if(email===forgotWaitEmail&&Date.now()<forgotDeadline){
-      syncForgotResend();if(status)status.innerHTML='<span class="bad">Please wait until the 15-minute resend period ends.</span>';return;
-    }
-    forgotSendBusy=true;if(btn)btn.disabled=true;if(resendBtn)resendBtn.disabled=true;if(status)status.innerHTML='<span class="ok">Sending confirmation code...</span>';
+     forgotSendBusy=true;if(btn)btn.disabled=true;if(resendBtn)resendBtn.disabled=true;if(status)status.innerHTML='<span class="ok">Sending confirmation code...</span>';
     try{
       recoveryVerifiedEmail='';
-      await accountApi({action:'send_password_reset_code',email:email});forgotDeadline=Date.now()+900000;forgotWaitEmail=email;syncForgotResend();
+      await accountApi({action:'send_password_reset_code',email:email});forgotDeadline=Date.now()+900000;syncForgotResend();
       try{sessionStorage.setItem('GETI_RESET_EMAIL',email);sessionStorage.removeItem('GETI_RESET_TICKET')}catch(e){}
       var a=el('getiSimpleForgotEmailStep'),b=el('getiSimpleForgotCodeStep'),c=el('getiSimpleForgotPasswordStep'),d=el('getiSimpleForgotEmailDisplay'),code=el('getiSimpleForgotCode');
       if(a)a.hidden=true;if(b)b.hidden=false;if(c)c.hidden=true;if(d)d.textContent=email;if(code){code.value='';setTimeout(function(){code.focus()},80)}
@@ -22644,7 +22646,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
       var m=String(e&&e.message||'Unable to verify your recovery code.');
       if(/expired|invalid|token|otp|already used/i.test(m))m='The code is invalid, expired or already used. Select RESEND CODE and enter the newest code.';
       if(status)status.innerHTML='<span class="bad">'+esc(m)+'</span>';
-    }finally{forgotVerifyBusy=false;if(btn){btn.disabled=false;btn.textContent='CONTINUE'}}
+    }finally{forgotVerifyBusy=false;if(btn){btn.disabled=false;btn.textContent='CONTINUE'}syncForgotResend();}
   };
   var forgotSaveBusy=false;
   window.getiSimpleForgotSavePassword=async function(){
