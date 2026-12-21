@@ -1,0 +1,354 @@
+{
+  "title": "CSS",
+  "subtitle": "Web Development • Styling accessible, responsive HTML pages with Cascading Style Sheets",
+  "objectives": [
+    "Explain selectors, declarations, the cascade and inheritance.",
+    "Compute a box's dimensions and design predictable spacing.",
+    "Use flexible layouts and media queries to adapt a page to its available space.",
+    "Write and debug maintainable styles with keyboard focus and readable text.",
+    "Build a small responsive catalogue using an external stylesheet."
+  ],
+  "sections": [
+    {
+      "heading": "Separating structure from presentation",
+      "paragraphs": [
+        "Cascading Style Sheets, abbreviated CSS, is a language that describes how structured documents are presented. HTML identifies the meaning and organization of page content: headings, paragraphs, lists, links, navigation areas and form controls. CSS determines visual properties such as color, type size, spacing, borders, alignment and layout. JavaScript may add behavior, but CSS alone can already arrange content according to many conditions, including the width of a viewport. A useful website begins with meaningful HTML that remains understandable even if its stylesheet cannot load.",
+        "A stylesheet consists of rules. A selector identifies the elements to which a rule may apply; declarations specify property values inside curly braces. In the rule .course { color: #18324b; padding: 1rem; }, the selector is .course, color and padding are properties, and the values are a color and a length respectively. The colon separates a property from its value and the semicolon separates declarations. A period before a selector name indicates a class selector. Without the period, course would select elements with a tag named course, which is not normally what the author intends.",
+        "CSS may be placed in an external file linked from the HTML head with a stylesheet link such as <link rel=\"stylesheet\" href=\"styles.css\">. An internal style element can be useful for small demonstrations. Style attributes directly on elements can override many normal stylesheet declarations, but extensive inline styles make maintenance and shared visual rules difficult. In a multi-page project, an external file lets several pages share consistent typography and spacing. When a stylesheet does not appear to apply, confirm that its file path is correct, the stylesheet loaded successfully, and the selector actually matches the intended element.",
+        "Imagine an HTML page listing courses. Each course has an article element identified by class=\"course\", a heading, a short description and a link. The page uses a main heading and a navigation bar before the list. CSS can give each card a subtle border without changing the fact that it is an article. It can make the links look inviting without replacing them with noninteractive boxes. Keeping semantics and presentation distinct helps assistive technology understand content and makes the site easier to maintain.",
+        "Selectors can be combined. The selector .course.featured matches an element that has both classes, while .course .featured matches a descendant with the featured class inside a course ancestor. That single space changes the meaning. If you are styling a featured article itself, the first selector is appropriate. If you are styling a badge within a course, the second may be appropriate. Inspect element markup rather than assuming the selector behaves as its English words suggest."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Selector",
+            "Example",
+            "Elements matched"
+          ],
+          "rows": [
+            [
+              "Type",
+              "p",
+              "Paragraph elements"
+            ],
+            [
+              "Class",
+              ".course",
+              "Elements whose class list includes course"
+            ],
+            [
+              "ID",
+              "#catalogue",
+              "Element whose id is catalogue"
+            ],
+            [
+              "Descendant",
+              ".course h2",
+              "h2 elements nested within a course element"
+            ],
+            [
+              "Pseudo-class",
+              "a:focus-visible",
+              "Links matching the browser's focus-visible state"
+            ],
+            [
+              "Attribute",
+              "input[type=\"email\"]",
+              "Inputs with an email type attribute"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Cascade, specificity and inheritance",
+      "paragraphs": [
+        "Several rules can match the same element and set the same property. The cascade decides which declaration applies. CSS considers factors including origin, importance and layers before comparing specificity among competing declarations at the same applicable precedence. Specificity measures how directly a selector identifies elements. Within ordinary author rules in the same layer that are not marked important, an ID selector has higher specificity than a class selector, and a class selector has higher specificity than a type selector. When the relevant precedence and specificity are equal, later source order generally wins in ordinary unscoped rules.",
+        "Consider h2 { color: navy; } followed by .course h2 { color: teal; }. A heading within a course matches both selectors. The second has a class and a type, so it wins in this simple example. Adding h2 { color: red; } at the bottom does not make red win for that heading because a later lower-specificity selector loses to the more specific one. If you add .course h2 { color: purple; } after the teal rule, purple wins under the same cascade conditions because the two selectors have equal specificity and the purple declaration appears later.",
+        "Do not use !important as a routine way of fixing a style conflict. It changes the cascade's priority and can make later maintenance more difficult. Use developer tools to inspect the element's matched declarations, which can reveal crossed-out declarations and the rule actually providing a property. If an intended selector is not listed, it may not match or the stylesheet may not have loaded. If the declaration is invalid, the browser can ignore it. The correct repair varies with the cause. Adding an increasingly complicated selector is not always the right solution.",
+        "Inheritance is another way properties receive values. Some properties, including color and many font properties, normally inherit from the parent when no other value is specified. Others, such as border, margin and padding, do not normally inherit. If body { color: #202b38; font-family: system-ui, sans-serif; } is defined, a paragraph normally uses these values unless a relevant declaration changes them. A border on the body does not produce a border around every paragraph. You can request inheritance explicitly with the inherit keyword when appropriate.",
+        "For deeper instruction, the MDN Web Docs CSS cascade and specificity guides explain the priority of origins, layers and declarations: https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Cascade/Introduction and https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Cascade/Specificity. The simplified comparisons above deliberately use ordinary author rules without cascade layers or important declarations. Distinguishing that condition prevents mistakes when working with frameworks that use layers or reset styles."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Competing ordinary declarations",
+            "Result on matching element",
+            "Reason"
+          ],
+          "rows": [
+            [
+              "p {color:blue;} then .note {color:green;}",
+              "Green for a paragraph with class note",
+              "Class has higher specificity"
+            ],
+            [
+              ".note {color:green;} then .note {color:orange;}",
+              "Orange",
+              "Equal specificity and later source order"
+            ],
+            [
+              "#notice {color:black;} then .note {color:orange;}",
+              "Black on the element with both identifiers",
+              "ID has higher specificity"
+            ],
+            [
+              "Parent sets color: navy; child has no competing color",
+              "Navy",
+              "Color is normally inherited"
+            ],
+            [
+              "Parent sets border: solid; child has no border declaration",
+              "No inherited border",
+              "Border is not normally inherited"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "The box model and readable spacing",
+      "paragraphs": [
+        "CSS sizes and positions many page elements as rectangular boxes. From inside to outside, the content area contains text or other content, padding separates content from the border, the border marks the edge, and margin separates the box from surrounding content. In ordinary content-box sizing, a specified width describes the content area; horizontal padding and border are additional. With border-box sizing, a specified width includes the content, padding and border. Margin remains outside the specified width in both models.",
+        "Suppose a card has width: 240px; padding: 16px; border: 2px solid; and margin: 8px;. With content-box sizing its border box is 240 plus 32 plus 4, or 276 pixels wide. Its horizontal margin area extends another 16 pixels, giving an outer width of 292 pixels in this simple horizontal calculation. With box-sizing: border-box, the declared width of 240 pixels covers content, padding and border, so the content width becomes 204 pixels and the outer width including those margins is 256 pixels. This predictable accounting is one reason authors often apply border-box sizing broadly.",
+        "The shorthand padding: 12px 20px; assigns 12 pixels vertically and 20 pixels horizontally. With four values, padding proceeds clockwise from top to right to bottom to left. Margin follows the same principle, but vertical margins between some block boxes may collapse instead of summing. Flex and grid gaps provide another clear way to separate items. Padding is usually appropriate for comfortable space inside a button or card. Margin or gap creates separation between boxes. Using large blank lines or repeated empty HTML elements for spacing makes layouts harder to adapt.",
+        "Units matter. A CSS pixel is a reference unit, not necessarily one hardware display pixel. A rem unit is relative to the root element's font size, while em in many properties is relative to the relevant element font size. Percentages are relative to the relevant reference defined for a property; percentage widths commonly use the width of a containing block. Avoid assuming percentages always refer to the viewport. Setting a card's max-width can prevent text from becoming excessively wide while allowing it to shrink on narrow screens."
+      ]
+    },
+    {
+      "heading": "Flexible layout and adaptation",
+      "paragraphs": [
+        "Normal flow arranges elements according to their HTML and display characteristics before specialized layout rules are applied. A block heading typically occupies its own line and paragraphs follow it vertically. Inline text and links can share a line. Flexbox arranges a container's direct children along a main axis. Grid can define rows and columns together. Choose a layout according to the relationship you need to express, rather than selecting a complex layout because it looks powerful.",
+        "For a small card collection, .catalogue { display: flex; flex-wrap: wrap; gap: 1rem; } makes direct child cards participate in a flexible layout and allows them to wrap if necessary. A card rule .course { flex: 1 1 16rem; min-width: 0; } lets cards grow and shrink relative to a 16rem basis while permitting contents to shrink within allocated space. With long words or URLs, overflow-wrap: anywhere may be useful on appropriate text containers. A grid alternative is .catalogue { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem; }. It creates as many columns as fit, with a bounded minimum that can fit narrow containers and flexible extra space.",
+        "Responsive design is not limited to detecting specific phone models. Start with layouts that work at small widths, then adjust only when content needs more space. The media query @media (min-width: 48rem) { .intro { display: flex; gap: 2rem; } } applies the enclosed rule when the viewport meets the minimum width condition. The breakpoint is a design decision, not a guarantee of device type. Test at intermediate widths as well as very narrow and very wide windows.",
+        "Positioning is different from arranging content in normal flow. A relatively positioned element can establish a containing block for some absolutely positioned descendants. Absolute positioning removes an element from ordinary layout flow, so surrounding items do not automatically make space for it. It can be appropriate for a small overlay such as a badge but is often fragile for full page layout. Fixed positioning can place an element relative to the viewport in common cases; avoid fixed overlays that cover content or make buttons inaccessible on small screens. Try flexible layout first."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Layout need",
+            "Suitable technique",
+            "Example"
+          ],
+          "rows": [
+            [
+              "Single row of controls with wrapping",
+              "Flexbox",
+              "display:flex; flex-wrap:wrap; gap:.5rem;"
+            ],
+            [
+              "Rows and columns of cards",
+              "Grid",
+              "display:grid; grid-template-columns:repeat(2, 1fr);"
+            ],
+            [
+              "Limit oversized text area",
+              "max-width",
+              "max-width:65ch; margin-inline:auto;"
+            ],
+            [
+              "Scale images to their container",
+              "Responsive width",
+              "max-width:100%; height:auto;"
+            ],
+            [
+              "Adapt when more width is available",
+              "Media query",
+              "@media (min-width:48rem) { ... }"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Building and testing a small responsive catalogue",
+      "paragraphs": [
+        "A small project can use HTML articles with class course grouped inside a section with class catalogue. The stylesheet begins with *, *::before, *::after { box-sizing: border-box; } and body { margin: 0; font-family: system-ui, sans-serif; color: #1d2935; background: #f5f7fa; line-height: 1.55; }. A main rule main { max-width: 70rem; margin-inline: auto; padding: 1rem; } establishes a content area. Use the flexible catalogue rule described earlier, then .course { flex: 1 1 16rem; background: white; border: 1px solid #cbd5df; padding: 1rem; border-radius: .5rem; }. A heading inside the card can use margin-block-start: 0; to keep its top edge aligned with the internal padding.",
+        "Choose colors with enough foreground-background contrast for the text and controls. For a conventional dark link, use a { color: #124078; text-decoration: underline; }. Preserve an obvious visual focus cue such as a:focus-visible { outline: 3px solid #a33b00; outline-offset: 3px; }. Do not remove focus indicators without a visible replacement. Underlines help recognize links without relying on color alone. Buttons and links should retain their meaningful native elements and keyboard operation. A CSS hover style is not a substitute for keyboard access.",
+        "Visual testing includes changing the viewport width, increasing text size, checking that long labels remain visible, and trying the keyboard without the mouse. If two cards overlap, inspect their dimensions, content width, gaps and layout rules. If a card is clipped, examine the element that sets overflow and decide whether clipping is necessary. Avoid hiding content simply to make a fixed-height box look neat. A card height should normally adapt to the amount of content.",
+        "A style can be valid CSS and still produce an unusable interface. For example, font-size: 10px may fit a label into a small space but make it difficult to read. A menu can look attractive while becoming unusable with keyboard focus. Test the experience rather than only syntax. Keep rules grouped by shared visual role, choose descriptive class names, remove duplicate declarations when justified, and add comments to explain unusual constraints rather than narrating each line of obvious code. The result is a stylesheet that another developer can understand, adapt and debug."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Identify the selector and property in .banner { background: white; }.",
+          "answer": "The selector is .banner; background is the property, and white is its value."
+        },
+        {
+          "question": "What is the difference between .card.selected and .card .selected?",
+          "answer": "The first matches a single element with both classes; the second matches a selected descendant inside a card."
+        },
+        {
+          "question": "Which wins in ordinary same-layer author rules, a class or a type selector?",
+          "answer": "The class selector has higher specificity when both set the same property."
+        },
+        {
+          "question": "If two equal-specificity rules set color differently and no other precedence factor differs, which wins?",
+          "answer": "The later declaration in ordinary source order."
+        },
+        {
+          "question": "Why does a child normally share the parent's font-family but not its border?",
+          "answer": "Font-family is normally inherited, while border is not."
+        },
+        {
+          "question": "Calculate a content-box width of 200px with horizontal padding of 10px each and border of 1px each.",
+          "answer": "200 + 20 + 2 = 222px for the border box."
+        },
+        {
+          "question": "Under border-box sizing, a declared width of 200px includes those padding and borders. What is the content width?",
+          "answer": "200 - 20 - 2 = 178px."
+        },
+        {
+          "question": "What does padding: 8px 12px; mean?",
+          "answer": "Eight pixels top and bottom, twelve pixels left and right."
+        },
+        {
+          "question": "How can a flex container allow cards to wrap to another line?",
+          "answer": "Set display:flex and flex-wrap:wrap on the container."
+        },
+        {
+          "question": "Write a media query that applies a rule at 50rem or wider.",
+          "answer": "@media (min-width: 50rem) { .catalogue { gap: 2rem; } }"
+        },
+        {
+          "question": "Why should you avoid a permanent overflow:hidden on a text card without a clear need?",
+          "answer": "It can conceal longer text or focused controls rather than correcting the underlying layout."
+        },
+        {
+          "question": "A button has no visible focus indication. What should you change?",
+          "answer": "Provide a clearly visible focus style, for instance an appropriate outline with :focus-visible."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "Which language describes presentation of HTML content?",
+      "options": [
+        "SQL",
+        "CSS",
+        "HTTP",
+        "JSON"
+      ],
+      "correct": 1,
+      "explanation": "CSS controls visual formatting and layout of structured documents."
+    },
+    {
+      "question": "Which selector matches a class named item?",
+      "options": [
+        "#item",
+        "item",
+        ".item",
+        ":item"
+      ],
+      "correct": 2,
+      "explanation": "A period starts a class selector."
+    },
+    {
+      "question": "Which generally inherits from a parent?",
+      "options": [
+        "color",
+        "border",
+        "padding",
+        "margin"
+      ],
+      "correct": 0,
+      "explanation": "Color is an inherited property under normal conditions."
+    },
+    {
+      "question": "Which property describes space inside a border?",
+      "options": [
+        "outline",
+        "margin",
+        "display",
+        "padding"
+      ],
+      "correct": 3,
+      "explanation": "Padding surrounds the content inside the border."
+    },
+    {
+      "question": "What is the border-box width of a 240px content-box with 10px padding and 2px border on each side?",
+      "options": [
+        "250px",
+        "264px",
+        "240px",
+        "228px"
+      ],
+      "correct": 1,
+      "explanation": "Add 20px padding and 4px border to the content width."
+    },
+    {
+      "question": "Which creates a flex formatting context for the children?",
+      "options": [
+        "position:absolute",
+        "width:auto",
+        "display:flex",
+        "font-size:1rem"
+      ],
+      "correct": 2,
+      "explanation": "Direct children of a flex container become flex items."
+    },
+    {
+      "question": "When might @media (min-width: 48rem) apply?",
+      "options": [
+        "When the viewport meets that minimum width",
+        "Only when the user presses Enter",
+        "Only when the mouse is over a link",
+        "Whenever CSS has no selectors"
+      ],
+      "correct": 0,
+      "explanation": "The media condition tests the viewport width."
+    },
+    {
+      "question": "What is the best initial response to an unexpected color?",
+      "options": [
+        "Delete the HTML heading",
+        "Add random important rules",
+        "Remove every stylesheet",
+        "Inspect the matched rules and cascade"
+      ],
+      "correct": 3,
+      "explanation": "Developer tools reveal the declaration that actually wins."
+    },
+    {
+      "question": "Which is a good CSS accessibility practice?",
+      "options": [
+        "Remove all focus outlines permanently.",
+        "Keep an obvious keyboard focus indicator.",
+        "Use color as the only clue for controls.",
+        "Clip every overflowing label."
+      ],
+      "correct": 1,
+      "explanation": "Visible focus helps keyboard users locate their current control."
+    },
+    {
+      "question": "Why use an external stylesheet in a multi-page project?",
+      "options": [
+        "It removes the need for meaningful HTML.",
+        "It makes the site automatically secure.",
+        "Shared rules are easier to maintain and reuse.",
+        "It prevents all rendering differences."
+      ],
+      "correct": 2,
+      "explanation": "A shared file centralizes visual rules and reduces duplication."
+    }
+  ],
+  "summary": [
+    "CSS selectors match elements; declarations assign property values through the cascade.",
+    "Distinguish inheritance from specificity and inspect actual competing declarations.",
+    "Calculate boxes with content, padding, border and margin in the correct sizing model.",
+    "Use flexible layouts, responsive conditions and accessible focus styles."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — CSS",
+      "lang": "en-US",
+      "transcript": "Let's imagine you have three course cards on a web page. Your HTML tells the browser that each is an article with a heading and a link. CSS decides how those cards look and fit together. First, write a class selector: dot course. It matches each element with the course class. Put your border and padding inside that rule. Now imagine that your heading is blue because a general heading rule sets its color. You want only course headings to be green. Use dot course, followed by a space and h two. That selects headings inside a course, and its specificity is higher than the plain h two selector in this example. Pause and predict what happens if you add another ordinary h two rule later in the file. The more specific course-heading declaration still wins under the same cascade conditions. Next, think about width. A box with two hundred pixels of content, ten pixels of padding on each side, and one pixel of border on each side is two hundred twenty-two pixels wide. With border-box sizing and a declared width of two hundred pixels, the padding and border are already included. Finally, put the cards in a flexible container and allow wrapping. This means a narrow screen can display one card per row without a separate rule for each device. A common mistake is to position every card with fixed coordinates. Instead, let the layout respond to the available width. Test at several sizes, enlarge the text, and navigate with your keyboard. CSS is successful when the meaning remains clear and the layout works for real users, not only when one screenshot looks attractive.",
+      "src": "audio/web-development-002-01.mp3"
+    }
+  ]
+}
