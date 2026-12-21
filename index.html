@@ -11482,8 +11482,8 @@ document.addEventListener("touchmove",function(){
 
 function classicCheckpointKey(program,owner){return "GETI_CLASSIC_RESUME_V1_"+owner+"_"+program;}
 function saveClassicCheckpoint(){
-    if(!examState.started||!examState.student||!examState.ownerId)return;
-    try{const {timerInterval,...state}=examState;localStorage.setItem(classicCheckpointKey(state.program,state.ownerId),JSON.stringify({...state,bank:state.program==="TEFL"?TEFL_DATA:TESOL_DATA}));}catch(e){console.warn("Exam checkpoint unavailable",e);}
+    if((!examState.started&&!examState.retryReady)||!examState.student||!examState.ownerId)return;
+    try{const {timerInterval,retryBusy,...state}=examState;localStorage.setItem(classicCheckpointKey(state.program,state.ownerId),JSON.stringify({...state,bank:state.program==="TEFL"?TEFL_DATA:TESOL_DATA}));}catch(e){console.warn("Exam checkpoint unavailable",e);}
 }
 function clearClassicCheckpoint(){try{localStorage.removeItem(classicCheckpointKey(examState.program,examState.ownerId));}catch(e){}}
 window.addEventListener("pagehide",saveClassicCheckpoint);
@@ -11495,13 +11495,14 @@ async function openExamRegistration(program){
     let session;try{session=await getiRegistrationSession();}catch(e){alert(e.message||e);return;}
     try{
         const saved=JSON.parse(localStorage.getItem(classicCheckpointKey(program,session.user.id))||"null");
-        if(saved&&saved.started&&saved.student&&saved.bank&&saved.ownerId===session.user.id){
+        if(saved&&(saved.started||saved.retryReady)&&saved.student&&saved.bank&&saved.ownerId===session.user.id){
             clearInterval(examState.timerInterval);
             const bank=program==="TEFL"?TEFL_DATA:TESOL_DATA;
             Object.keys(saved.bank).forEach(k=>{bank[k]=saved.bank[k];});
-            const {bank:ignored,...state}=saved;examState={...state,timerInterval:null};
+            const {bank:ignored,...state}=saved;examState={...state,timerInterval:null,retryBusy:false};
             examState.student.email=session.user.email;
             document.getElementById("examPanel").classList.add("active");
+            if(examState.retryReady){document.getElementById("examPanel").innerHTML='<div class="result-box"><h2>CONTINUE YOUR EXAMINATION</h2><p>Your registration is saved.</p><button class="btn btn-gold" onclick="getiRetryClassicExam()">CONTINUE EXAM</button></div>';await getiRetryClassicExam();return;}
             enableExamProtection();startExamTimer();showQuestion();return;
         }
     }catch(e){console.warn("Exam resume unavailable",e);}
@@ -11861,6 +11862,42 @@ function calculateAllSubjectScores(){
    SHOW QUESTION
 ========================================================= */
 
+function getiClassicActiveIndexes(subjectIndex){
+    return Array.isArray(examState.retryQuestionIndexes)?(examState.retryQuestionIndexes[subjectIndex]||[]):Array.from({length:15},(_,i)=>i);
+}
+function getiClassicNextSubject(first){
+    const order=examState.subjectOrder&&examState.subjectOrder.length===10?examState.subjectOrder:[0,1,2,3,4,5,6,7,8,9];
+    return order.slice(first?0:order.indexOf(examState.subjectIndex)+1).find(i=>getiClassicActiveIndexes(i).length);
+}
+async function getiRetryClassicExam(){
+    const state=examState;
+    if(!state.student||!state.retryReady||state.retryBusy)return;
+    state.retryBusy=true;
+    try{
+        const session=await getiRegistrationSession(state.student.email);
+        if(session.user.id!==state.ownerId)throw new Error("Sign in with the original account.");
+        const h=await getiGetPassedHistory(state.program,state.program,0,state.student.email);
+        if(h.record||(h.passedCandidateIds||[]).includes(String(state.student.id)))throw new Error("This examination has already been passed.");
+        const check=await getiFetchJson(GETI_EXAM_FUNCTION,{method:"POST",headers:{"Content-Type":"application/json","apikey":GETI_SUPABASE_KEY,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({action:"check_email",email:state.student.email,exam:state.program})});
+        if(check.blocked)throw new Error(check.reason||"This examination is blocked.");
+        if(examState!==state||!state.retryReady)return;
+        const bank=state.program==="TEFL"?TEFL_DATA:TESOL_DATA,subjects=state.program==="TEFL"?TEFL_SUBJECTS:TESOL_SUBJECTS;
+        if(state.failureCount>=3){
+            state.failureCount=0;state.retryQuestionIndexes=null;
+            state.answers=subjects.map(()=>Array(15).fill(null));state.subjectScores=[];
+        }else{
+            state.retryQuestionIndexes=subjects.map((subject,si)=>bank[subject].map((q,i)=>state.answers[si][i]!==q[5]?i:-1).filter(i=>i>=0));
+            state.retryQuestionIndexes.forEach((indexes,si)=>indexes.forEach(i=>{state.answers[si][i]=null;}));
+        }
+        const first=getiClassicNextSubject(true);
+        if(first===undefined)throw new Error("No incorrect questions found. Contact GETI support.");
+        clearTimeout(window.getiClassicAutoAdvanceTimer);
+        state.subjectIndex=first;state.questionIndex=getiClassicActiveIndexes(first)[0];
+        state.timeRemaining=2700;state.started=true;state.timeExpired=false;state.retryReady=false;state.finalizing=false;
+        enableExamProtection();startExamTimer();showQuestion();
+    }catch(e){alert(e.message||e);}
+    finally{state.retryBusy=false;}
+}
 function showQuestion(){
     saveClassicCheckpoint();
     window.getiClassicAutoAdvanceLocked=false;
@@ -11910,9 +11947,9 @@ function showQuestion(){
     '</span>'+
 
     '<span>'+
-    'Question '+
-    (examState.questionIndex+1)+
-    '/15'+'</span>'+
+    (examState.retryQuestionIndexes?'Correction question ':'Question ')+
+    (getiClassicActiveIndexes(examState.subjectIndex).indexOf(examState.questionIndex)+1)+
+    '/'+getiClassicActiveIndexes(examState.subjectIndex).length+'</span>'+
 
     '</div>'+
 
@@ -12039,9 +12076,11 @@ function nextExamQuestion(){
         return;
     }
 
-    if(examState.questionIndex<14){
+    const indexes=getiClassicActiveIndexes(examState.subjectIndex);
+    const position=indexes.indexOf(examState.questionIndex);
+    if(position<indexes.length-1){
 
-        examState.questionIndex++;
+        examState.questionIndex=indexes[position+1];
 
         showQuestion();
 
@@ -12151,7 +12190,7 @@ function showSubjectResult(
         document.getElementById("examPanel");
 
     let nextText=
-        examState.subjectIndex<9
+        getiClassicNextSubject(false)!==undefined
         ? "NEXT SUBJECT"
         : "VIEW FINAL RESULT";
 
@@ -12209,13 +12248,12 @@ function showSubjectResult(
 
 function continueExam(){
 
-    const order=examState.subjectOrder&&examState.subjectOrder.length===10?examState.subjectOrder:[0,1,2,3,4,5,6,7,8,9];
-    const position=order.indexOf(examState.subjectIndex);
-    if(position>=0&&position<order.length-1){
+    const next=getiClassicNextSubject(false);
+    if(next!==undefined){
 
-        examState.subjectIndex=order[position+1];
+        examState.subjectIndex=next;
 
-        examState.questionIndex=0;
+        examState.questionIndex=getiClassicActiveIndexes(next)[0];
 
         showQuestion();
 
@@ -12272,7 +12310,9 @@ function buildGetiSubjectGradeCard(subject,percentage,grade){
 }
 
 function showFinalResult(timeExpired){
-    clearClassicCheckpoint();
+    if(examState.finalizing)return;
+    examState.finalizing=true;
+    calculateAllSubjectScores();
 
     clearInterval(examState.timerInterval);
 
@@ -12307,6 +12347,8 @@ function showFinalResult(timeExpired){
         ? "PASSED"
         : "FAILED";
 
+    examState.retryReady=status==="FAILED";
+    if(examState.retryReady){examState.failureCount=Number(examState.failureCount||0)+1;saveClassicCheckpoint();}else clearClassicCheckpoint();
     let student=examState.student;
 
     let record={
@@ -12431,14 +12473,14 @@ function showFinalResult(timeExpired){
 
         '<div class="exam-fail-message">'+
 
-        'Your final combined score is below the required '+passMark+'%. Please review the training materials and contact GETI for further information.'+
+        'Your final combined score is below the required '+passMark+'%. '+(examState.failureCount>=3?'Restart the entire examination with the same registration.':'Retry only incorrect and unanswered questions ('+examState.failureCount+'/2). Your correct answers are retained.')+
 
         '</div>'+
 
         '<h3>Subject Results</h3>'+
 
         rows+
-
+        '<button class="btn btn-gold" onclick="getiRetryClassicExam()">'+(examState.failureCount>=3?"RESTART FULL EXAM":"RETRY INCORRECT QUESTIONS ("+examState.failureCount+"/2)")+'</button>'+
         '</div>';
 
     }
@@ -12982,7 +13024,7 @@ function saveGeti30Session(phase){
         version:2,phase:geti30State.sessionPhase,exam:geti30State.exam,examTitle:geti30State.examTitle,
         examLevel:geti30State.examLevel,passMark:geti30State.passMark,teflHours:geti30State.teflHours,
         student:geti30State.student,subjectIndex:geti30State.subjectIndex,subjectOrder:geti30State.subjectOrder,questionIndex:geti30State.questionIndex,
-        answers:geti30State.answers,subjectScores:geti30State.subjectScores,questionSets:geti30State.questionSets,questionBankVersion:Number(geti30State.questionBankVersion)||0,
+        answers:geti30State.answers,subjectScores:geti30State.subjectScores,questionSets:geti30State.questionSets,questionBankVersion:Number(geti30State.questionBankVersion)||0,questionsPinned:!!geti30State.questionsPinned,totalAttempts:Number(geti30State.totalAttempts||0),
         failureCount:Number(geti30State.failureCount||0),retryMode:!!geti30State.retryMode,
         retryQuestionIndexes:geti30State.retryQuestionIndexes,timeRemaining:geti30State.timeRemaining,
         ownerId:geti30State.ownerId||null,speakingProgress:geti30State.sessionPhase==="speaking"?{index:getiSpeakingState.index,answers:getiSpeakingState.answers}:null, speakingResult:geti30State.speakingResult||null,savedAt:new Date().toISOString()
@@ -12992,15 +13034,20 @@ function saveGeti30Session(phase){
 function loadGeti30Session(examName,examTitle){
     try{
         const data=JSON.parse(localStorage.getItem(geti30SessionKey(examName,examTitle))||"null");
-        if(!data || data.version!==2 || !data.student || Number(data.failureCount||0)>=3)return null;
+        if(!data || data.version!==2 || !data.student)return null;
         return data;
     }catch(e){return null;}
 }
 function clearGeti30Session(examName,examTitle){
     try{localStorage.removeItem(geti30SessionKey(examName||geti30State.exam,examTitle||geti30State.examTitle));}catch(e){}
 }
-function resumeGeti30Session(data){
-    geti30State=Object.assign({},geti30State,data,{started:true,timerInterval:null,questionBankVersion:Number(data.questionBankVersion)||0});
+async function resumeGeti30Session(data){
+    geti30State=Object.assign({},geti30State,data,{started:data.phase!=="retryReady",timerInterval:null,sessionPhase:data.phase,finalizing:false,retryBusy:false,questionsPinned:!!data.questionsPinned,questionBankVersion:Number(data.questionBankVersion)||0});
+    if(!geti30State.questionsPinned)geti30PinResolvedQuestions();
+    if(data.phase==="retryReady"){
+        document.getElementById("geti30ExamPanel").innerHTML='<div class="result-box"><h2>CONTINUE YOUR EXAMINATION</h2><p>Your registration and previous answers are saved.</p><button class="btn btn-gold" onclick="restartGetiExamRegistration()">'+(Number(data.failureCount||0)>=3?"RESTART FULL EXAM":"RETRY INCORRECT QUESTIONS ("+Number(data.failureCount||1)+"/2)")+'</button></div>';
+        await restartGetiExamRegistration();return;
+    }
     geti30State.timeRemaining=Math.max(1,Number(data.timeRemaining)||getCurrentGetiExamPolicy().durationMinutes*60);
     getiEnableExamLock();
     startGeti30Timer();
@@ -13008,8 +13055,6 @@ function resumeGeti30Session(data){
         getiSpeakingState={...data.speakingProgress,recognition:null,startedAt:Date.now()};
         if(getiSpeakingState.answers.length>getiSpeakingState.index)getiSpeakingState.index=getiSpeakingState.answers.length;
         showGetiSpeakingPrompt();
-    }else if(data.phase==="retryReady"){
-        startGetiFailedQuestionRetry(false);
     }else if(data.phase==="subjectComplete"){
         continueGeti30Exam();
     }else{
@@ -13362,7 +13407,7 @@ async function openGeti30Registration(examName,course){
     if(savedSession){
         savedSession.ownerId=current.user.id;
         savedSession.student.email=current.user.email;
-        resumeGeti30Session(savedSession);
+        await resumeGeti30Session(savedSession);
         return;
     }
     geti30State={
@@ -13401,7 +13446,7 @@ async function openGeti30Registration(examName,course){
 
     panel.innerHTML=
         '<h2 class="exam-title">'+escapeHTML(getiDisplayWording(geti30State.examTitle))+'</h2>'+
-        '<p class="exam-subtitle">Register once to begin. Your progress is saved after every answer and subject. If you leave, choose this same examination again to continue. One registration covers up to three failed correction attempts; a new registration is available only after the third failed attempt. Exam duration: '+selectedPolicy.durationMinutes+' minutes.</p>'+
+        '<p class="exam-subtitle">Register once to begin. Your progress is saved after every answer and subject. If you leave, choose this same examination again to continue. After a failed result, retry only incorrect or unanswered questions twice. If the third attempt fails, restart the full examination using the same registration. Exam duration: '+selectedPolicy.durationMinutes+' minutes.</p>'+
         '<div style="text-align:center;margin-bottom:22px;">'+chips+'</div>'+
         '<div class="registration-form geti-complete-registration-form">'+
         '<div class="geti-reg-section-title">Personal Information</div>'+
@@ -14246,6 +14291,7 @@ function getiChallengeSelect(exam,subject,subjectIndex,domainItems,rnd,seen){
 }
 
 function buildGeti30QuestionSets(){
+ geti30State.questionsPinned=false;
  geti30State.questionBankVersion=getiChallengeEnabled(geti30State.exam)?3:0;
  const subjects=GETI_30_EXAM_SUBJECTS[geti30State.exam]||[];
  const hours=getiExamActiveHours();
@@ -14290,6 +14336,15 @@ function buildGeti30QuestionSets(){
    }))
   :geti30BalanceAnswerPositions(geti30State.questionSets,masterSeed);
  geti30State.selectedQuestionHours=hours;
+ geti30PinResolvedQuestions();
+}
+function geti30PinResolvedQuestions(){
+    const subjects=GETI_30_EXAM_SUBJECTS[geti30State.exam]||[];
+    if(!subjects.length)return;
+    geti30State.questionsPinned=false;
+    const rows=subjects.map(subject=>Array.from({length:getGeti30QuestionCount(geti30State.exam)},(_,i)=>getGeti30Question(geti30State.exam,subject,i).slice()));
+    geti30State.questionSets=rows;
+    geti30State.questionsPinned=true;
 }
 
 function getGeti30Question(examName,subject,qIndex){
@@ -18460,7 +18515,11 @@ let geti30PendingFinalRecord=null;
 let geti30PendingFinalRows="";
 
 function showGeti30FinalResult(){
+    if(geti30State.finalizing||geti30State.sessionPhase==="retryReady"||geti30State.sessionPhase==="passed")return;
+    geti30State.finalizing=true;
     clearInterval(geti30State.timerInterval);
+    geti30State.timerInterval=null;
+    getiDisableExamLock();
     geti30State.started=false;
 
     const percentage=calculateGeti30OverallPercentage();
@@ -18468,7 +18527,9 @@ function showGeti30FinalResult(){
     const theoryPassed=percentage>=policy.passMark;
     const status=theoryPassed ? "PASSED" : "FAILED";
     if(status==="FAILED")geti30State.failureCount=Number(geti30State.failureCount||0)+1;
-    clearGeti30Session();
+    geti30State.totalAttempts=Number(geti30State.totalAttempts||0)+1;
+    if(status==="FAILED")saveGeti30Session("retryReady");
+    else{geti30State.sessionPhase="passed";clearGeti30Session();}
 
     const record={
         id:geti30State.student.id,
@@ -18491,14 +18552,15 @@ function showGeti30FinalResult(){
         subjects:geti30State.subjectScores
     };
 
-    record.attempt=Number(geti30State.failureCount||0)+(status==="PASSED"?1:0);
+    record.attempt=geti30State.totalAttempts;
 
     if(true){
         let localRecords=[];
         try{localRecords=JSON.parse(localStorage.getItem("GETI_30_EXAM_RECORDS"))||[];}catch(e){}
+        localRecords=localRecords.filter(r=>String(r.id)!==String(record.id));
         localRecords.push(record);
         try{localStorage.setItem("GETI_30_EXAM_RECORDS",JSON.stringify(localRecords));}catch(e){}
-        saveGetiResultToSupabase(record);
+        geti30State.resultSync=Promise.resolve(saveGetiResultToSupabase(record));
         saveGetiResultToGoogleSheet(record);
     }
 
@@ -18533,13 +18595,13 @@ function showGeti30ActualResult(){
     const percentage=record.percentage;
     const passMark=Number(record.passMark)||getGetiExamPolicy(record.hours).passMark;
 
-    const failedThird=false;
+    const failedThird=Number(geti30State.failureCount||0)>=3;
     const failureText=failedThird
-        ? GETI_THIRD_FAILURE_MESSAGE
-        : "You did not achieve the required 90%. You must restart the entire exam from question one with a newly generated set of questions. You may restart the full examination according to GETI rules.";
+        ? "The two correction retries are complete. Restart the full exam from question one with the same registration and Candidate ID."
+        : "You have not reached the required "+passMark+"%. Retry only the incorrect or unanswered questions. Your correct answers and registration are retained (retry "+Number(geti30State.failureCount||1)+"/2).";
     const action=status==="PASSED"
         ? '<div class="geti-final-certificate-action"><a href="mailto:admin@getienglish.com?subject=GETI%20Passed%20Examination%20Support" class="btn btn-gold geti-result-cert-btn">admin@getienglish.com</a></div>'
-        : '<div class="geti-final-certificate-action"><button class="btn btn-gold geti-result-cert-btn" onclick="restartGetiExamRegistration()">RESTART FULL EXAM — NEW QUESTIONS</button></div>';
+        : '<div class="geti-final-certificate-action"><button class="btn btn-gold geti-result-cert-btn" onclick="restartGetiExamRegistration()">'+(failedThird?"RESTART FULL EXAM":"RETRY INCORRECT QUESTIONS ("+Number(geti30State.failureCount||1)+"/2)")+'</button></div>';
     const finalDisplayStatus=status;
     const syncNote='<div class="geti-sync-note">Synchronizing the examination result with GETI. Official documents appear after server confirmation.</div>';
 
@@ -18568,58 +18630,84 @@ function showGeti30ActualResult(){
 
 }
 
-function restartGetiExamRegistration(){
-    const exam=geti30State.exam,hours=Number(geti30State.teflHours)||0,title=geti30State.examTitle;
-    clearGeti30Session(exam,title);
-    const course={hours:hours,title:title,level:getGetiExamPolicy(hours).level};
-    openGeti30Registration(exam,course);
+async function restartGetiExamRegistration(){
+    const state=geti30State;
+    if(!state.student||state.sessionPhase!=="retryReady"||state.retryBusy)return;
+    state.retryBusy=true;
+    try{
+        if(state.resultSync)await state.resultSync;
+        const history=await getiGetPassedHistory(state.exam,state.examTitle,Number(state.teflHours)||0,state.student.email);
+        if(geti30State!==state)return;
+        if(state.ownerId&&state.ownerId!==history.user.id)throw new Error("Sign in with the account that registered for this examination.");
+        if(history.record||((history.passedCandidateIds||[]).includes(String(state.student.id)))){
+            alert("This examination has already been passed. Open Get My Certificate.");
+            return;
+        }
+        const session=await getiRegistrationSession(state.student.email);
+        if(session.user.id!==history.user.id)throw new Error("The signed-in account changed. Please reopen your examination.");
+        const check=await getiFetchJson(GETI_EXAM_FUNCTION,{method:"POST",headers:{"Content-Type":"application/json","apikey":GETI_SUPABASE_KEY,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({action:"check_email",email:state.student.email,exam:state.examTitle||state.exam,exam_hours:Number(state.teflHours)||0})});
+        if(check.blocked||(check.exam_passed&&!history.retakeAllowed))throw new Error(check.reason||"This examination is currently unavailable. Contact GETI support.");
+        if(geti30State!==state||state.sessionPhase!=="retryReady")return;
+        state.ownerId=session.user.id;
+        startGetiFailedQuestionRetry(Number(state.failureCount||0)>=3);
+    }catch(e){alert(e.message||"Retry could not be opened. Select your examination again to resume without registration.");}
+    finally{state.retryBusy=false;}
 }
 
 function startGetiFailedQuestionRetry(restartAll){
     const subjects=GETI_30_EXAM_SUBJECTS[geti30State.exam]||[];
-    restartAll=true;
-    geti30CreateSubjectOrder();
-    buildGeti30QuestionSets();
+    const questionCount=getGeti30QuestionCount(geti30State.exam);
+    clearTimeout(window.geti30AutoAdvanceTimer);
+    window.geti30AutoAdvanceLocked=false;
     geti30State.timeoutSubmitting=false;
     geti30State.timedOut=false;
+    geti30State.finalizing=false;
     if(restartAll){
+        if(Number(geti30State.failureCount||0)>=3)geti30State.failureCount=0;
+        geti30CreateSubjectOrder();
+        buildGeti30QuestionSets();
         geti30State.retryMode=false;
         geti30State.retryQuestionIndexes=null;
-        const questionCount=getGeti30QuestionCount(geti30State.exam);
-        geti30State.answers=Array.from({length:subjects.length},function(){return Array(questionCount).fill(null);});
+        geti30State.answers=Array.from({length:subjects.length},()=>Array(questionCount).fill(null));
         geti30State.subjectScores=[];
         geti30State.speakingResult=null;
         getiSpeakingState={index:0,answers:[],recognition:null,startedAt:0};
     }else{
+        if(!geti30State.questionsPinned)geti30PinResolvedQuestions();
         geti30State.retryMode=true;
         geti30State.retryQuestionIndexes=subjects.map(function(subject,subjectIndex){
             const wrong=[];
-            const questionCount=getGeti30QuestionCount(geti30State.exam);
+            const answers=geti30State.answers[subjectIndex]||(geti30State.answers[subjectIndex]=Array(questionCount).fill(null));
             for(let qIndex=0;qIndex<questionCount;qIndex++){
                 const q=getGeti30Question(geti30State.exam,subject,qIndex);
-                if(geti30State.answers[subjectIndex][qIndex]!==q[5]){
-                    wrong.push(qIndex);
-                    geti30State.answers[subjectIndex][qIndex]=null;
-                }
+                if(answers[qIndex]!==q[5]){wrong.push(qIndex);answers[qIndex]=null;}
             }
             return wrong;
         });
+        if(isGetiProficiencyExam()&&(!geti30State.speakingResult||Number(geti30State.speakingResult.percentage)<getCurrentGetiExamPolicy().passMark)){
+            geti30State.speakingResult=null;
+            geti30State.subjectScores=geti30State.subjectScores.filter(s=>s.subject!=="English Speaking");
+        }
     }
     clearInterval(geti30State.timerInterval);
     geti30State.timeRemaining=getCurrentGetiExamPolicy().durationMinutes*60;
     geti30State.started=true;
     getiEnableExamLock();
     const firstSubject=getGetiNextRetrySubject(-1);
-    if(firstSubject===-1 && isGetiProficiencyExam()){
+    if(firstSubject===-1&&isGetiProficiencyExam()){
         geti30State.speakingResult=null;
-        geti30State.subjectScores=geti30State.subjectScores.filter(function(s){return s.subject!=="English Speaking";});
+        geti30State.subjectScores=geti30State.subjectScores.filter(s=>s.subject!=="English Speaking");
         startGeti30Timer();
         startGetiSpeakingExam();
         return;
     }
-    geti30State.subjectIndex=firstSubject===-1?0:firstSubject;
-    const indexes=getGetiActiveQuestionIndexes(geti30State.subjectIndex);
-    geti30State.questionIndex=indexes.length?indexes[0]:0;
+    if(firstSubject===-1){
+        // A malformed legacy score must not become an empty correction loop.
+        startGetiFailedQuestionRetry(true);
+        return;
+    }
+    geti30State.subjectIndex=firstSubject;
+    geti30State.questionIndex=getGetiActiveQuestionIndexes(firstSubject)[0];
     saveGeti30Session("question");
     startGeti30Timer();
     showGeti30Question();
@@ -19773,7 +19861,7 @@ function translateSubjectResult(){const c=cfg(geti30State.exam);if(!c)return;con
 const originalSubmitSubject=window.submitGeti30Subject;
 window.submitGeti30Subject=function(){const r=originalSubmitSubject();translateSubjectResult();return r;};
 
-function translateFinalPanel(){const c=cfg(geti30State.exam);if(!c)return;const p=document.getElementById("geti30ExamPanel"),box=p&&p.querySelector(".result-box");if(!box)return;const first=box.querySelector("h2");if(first){if(/CONGRATULATIONS/i.test(first.textContent))first.textContent=c.ui.noticeTitle;else if(/FINAL EXAMINATION RESULT/i.test(first.textContent))first.textContent=c.ui.finalHeading;}const notice=box.querySelector(".geti-result-notice");if(notice)notice.textContent=c.ui.notice;const next=box.querySelector(".geti-result-next-btn");if(next)next.textContent=c.ui.nextNotice;const paras=box.querySelectorAll("p");paras.forEach(function(x){if(/^Candidate ID:/i.test(x.textContent))x.innerHTML=escapeHTML(c.ui.candidate)+': <strong>'+escapeHTML(geti30State.student.id)+'</strong>';if(/^Exam:/i.test(x.textContent))x.innerHTML=escapeHTML(c.ui.examLabel)+': <strong>'+escapeHTML(getiDisplayWording(nativeDisplayTitle(geti30State.exam,geti30State.examTitle)))+'</strong>';});const headings=box.querySelectorAll("h3");headings.forEach(function(x){if(/Subject Results/i.test(x.textContent))x.textContent=c.ui.subjectResults;});box.querySelectorAll(".subject-result").forEach(function(row,i){const s=(geti30State.subjectScores||[])[i];if(s){const span=row.querySelector("span");if(span)span.textContent=window.getLocalizedCourseSubject(geti30State.exam,s.subject);const strong=row.querySelector("strong");if(strong){strong.innerHTML=escapeHTML(String(s.percentage))+"% — "+escapeHTML(c.ui.grade)+" "+escapeHTML(String(s.grade||""))+" — <span class=\""+(Number(s.percentage)>=getCurrentGetiExamPolicy().passMark?"pass":"fail")+"\">"+escapeHTML(Number(s.percentage)>=getCurrentGetiExamPolicy().passMark?c.ui.passed:c.ui.failed)+"</span>";}}});const statusH=Array.from(box.querySelectorAll("h2.pass,h2.fail"))[0];if(statusH)statusH.textContent=statusH.classList.contains("pass")?c.ui.passed:c.ui.failed;const msg=box.querySelector(".exam-message");if(msg)msg.textContent=c.ui.congrats;const cert=box.querySelector(".geti-result-cert-btn");if(cert){if(/CERTIFICATE/i.test(cert.textContent))cert.textContent=c.ui.certificate;else if(/RETRY/i.test(cert.textContent))cert.textContent=c.ui.retry;else if(/START AGAIN/i.test(cert.textContent))cert.textContent=c.code==="fr"?"RECOMMENCER L’INSCRIPTION":c.code==="es"?"VOLVER A INSCRIBIRSE":c.code==="de"?"NEU ANMELDEN":c.code==="ja"?"登録からやり直す":c.code==="zh"?"重新注册":"다시 등록하기";}const fail=box.querySelector(".exam-fail-message");if(fail&&!/TIME EXPIRED/i.test(fail.textContent)){fail.textContent=c.code==="fr"?"Vous n’avez pas encore atteint le score requis. Révisez les leçons puis recommencez uniquement les questions incorrectes.":c.code==="es"?"Aún no has alcanzado la puntuación requerida. Repasa las lecciones y vuelve a responder únicamente las preguntas incorrectas.":c.code==="de"?"Du hast die erforderliche Punktzahl noch nicht erreicht. Wiederhole die Lektionen und beantworte anschließend nur die falschen Fragen erneut.":c.code==="ja"?"まだ必要な合格点に達していません。教材を復習し、間違えた問題だけに再挑戦してください。":c.code==="zh"?"你还没有达到规定分数。请复习课程，然后只重做答错的题目。":"아직 필요한 점수에 도달하지 못했습니다. 교재를 복습한 뒤 틀린 문제만 다시 풀어보세요.";}const sync=box.querySelector(".geti-sync-note");if(sync)sync.textContent=c.code==="fr"?"Ce résultat final est synchronisé avec le système administratif GETI.":c.code==="es"?"Este resultado final está sincronizado con el sistema administrativo de GETI.":c.code==="de"?"Dieses Endergebnis ist mit dem GETI-Verwaltungssystem synchronisiert.":c.code==="ja"?"この最終結果はGETI管理システムと同期されています。":c.code==="zh"?"该最终结果已与GETI管理系统同步。":"이 최종 결과는 GETI 관리 시스템과 동기화됩니다.";const retryNote=box.querySelector(".geti-retry-note");if(retryNote)retryNote.textContent=c.code==="fr"?"Tentative "+geti30State.failureCount+" sur 3. Seules les questions incorrectes reviendront.":c.code==="es"?"Intento "+geti30State.failureCount+" de 3. Solo volverán las preguntas incorrectas.":c.code==="de"?"Versuch "+geti30State.failureCount+" von 3. Nur falsch beantwortete Fragen werden wiederholt.":c.code==="ja"?"3回中"+geti30State.failureCount+"回目。間違えた問題だけが再出題されます。":c.code==="zh"?"第"+geti30State.failureCount+"次尝试，共3次。下一次只会出现答错的题目。":"3회 중 "+geti30State.failureCount+"회차입니다. 다음에는 틀린 문제만 다시 나옵니다.";}
+function translateFinalPanel(){const c=cfg(geti30State.exam);if(!c)return;const p=document.getElementById("geti30ExamPanel"),box=p&&p.querySelector(".result-box");if(!box)return;const first=box.querySelector("h2");if(first){if(/CONGRATULATIONS/i.test(first.textContent))first.textContent=c.ui.noticeTitle;else if(/FINAL EXAMINATION RESULT/i.test(first.textContent))first.textContent=c.ui.finalHeading;}const notice=box.querySelector(".geti-result-notice");if(notice)notice.textContent=c.ui.notice;const next=box.querySelector(".geti-result-next-btn");if(next)next.textContent=c.ui.nextNotice;const paras=box.querySelectorAll("p");paras.forEach(function(x){if(/^Candidate ID:/i.test(x.textContent))x.innerHTML=escapeHTML(c.ui.candidate)+': <strong>'+escapeHTML(geti30State.student.id)+'</strong>';if(/^Exam:/i.test(x.textContent))x.innerHTML=escapeHTML(c.ui.examLabel)+': <strong>'+escapeHTML(getiDisplayWording(nativeDisplayTitle(geti30State.exam,geti30State.examTitle)))+'</strong>';});const headings=box.querySelectorAll("h3");headings.forEach(function(x){if(/Subject Results/i.test(x.textContent))x.textContent=c.ui.subjectResults;});box.querySelectorAll(".subject-result").forEach(function(row,i){const s=(geti30State.subjectScores||[])[i];if(s){const span=row.querySelector("span");if(span)span.textContent=window.getLocalizedCourseSubject(geti30State.exam,s.subject);const strong=row.querySelector("strong");if(strong){strong.innerHTML=escapeHTML(String(s.percentage))+"% — "+escapeHTML(c.ui.grade)+" "+escapeHTML(String(s.grade||""))+" — <span class=\""+(Number(s.percentage)>=getCurrentGetiExamPolicy().passMark?"pass":"fail")+"\">"+escapeHTML(Number(s.percentage)>=getCurrentGetiExamPolicy().passMark?c.ui.passed:c.ui.failed)+"</span>";}}});const statusH=Array.from(box.querySelectorAll("h2.pass,h2.fail"))[0];if(statusH)statusH.textContent=statusH.classList.contains("pass")?c.ui.passed:c.ui.failed;const msg=box.querySelector(".exam-message");if(msg)msg.textContent=c.ui.congrats;const cert=box.querySelector(".geti-result-cert-btn");if(cert){if(/CERTIFICATE/i.test(cert.textContent))cert.textContent=c.ui.certificate;else if(/RETRY/i.test(cert.textContent))cert.textContent=c.ui.retry;else if(/START AGAIN/i.test(cert.textContent))cert.textContent=c.code==="fr"?"RECOMMENCER L’INSCRIPTION":c.code==="es"?"VOLVER A INSCRIBIRSE":c.code==="de"?"NEU ANMELDEN":c.code==="ja"?"登録からやり直す":c.code==="zh"?"重新注册":"다시 등록하기";}const fail=box.querySelector(".exam-fail-message");if(fail&&Number(geti30State.failureCount||0)<3&&!/TIME EXPIRED/i.test(fail.textContent)){fail.textContent=c.code==="fr"?"Vous n’avez pas encore atteint le score requis. Révisez les leçons puis recommencez uniquement les questions incorrectes.":c.code==="es"?"Aún no has alcanzado la puntuación requerida. Repasa las lecciones y vuelve a responder únicamente las preguntas incorrectas.":c.code==="de"?"Du hast die erforderliche Punktzahl noch nicht erreicht. Wiederhole die Lektionen und beantworte anschließend nur die falschen Fragen erneut.":c.code==="ja"?"まだ必要な合格点に達していません。教材を復習し、間違えた問題だけに再挑戦してください。":c.code==="zh"?"你还没有达到规定分数。请复习课程，然后只重做答错的题目。":"아직 필요한 점수에 도달하지 못했습니다. 교재를 복습한 뒤 틀린 문제만 다시 풀어보세요.";}const sync=box.querySelector(".geti-sync-note");if(sync)sync.textContent=c.code==="fr"?"Ce résultat final est synchronisé avec le système administratif GETI.":c.code==="es"?"Este resultado final está sincronizado con el sistema administrativo de GETI.":c.code==="de"?"Dieses Endergebnis ist mit dem GETI-Verwaltungssystem synchronisiert.":c.code==="ja"?"この最終結果はGETI管理システムと同期されています。":c.code==="zh"?"该最终结果已与GETI管理系统同步。":"이 최종 결과는 GETI 관리 시스템과 동기화됩니다.";const retryNote=box.querySelector(".geti-retry-note");if(retryNote)retryNote.textContent=c.code==="fr"?"Tentative "+geti30State.failureCount+" sur 3. Seules les questions incorrectes reviendront.":c.code==="es"?"Intento "+geti30State.failureCount+" de 3. Solo volverán las preguntas incorrectas.":c.code==="de"?"Versuch "+geti30State.failureCount+" von 3. Nur falsch beantwortete Fragen werden wiederholt.":c.code==="ja"?"3回中"+geti30State.failureCount+"回目。間違えた問題だけが再出題されます。":c.code==="zh"?"第"+geti30State.failureCount+"次尝试，共3次。下一次只会出现答错的题目。":"3회 중 "+geti30State.failureCount+"회차입니다. 다음에는 틀린 문제만 다시 나옵니다.";}
 const originalShowFinal=window.showGeti30FinalResult;
 window.showGeti30FinalResult=function(){const r=originalShowFinal();translateFinalPanel();return r;};
 const originalShowActual=window.showGeti30ActualResult;
@@ -21090,6 +21178,48 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
  window.GETI_specialExam={check,certificate,previous,display};
 })();
 </script>
+<script id="geti-special-exam-retry-checkpoints">
+function getiSpecialRetryKey(exam,owner){return "GETI_SPECIAL_CHECKPOINT_V1_"+exam+"_"+owner;}
+function getiSaveSpecialRetry(exam,state,items){
+    if(!state||!state.ownerId||(!state.active&&!state.retryReady))return;
+    try{const {resultSync,retryBusy,...snapshot}=state;localStorage.setItem(getiSpecialRetryKey(exam,state.ownerId),JSON.stringify({state:snapshot,items}));}catch(e){}
+}
+function getiClearSpecialRetry(exam,state){try{localStorage.removeItem(getiSpecialRetryKey(exam,state.ownerId));}catch(e){}}
+async function getiCheckSpecialRetry(exam,state){
+    const session=await getiRegistrationSession(state.email);
+    if(session.user.id!==state.ownerId)throw new Error("Sign in with the original registered account.");
+    const history=await getiGetPassedHistory(exam,exam,0,state.email);
+    if(history.record||(history.passedCandidateIds||[]).includes(String(state.id)))throw new Error("This exam has already been passed.");
+    const check=await getiFetchJson(GETI_EXAM_FUNCTION,{method:"POST",headers:{"Content-Type":"application/json","apikey":GETI_SUPABASE_KEY,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({action:"check_email",email:state.email,exam:exam})});
+    if(check.blocked||check.exam_passed)throw new Error(check.reason||"This examination is unavailable.");
+}
+async function getiLoadSpecialRetry(exam,items){
+    const session=await getiRegistrationSession();
+    const snapshot=JSON.parse(localStorage.getItem(getiSpecialRetryKey(exam,session.user.id))||"null");
+    if(!snapshot)return null;
+    const state=snapshot.state;
+    if(!state||state.ownerId!==session.user.id||(!state.active&&!state.retryReady)||!Array.isArray(snapshot.items)||snapshot.items.length!==items.length||!Array.isArray(state.answers)||state.answers.length!==items.length)return null;
+    await getiCheckSpecialRetry(exam,state);
+    items.splice(0,items.length,...snapshot.items);
+    return {...state,retryBusy:false};
+}
+function getiSpecialRetryIndexes(state,items){
+    return Array.isArray(state.retryIndexes)?state.retryIndexes:items.map((q,i)=>i);
+}
+function getiResetSpecialRetry(state,items){
+    if(state.failureCount>=3){
+        state.failureCount=0;state.retryIndexes=null;
+        window.getiRandomizeSpecialExam(items);
+        state.answers=items.map(()=>null);
+    }else{
+        state.retryIndexes=items.map((q,i)=>state.answers[i]!==q.correct?i:-1).filter(i=>i>=0);
+        state.retryIndexes.forEach(i=>{state.answers[i]=null;});
+    }
+    const indexes=getiSpecialRetryIndexes(state,items);
+    if(!indexes.length)throw new Error("No incorrect questions were found. Contact GETI support.");
+    state.index=indexes[0];state.active=true;state.grading=false;state.retryReady=false;
+}
+</script>
 <script id="geti-proficiency-exam-system">
 (function(){
   "use strict";
@@ -21242,8 +21372,13 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
   }
 
   /* Override only the Proficiency exam entry point. Certificate verification is untouched. */
-  window.openEnglishAchievementSelector=function(){
+  window.openEnglishAchievementSelector=async function(){
     const p=pPanel();if(!p)return;pStopAudio();p.classList.add("active");
+    p.innerHTML='<div class="result-box">Checking saved examination…</div>';
+    try{
+        const saved=await getiLoadSpecialRetry("English Proficiency Exam",P_ITEMS);
+        if(saved){pState=saved;if(saved.retryReady){p.innerHTML='<div class="result-box"><h2>CONTINUE YOUR EXAMINATION</h2><p>Your registration and answers are saved.</p><button class="btn btn-gold" onclick="getiRetryProficiencyExam()">CONTINUE EXAM</button></div>';await window.getiRetryProficiencyExam();}else pRender();return;}
+    }catch(e){p.innerHTML='<div class="result-box">'+pEsc(e.message||"Unable to check saved examination.")+' <button class="btn btn-gold" onclick="openEnglishAchievementSelector()">TRY AGAIN</button></div>';return;}
     p.innerHTML='<div class="result-box proficiency-exam-registration">'+
       '<h2 class="exam-title">ENGLISH PROFICIENCY EXAM</h2>'+
       '<p class="exam-subtitle">Five-subject proficiency assessment. 60 questions in total: 12 questions per subject.</p>'+
@@ -21299,7 +21434,8 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
     const contact={country:String(document.getElementById("pExamCountry")?.value||"").trim(),city:String(document.getElementById("pExamCity")?.value||"").trim(),postalCode:String(document.getElementById("pExamPostalCode")?.value||"").trim(),address:String(document.getElementById("pExamAddress")?.value||"").trim(),phone:String(document.getElementById("pExamPhone")?.value||"").trim(),employment:String(document.getElementById("pExamEmployment")?.value||"").trim(),job:String(document.getElementById("pExamJob")?.value||"").trim(),institution:getiNormalizeOfficialInstitution(document.getElementById("pExamInstitution")?.value),education:String(document.getElementById("pExamEducation")?.value||"").trim(),language:String(document.getElementById("pExamLanguage")?.value||"").trim()};
     if(!contact.country||!contact.city||!contact.phone||!contact.employment){alert("Please complete all required registration fields.");return;}
     if(!name||!email||!nationality||!(consent&&consent.checked)){alert("Please complete all required registration fields.");return;}
-    try{const history=await getiGetPassedHistory("English Proficiency Exam","English Proficiency Exam",0,email);if(history.record){getiShowPassedHistory(history,"English Proficiency Exam","English Proficiency Exam",0);return;}}catch(e){alert(e.message||e);return;}
+    let ownerId;
+    try{const history=await getiGetPassedHistory("English Proficiency Exam","English Proficiency Exam",0,email);ownerId=history.user.id;if(history.record){getiShowPassedHistory(history,"English Proficiency Exam","English Proficiency Exam",0);return;}}catch(e){alert(e.message||e);return;}
     const status=await window.GETI_specialExam.check("English Proficiency Exam",email,pPanel());
     if(status.showResult)return;
     const verifiedRetake=false;
@@ -21310,13 +21446,28 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
       }
     }catch(e){}
     window.getiRandomizeSpecialExam(P_ITEMS);
-    pState={active:true,index:0,answers:Array(60).fill(null),name,email,nationality,...contact,id:"GETI-PROF-"+Date.now().toString(36).toUpperCase()};
+    pState={active:true,index:0,answers:Array(60).fill(null),ownerId:ownerId,failureCount:0,name,email,nationality,...contact,id:"GETI-PROF-"+Date.now().toString(36).toUpperCase()};
     pRender();
   };
 
+  window.getiRetryProficiencyExam=async function(){
+    const pending=pState;
+    if(!pending||!pending.retryReady||pending.retryBusy)return;
+    pending.retryBusy=true;
+    try{
+        if(pending.resultSync)await pending.resultSync;
+        await getiCheckSpecialRetry("English Proficiency Exam",pending);
+        if(pState!==pending||!pending.retryReady)return;
+        getiResetSpecialRetry(pending,P_ITEMS);
+        pRender();
+    }catch(e){alert(e.message||e);}
+    finally{pending.retryBusy=false;}
+  };
   function pRender(){
     const p=pPanel();if(!p||!pState)return;pStopAudio();
-    const item=P_ITEMS[pState.index],n=pState.index+1,si=P_SUBJECTS.indexOf(item.subject)+1;
+    getiSaveSpecialRetry("English Proficiency Exam",pState,P_ITEMS);
+    const indexes=getiSpecialRetryIndexes(pState,P_ITEMS),total=indexes.length,currentIndex=pState.index;
+    const item=P_ITEMS[currentIndex],n=indexes.indexOf(currentIndex)+1,si=P_SUBJECTS.indexOf(item.subject)+1;
     let content="";
     if(item.type==="listen"){
       content='<div class="expert-audio-label">LISTEN — SELECT WHAT YOU HEAR</div>'+
@@ -21333,20 +21484,22 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
     }
     p.innerHTML='<div class="result-box expert-exam-panel">'+
       '<div class="exam-progress"><span>'+getiOfficialInstitutionPrefix(pState.institution)+'ENGLISH PROFICIENCY EXAM — SUBJECT '+si+'/5</span><span>'+pEsc(item.subject)+'</span></div>'+
-      '<div class="exam-progress"><span>Question '+n+'/60</span><span>12 questions per subject</span></div>'+
-      '<div class="geti-stage-progress"><div class="geti-stage-label"><span>Objective assessment</span><strong>'+Math.round((n-1)/60*100)+'% completed</strong></div><progress max="60" value="'+(n-1)+'" aria-label="Objective assessment progress"></progress><small>'+(n-1)+' of 60 questions completed</small></div>'+
+      '<div class="exam-progress"><span>'+(pState.retryIndexes?"Correction question ":"Question ")+n+'/'+total+'</span></div>'+
+      '<div class="geti-stage-progress"><div class="geti-stage-label"><span>Objective assessment</span><strong>'+Math.round((n-1)/total*100)+'% completed</strong></div><progress max="'+total+'" value="'+(n-1)+'" aria-label="Objective assessment progress"></progress><small>'+(n-1)+' of '+total+' questions completed</small></div>'+
       ((item.type==="listen"||item.type==="pronounce")?'<div class="expert-audio-status">AUDIO PLAYING AUTOMATICALLY</div>':"")+
       content+
-      '<div class="exam-controls"><button class="next-btn" type="button" onclick="nextProficiencyQuestion()">'+(n===60?"FINISH EXAM":"NEXT QUESTION")+'</button></div>'+
+      '<div class="exam-controls"><button class="next-btn" type="button" onclick="nextProficiencyQuestion()">'+(n===total?"FINISH EXAM":"NEXT QUESTION")+'</button></div>'+
       '</div>';
+    p.querySelectorAll(".expert-option").forEach((b,k)=>b.classList.toggle("selected",pState.answers[currentIndex]===k));
     if(item.type==="listen"){const input=document.getElementById("pExamAnswer");if(input)input.focus({preventScroll:true});}
-    if(item.type==="listen"||item.type==="pronounce")setTimeout(function(){if(pState&&pState.active&&pState.index===n-1)pSpeak(item.audio);},250);
+    if(item.type==="listen"||item.type==="pronounce")setTimeout(function(){if(pState&&pState.active&&pState.index===currentIndex)pSpeak(item.audio);},250);
   }
 
   window.chooseProficiencyAnswer=function(i){
     if(!pState)return;const item=P_ITEMS[pState.index];
     if(!item.options||i<0||i>=item.options.length)return;
     pState.answers[pState.index]=i;
+    getiSaveSpecialRetry("English Proficiency Exam",pState,P_ITEMS);
     document.querySelectorAll(".expert-option").forEach(function(b,k){b.classList.toggle("selected",k===i);});
   };
 
@@ -21354,7 +21507,8 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
     if(!pState)return;
     const item=P_ITEMS[pState.index];
     if(pState.answers[pState.index]===null){alert("Please select an answer before continuing.");return;}
-    if(pState.index<59){pState.index++;pRender();}else pFinish();
+    const indexes=getiSpecialRetryIndexes(pState,P_ITEMS),position=indexes.indexOf(pState.index);
+    if(position<indexes.length-1){pState.index=indexes[position+1];pRender();}else pFinish();
   };
 
   function pNorm(s){return String(s||"").toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z0-9']+/g," ").replace(/\s+/g," ").trim();}
@@ -21375,6 +21529,9 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
       else wrong.push({number:i+1,subject:item.subject,submitted:item.options[submitted],correct:item.options[item.correct]});
     });
     const percentage=Math.round(correct/60*100),status=percentage>=P_PASS?"PASSED":"FAILED";
+    pState.retryReady=status==="FAILED";
+    if(pState.retryReady){pState.failureCount=Number(pState.failureCount||0)+1;getiSaveSpecialRetry("English Proficiency Exam",pState,P_ITEMS);}
+    else getiClearSpecialRetry("English Proficiency Exam",pState);
     const subjects=P_SUBJECTS.map(function(s){
       const pct=Math.round(scores[s].score/12*100);
       return {subject:s,score:scores[s].score,total:12,percentage:pct,grade:pct>=90?"A":pct>=80?"B":pct>=70?"C":"F"};
@@ -21382,16 +21539,16 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
     const record={id:pState.id,name:pState.name,email:pState.email,nationality:pState.nationality,country:pState.country,city:pState.city,postalCode:pState.postalCode,address:pState.address,phone:pState.phone,employment:pState.employment,job:pState.job,institution:pState.institution,education:pState.education,language:pState.language,exam:"English Proficiency Exam",baseExam:"English Proficiency Exam",level:(percentage>=90?"C2":percentage>=80?"C1":percentage>=70?"B2":percentage>=60?"B1":percentage>=40?"A2":"A1"),hours:120,passMark:P_PASS,percentage:percentage,status:status,date:new Date().toISOString(),totalScore:correct,totalQuestions:60,subjects:subjects};
     
     const subjectHtml=subjects.map(function(s){return '<div class="subject-result"><span>'+pEsc(s.subject)+'</span><strong>'+s.score+'/12 — '+s.percentage+'%</strong></div>';}).join("");
-    const wrongHtml=wrong.length?'<div class="expert-wrong-list"><h3>Incorrect Answers</h3>'+wrong.map(function(w){return '<div class="subject-result"><span>Question '+w.number+' — '+pEsc(w.subject)+'</span><strong>Your answer: '+pEsc(w.submitted||"(no answer)")+'<br>Correct: '+pEsc(w.correct)+'</strong></div>';}).join("")+'</div>':'<div class="exam-message">All answers were correct.</div>';
+    const wrongHtml=status==="FAILED"?'<p>'+wrong.length+' incorrect or unanswered questions.</p>':wrong.length?'<div class="expert-wrong-list"><h3>Incorrect Answers</h3>'+wrong.map(function(w){return '<div class="subject-result"><span>Question '+w.number+' — '+pEsc(w.subject)+'</span><strong>Your answer: '+pEsc(w.submitted||"(no answer)")+'<br>Correct: '+pEsc(w.correct)+'</strong></div>';}).join("")+'</div>':'<div class="exam-message">All answers were correct.</div>';
     const mail=pMail(record);
     pPanel().innerHTML='<div class="result-box">'+
       '<h2>FINAL EXAMINATION RESULT</h2><p><strong>'+pEsc(record.name)+'</strong></p><p>Candidate ID: <strong>'+pEsc(record.id)+'</strong></p><p>Exam: <strong>English Proficiency Exam</strong></p><p>Level: <strong>'+record.level+'</strong></p>'+
       '<div class="final-score">'+percentage+'%</div><h2 class="'+(status==="PASSED"?"pass":"fail")+'">'+status+'</h2>'+
-      '<div class="'+(status==="PASSED"?"exam-message":"exam-fail-message")+'">'+(status==="PASSED"?"Congratulations! You reached the required overall passing score of "+P_PASS+"%. Please wait about one minute for your certificate while we verify your result. Do not leave this page. Please stay here until your certificate is ready.":"Your final result did not reach the required passing score of "+P_PASS+"%.")+'</div>'+
+      '<div class="'+(status==="PASSED"?"exam-message":"exam-fail-message")+'">'+(status==="PASSED"?"Congratulations! You reached the required overall passing score of "+P_PASS+"%. Please wait about one minute for your certificate while we verify your result. Do not leave this page. Please stay here until your certificate is ready.":"Your final result did not reach the required passing score of "+P_PASS+"%. "+(pState.failureCount>=3?"Restart the complete examination with the same registration.":"Only incorrect and unanswered questions will be repeated (retry "+pState.failureCount+"/2)."))+'</div>'+
       '<h3>Subject Results</h3>'+subjectHtml+wrongHtml+
-      (status==="PASSED"?'<a class="btn btn-gold" href="'+mail+'">admin@getienglish.com</a>':"")+
+      (status==="PASSED"?'<a class="btn btn-gold" href="'+mail+'">admin@getienglish.com</a>':'<button class="btn btn-gold" onclick="getiRetryProficiencyExam()">'+(pState.failureCount>=3?"RESTART FULL EXAM":"RETRY INCORRECT QUESTIONS ("+pState.failureCount+"/2)")+'</button>')+
       '</div>';
-    if(typeof window.saveGetiResultToSupabase==="function") await window.saveGetiResultToSupabase(record);
+    if(typeof window.saveGetiResultToSupabase==="function"){pState.resultSync=Promise.resolve(window.saveGetiResultToSupabase(record));await pState.resultSync;}
     if(status==='PASSED')window.GETI_specialExam.certificate(pPanel(),record,'English Proficiency Exam',false);
 
   }
@@ -21549,10 +21706,15 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
     });
   }
 
-  window.openExpertExamRegistration=function(){
+  window.openExpertExamRegistration=async function(){
     const p=panel(); if(!p) return;
     stopAudio();
     p.classList.add("active");
+    p.innerHTML='<div class="result-box">Checking saved examination…</div>';
+    try{
+        const saved=await getiLoadSpecialRetry("Expert Exam",EXPERT_ITEMS);
+        if(saved){state=saved;if(saved.retryReady){p.innerHTML='<div class="result-box"><h2>CONTINUE YOUR EXAMINATION</h2><p>Your registration and answers are saved.</p><button class="btn btn-gold" onclick="getiRetryExpertExam()">CONTINUE EXAM</button></div>';await window.getiRetryExpertExam();}else render();return;}
+    }catch(e){p.innerHTML='<div class="result-box">'+esc(e.message||"Unable to check saved examination.")+' <button class="btn btn-gold" onclick="openExpertExamRegistration()">TRY AGAIN</button></div>';return;}
     p.innerHTML='<div class="result-box expert-exam-registration">'+
       '<h2 class="exam-title">EXPERT EXAM</h2>'+
       '<p class="exam-subtitle">Five-subject advanced English assessment. 60 questions in total: 12 questions per subject.</p>'+
@@ -21611,7 +21773,8 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
       alert("Please complete all required registration fields.");
       return;
     }
-    try{const history=await getiGetPassedHistory("Expert Exam","Expert Exam",0,email);if(history.record){getiShowPassedHistory(history,"Expert Exam","Expert Exam",0);return;}}catch(e){alert(e.message||e);return;}
+    let ownerId;
+    try{const history=await getiGetPassedHistory("Expert Exam","Expert Exam",0,email);ownerId=history.user.id;if(history.record){getiShowPassedHistory(history,"Expert Exam","Expert Exam",0);return;}}catch(e){alert(e.message||e);return;}
     const result=await window.GETI_specialExam.check("Expert Exam",email,panel());
     if(result.showResult)return;
     const verifiedRetake=false;
@@ -21626,18 +21789,33 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
     }catch(e){}
     window.getiRandomizeSpecialExam(EXPERT_ITEMS);
     state={
-      active:true,index:0,answers:Array(60).fill(null),
+      active:true,index:0,answers:Array(60).fill(null),ownerId:ownerId,failureCount:0,
       name:name,email:email,nationality:nationality,...contact,
       id:"GETI-EXPERT-"+Date.now().toString(36).toUpperCase()
     };
     render();
   };
 
+  window.getiRetryExpertExam=async function(){
+    const pending=state;
+    if(!pending||!pending.retryReady||pending.retryBusy)return;
+    pending.retryBusy=true;
+    try{
+        if(pending.resultSync)await pending.resultSync;
+        await getiCheckSpecialRetry("Expert Exam",pending);
+        if(state!==pending||!pending.retryReady)return;
+        getiResetSpecialRetry(pending,EXPERT_ITEMS);
+        render();
+    }catch(e){alert(e.message||e);}
+    finally{pending.retryBusy=false;}
+  };
   function render(){
     const p=panel(); if(!p||!state) return;
     stopAudio();
-    const item=EXPERT_ITEMS[state.index];
-    const n=state.index+1;
+    getiSaveSpecialRetry("Expert Exam",state,EXPERT_ITEMS);
+    const indexes=getiSpecialRetryIndexes(state,EXPERT_ITEMS),total=indexes.length,currentIndex=state.index;
+    const item=EXPERT_ITEMS[currentIndex];
+    const n=indexes.indexOf(currentIndex)+1;
     const subjectIndex=SUBJECTS.indexOf(item.subject)+1;
     let content="";
 
@@ -21659,23 +21837,24 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
         }).join("")+'</div>';
     }
 
-    const last=n===EXPERT_ITEMS.length;
+    const last=n===total;
     p.innerHTML='<div class="result-box expert-exam-panel">'+
       '<div class="exam-progress"><span>'+getiOfficialInstitutionPrefix(state.institution)+'EXPERT EXAM — SUBJECT '+subjectIndex+'/5</span><span>'+esc(item.subject)+'</span></div>'+
-      '<div class="exam-progress"><span>Question '+n+'/60</span><span>12 questions per subject</span></div>'+
-      '<div class="geti-stage-progress"><div class="geti-stage-label"><span>Objective assessment</span><strong>'+Math.round((n-1)/60*100)+'% completed</strong></div><progress max="60" value="'+(n-1)+'" aria-label="Objective assessment progress"></progress><small>'+(n-1)+' of 60 questions completed</small></div>'+
+      '<div class="exam-progress"><span>'+(state.retryIndexes?"Correction question ":"Question ")+n+'/'+total+'</span></div>'+
+      '<div class="geti-stage-progress"><div class="geti-stage-label"><span>Objective assessment</span><strong>'+Math.round((n-1)/total*100)+'% completed</strong></div><progress max="'+total+'" value="'+(n-1)+'" aria-label="Objective assessment progress"></progress><small>'+(n-1)+' of '+total+' questions completed</small></div>'+
       (item.type==="listen"||item.type==="pronounce"?'<div class="expert-audio-status">AUDIO PLAYING AUTOMATICALLY</div>':"")+
       content+
       '<div class="exam-controls"><button class="next-btn" type="button" onclick="nextExpertQuestion()">'+(last?"FINISH EXAM":"NEXT QUESTION")+'</button></div>'+
       '</div>';
 
+    p.querySelectorAll(".expert-option").forEach((b,k)=>b.classList.toggle("selected",state.answers[currentIndex]===k));
     if(item.type==="listen"){
       const input=document.getElementById("expertAnswer");
       if(input) input.focus({preventScroll:true});
     }
     if(item.type==="listen"||item.type==="pronounce"){
       setTimeout(function(){
-        if(state&&state.active&&state.index===n-1) speak(item.audio);
+        if(state&&state.active&&state.index===currentIndex) speak(item.audio);
       },250);
     }
   }
@@ -21685,6 +21864,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
     const item=EXPERT_ITEMS[state.index];
     if(!item.options || i<0 || i>=item.options.length) return;
     state.answers[state.index]=i;
+    getiSaveSpecialRetry("Expert Exam",state,EXPERT_ITEMS);
     document.querySelectorAll(".expert-option").forEach(function(b,k){
       b.classList.toggle("selected",k===i);
     });
@@ -21697,8 +21877,9 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
       alert("Please select an answer before continuing.");
       return;
     }
-    if(state.index<EXPERT_ITEMS.length-1){
-      state.index++;
+    const indexes=getiSpecialRetryIndexes(state,EXPERT_ITEMS),position=indexes.indexOf(state.index);
+    if(position<indexes.length-1){
+      state.index=indexes[position+1];
       render();
     }else{
       finish();
@@ -21748,6 +21929,9 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
 
     const percentage=Math.round(correct/60*100);
     const status=percentage>=PASS?"PASSED":"FAILED";
+    state.retryReady=status==="FAILED";
+    if(state.retryReady){state.failureCount=Number(state.failureCount||0)+1;getiSaveSpecialRetry("Expert Exam",state,EXPERT_ITEMS);}
+    else getiClearSpecialRetry("Expert Exam",state);
     const subjects=SUBJECTS.map(function(s){
       const sc=subjectScores[s];
       const pct=Math.round(sc.score/sc.total*100);
@@ -21770,7 +21954,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
       return '<div class="subject-result"><span>'+esc(s.subject)+'</span><strong>'+s.score+'/12 — '+s.percentage+'%</strong></div>';
     }).join("");
 
-    const wrongHtml=wrong.length
+    const wrongHtml=status==="FAILED"?'<p>'+wrong.length+' incorrect or unanswered questions.</p>':wrong.length
       ?'<div class="expert-wrong-list"><h3>Incorrect Answers</h3>'+
         wrong.map(function(w){
           return '<div class="subject-result"><span>Question '+w.number+' — '+esc(w.subject)+'</span>'+
@@ -21790,13 +21974,13 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
       '<div class="'+(status==="PASSED"?"exam-message":"exam-fail-message")+'">'+
         (status==="PASSED"
           ?"Congratulations! You reached the required overall passing score of "+PASS+"%. Please wait about one minute for your certificate while we verify your result. Do not leave this page. Please stay here until your certificate is ready."
-          :"Your final result did not reach the required passing score of "+PASS+"%.")+
+          :"Your final result did not reach the required passing score of "+PASS+"%. "+(state.failureCount>=3?"Restart the complete examination with the same registration.":"Only incorrect and unanswered questions will be repeated (retry "+state.failureCount+"/2)."))+
       '</div>'+
       '<h3>Subject Results</h3>'+subjectHtml+
       wrongHtml+
-      (status==="PASSED"?'<a class="btn btn-gold" href="'+mail+'">admin@getienglish.com</a>':"")+
+      (status==="PASSED"?'<a class="btn btn-gold" href="'+mail+'">admin@getienglish.com</a>':'<button class="btn btn-gold" onclick="getiRetryExpertExam()">'+(state.failureCount>=3?"RESTART FULL EXAM":"RETRY INCORRECT QUESTIONS ("+state.failureCount+"/2)")+'</button>')+
       '</div>';
-    if(typeof window.saveGetiResultToSupabase==="function") await window.saveGetiResultToSupabase(record);
+    if(typeof window.saveGetiResultToSupabase==="function"){state.resultSync=Promise.resolve(window.saveGetiResultToSupabase(record));await state.resultSync;}
     if(status==='PASSED')window.GETI_specialExam.certificate(panel(),record,'Expert Exam',false);
 
   }
@@ -27162,6 +27346,7 @@ window.getiRestartActiveExam=function(which){
     }
   }else{
     clearInterval(state.timerInterval);
+    state.retryQuestionIndexes=null;state.retryReady=false;state.finalizing=false;state.timeRemaining=2700;
     state.answers=Array.from({length:10},function(){return Array(15).fill(null);});
     state.subjectScores=[];
     state.subjectIndex=Array.isArray(state.subjectOrder)&&state.subjectOrder.length
@@ -30176,6 +30361,21 @@ dialog.geti-premium-frame-dialog iframe{display:block;width:100%!important;max-w
   box.querySelectorAll('.verified-certificate-section .verified-certificate-toolbar').forEach(decorateOfficial);
  }
  enhance();new MutationObserver(enhance).observe(box,{childList:true,subtree:true})
+})();
+</script>
+
+<script id="geti-exam-consistent-question-snapshot">
+(function(){
+    const previous=window.getGeti30Question;
+    if(typeof previous!=="function")return;
+    window.getGeti30Question=function(exam,subject,index){
+        if(geti30State.questionsPinned&&geti30State.exam===exam){
+            const si=(GETI_30_EXAM_SUBJECTS[exam]||[]).indexOf(subject);
+            const row=geti30State.questionSets&&geti30State.questionSets[si]&&geti30State.questionSets[si][index];
+            if(row)return row;
+        }
+        return previous.apply(this,arguments);
+    };
 })();
 </script>
 </body>
