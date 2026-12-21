@@ -1,0 +1,325 @@
+{
+  "title": "Data Preparation",
+  "subtitle": "Artificial Intelligence • Transforming raw observations into trustworthy model inputs",
+  "objectives": [
+    "Define the observation unit, intended prediction, features and target.",
+    "Inspect quality problems and choose defensible handling strategies.",
+    "Split data before learning preprocessing parameters and avoid leakage.",
+    "Document a preparation pipeline and test whether transformed inputs remain suitable for deployment."
+  ],
+  "sections": [
+    {
+      "heading": "Start with the intended decision",
+      "paragraphs": [
+        "A machine learning system operates on a representation of a problem. Data preparation is the process of selecting, inspecting, cleaning, transforming and organising observations so that the representation is appropriate for the intended use. It is not a ritual in which every missing cell must be filled and every numeric column must be scaled. Each action needs a reason. A technically tidy dataset can still describe the wrong population, contain information unavailable at prediction time, or omit important cases. Model training cannot automatically repair a poorly defined problem.",
+        "Imagine a fictional bicycle repair workshop that wants to estimate whether each requested repair will require more than one day. The prediction is made when a service request is accepted, before the mechanic completes the repair. One row represents one service request. Candidate features include the type of bicycle, the reported problem, the number of jobs already waiting at acceptance and whether a commonly required part is currently in stock. The target is a binary label derived from the completed repair's actual duration. An observation completed in more than one day receives the label yes; otherwise it receives no. The workshop must define whether a day means calendar time or operating time and apply that definition consistently across examples.",
+        "The completed repair duration should not also be supplied as an input. It is known only after the outcome and is precisely the information the system is trying to predict. A field called final invoice amount may likewise be unavailable at the moment a request is accepted. The feature set should reflect information legitimately available at inference time, not everything that happened to be present in a historical database. Define a prediction-time boundary and use it to review every candidate column."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Field",
+            "Possible role",
+            "Preparation question"
+          ],
+          "rows": [
+            [
+              "Request identifier",
+              "Record linkage",
+              "Is it needed for joining rather than prediction?"
+            ],
+            [
+              "Bicycle type",
+              "Categorical feature",
+              "Are names and levels consistently defined?"
+            ],
+            [
+              "Jobs waiting at acceptance",
+              "Numeric feature",
+              "Was the value measured at the prediction time?"
+            ],
+            [
+              "Part availability at acceptance",
+              "Categorical feature",
+              "Is an unknown value distinguished from unavailable?"
+            ],
+            [
+              "Actual completion duration",
+              "Source for target only",
+              "Is it calculated using a consistent definition?"
+            ],
+            [
+              "Final invoice amount",
+              "Excluded future information",
+              "Would this field exist before the prediction is made?"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Inspect the raw data",
+      "paragraphs": [
+        "Preserve the original source or a controlled snapshot before making transformations. Record where each field came from, its meaning, data type, unit, valid ranges and known limitations. A column containing strings such as “10”, “unknown” and “ten” is not ready for an algorithm expecting numeric values. Convert values using explicit rules and flag unexpected formats rather than guessing blindly. If job duration is recorded in minutes in one system and hours in another, convert to a common unit using documented source metadata. A numeric value of two could represent two minutes or two hours; the values alone do not establish the meaning.",
+        "Look separately at completeness, validity, consistency and uniqueness. Completeness concerns whether required information exists. Validity concerns whether a value conforms to the allowed domain or format. Consistency concerns whether related fields agree under known rules. Uniqueness concerns whether each observation occurs the intended number of times. For example, an accepted request with an empty bicycle type has a missing feature. A queue length of negative four is invalid if queue length is defined as a count of open jobs. A completion time before the acceptance time is inconsistent unless a documented time conversion explains it. Two rows with the same repair identifier may represent duplicate exports or legitimate updates of one request.",
+        "A quality decision should reflect the observation unit. If the workshop is predicting once per accepted request, multiple status updates should not automatically become multiple training observations. Reconstruct a snapshot at acceptance and retain the eventual target separately. Deduplicate identical exports if evidence shows they are the same observation. If two different requests legitimately have identical features and labels, do not merge them merely because their values match. An apparently repetitive dataset may represent genuine frequent cases. Keep an audit of how many rows were merged, excluded or retained and why.",
+        "Outliers require similarly careful analysis. A very long repair might result from a rare supply delay and be genuinely relevant. A queue length of one million might result from an export error, but the preparation team should inspect the source before changing it. Automatically dropping extreme values can remove rare cases the eventual model needs to handle. When a measurement is clearly invalid, rule-based correction may be possible if a trustworthy source establishes the correct value; otherwise mark it missing or exclude the observation with a documented reason. Assess the impact rather than assuming that more aggressive cleaning necessarily improves a model."
+      ]
+    },
+    {
+      "heading": "Missingness and categorical variables",
+      "paragraphs": [
+        "A blank cell can have several meanings. A part might not have been checked, the answer might have been lost during data transfer, or availability might genuinely be unknown at request acceptance. Treating all blanks as zero or as no can change the meaning of the data. For a numeric field, replacing missing queue counts with zero implies there were no waiting jobs, which may be false. Consider whether a missingness indicator is useful, whether a median or other appropriate estimated value is defensible, and whether a valid unknown category can preserve meaning for categorical features. In every case, the technique must also work at prediction time.",
+        "Suppose the numeric training values for a field are two, four, six, eight and one missing observation. The median of the available values is five, the midpoint of four and six. An imputation strategy using the training median replaces the missing value with five. If a validation value is missing, the same fitted median of five is applied. A different median calculated from the validation set would use information from the evaluation population to change the preprocessing procedure. For numerical features with strongly skewed distributions, a median may be less sensitive to a few large values than a mean, but the best treatment depends on the task and data. An imputed value is an estimate, not an observation; preserve information about the method in the pipeline.",
+        "Categorical features may be represented as indicator columns using one-hot encoding. Suppose the training set contains bicycle types road, mountain and city. A simple encoding creates three columns, with a value of one in the corresponding type column and zero elsewhere. Do not replace road, mountain and city with one, two and three and assume the numeric spacing carries meaningful order. An ordinal representation may be appropriate for categories with a defined order, such as levels of a documented severity scale; even there, numerical distances should be considered carefully. Plan how the encoder handles a category first encountered after training. It may use a defined unknown representation or a supported strategy that does not crash on unseen values, but new categories should still be monitored."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Raw issue",
+            "Possible action",
+            "Important check"
+          ],
+          "rows": [
+            [
+              "Missing queue length",
+              "Impute training median and optionally add indicator",
+              "Is missingness meaningful and treatment documented?"
+            ],
+            [
+              "Bicycle type written as City and city",
+              "Standardise case under vocabulary rules",
+              "Are the strings genuinely equivalent categories?"
+            ],
+            [
+              "Negative number of waiting jobs",
+              "Investigate; correct from evidence or mark invalid",
+              "Is the range rule valid for every source?"
+            ],
+            [
+              "Repeated request identifier",
+              "Investigate duplicate export versus status history",
+              "Does the prediction unit require one snapshot?"
+            ],
+            [
+              "Unseen bicycle type after training",
+              "Apply supported unknown-category policy",
+              "Does the encoder keep the input shape stable?"
+            ],
+            [
+              "Outcome-related future field",
+              "Exclude from input features",
+              "Would it have been available at request acceptance?"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Splits, transformations and leakage",
+      "paragraphs": [
+        "Separate evaluation observations from training observations before fitting transformations that learn statistics or category vocabularies from the data. A training set supports fitting preprocessing and the model. Validation data can support method selection or tuning; a final test set should remain reserved for an appropriately independent final assessment. If the same test result repeatedly influences model choices, it no longer provides a truly untouched evaluation. Random splitting is suitable only when the resulting sets approximate the intended deployment and observations can reasonably be treated as independent.",
+        "If one customer makes multiple repair requests and the intended evaluation concerns new customers, group by customer so their related observations do not cross the training and evaluation sets. Where predictions are made for future periods, a chronological split better reflects the direction of time. For example, train using requests accepted during earlier months and evaluate using a later period, avoiding inclusion of outcome information that would not yet have been known at the boundary. A training row accepted near the cutoff may require its outcome to be observed later; decide whether it was available for model training at the chosen cutoff. These details matter more than mechanically choosing a popular percentage.",
+        "Scaling is the conversion of numerical inputs to a comparable representation. Some algorithms that use distances or gradient-based optimisation can be sensitive to different units or feature ranges. Tree-based models generally do not require conventional standardisation of ordinary numeric inputs for the same reason, although they still require appropriate handling of data quality and feature representations. Standardisation commonly subtracts a training mean and divides by a training standard deviation. If the fitted mean is ten and the fitted standard deviation is two, a value of fourteen becomes two, and a value of eight becomes negative one. Constant columns need deliberate treatment to avoid division by zero; standard software provides defined handling, but check implementation details.",
+        "Never recompute fitted transformation statistics from validation or test data merely to make the evaluation inputs appear more balanced. Store the training parameters and use them for every later observation. The same principle applies to feature selection guided by labels, learned text vocabularies, dimensionality reduction and encoders. In cross-validation, learned preprocessing must be fitted inside each training fold and applied only to the corresponding held-out fold. A pipeline can combine preprocessing and model fitting so the same procedure is repeated correctly."
+      ]
+    },
+    {
+      "heading": "Reproducibility, privacy and quality checks",
+      "paragraphs": [
+        "A preparation specification should describe the data snapshot, observation unit, feature list, target definition, split procedure, transformations, quality rules and any exclusions. Track versioned code and parameters so the team can reproduce the processed data without manually editing hundreds of cells. Preserve a mapping between processed and original record references only where legitimate access is necessary. Avoid including names, contact information or other identifying fields in a model merely because a source table contains them. Restrict raw data access and use data minimisation, appropriate permissions and applicable organisational procedures.",
+        "After preparation, compare the result with the intended contract. Are the transformation outputs numeric where expected? Are column names or positions consistent between training, validation and deployment? Are all labels mapped correctly? Do evaluation sets retain enough examples of the outcomes that matter? Did removing invalid observations disproportionately eliminate a relevant category? A class imbalance is not automatically evidence of an error: the target event may genuinely be uncommon. If sampling or synthetic oversampling is justified for training, apply it only to the training portion or training fold rather than contaminating the evaluation distribution. Evaluate with metrics suitable for the decision, not just overall accuracy.",
+        "Consider a final worked audit. The input contains one thousand historical rows. Twenty are confirmed duplicate exports, ten contain invalid required timestamps with no reliable correction, and the remaining nine hundred seventy can be assigned one consistent prediction snapshot under the stated assumptions. After splitting these snapshots by date, fit the imputer and encoder on the earlier training subset only. Transform the later evaluation subset with those objects. Log the row counts, source times, excluded IDs under controlled access, learned parameters and test results. If a later software update changes the expected column order, reject the incompatible input or follow a documented migration procedure rather than silently interpreting the wrong column as a feature. Preparation is complete for a particular model version only when the input contract has been checked and future records can be processed by the same method."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Identify the target in the workshop prediction.",
+          "answer": "Whether a repair takes more than one day under the consistently defined duration rule."
+        },
+        {
+          "question": "Why omit actual completion duration from inputs?",
+          "answer": "It is future outcome information unavailable at acceptance and directly determines the label."
+        },
+        {
+          "question": "A queue length of negative three appears. What is the next action?",
+          "answer": "Investigate its source against the definition of a count; correct from trustworthy evidence or mark invalid."
+        },
+        {
+          "question": "Two rows have identical values but different legitimate request identifiers. Remove one?",
+          "answer": "Not automatically; they may represent distinct real observations with identical features."
+        },
+        {
+          "question": "Calculate the training median of 3, 5, 9 and 11.",
+          "answer": "Seven, the average of the two central values five and nine."
+        },
+        {
+          "question": "A test observation has a missing value; training median is 7 and test median is 12. Which should the fitted imputer use?",
+          "answer": "Seven, because preprocessing parameters are learned only from training data."
+        },
+        {
+          "question": "Encode mountain with columns road, mountain and city.",
+          "answer": "0, 1, 0."
+        },
+        {
+          "question": "A feature has fitted mean 20 and standard deviation 5. Standardise 30.",
+          "answer": "(30 minus 20) divided by 5 equals 2."
+        },
+        {
+          "question": "Using the same parameters, standardise 15.",
+          "answer": "(15 minus 20) divided by 5 equals negative 1."
+        },
+        {
+          "question": "How should repeated observations from a single customer be split when evaluating new-customer generalisation?",
+          "answer": "Keep that customer's observations together in one split."
+        },
+        {
+          "question": "For future-month prediction, what split is generally more appropriate than a random mixture of months?",
+          "answer": "A chronological split with earlier training and later evaluation, checking outcome availability at the cutoff."
+        },
+        {
+          "question": "Why should synthetic oversampling not be applied before the evaluation split?",
+          "answer": "It can create related samples across sets and distort the evaluation population."
+        },
+        {
+          "question": "A deployment record contains an unfamiliar bicycle type. What should happen?",
+          "answer": "Apply the fitted encoder's documented unknown-category policy and monitor the new category."
+        },
+        {
+          "question": "Out of 120 records, 6 duplicate exports and 4 irreparably invalid rows are excluded. How many remain?",
+          "answer": "110, assuming the excluded sets do not overlap."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What should determine the observation unit?",
+      "options": [
+        "The prediction task",
+        "The longest column name",
+        "The file extension",
+        "The number of software packages"
+      ],
+      "correct": 0,
+      "explanation": "The unit defines what each prediction describes."
+    },
+    {
+      "question": "Which is leakage for a prediction made at service acceptance?",
+      "options": [
+        "Bicycle type then recorded",
+        "Current queue size",
+        "Actual completion duration",
+        "Reported problem at acceptance"
+      ],
+      "correct": 2,
+      "explanation": "Actual duration is known only after the prediction boundary."
+    },
+    {
+      "question": "What is the training median of 1, 3, 7?",
+      "options": [
+        "1",
+        "3",
+        "7",
+        "11"
+      ],
+      "correct": 1,
+      "explanation": "Three is the middle ordered value."
+    },
+    {
+      "question": "When should fitted imputation parameters be learned?",
+      "options": [
+        "After seeing test labels",
+        "From every future batch",
+        "From test data only",
+        "From training data"
+      ],
+      "correct": 3,
+      "explanation": "Parameters must not learn from held-out evaluation data."
+    },
+    {
+      "question": "Which representation suits unordered categories in this example?",
+      "options": [
+        "Arbitrary ordered distances",
+        "One-hot indicators",
+        "Final outcome only",
+        "Negative time values"
+      ],
+      "correct": 1,
+      "explanation": "Indicators avoid imposing arbitrary numeric order."
+    },
+    {
+      "question": "A fitted mean is 12 and standard deviation 4. Standardise 20.",
+      "options": [
+        "8",
+        "5",
+        "2",
+        "0"
+      ],
+      "correct": 2,
+      "explanation": "Subtract 12 and divide by 4."
+    },
+    {
+      "question": "Why keep a documented preprocessing pipeline?",
+      "options": [
+        "To reproduce consistent transformations",
+        "To avoid evaluation",
+        "To save all unrelated identifiers",
+        "To alter test labels"
+      ],
+      "correct": 0,
+      "explanation": "The pipeline applies the learned and fixed steps consistently."
+    },
+    {
+      "question": "Which split suits later-period forecasting under the assumptions here?",
+      "options": [
+        "Duplicate rows into both sets",
+        "Randomise labels",
+        "Include future outcomes during training",
+        "Earlier training and later evaluation"
+      ],
+      "correct": 3,
+      "explanation": "This respects the temporal order of deployment."
+    },
+    {
+      "question": "Does a rare but valid repair necessarily need removal?",
+      "options": [
+        "Always",
+        "No; inspect its meaning and relevance",
+        "Only if the target is yes",
+        "Always convert to zero"
+      ],
+      "correct": 1,
+      "explanation": "Unusual observations may be important genuine cases."
+    },
+    {
+      "question": "What does a valid output contract require?",
+      "options": [
+        "Different column order for each subset",
+        "Every missing value becomes zero",
+        "Consistent feature shape and meaning",
+        "All raw personal fields retained"
+      ],
+      "correct": 2,
+      "explanation": "A model must receive comparable inputs at training and deployment."
+    }
+  ],
+  "summary": [
+    "Define the observation unit and prediction-time information boundary.",
+    "Investigate quality issues before applying documented transformations.",
+    "Fit learned preprocessing only within training data or training folds.",
+    "Audit future input compatibility, evaluation independence and appropriate data access."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Data preparation",
+      "lang": "en-US",
+      "transcript": "Hello, let's explore why clean looking data can still produce a misleading model. Suppose a workshop wants to predict whether a repair takes more than a day. We make our prediction when the customer arrives. Think about two columns: the number of jobs already waiting, and the actual repair duration. Which column must we keep out of the model inputs? Take a moment. The actual duration tells us the answer, but it's not available when the customer arrives. We can use it to build the training label, not as an input feature. Now let's consider a missing queue count. If we automatically put zero in the blank, we have claimed that no jobs were waiting. We don't know that. We might use a value estimated from the training data and preserve an indicator showing which value was missing. Next, imagine our training mean for queue size is ten, with a standard deviation of two. A queue size of fourteen becomes two after standardising. When we see a new record, we use those same training parameters; we don't recalculate them using the test set. This matters because the test is supposed to tell us how our prepared model handles unseen information. And finally, make sure the future worksheet produces the same columns in the same meaning and order. Remember the three checks: what was actually available, what did we learn from training only, and can we repeat the transformation on future records?",
+      "src": "audio/artificial-intelligence-003-01.mp3"
+    }
+  ]
+}
