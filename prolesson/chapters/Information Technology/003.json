@@ -1,0 +1,358 @@
+{
+  "title": "Networking",
+  "subtitle": "Information Technology • Understanding local networks, internet communication, addressing and methodical troubleshooting",
+  "objectives": [
+    "Distinguish network endpoints, switches, routers and wireless access points.",
+    "Explain how addresses, protocols and name resolution support communication.",
+    "Calculate basic communication rates and interpret common network symptoms.",
+    "Diagnose authorized network problems using reversible tests and clear documentation."
+  ],
+  "sections": [
+    {
+      "heading": "Why networked computers need agreements",
+      "paragraphs": [
+        "A network connects devices so that they can exchange information or share services. A workstation can send a document to a printer, retrieve a timetable from a server or communicate with a colleague far away. A network is not the same as the internet: a small office can have a functioning internal network even when its internet connection fails. Conversely, an internet connection alone does not guarantee access to a protected internal service. Users rely on several independent components, and learning to separate their responsibilities makes problem solving considerably easier.",
+        "Communication requires a physical or wireless medium, rules for transferring information, addresses for identifying destinations and software that understands the information being exchanged. For example, a library computer sends a request to a catalogue server. The application constructs the request, the operating system and network interfaces prepare the data for transmission, and network equipment forwards it. At the destination the receiving system interprets the request, checks any required access rights, retrieves information and sends a response. The user's click is a small visible part of a coordinated technical process.",
+        "Local area networks connect devices over a limited location such as a classroom or office. A wide area network connects sites over longer distances, frequently using services operated by telecommunications providers. A wireless local area network uses radio communication between participating devices and access points; it may still depend on cables elsewhere. Networks can contain physical boundaries, logical boundaries and administrative boundaries. For instance, a hotel can operate a staff network and a separate guest network using some common physical equipment while preventing guests from directly reaching staff systems. Good separation depends on appropriate configuration and policy, not merely assigning different wireless network names."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Component",
+            "Main role",
+            "Example"
+          ],
+          "rows": [
+            [
+              "Network interface",
+              "Connects an endpoint to a communication medium",
+              "Ethernet adapter in a desktop computer"
+            ],
+            [
+              "Switch",
+              "Forwards local network frames",
+              "Connects desks in the same office"
+            ],
+            [
+              "Router",
+              "Forwards IP packets between networks",
+              "Connects an office network to its provider"
+            ],
+            [
+              "Wireless access point",
+              "Connects approved wireless devices to a local network",
+              "Supports tablets in a meeting room"
+            ],
+            [
+              "Firewall",
+              "Applies rules controlling permitted traffic",
+              "Restricts unsolicited connections to sensitive services"
+            ],
+            [
+              "Server",
+              "Offers an application or network service",
+              "Hosts an internal document repository"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "How data travels",
+      "paragraphs": [
+        "A large document is not generally sent as a single continuous object. Information is divided into smaller units that can be transferred and reassembled according to protocols. It is useful to think in layers. A link layer handles communication over a particular local link, an internet layer addresses packets across networks, a transport layer supports communication between applications, and application protocols describe particular exchanges such as retrieving web resources. Real implementations contain additional detail, but this model helps explain why changing a cable may solve one problem while changing a browser setting solves a very different one.",
+        "Ethernet is a common wired local networking technology. A typical local switch learns which link-layer addresses are reachable through its ports from the traffic it receives. It can subsequently forward many frames towards the appropriate destination port. A router makes forwarding decisions based on network-layer destination addresses and its routing information. A home network device often combines several functions, including routing, switching, wireless access and network address translation. When diagnosing a combined device, name the function that appears affected rather than treating every operation as one unexplained black box.",
+        "Internet Protocol provides logical addressing and packet delivery across connected networks. IPv4 addresses are commonly written in dotted decimal notation, such as the private address 192.168.10.24. IPv6 uses longer addresses written in hexadecimal groups, allowing a much larger address space. An IP address identifies a network interface in an appropriate context, not a person's identity. Addresses may change when devices move, and private IPv4 ranges can be reused in many independent networks. A device may also have several addresses associated with different interfaces.",
+        "Transmission Control Protocol provides an ordered byte stream with mechanisms for acknowledging data and retransmitting missing information. A connection still can fail if communication cannot continue. User Datagram Protocol offers a simpler datagram service without TCP's built-in ordered reliable stream. This does not mean all applications using UDP are unreliable: applications or protocols above UDP may implement their own mechanisms. Voice communication can favor timely delivery over recovering every delayed sample; a file transfer needs the delivered file to match the original contents. Choose an explanation based on application requirements rather than declaring one transport universally better."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Concept",
+            "Example",
+            "Distinct purpose"
+          ],
+          "rows": [
+            [
+              "Ethernet frame",
+              "Information transmitted within a wired LAN",
+              "Local link delivery"
+            ],
+            [
+              "IP packet",
+              "Destination address for a remote office service",
+              "Forwarding across networks"
+            ],
+            [
+              "TCP",
+              "Download of a document using an appropriate protocol",
+              "Ordered transport stream"
+            ],
+            [
+              "UDP",
+              "Some real-time media or name queries",
+              "Datagram transport"
+            ],
+            [
+              "HTTPS",
+              "Secure browser communication with a correctly authenticated web server",
+              "Application exchange protected in transit"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Addressing, subnets and names",
+      "paragraphs": [
+        "A subnet groups IP addresses according to a prefix. In the illustrative IPv4 network 192.168.10.0 slash twenty-four, the first twenty-four bits represent the network prefix. The remaining eight bits allow two hundred fifty-six combinations. In an ordinary IPv4 subnet of this type, the all-zero host portion denotes the network and the all-one host portion is the broadcast address; the other two hundred fifty-four values are commonly usable for hosts. There are special subnet configurations where different rules apply, so do not generalize the ordinary classroom calculation to every prefix. If a workstation at 192.168.10.24 uses a twenty-four-bit prefix, another workstation at 192.168.10.40 is on the same indicated local subnet. A device at 192.168.20.40 is on a different subnet under that plan.",
+        "The default gateway is ordinarily the next routing device used when a destination is not directly reachable through a local route or another more specific route. A device with a valid local address can still fail to reach remote networks if the gateway setting is incorrect. Dynamic Host Configuration Protocol can provide devices with configuration information such as an IP address, prefix, gateway or DNS server, depending on the network design. Automatically assigned settings simplify administration when maintained properly, but administrators must prevent conflicting assignments and document addresses reserved for equipment or services. A learner should not change settings on shared infrastructure without authorization.",
+        "Domain Name System allows software to obtain information associated with names. When a browser needs to contact a named service, it usually needs an address for that service; name resolution can provide the necessary address records. Many names can point at different addresses over time, and one name may resolve to several addresses. The sequence may use cached records, so a repeated request does not necessarily cause a new external lookup. A DNS problem can prevent access by name even though network connectivity still exists. It is possible for an address to respond to a basic test while a particular web service is unavailable.",
+        "Consider a training lab with a gateway at 192.168.10.1, computer A at .24 and a shared approved printer at .40. All devices use a twenty-four-bit prefix. A can reach the printer while the gateway is disconnected, provided their local network remains operational. It cannot automatically reach an external service through that disconnected gateway. If A obtains an unexpected address and reports no connection to internal resources, the technician should check interface status and the approved network settings before assuming the internet provider is at fault. If two computers accidentally receive the same address, network communication can become inconsistent. Correct the configuration through the authorized addressing process rather than choosing an unverified number."
+      ]
+    },
+    {
+      "heading": "Capacity, delay and reliability",
+      "paragraphs": [
+        "Bandwidth describes a communication link's capacity, commonly expressed in bits per second. Throughput is the achieved rate under actual conditions, taking account of congestion, equipment limits and protocol overhead. Latency describes delay. Jitter indicates variation in delay, while packet loss indicates units of communication that do not arrive as expected. These measurements affect users in different ways. A large backup may benefit particularly from high throughput, while an interactive conversation requires acceptable delay and variation as well as adequate capacity. A very fast link does not ensure excellent audio quality if traffic experiences severe delay or loss.",
+        "Suppose a fictional backup is one hundred megabytes in decimal notation. Ignoring overhead, this is eight hundred megabits. At a measured throughput of twenty megabits per second, the transfer would take forty seconds. Actual duration may be greater because the storage device, server, encryption or other traffic creates additional limitations. A network advertised at one hundred megabits per second does not transfer one hundred megabytes every second. The difference between bits and bytes is a factor of eight. When documenting a performance issue, write the unit as well as the value.",
+        "Physical links can be affected by damaged connectors, unsuitable or damaged cable, excessive radio interference, obstacles or unsupported equipment. Wireless strength alone does not demonstrate adequate application performance. A device may show a strong wireless connection while the upstream network is congested. A wired connection can provide a useful comparison if staff have an approved port and access. The comparison should change one relevant factor at a time. Using two different computers, two different applications and two different locations simultaneously makes it difficult to interpret the result."
+      ]
+    },
+    {
+      "heading": "Systematic troubleshooting and responsible operation",
+      "paragraphs": [
+        "Start by asking what failed, when it began, which devices are involved, whether a similar service still works and whether anything changed. Distinguish an isolated workstation symptom from a site-wide incident. If one person cannot print while colleagues can, a local configuration or printer permission may be more likely than a total loss of connectivity. If every workstation loses both local and external services, check the shared infrastructure and escalate promptly according to the organization's procedures. Keep users informed with factual updates and avoid promising a repair time before identifying the likely cause.",
+        "On an authorized device, inspect whether its network interface is connected and whether assigned configuration corresponds to the documented network. A basic connectivity test to an approved destination can help but silence does not conclusively prove failure, because some equipment blocks such test traffic. A DNS query may distinguish a name-resolution problem from other problems. An application test to an approved service distinguishes basic delivery from whether that service responds. Use the organization's normal tools and monitor permitted logs; do not test unrelated systems, collect passwords or bypass controls. Record what you observed, the time, and what changed after each permitted action.",
+        "If a device is attached to the wrong guest network, an appropriate correction may be connecting to the approved staff network through its normal authentication process. If a configuration conflict appears, escalate to the administrator responsible for addresses. If a shared switch has lost power, staff authorized to work with that equipment should inspect its documented status and power arrangements; an untrained user should not open electrical equipment. If the certificate warning in a browser indicates an untrusted connection, do not tell the user to ignore the warning. Verify the service and address through approved channels. A workaround that weakens security can create a more serious incident than the original interruption."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Observation",
+            "Possible explanation",
+            "Safe next check"
+          ],
+          "rows": [
+            [
+              "Only one desktop loses its wired link",
+              "Local connector or interface issue",
+              "Inspect approved cable connection and interface status"
+            ],
+            [
+              "Internal printing works but external services fail",
+              "Gateway or upstream problem",
+              "Check whether other approved workstations reproduce the symptom"
+            ],
+            [
+              "Web names fail while an approved numeric-address service works",
+              "Name-resolution problem",
+              "Inspect approved resolver settings and query results"
+            ],
+            [
+              "Video meeting delays coincide with large transfers",
+              "Congestion or delay variation",
+              "Review permitted utilization and timing measurements"
+            ],
+            [
+              "Browser warns about certificate trust",
+              "Address, time or certificate problem",
+              "Stop and contact the authorized service administrator"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [
+        "The following exercises use fictional addresses and classroom conditions. They are designed to develop careful interpretation; they do not authorize testing third-party systems. In a real workplace the diagnostic sequence and configuration authority depend on local policies. Record both confirming evidence and what is still uncertain."
+      ],
+      "exercises": [
+        {
+          "question": "A classroom can print internally but cannot access the internet. Is the local network necessarily broken?",
+          "answer": "No; local switching can function while remote routing or upstream service is unavailable."
+        },
+        {
+          "question": "Name the device principally responsible for forwarding packets between networks.",
+          "answer": "A router."
+        },
+        {
+          "question": "Two devices use 192.168.10.24 and 192.168.10.40 with a twenty-four-bit prefix. Are they in the same illustrated subnet?",
+          "answer": "Yes, both have the prefix 192.168.10.0 slash twenty-four."
+        },
+        {
+          "question": "How many ordinary usable host addresses does this twenty-four-bit IPv4 subnet contain?",
+          "answer": "Two hundred fifty-four, excluding the ordinary network and broadcast addresses."
+        },
+        {
+          "question": "What service commonly supplies dynamic address settings?",
+          "answer": "DHCP."
+        },
+        {
+          "question": "What service helps resolve service names to network addresses?",
+          "answer": "DNS."
+        },
+        {
+          "question": "A fifty megabyte decimal file travels at ten megabits per second. Estimate ideal transfer time.",
+          "answer": "Four hundred megabits divided by ten equals forty seconds, ignoring overhead."
+        },
+        {
+          "question": "A video call breaks up even on a high-capacity link. Name two other measurements.",
+          "answer": "Delay variation and packet loss; latency is also relevant."
+        },
+        {
+          "question": "Why can a failed basic connectivity test be inconclusive?",
+          "answer": "A target or intermediate device may restrict the test traffic."
+        },
+        {
+          "question": "Which transport provides a built-in ordered reliable byte stream?",
+          "answer": "TCP."
+        },
+        {
+          "question": "A web service works from colleagues' machines but not one computer. Where should checking begin?",
+          "answer": "Compare the affected machine's approved configuration, connection and application behavior first."
+        },
+        {
+          "question": "A colleague asks you to use an unknown wireless network to bypass access controls. Respond.",
+          "answer": "Decline and use the approved network or escalate to authorized support."
+        },
+        {
+          "question": "What should be recorded after a reversible test?",
+          "answer": "Time, symptom, test performed, result and whether the original condition has been restored."
+        },
+        {
+          "question": "A browser displays an unexpected certificate warning. What should you do?",
+          "answer": "Stop, verify the service through the approved support channel, and do not dismiss the warning to proceed."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "Which device ordinarily links IP networks?",
+      "options": [
+        "Router",
+        "Keyboard",
+        "File folder",
+        "Monitor"
+      ],
+      "correct": 0,
+      "explanation": "Routers forward packets between networks."
+    },
+    {
+      "question": "Which component forwards many Ethernet frames towards learned local destinations?",
+      "options": [
+        "DNS resolver",
+        "Switch",
+        "Web browser",
+        "Power supply"
+      ],
+      "correct": 1,
+      "explanation": "Switches learn link-layer destinations."
+    },
+    {
+      "question": "A local network without internet service can still do what?",
+      "options": [
+        "Always reach every public site",
+        "Change every public address",
+        "Access a reachable local printer",
+        "Guarantee remote streaming"
+      ],
+      "correct": 2,
+      "explanation": "Local services may remain functional."
+    },
+    {
+      "question": "A conventional twenty-four-bit IPv4 subnet has how many ordinary usable host addresses?",
+      "options": [
+        "Twenty-four",
+        "One hundred",
+        "Two hundred fifty-six",
+        "Two hundred fifty-four"
+      ],
+      "correct": 3,
+      "explanation": "The ordinary network and broadcast values are excluded."
+    },
+    {
+      "question": "What does DNS help software discover?",
+      "options": [
+        "Information associated with names",
+        "Computer case color",
+        "Keyboard language only",
+        "Wall voltage"
+      ],
+      "correct": 0,
+      "explanation": "Address records enable many named connections."
+    },
+    {
+      "question": "What is throughput?",
+      "options": [
+        "Total addresses in a subnet",
+        "Actual achieved data rate",
+        "Delay variation",
+        "A password format"
+      ],
+      "correct": 1,
+      "explanation": "It measures achieved transmission rate."
+    },
+    {
+      "question": "Why might five megabytes take forty seconds at one megabit per second?",
+      "options": [
+        "Megabytes equal megabits",
+        "The network has no router",
+        "Five megabytes equal forty megabits",
+        "Every packet is lost"
+      ],
+      "correct": 2,
+      "explanation": "Each byte has eight bits."
+    },
+    {
+      "question": "Which protocol gives an ordered byte stream?",
+      "options": [
+        "Ethernet alone",
+        "DNS alone",
+        "UDP alone",
+        "TCP"
+      ],
+      "correct": 3,
+      "explanation": "TCP provides acknowledgments and retransmission mechanisms."
+    },
+    {
+      "question": "What is an appropriate first response to one user's connection failure?",
+      "options": [
+        "Confirm scope and compare approved settings",
+        "Reset the organization's network without permission",
+        "Ignore service warnings",
+        "Assign an arbitrary address"
+      ],
+      "correct": 0,
+      "explanation": "Scope guides low-risk diagnosis."
+    },
+    {
+      "question": "A guest network should protect staff resources through what?",
+      "options": [
+        "A decorative network name alone",
+        "Appropriate configuration and access policy",
+        "A longer cable only",
+        "A larger screen"
+      ],
+      "correct": 1,
+      "explanation": "Logical separation depends on enforceable controls."
+    }
+  ],
+  "summary": [
+    "A network combines links, addresses, protocols, services and equipment.",
+    "Switches support local communication while routers forward between networks.",
+    "Capacity, delay, loss and achieved rate describe different network properties.",
+    "Diagnose within authorization, observe before changing settings, and document findings."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — How networks deliver data",
+      "lang": "en-US",
+      "transcript": "Let's imagine a printer down the corridor and a website in another city. Both receive requests from your computer, but the routes differ. Your local switch helps the printer and computer exchange frames within their network. When you contact another network, a router usually forwards the IP packets towards the destination. So a printer can keep working even when your internet connection stops. Now consider names. You enter a service name, and DNS can help software find its address. If names stop working, the entire network is not necessarily broken. Try this question: your laptop can print, but none of the staff computers can reach approved external sites. Where would you investigate next? Pause for a moment. A good answer is the gateway or upstream service, while checking the scope with authorized tests. Here is another common confusion. Twenty megabits per second does not mean twenty megabytes per second. Divide by eight to convert bits to bytes. A hundred megabytes contains eight hundred megabits; at twenty megabits per second that would take forty seconds before additional limitations. Network work is not random guessing. Ask who is affected, separate the local link from addressing and name resolution, then check the application. Avoid unauthorized changes and never bypass a security warning just to make a page load. Remember: the physical link carries information, a local switch forwards frames, a router connects networks, and separate protocols make services usable.",
+      "src": "audio/information-technology-003-01.mp3"
+    }
+  ]
+}
