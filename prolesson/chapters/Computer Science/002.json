@@ -1,0 +1,489 @@
+{
+  "title": "Programming Fundamentals",
+  "subtitle": "Computer Science • From problem specification to readable, testable programs",
+  "objectives": [
+    "Explain how algorithms, data, expressions, and control flow work together in a program.",
+    "Choose suitable values, variables, types, and operators for introductory computational tasks.",
+    "Trace sequence, selection, repetition, and function calls using Python examples.",
+    "Design and test a small program against specified normal, boundary, and invalid inputs.",
+    "Recognize and correct common syntax, execution, and logic errors."
+  ],
+  "sections": [
+    {
+      "heading": "What a program does",
+      "paragraphs": [
+        "Programming is the process of expressing a computational solution in a form a computer can execute. A useful program begins with a problem specification: what information will be provided, what result should be produced, and what conditions must be respected? A computer can perform calculations and repeat operations rapidly, but it cannot infer an unstated requirement reliably. If a program is asked to calculate the cost of an order, it needs to know whether the quantity can be zero, whether negative prices are permitted, and how the total is calculated. The programmer must establish these conditions.",
+        "An algorithm is a procedure for solving a problem using a defined series of operations. It can be described in ordinary language, pseudocode, a flowchart, or executable code. Consider the algorithm for calculating the total cost of notebooks: read the number of notebooks, read the unit price, multiply those two values, and report the result. A program is a particular implementation of that procedure. The same algorithm may be expressed in several languages, and different algorithms may solve the same problem with different tradeoffs.",
+        "Inputs are values supplied to the program. Outputs are the results it produces. Internal state consists of data retained during computation, such as an accumulated total. An algorithm for finding the largest item in a list begins with a current candidate, compares later items against that candidate, and updates it when a larger value is encountered. The input list remains the same, while the candidate changes. Thinking explicitly about these roles helps prevent confusion when tracing a program.",
+        "This chapter uses Python 3 examples because its introductory syntax allows the underlying ideas to be presented clearly. The concepts also apply to many other languages, but details such as variable declarations, type conversion, comparison, and loop syntax can differ. The examples involve fictional values and local computation. No external services, accounts, or private data are required."
+      ]
+    },
+    {
+      "heading": "Values, variables, types, and expressions",
+      "paragraphs": [
+        "A value is a piece of data, such as the integer 8, the floating-point number 2.5, the string \"notebook\", or the Boolean True. A variable name can refer to a value. In Python, the statement quantity = 8 assigns the integer value 8 to the name quantity. A later statement quantity = quantity + 2 evaluates the expression on the right using the old value and then assigns the result, 10, to quantity. This is assignment, not a mathematical equation claiming that a number equals itself plus two.",
+        "Names should describe their purpose. If a program uses variables q, x, and z without explanation, a reader may struggle to determine which value is a quantity, a price, or a result. Names such as quantity, unit_price, and total_cost make the relationship clearer. Python identifiers are case-sensitive, so total and Total are different names. Use consistent naming and avoid assigning values to names that obscure the purpose of built-in functions.",
+        "Types matter because values support different operations. The integer 4 plus the integer 3 produces 7. The string \"4\" plus the string \"3\" produces \"43\", because addition between strings means concatenation. A comparison such as 4 > 3 evaluates to the Boolean True. A program reading textual input may need to convert it into a number before performing arithmetic. Python's int(\"4\") produces the integer 4, but int(\"four\") cannot parse that text as an integer and raises a ValueError. A robust program must consider invalid input rather than assuming every value has the expected form.",
+        "The ordinary division operator / produces a floating-point result in Python for integer operands, while // performs floor division. For positive integers, 17 // 5 equals 3 and 17 % 5 equals 2, giving the whole-number quotient and remainder. With negative numbers, floor division rounds toward negative infinity rather than toward zero, so avoid generalizing positive-example behavior without checking the rules. Use parentheses to make intended grouping explicit. The expression 2 + 3 * 4 equals 14 because multiplication takes precedence. The expression (2 + 3) * 4 equals 20.",
+        "Floating-point numbers represent many fractional quantities approximately. For precise financial amounts in real applications, an appropriate decimal or integer representation and clear rounding rules may be needed. For introductory examples, whole currency units or cents can avoid that complication. The point is to select a representation suitable for the problem, not to assume that every number stored in a computer behaves like an exact mathematical real number."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Python expression or operation",
+            "Result",
+            "Explanation"
+          ],
+          "rows": [
+            [
+              "8 + 2",
+              "10",
+              "Integer arithmetic"
+            ],
+            [
+              "\"8\" + \"2\"",
+              "\"82\"",
+              "String concatenation"
+            ],
+            [
+              "17 // 5",
+              "3",
+              "Floor division for these positive integers"
+            ],
+            [
+              "17 % 5",
+              "2",
+              "Remainder in this example"
+            ],
+            [
+              "7 > 5",
+              "True",
+              "Comparison produces a Boolean"
+            ],
+            [
+              "int(\"12\")",
+              "12",
+              "Convert valid numeric text to an integer"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Sequence and selection",
+      "paragraphs": [
+        "Sequence means that statements execute in order unless a control structure changes that order. Consider three assignments: quantity = 4, unit_price = 6, total = quantity * unit_price. The final value of total is 24. If the quantity is later changed to 5, total does not automatically become 30 merely because its earlier expression used quantity. The statement must be executed again to recompute the result. This distinction between stored values and expressions is essential for understanding program state.",
+        "Selection allows a program to decide which statements execute according to a condition. Suppose a library event is open to registrations up to a capacity of twenty participants. If registered < capacity, another registration can be considered available; otherwise the program reports that the event is full. The comparison must match the specification. If the programmer uses registered <= capacity to decide whether an additional registration is possible, a count equal to capacity would incorrectly be accepted. Boundary cases reveal many mistakes in conditional logic.",
+        "In Python, an if statement uses a condition followed by a colon and an indented block. An else block provides an alternative when the condition is false. An elif block checks an additional condition when earlier conditions are false. The indentation defines the block structure. The following example classifies a nonnegative fictional registration count; the table shows each line of code and explains its role.",
+        "With these values, line three evaluates to False, so line four is skipped and line six prints Full. If registered is nineteen, the condition is True and line four prints Space available. If the count is negative, the program currently treats it as below capacity, even though it is invalid according to the specification. A more complete program should validate the count and capacity before interpreting the comparison.",
+        "Logical operators combine conditions. Suppose a fictional study room can be reserved only when the number of participants is positive and does not exceed the room capacity. The expression participants > 0 and participants <= capacity is true only when both comparisons are true. The operator or is true when at least one of its operands is true in this Boolean use, while not reverses a Boolean result. Use parentheses where they improve clarity. Describe the condition in ordinary language and test cases where each component is false."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Line",
+            "Python code",
+            "Meaning and indentation"
+          ],
+          "rows": [
+            [
+              "1",
+              "registered = 20",
+              "Define observed registration count"
+            ],
+            [
+              "2",
+              "capacity = 20",
+              "Define capacity"
+            ],
+            [
+              "3",
+              "if registered < capacity:",
+              "Evaluate availability"
+            ],
+            [
+              "4",
+              "print(\"Space available\")",
+              "Indent four spaces; run only if condition is true"
+            ],
+            [
+              "5",
+              "else:",
+              "Align with if; alternative block"
+            ],
+            [
+              "6",
+              "print(\"Full\")",
+              "Indent four spaces; run only if condition is false"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Repetition and collections",
+      "paragraphs": [
+        "A loop repeats operations. A Python for loop can process the items of a list one at a time. Consider a list of quantities [4, 7, 2, 5]. To find their total, initialize an accumulator to zero, then add each quantity. After the first item the total is four, after the second it is eleven, after the third it is thirteen, and after the fourth it is eighteen. The important relationship is that the accumulator represents the sum of the items processed so far.",
+        "The code for this example consists of the following lines: quantities = [4, 7, 2, 5]; total = 0; for quantity in quantities:; then an indented line total = total + quantity; finally, an unindented line print(total). The semicolons in this explanatory description separate the displayed lines; enter the loop header and its body on separate lines in Python. The print after the block runs once, after every item has been processed. If print(total) is indented inside the loop instead, it prints the intermediate totals after each item.",
+        "A while loop repeats as long as its condition remains true. A simple example starts with counter = 1 and repeats while counter <= 3. Inside the loop, print the current counter and increment it by one. The outputs are one, two, and three. If the increment is omitted, the loop may never terminate. Before writing a while loop, identify the condition that should stop it and the change that moves the program toward that condition. If a user supplies input repeatedly, also establish a sensible way to exit.",
+        "Collections allow a program to organize several values. A list preserves item order and supports access by index. With quantities = [4, 7, 2, 5], quantities[0] is 4 and quantities[1] is 7, since Python indexing begins at zero. The expression len(quantities) gives 4. Accessing quantities[4] raises an IndexError because the valid nonnegative indices run from zero to three. A dictionary associates keys with values, for example {\"pens\": 4, \"folders\": 7}. The expression supplies[\"pens\"] retrieves 4 if supplies refers to that dictionary. Lists and dictionaries serve different purposes, so select based on how the data need to be accessed."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Iteration",
+            "Current quantity",
+            "Total before addition",
+            "Total afterward"
+          ],
+          "rows": [
+            [
+              "Start",
+              "None",
+              "0",
+              "0"
+            ],
+            [
+              "1",
+              "4",
+              "0",
+              "4"
+            ],
+            [
+              "2",
+              "7",
+              "4",
+              "11"
+            ],
+            [
+              "3",
+              "2",
+              "11",
+              "13"
+            ],
+            [
+              "4",
+              "5",
+              "13",
+              "18"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Functions and decomposition",
+      "paragraphs": [
+        "A function packages a procedure that can be invoked with arguments. Decomposition means dividing a larger problem into smaller tasks that can be understood, tested, and maintained independently. A program calculating several order totals might define a function to calculate the cost of one order, rather than repeating the multiplication and validation everywhere. The function can accept parameters representing quantity and unit price and return the result.",
+        "In Python, the definition def order_total(quantity, unit_price): begins a function. The next line, indented four spaces, can be return quantity * unit_price. The call order_total(3, 7) produces 21. A return statement passes a value back to the caller; print displays a representation of a value. If you define a function that only prints 21, the calling program does not automatically receive the number 21 as its return value. It is important to distinguish producing output for a person from returning data for other computation.",
+        "Parameters are names used in the function definition, while arguments are the actual values supplied when it is called. The local parameter quantity in one call can represent three, and in another call it can represent five. In a straightforward design, a function that computes a result receives its necessary input explicitly rather than depending on unrelated global state. This makes it easier to test with different inputs and reduces accidental interactions.",
+        "A function should have a clear contract. If order_total expects nonnegative integers, state that assumption and validate input where appropriate. If a negative value is invalid, decide whether the function should raise an error, return a special value, or use another specified approach. Avoid silently replacing invalid values with guesses, because that can hide errors. The calling code should know how the function behaves under its intended conditions."
+      ]
+    },
+    {
+      "heading": "Testing a complete introductory program",
+      "paragraphs": [
+        "Suppose a fictional school supply service needs to calculate the cost of an order given a positive whole-number quantity and a nonnegative unit price expressed in integer cents. Orders of ten items or more have a discount of ten percent. For this classroom example, choose the rule that any fractional cent of discount is rounded down, and reject invalid quantities or prices. This is a defined fictional policy, not a recommendation for real pricing or accounting.",
+        "The algorithm is: validate that the inputs satisfy the specification, multiply quantity by price to obtain the subtotal, check whether quantity is at least ten, calculate discount as subtotal // 10 if eligible, otherwise use zero, and return subtotal minus discount. Because subtotal is a nonnegative integer in cents, floor division gives the stipulated whole-cent discount. The program returns the total rather than only printing it, so a caller can use the value.",
+        "The strict type checks in this introductory function explicitly restrict accepted inputs to built-in integers; other designs may use different validation policies. To use the function, call final_cost(9, 250), which returns 2250 cents; final_cost(10, 250) returns 2250 cents, since the subtotal is 2500 and the discount is 250. At the threshold, nine items cost the same as ten because of the fictional discount. This is a consequence of the chosen policy, not a programming error. If the business wanted a different pricing relationship, the specification would have to change.",
+        "Testing compares actual program behavior with expected behavior derived from the specification. Include normal, boundary, and invalid inputs. A syntax error prevents Python from interpreting the code correctly, such as a missing colon after if. A runtime error occurs while executing the program, such as dividing by zero or accessing an invalid index. A logic error means that the program executes but produces an incorrect result. For example, using quantity > 10 instead of quantity >= 10 gives the wrong discount at exactly ten.",
+        "Debugging is the process of identifying and correcting the cause of a problem. Reproduce the failing case, trace the relevant variables and control flow, inspect the expected versus actual result, make a focused correction, and rerun existing tests. Do not modify multiple unrelated expressions until the output happens to match one sample. Verify that the corrected program still handles other cases. Add clear comments where they explain a reason not evident from the code. A good program is comprehensible to the next person who needs to change it."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Line",
+            "Python code",
+            "Indentation"
+          ],
+          "rows": [
+            [
+              "1",
+              "def final_cost(quantity, price_cents):",
+              "No leading spaces"
+            ],
+            [
+              "2",
+              "if type(quantity) is not int or type(price_cents) is not int:",
+              "Four spaces"
+            ],
+            [
+              "3",
+              "raise ValueError(\"Whole numbers required\")",
+              "Eight spaces"
+            ],
+            [
+              "4",
+              "if quantity <= 0 or price_cents < 0:",
+              "Four spaces"
+            ],
+            [
+              "5",
+              "raise ValueError(\"Invalid quantity or price\")",
+              "Eight spaces"
+            ],
+            [
+              "6",
+              "subtotal = quantity * price_cents",
+              "Four spaces"
+            ],
+            [
+              "7",
+              "if quantity >= 10:",
+              "Four spaces"
+            ],
+            [
+              "8",
+              "discount = subtotal // 10",
+              "Eight spaces"
+            ],
+            [
+              "9",
+              "else:",
+              "Four spaces"
+            ],
+            [
+              "10",
+              "discount = 0",
+              "Eight spaces"
+            ],
+            [
+              "11",
+              "return subtotal - discount",
+              "Four spaces"
+            ]
+          ]
+        },
+        {
+          "headers": [
+            "Test input: quantity, price in cents",
+            "Expected result",
+            "Purpose"
+          ],
+          "rows": [
+            [
+              "1, 300",
+              "300",
+              "Small valid order"
+            ],
+            [
+              "9, 250",
+              "2250",
+              "Just below discount threshold"
+            ],
+            [
+              "10, 250",
+              "2250",
+              "Exactly at threshold"
+            ],
+            [
+              "11, 250",
+              "2475",
+              "Above threshold"
+            ],
+            [
+              "11, 101",
+              "1000",
+              "Check rounding: subtotal 1111 minus 111"
+            ],
+            [
+              "0, 250",
+              "ValueError",
+              "Invalid zero quantity"
+            ],
+            [
+              "3, -50",
+              "ValueError",
+              "Invalid negative price"
+            ],
+            [
+              "\"3\", 50",
+              "ValueError",
+              "Invalid type under stated contract"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "1. Define inputs and output for a program computing the total number of chairs in several rooms.",
+          "answer": "Input: a sequence of chair counts for the rooms. Output: the sum of the counts. The specification should decide how to handle empty lists or invalid negative counts."
+        },
+        {
+          "question": "2. Trace count = 5 followed by count = count + 3. What is count afterward?",
+          "answer": "8. The old value 5 is used to evaluate the expression before the result is assigned."
+        },
+        {
+          "question": "3. Evaluate 2 + 3 * 4 and (2 + 3) * 4.",
+          "answer": "14 and 20 respectively. Multiplication normally precedes addition; parentheses change the grouping."
+        },
+        {
+          "question": "4. In Python, what is the difference between 4 + 2 and \"4\" + \"2\"?",
+          "answer": "The integer expression returns 6. The string expression concatenates text and returns \"42\"."
+        },
+        {
+          "question": "5. Evaluate 19 // 4 and 19 % 4.",
+          "answer": "Quotient 4 and remainder 3, since 19 = 4 times 4 plus 3."
+        },
+        {
+          "question": "6. An event accepts one more registration only if registered is below capacity. What is the correct comparison?",
+          "answer": "registered < capacity. At equality, the event has reached capacity."
+        },
+        {
+          "question": "7. Trace the accumulator for [3, 6, 2] starting with total = 0.",
+          "answer": "After each addition the totals are 3, 9, and 11. The final total is 11."
+        },
+        {
+          "question": "8. Why can a while counter <= 4 loop fail to terminate if counter begins at 1?",
+          "answer": "If the body never updates counter or otherwise exits, the condition stays true. Increment counter appropriately or establish another valid termination condition."
+        },
+        {
+          "question": "9. Given values = [12, 18, 25], identify values[1] and len(values).",
+          "answer": "values[1] is 18 and len(values) is 3. Python lists use zero-based indexing."
+        },
+        {
+          "question": "10. A function is defined as def square(n): followed by an indented return n * n. What does square(6) return?",
+          "answer": "36. The argument 6 binds to parameter n, and the return statement passes 6 multiplied by 6 to the caller."
+        },
+        {
+          "question": "11. Calculate final_cost(10, 199) under the fictional discount policy.",
+          "answer": "Subtotal 1990 cents; discount 1990 // 10 = 199 cents; result 1791 cents. The threshold includes exactly ten items."
+        },
+        {
+          "question": "12. A program uses quantity > 10 instead of quantity >= 10 for the discount. Which test exposes the problem?",
+          "answer": "Use exactly 10 as quantity and a positive price. The incorrect program omits the discount at the threshold; the correct program applies it."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What should a program specification establish?",
+      "options": [
+        "Only the programming language's name",
+        "Inputs, intended outputs, and relevant conditions",
+        "A promise that all future changes are impossible",
+        "The longest possible variable names"
+      ],
+      "correct": 1,
+      "explanation": "Specifications define what the program is intended to do."
+    },
+    {
+      "question": "What is the value of x after x = 7 and then x = x + 1?",
+      "options": [
+        "7",
+        "1",
+        "0",
+        "8"
+      ],
+      "correct": 3,
+      "explanation": "The expression uses the prior value and assigns the new result."
+    },
+    {
+      "question": "In Python, what does \"3\" + \"5\" produce?",
+      "options": [
+        "\"35\"",
+        "8",
+        "15",
+        "True"
+      ],
+      "correct": 0,
+      "explanation": "With two strings, + concatenates their text."
+    },
+    {
+      "question": "Which comparison correctly tests whether a count is below a limit?",
+      "options": [
+        "count = limit",
+        "count >= limit",
+        "count < limit",
+        "count + limit"
+      ],
+      "correct": 2,
+      "explanation": "The less-than comparison checks strict inequality."
+    },
+    {
+      "question": "What is an accumulator used for?",
+      "options": [
+        "Preventing every possible error",
+        "Retaining a running result during repeated operations",
+        "Converting every value into text",
+        "Making a loop infinite"
+      ],
+      "correct": 1,
+      "explanation": "An accumulator updates as items are processed."
+    },
+    {
+      "question": "Which index accesses the first item in a Python list?",
+      "options": [
+        "1",
+        "-2",
+        "len(list)",
+        "0"
+      ],
+      "correct": 3,
+      "explanation": "Nonnegative list indices begin at zero."
+    },
+    {
+      "question": "What does return in a function do?",
+      "options": [
+        "Passes a result to the calling computation",
+        "Always prints all variables",
+        "Repeats the function forever",
+        "Changes every global variable"
+      ],
+      "correct": 0,
+      "explanation": "A return statement supplies a result or ends the function."
+    },
+    {
+      "question": "What should final_cost(11, 250) produce under the worked fictional policy?",
+      "options": [
+        "2750",
+        "2250",
+        "2475",
+        "2500"
+      ],
+      "correct": 2,
+      "explanation": "Subtotal 2750 minus discount 275 equals 2475 cents."
+    },
+    {
+      "question": "What is a logic error?",
+      "options": [
+        "A program comment",
+        "An executable program that produces an incorrect result",
+        "A function parameter",
+        "A correct result for every test"
+      ],
+      "correct": 1,
+      "explanation": "Syntax may be valid even when the algorithm does not satisfy the specification."
+    },
+    {
+      "question": "Which test is valuable for a discount beginning at ten items?",
+      "options": [
+        "Only a random input far above the threshold",
+        "Only an empty text file",
+        "No tests once the program runs",
+        "Nine, ten, and eleven items, with specified expected results"
+      ],
+      "correct": 3,
+      "explanation": "Boundary tests check the exact decision condition."
+    }
+  ],
+  "summary": [
+    "Programming converts a defined problem into an executable algorithm using values, expressions, sequence, selection, repetition, and functions.",
+    "Trace intermediate state and test normal, boundary, and invalid cases. Separate data returned by functions from text printed for a person.",
+    "Further reading: Python 3 documentation, control flow tools, https://docs.python.org/3/tutorial/controlflow.html . All worked programming examples use independent classroom data."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Turning a specification into a working program",
+      "lang": "en-US",
+      "transcript": "Let's start with a problem. A school supply service charges two hundred fifty cents for each notebook, and orders of ten or more notebooks receive a ten percent discount. Before we write code, decide what the program needs as input. It needs the quantity and the unit price. It must calculate the subtotal, decide whether a discount applies, and return the final amount.\nFor nine notebooks, multiply nine by two hundred fifty. The subtotal is two thousand two hundred fifty cents. There is no discount. For ten notebooks the subtotal is two thousand five hundred cents. Now the discount applies. Ten percent is two hundred fifty cents, so the result is also two thousand two hundred fifty cents.\nA common mistake is to check whether the quantity is greater than ten rather than greater than or equal to ten. That would omit the discount for exactly ten items. Notice how a tiny difference in the condition changes the result. When you write a program, test the boundary, not only examples far away from it.\nNow try an order of eleven notebooks at the same price. Pause and calculate the subtotal and discount. Eleven times two hundred fifty is two thousand seven hundred fifty cents. The discount is two hundred seventy five, leaving two thousand four hundred seventy five cents.\nIn a program, we can place that calculation in a function, so we can call it with different quantities. The function should return the answer, and it should reject invalid inputs according to the stated rules. Remember the procedure: define the problem, represent the data, choose the logic, trace the computation, and test normal and boundary cases. Working code is code that satisfies its specification.",
+      "src": "audio/computer-science-002-01.mp3"
+    }
+  ]
+}

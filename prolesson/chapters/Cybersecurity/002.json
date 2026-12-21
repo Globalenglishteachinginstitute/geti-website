@@ -1,0 +1,432 @@
+{
+  "title": "Threat Modeling",
+  "subtitle": "Cybersecurity • Anticipating security risks and designing defensible systems",
+  "objectives": [
+    "Explain the purpose of threat modeling as an ongoing defensive design and risk assessment activity.",
+    "Identify assets, system scope, components, data flows, trust boundaries, and assumptions.",
+    "Formulate meaningful threat scenarios and distinguish threats, vulnerabilities, risks, and controls.",
+    "Prioritize and document defensive responses using an illustrative risk matrix and clear ownership.",
+    "Evaluate whether controls address the modeled risks using authorized review and testing, and maintain the model as the system changes."
+  ],
+  "sections": [
+    {
+      "heading": "Security begins with an understanding of the system",
+      "paragraphs": [
+        "Threat modeling is a structured way to examine a system, identify conditions that could compromise security, and plan appropriate defenses. It is not a process of attacking real systems to discover what happens. It begins with design knowledge and focuses on the security properties an organization needs to protect. NIST's Computer Security Resource Center glossary describes the concept in the context of risk assessment. OWASP's developer guidance emphasizes understanding the system, considering potential security problems, deciding how to address them, and reviewing the effectiveness of the response.",
+        "Consider a fictional community center planning a room reservation service. Registered visitors can request a time slot, authorized staff can confirm or cancel reservations, and the system stores limited contact information. Before implementation, the development team should ask what information is important, who may access or modify it, what must remain available, and what might go wrong if these requirements are not met. If the team waits until after launch, important security assumptions may already be embedded in the design.",
+        "Threat modeling helps different stakeholders communicate. A developer may understand how a system receives requests and stores data. A service manager may understand operational responsibilities. A privacy or security reviewer may identify risks related to sensitive information, authorization, and retention. The resulting model should reflect these perspectives. It should not be treated as a secret guessing exercise performed independently of the people who understand the system's intended use.",
+        "A model is an abstraction. It captures relevant parts of a system at a manageable level of detail, not every individual line of code or hardware component. If it is too abstract, important boundaries and information flows can be overlooked. If it contains excessive implementation detail, the team may struggle to identify the most important questions. Begin with a clear scope and refine particular areas that require deeper review. Keep detailed system information in approved internal locations and avoid publishing sensitive architecture or operational configuration unnecessarily."
+      ]
+    },
+    {
+      "heading": "Security objectives and scope",
+      "paragraphs": [
+        "Assets are resources or information of value to the system or its users. Examples in the reservation service include accurate booking records, authorized staff access, limited contact information, availability of booking operations, and dependable audit records. Security objectives are the properties that should be protected. Confidentiality concerns limiting access to information to authorized parties. Integrity concerns maintaining accurate and authorized changes to information and systems. Availability concerns ensuring that authorized users can access required functions and information when needed.",
+        "These objectives interact. A reservation confirmation must reach the authorized user; an incorrect confirmation could create operational problems even if the system remains available. A service that protects data strongly but becomes unusable during normal demand also fails an important objective. A security model should identify which properties matter for each asset and consider the consequences when those properties are not maintained.",
+        "System scope describes which functions, actors, environments, and dependencies are covered by the current model. For this fictional exercise, include reservation creation, staff approval, storage of current bookings, and service notifications. Exclude unrelated financial applications and physical building access. However, if a dependency exchanges data with the reservation service, record that interface or state the assumption about its responsibilities. An excluded component may still influence risks through the boundary of the modeled system.",
+        "Assumptions are statements that the model relies on but that may require confirmation. For example, the team might assume that staff roles are assigned through an approved administrative process or that the service uses a managed backup arrangement. Document the assumptions and identify owners who can verify them. If an assumption proves false, risk assessments and controls may need revision. Do not confuse an intended feature with a verified implementation."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Asset or capability",
+            "Security objective",
+            "Possible consequence if not protected"
+          ],
+          "rows": [
+            [
+              "Visitor contact information",
+              "Confidentiality and limited authorized use",
+              "People receive information they should not have"
+            ],
+            [
+              "Reservation records",
+              "Integrity",
+              "Duplicate or incorrect bookings disrupt service"
+            ],
+            [
+              "Staff approval function",
+              "Authorization and accountability",
+              "A decision is made without proper authority"
+            ],
+            [
+              "Booking application",
+              "Availability",
+              "Authorized visitors cannot reserve rooms when needed"
+            ],
+            [
+              "Audit records",
+              "Integrity and appropriate confidentiality",
+              "Authorized reviewers cannot establish relevant changes"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Mapping information and trust boundaries",
+      "paragraphs": [
+        "A useful threat model describes external actors, processes, data stores, and information flows. An external actor may be a person, organization, or another system interacting with the modeled application. A process performs work on information. A data store retains information. A flow represents information moving between elements. A trust boundary marks a point at which assumptions about identity, permissions, or control change. It is a signal that the team must examine which checks and protections are needed when information crosses the boundary.",
+        "In the fictional reservation service, an ordinary visitor submits a reservation request to the service. An authorized staff member reviews a pending request using a staff function. The booking process stores the reservation status and may send a notification. The system should distinguish visitor actions from staff approval actions. It should not assume that a request has appropriate permission simply because it originated from a screen that appears to offer a permitted function. The relevant permissions must be enforced in the system according to the authorized design.",
+        "A model can be drawn on a whiteboard or stored in an approved diagram tool. For this lesson, the following high-level table describes the important relationships without specifying implementation details of a real service. The diagram equivalents are arrows from actors to processes, between processes and data stores, and to external notification services. Each relationship should identify the kind of data being exchanged and the relevant boundary.",
+        "Review the actual data needs of each flow. A notification may require the reservation date and reference, but it may not need unrelated personal information. Data minimization reduces unnecessary exposure and simplifies protection. Identify which processes are responsible for validating inputs, establishing permissions, and maintaining records. Also identify what information is not intended to cross a boundary. These are defensive design requirements that reviewers can later check against agreed implementation and policy."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Source and destination",
+            "Information flow",
+            "Boundary or review question"
+          ],
+          "rows": [
+            [
+              "Visitor to reservation service",
+              "Reservation request and necessary contact information",
+              "How is appropriate input handling and authorized access ensured?"
+            ],
+            [
+              "Staff member to approval function",
+              "Review decision on a pending request",
+              "How are staff identity and decision permissions established?"
+            ],
+            [
+              "Booking process to booking store",
+              "Record creation or status update",
+              "How are authorized modifications and correct state maintained?"
+            ],
+            [
+              "Booking process to notification service",
+              "Necessary confirmation details",
+              "Is only appropriate information shared with the authorized recipient?"
+            ],
+            [
+              "Audit process to protected audit storage",
+              "Relevant event record",
+              "Who may access and retain the record?"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Identifying threats, weaknesses, and risks",
+      "paragraphs": [
+        "A threat is a potential circumstance or event that could harm an asset or compromise a security objective. A vulnerability is a weakness or deficiency that could contribute to that harm. Risk concerns the possibility and consequences of harm in a particular context. A control is a safeguard designed to reduce the likelihood or impact of a negative outcome. These terms are closely related but not identical.",
+        "For example, unauthorized modification of a reservation is a threat scenario. Inadequate enforcement of approval permissions would be a possible weakness contributing to that scenario. The risk depends on factors such as the importance of the booking, the consequences of an incorrect status, the exposure of the function, and the effectiveness of existing safeguards. A control might be centrally enforced role-based authorization with appropriate review of permission assignments. The team should verify that the control applies to the actual affected function instead of relying on its intended presence.",
+        "Threats can result from malicious actions, accidental mistakes, dependency failures, or flawed design assumptions. Consider a staff member accidentally confirming two reservations for the same room and time, or an automated notification containing more information than its recipient requires. These situations can cause harm even without deliberate wrongdoing. A defensive model should consider relevant failure modes, not only external attackers.",
+        "Frameworks can help organize the inquiry. STRIDE is one familiar approach for considering categories of security concern: spoofing, tampering, repudiation, information disclosure, denial of service, and elevation of privilege. It is useful as a prompt for defensive questions, not as a complete proof that every risk has been found. The following table illustrates how to use the categories without describing exploit techniques or giving instructions for unauthorized activity.",
+        "Describe each scenario in terms of the relevant asset, undesired outcome, conditions, impact, and appropriate controls. A vague scenario such as \"something bad happens to the database\" does not guide a design decision. A clearer scenario is \"Unauthorized modification of a room booking could result in incorrect availability records and conflicting reservations.\" This identifies which integrity requirement matters. The team can then review the access policy and consistency safeguards against that requirement."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "STRIDE category",
+            "Defensive question for the fictional service",
+            "Example safeguard"
+          ],
+          "rows": [
+            [
+              "Spoofing",
+              "Could the system confuse one authorized identity with another?",
+              "Appropriate identity verification and secure session management under approved design"
+            ],
+            [
+              "Tampering",
+              "Could reservation data change without an authorized valid decision?",
+              "Enforced write permissions and consistency checks"
+            ],
+            [
+              "Repudiation",
+              "Could an important action lack sufficient trustworthy accountability?",
+              "Appropriate protected event records and review"
+            ],
+            [
+              "Information disclosure",
+              "Could booking details reach a recipient who is not authorized to receive them?",
+              "Minimize shared data and enforce access controls"
+            ],
+            [
+              "Denial of service",
+              "Could normal service become unavailable or severely degraded?",
+              "Capacity planning, monitoring, and approved resilience measures"
+            ],
+            [
+              "Elevation of privilege",
+              "Could a user receive capabilities beyond their assigned role?",
+              "Least privilege, explicit permission enforcement, and role review"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Prioritizing risks and selecting responses",
+      "paragraphs": [
+        "Risk decisions should consider both the likelihood of a scenario and the severity of its consequences. Available evidence may include the system design, the exposure of a function, relevant previous incidents, dependencies, the adequacy of safeguards, and the consequences for users. Do not invent precise probabilities where the information does not support them. For a classroom exercise, an ordinal scale can make judgments visible while preserving their illustrative nature.",
+        "Suppose likelihood is rated one for relatively low, two for moderate, and three for relatively high, given the defined context and known safeguards. Impact uses one for relatively minor, two for significant, and three for severe consequences within the exercise. Multiplying the ratings produces a priority indicator from one to nine. This is a simple teaching method, not a universally valid risk measurement. A high-impact issue may warrant attention even if the estimated likelihood is low, and the organization may use a different formal risk method.",
+        "The two priority scores of six suggest attention to both authorization and availability, but they do not imply equal risk in an absolute sense. The organization must consider relevant consequences, existing controls, and dependencies. The numbers should be accompanied by explanations and revisited as evidence changes. If confidentiality implications are more serious than initially believed, the relevant impact rating should be reviewed. A model is not useful if it disguises uncertain assumptions as mathematical precision.",
+        "Responses include reducing risk with safeguards, changing the design to remove the problematic condition, transferring or sharing specific responsibilities where appropriate, or formally accepting residual risk through authorized governance. Acceptance is a documented decision by the appropriate authority, not a reason for a developer to ignore an issue. In many cases, the team can improve a system before deployment by simplifying data flows, limiting exposed functions, or ensuring that permissions match intended responsibilities.",
+        "A risk register connects a scenario to a specific action. Each entry should describe the issue, relevant asset, assessed priority, existing safeguards, proposed response, responsible owner, target review point, and status. Avoid placing all accountability on a generic team without specifying which role will ensure the decision is made. The register should be maintained in an approved location because it can contain sensitive information about the system."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Threat scenario in the fictional model",
+            "Likelihood",
+            "Impact",
+            "Illustrative priority"
+          ],
+          "rows": [
+            [
+              "Unauthorized approval of reservations",
+              "2",
+              "3",
+              "6"
+            ],
+            [
+              "Notification includes unnecessary contact information",
+              "2",
+              "2",
+              "4"
+            ],
+            [
+              "Booking service unavailable during peak demand",
+              "3",
+              "2",
+              "6"
+            ],
+            [
+              "Important booking changes lack adequate accountability",
+              "2",
+              "2",
+              "4"
+            ]
+          ]
+        },
+        {
+          "headers": [
+            "Scenario",
+            "Proposed defensive response",
+            "Owner role",
+            "Verification evidence"
+          ],
+          "rows": [
+            [
+              "Unauthorized approval",
+              "Enforce agreed approval permissions and review role assignments",
+              "Application owner and authorized reviewer",
+              "Authorized tests show allowed roles succeed and disallowed roles cannot approve"
+            ],
+            [
+              "Unnecessary notification data",
+              "Limit content to the minimum approved information",
+              "Service owner and privacy reviewer",
+              "Review of notification examples using non-sensitive test data"
+            ],
+            [
+              "Availability interruption",
+              "Establish appropriate capacity and recovery arrangements",
+              "Operations owner",
+              "Approved resilience review and controlled recovery exercise"
+            ],
+            [
+              "Incomplete accountability",
+              "Define relevant events and protect record access and integrity",
+              "Security and application owners",
+              "Review of recorded authorized test actions and retention rules"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Verification and maintenance",
+      "paragraphs": [
+        "A threat model proposes defensive requirements, but a proposal is not evidence that the control works. Verification checks whether the implemented design matches the agreed requirements. Validation checks whether the overall response adequately addresses the actual risk and intended use. For the reservation service, an authorized review might check the permissions matrix, inspect a development environment using synthetic accounts, and confirm that visitor roles cannot perform staff-only approval actions. Tests must be authorized, scoped, and conducted in appropriate environments; do not attempt to test real systems or access data without permission.",
+        "Successful tests do not guarantee that a system is secure against every possible threat. Tests provide evidence about particular conditions and expected behavior. If the service changes how staff roles are managed, the old check may no longer cover the relevant process. If a new integration shares reservation information, the boundary and confidentiality assumptions need review. Update the model alongside significant design changes, incidents, dependencies, and operational lessons.",
+        "Track residual risk, meaning risk that remains after safeguards and other responses are applied. Some risk remains even when controls work because no safeguard provides absolute assurance. The responsible authority should consider whether the remaining risk is acceptable in the relevant context and whether additional work is needed. Record the decision and conditions for revisiting it. A risk register marked complete without evidence or accountable approval can create false confidence.",
+        "The goal of threat modeling is a defensible process: describe the system accurately enough to identify meaningful security objectives, examine plausible negative outcomes, choose proportionate controls, and collect evidence that those controls address the stated risks. A useful model supports the people who build and operate the service. It helps them make informed security decisions before incidents occur and improve those decisions as the system evolves."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "1. Identify three assets in the fictional reservation service.",
+          "answer": "Examples include reservation records, limited visitor contact information, and authorized booking functionality. Identify the relevant security property for each."
+        },
+        {
+          "question": "2. Distinguish confidentiality and integrity using booking information.",
+          "answer": "Confidentiality concerns limiting booking information to authorized parties; integrity concerns keeping the record accurate and ensuring that changes are authorized."
+        },
+        {
+          "question": "3. What does a trust boundary indicate in a system model?",
+          "answer": "A point where assumptions about control, identity, or permissions change. It prompts review of appropriate safeguards for information and actions crossing the boundary."
+        },
+        {
+          "question": "4. Distinguish a threat scenario and a possible vulnerability in unauthorized reservation approval.",
+          "answer": "Threat scenario: an approval occurs without appropriate authority. Possible vulnerability: inadequate permission enforcement. Verify the actual design rather than assuming the weakness exists."
+        },
+        {
+          "question": "5. Why should a model include the notification service even if it is implemented by another provider?",
+          "answer": "It exchanges data with the booking process. The model should identify that interface, relevant responsibilities, and assumptions about protection of the exchanged information."
+        },
+        {
+          "question": "6. Which STRIDE category concerns unauthorized modification of an existing record?",
+          "answer": "Tampering. Appropriate defensive requirements include controlled modifications and integrity checks."
+        },
+        {
+          "question": "7. Which category concerns a visitor receiving a staff-only capability?",
+          "answer": "Elevation of privilege. The defensive response includes explicit permissions and least privilege."
+        },
+        {
+          "question": "8. Calculate an illustrative priority for likelihood two and impact three.",
+          "answer": "Two multiplied by three equals six. The result is an ordinal discussion aid, not a precise probability or monetary risk estimate."
+        },
+        {
+          "question": "9. Why might a control owner review a high-impact issue even if its estimated likelihood is low?",
+          "answer": "Serious consequences can justify attention despite an uncertain or low estimated likelihood. A simple score should not replace contextual judgment."
+        },
+        {
+          "question": "10. Propose a defensive verification activity for the reservation approval function.",
+          "answer": "In a specifically authorized test environment with synthetic records, compare permitted actions for designated visitor and staff roles against the documented authorization requirements. Record evidence and unexpected outcomes."
+        },
+        {
+          "question": "11. A new external reporting integration will receive booking information. What should happen to the model?",
+          "answer": "Update the relevant components, flows, boundaries, data needs, and security assumptions; review risks and safeguards before the new integration is used."
+        },
+        {
+          "question": "12. Explain why residual risk must be documented after an agreed safeguard is implemented.",
+          "answer": "A safeguard may reduce harm without eliminating every possibility. The appropriate authority needs evidence of the remaining risk and a documented decision about acceptance or further action."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What is the main objective of threat modeling?",
+      "options": [
+        "Anticipate security risks and plan suitable defensive responses",
+        "Publish details of real system weaknesses",
+        "Guarantee that no security problems can ever occur",
+        "Replace all authorized testing"
+      ],
+      "correct": 0,
+      "explanation": "Threat modeling helps teams reason about security before and during system use."
+    },
+    {
+      "question": "Which asset property concerns authorized, accurate modifications?",
+      "options": [
+        "Popularity",
+        "Revenue",
+        "Integrity",
+        "Aesthetic style"
+      ],
+      "correct": 2,
+      "explanation": "Integrity protects the correctness and authorized state of data or systems."
+    },
+    {
+      "question": "What does a trust boundary represent?",
+      "options": [
+        "A decorative element in a user interface",
+        "A change in assumptions about control, identity, or authorization",
+        "A guarantee that data are always public",
+        "All physical boundaries regardless of their relevance"
+      ],
+      "correct": 1,
+      "explanation": "A trust boundary indicates where protective assumptions need review."
+    },
+    {
+      "question": "Which is a threat scenario?",
+      "options": [
+        "The name of a programming language",
+        "An approved documentation template",
+        "A verified arithmetic calculation",
+        "An unauthorized change to reservation status that could disrupt scheduling"
+      ],
+      "correct": 3,
+      "explanation": "It identifies a possible harmful outcome for an asset."
+    },
+    {
+      "question": "Which STRIDE category addresses disclosure to an unauthorized recipient?",
+      "options": [
+        "Tampering",
+        "Repudiation",
+        "Information disclosure",
+        "Availability only"
+      ],
+      "correct": 2,
+      "explanation": "Information disclosure concerns exposure of protected information."
+    },
+    {
+      "question": "What does a control do?",
+      "options": [
+        "Helps reduce likelihood or impact of an undesired outcome",
+        "Eliminates the need to review evidence",
+        "Makes a risk estimate perfectly precise",
+        "Assigns all security responsibility to users"
+      ],
+      "correct": 0,
+      "explanation": "Controls are safeguards selected to address relevant risks."
+    },
+    {
+      "question": "In the illustrative matrix, what is likelihood three multiplied by impact two?",
+      "options": [
+        "Nine",
+        "Six",
+        "Five",
+        "One"
+      ],
+      "correct": 1,
+      "explanation": "The illustrative priority indicator is six."
+    },
+    {
+      "question": "Why assign an owner to each remediation activity?",
+      "options": [
+        "So no one needs to verify the response",
+        "To create a public list of customer identities",
+        "To avoid documenting any assumption",
+        "To establish responsibility for completing and reviewing the response"
+      ],
+      "correct": 3,
+      "explanation": "Assigned ownership supports accountable action."
+    },
+    {
+      "question": "Which verification practice is appropriate?",
+      "options": [
+        "Testing an unrelated system without approval",
+        "Publishing real private records",
+        "Reviewing the defined requirement in an authorized environment using synthetic data",
+        "Assuming an announced feature is implemented correctly"
+      ],
+      "correct": 2,
+      "explanation": "Verification should be scoped, authorized, and supported by relevant evidence."
+    },
+    {
+      "question": "When should a threat model be updated?",
+      "options": [
+        "When changes or evidence affect system boundaries, assumptions, assets, or safeguards",
+        "Never after its first version",
+        "Only when the document's title changes",
+        "Only when all software is replaced"
+      ],
+      "correct": 0,
+      "explanation": "Security assumptions and risks evolve with the system."
+    }
+  ],
+  "summary": [
+    "Threat modeling is a defensive, iterative risk assessment practice. Define scope, assets, data flows, trust boundaries, assumptions, and security objectives.",
+    "Describe plausible negative outcomes, prioritize them using transparent judgments, choose proportionate safeguards, assign owners, and verify implementation through authorized review.",
+    "Maintain the model and document residual risk. Further reading: OWASP Threat Modeling Cheat Sheet, https://cheatsheetseries.owasp.org/cheatsheets/Threat_Modeling_Cheat_Sheet.html ; NIST CSRC Glossary, https://csrc.nist.gov/glossary/term/threat_modeling ."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Mapping a system before choosing defenses",
+      "lang": "en-US",
+      "transcript": "Imagine your team is designing a room reservation service for a community center. Visitors can request rooms, and authorized staff can approve reservations. Before choosing security controls, we need to understand what should be protected. The booking record must remain accurate, visitor contact information must be available only to appropriate people, and authorized users must be able to use the service.\nNext, describe the flow of information. A visitor sends a reservation request. A staff member reviews it. The service stores the record and may send a confirmation. Notice that the visitor and the staff member have different responsibilities. The boundary between these permissions is important. We should ask how the design ensures that approval can occur only through the authorized role.\nHere is a practice question. Suppose the team discovers that a booking confirmation includes contact information that the recipient does not need. Which security property is relevant? Pause and think. Confidentiality is relevant because information should reach only suitable recipients. A useful defensive response is to minimize the information included and verify the notification design using synthetic test records.\nA common mistake is to list a safeguard and then assume the risk has been solved. A documented permission requirement does not prove that the program enforces it. The team needs appropriate review and authorized testing. It should record evidence of the result and identify any risk that remains.\nFinally, when the system changes, review the model. A new integration or staff function can introduce new information flows and assumptions. Threat modeling is not a one time checklist. It is a way to understand the system, identify meaningful negative outcomes, choose proportionate defenses, and verify them before people rely on the service.",
+      "src": "audio/cybersecurity-002-01.mp3"
+    }
+  ]
+}

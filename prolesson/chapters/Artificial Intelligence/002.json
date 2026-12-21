@@ -1,0 +1,378 @@
+{
+  "title": "Machine Learning",
+  "subtitle": "Artificial Intelligence • Learning patterns from data and evaluating predictions responsibly",
+  "objectives": [
+    "Distinguish rule-based programming from machine learning and identify appropriate uses of each.",
+    "Explain supervised, unsupervised, and reinforcement learning through practical examples.",
+    "Describe features, labels, training, validation, testing, and the problem of data leakage.",
+    "Calculate and interpret basic classification and regression performance measures.",
+    "Plan a small machine learning project with attention to generalization, fairness, privacy, monitoring, and human oversight."
+  ],
+  "sections": [
+    {
+      "heading": "What it means for a machine to learn",
+      "paragraphs": [
+        "Traditional software often performs a task by following rules explicitly written by a programmer. A library may calculate a late return date by adding a fixed number of days to the borrowing date. The necessary relationship is known, so a deterministic rule is usually simpler and more transparent than a machine learning model. However, estimating the number of visitors who will attend the library next Saturday is different. Attendance varies with past patterns, opening hours, seasonal conditions, and other factors. A model may learn a relationship between available information and observed attendance rather than relying on one manually specified formula.",
+        "Machine learning is a collection of approaches for developing models whose behavior is fitted or adapted using data or experience. A model maps inputs to an output, such as a numerical estimate, a category, a similarity score, or a recommended action. Learning does not imply that the system understands the situation in the same way a person does. A model might predict that a library will be busy because similar days in its training data were busy. It does not necessarily know why people visit, whether an unusual event is occurring, or whether its predictions will be reliable under new conditions.",
+        "Consider a simple example of predicting whether a fictional parcel sorting operation will finish more than one hundred packages during the morning. The model may receive the number of employees scheduled and the number of packages awaiting sorting at the beginning of the shift. Historical examples also include whether the target was reached. Using these inputs and known outcomes, an algorithm can adjust a model to make better predictions on similar examples. The result could be used to help a supervisor plan resources, but it should not replace the supervisor's judgment about circumstances the model cannot observe.",
+        "A useful machine learning project starts with a clear decision. Ask what output would improve an existing process, who will use it, and what happens if the output is wrong. If a simple arithmetic rule gives the exact answer, use the rule. If no suitable outcome data are available, collecting reliable evidence may be more important than selecting a sophisticated algorithm. Machine learning is valuable when a pattern can reasonably help address a problem and when its performance can be evaluated in the intended context."
+      ]
+    },
+    {
+      "heading": "Types of learning and tasks",
+      "paragraphs": [
+        "Supervised learning uses examples that include target outcomes, often called labels. If the target is a numerical quantity, the task is typically regression. For example, estimate the number of tickets a museum may sell tomorrow. If the target is a discrete category, the task is classification. For example, decide whether a fictional equipment inspection request belongs to an electrical service team or a furniture service team. Labels need to be meaningful and consistently defined. If two staff members categorize the same request differently, the training material may not represent a reliable target.",
+        "Unsupervised learning looks for structure in data without a target label for each example in the same sense. Clustering can group examples by patterns of similarity. A shop could explore groups of products with similar weekly sales patterns. Such groups are not automatically meaningful market segments, and their interpretation requires context. A clustering method may separate products based on scale differences rather than a useful underlying relationship. Analysts should inspect the features, choose sensible scales where appropriate, and assess whether the results support the intended decision.",
+        "Reinforcement learning concerns agents that learn strategies through interaction with an environment, receiving feedback in the form of rewards. Imagine a simplified game in which a virtual robot chooses movement directions to collect tokens while conserving energy. The agent's policy selects actions, and the design of the reward influences what behavior it learns. A reward for collecting tokens without accounting for energy use may encourage an inefficient strategy. Real-world applications require careful constraints, safe evaluation, and awareness that optimizing a numerical reward may not capture all the outcomes people value.",
+        "These categories describe broad approaches rather than a ranking of sophistication. A small labeled classification project may be more useful than an elaborate learning system. Some projects mix methods, such as using unsupervised analysis to explore data before developing a supervised model. Begin with the task and the available evidence, not with a preference for the newest method."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Learning approach",
+            "Example input and output",
+            "Important question"
+          ],
+          "rows": [
+            [
+              "Supervised regression",
+              "Previous daily visitor records and context produce an estimated visitor count",
+              "How large are errors on future-like days?"
+            ],
+            [
+              "Supervised classification",
+              "Labeled service requests produce a predicted routing category",
+              "Which category mistakes are costly?"
+            ],
+            [
+              "Unsupervised clustering",
+              "Product sales patterns produce groups of similar items",
+              "Are the groups stable, interpretable, and useful?"
+            ],
+            [
+              "Reinforcement learning",
+              "A simulated game state produces an action based on learned policy",
+              "Does the reward represent desired behavior within safe constraints?"
+            ],
+            [
+              "Explicit rule",
+              "A fixed borrowing period produces an exact due date",
+              "Is there any need to learn a pattern at all?"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Data, features, labels, and generalization",
+      "paragraphs": [
+        "A feature is an input variable used by a model. For a visitor count prediction, features might include the day of the week, planned opening hours, and whether a public event is scheduled nearby. The label in supervised learning is the outcome the model should estimate, such as the actual number of visitors. Features must be available at the time the prediction will be made. Information obtained after the outcome occurs may make a model appear accurate during development but unusable during deployment.",
+        "Data leakage occurs when information that would not legitimately be available in the intended prediction situation enters model training or evaluation. Imagine predicting whether a parcel will be returned using a field that records the final return status entered after delivery. A model with this field can achieve excellent retrospective accuracy simply because the answer is already encoded in the input. Its apparent success does not represent real prediction. Leakage can also occur if nearly identical copies of the same record appear in both training and testing data.",
+        "A common development approach separates data into training, validation, and test sets. The training set is used to fit the model. The validation set provides evidence for selecting settings or comparing candidate models. The held-out test set estimates performance after choices have been made. Repeatedly using test outcomes to select the best model weakens the test set's independence. Where data are limited, other appropriate evaluation approaches such as cross-validation may be considered, with care to prevent information sharing across folds. The splitting method must reflect the intended use.",
+        "For a time-dependent forecast, it may be misleading to randomly mix future and past observations if information from the future indirectly informs a prediction of the past. A chronological split can better represent the setting in which tomorrow must be predicted from earlier information. Similarly, when a data collection contains many records from the same person, object, or organization, a group-based split may be needed to evaluate performance on new groups. A good split is not merely a percentage: it is a representation of the conditions in which the model will operate.",
+        "Generalization refers to how a fitted model performs on relevant examples beyond those used to train it. Underfitting occurs when a model fails to capture useful patterns even in training data. Overfitting occurs when a model fits training examples too closely, including incidental patterns or noise, and performs poorly on new examples. Suppose a very complex model achieves almost perfect accuracy on a small training set but makes many errors on independent examples. This is a warning sign. More complexity is not automatically better. Compare candidate models against a simple baseline and evaluate their performance on appropriate independent data."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Development component",
+            "Role",
+            "Mistake to avoid"
+          ],
+          "rows": [
+            [
+              "Feature",
+              "Provides information available to the model at prediction time",
+              "Including a field filled after the outcome"
+            ],
+            [
+              "Label",
+              "Defines the expected supervised-learning outcome",
+              "Using inconsistent or misleading outcome definitions"
+            ],
+            [
+              "Training set",
+              "Fits the model",
+              "Including held-out test examples"
+            ],
+            [
+              "Validation set",
+              "Helps choose the model or settings",
+              "Treating a repeatedly optimized score as independent final evidence"
+            ],
+            [
+              "Test set",
+              "Evaluates final selected model on reserved examples",
+              "Selecting the best model repeatedly using the test results"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "A worked classification example",
+      "paragraphs": [
+        "Imagine a fictional document sorting service that predicts whether a message should be routed to the support team. A human reviewer labels one hundred independent messages as support or not support. The model classifies the messages using information that was available when they arrived. The positive class is defined as support. Of thirty messages that really require support, the model identifies twenty-four and misses six. Of seventy messages that do not require support, it incorrectly sends ten to the support team and correctly leaves sixty outside that category.",
+        "These outcomes can be organized in a confusion matrix. A true positive is a message correctly predicted to require support. A false positive is a message incorrectly routed to support. A false negative is an actual support message that is missed. A true negative is a message correctly classified as not needing support. The names refer to the class designated positive, not whether a message is morally good or bad.",
+        "Accuracy is the proportion of all examples classified correctly. In this example, eighty-four of one hundred messages are correct, giving eighty-four percent accuracy. Precision for the support class is the proportion of predicted support messages that actually require support: twenty-four divided by thirty-four, approximately seventy point six percent. Recall is the proportion of actual support messages identified: twenty-four divided by thirty, or eighty percent. Each measure answers a different question.",
+        "Suppose missed support messages have serious service consequences, while routing an unnecessary message requires only a brief human review. The service may value recall highly, while still monitoring the burden from false positives. If the model outputs scores and a decision threshold can be adjusted, lowering the threshold may label more messages as support, potentially increasing recall while decreasing precision. The exact effects must be checked with data; a threshold change is not a guarantee that a particular measure improves by a specified amount.",
+        "A baseline helps interpret results. If ninety-five out of one hundred hypothetical messages belonged to one category, a classifier that always predicted that category would score ninety-five percent accuracy while failing every example of the other category. Thus high overall accuracy can be misleading in imbalanced data. Consider per-class errors, operational consequences, and a meaningful baseline. Do not select a metric solely because it makes the model look impressive."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Actual category",
+            "Predicted support",
+            "Predicted not support"
+          ],
+          "rows": [
+            [
+              "Support",
+              "24 true positives",
+              "6 false negatives"
+            ],
+            [
+              "Not support",
+              "10 false positives",
+              "60 true negatives"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Regression and model evaluation",
+      "paragraphs": [
+        "A regression model predicts a numerical value. Consider a fictional model estimating daily attendance at a community center. On four held-out days, actual visitor counts are eighty, ninety, one hundred, and one hundred ten. The predicted values are seventy-five, ninety-five, one hundred eight, and one hundred two. Define each signed error as prediction minus actual: minus five, plus five, plus eight, and minus eight.",
+        "Mean absolute error, abbreviated MAE, is the average absolute difference between prediction and actual value. Here the absolute errors are five, five, eight, and eight. Their sum is twenty-six, divided by four equals six and a half visitors. This tells us the average magnitude of error across the four observations. In contrast, the average signed error is zero, because the positive and negative errors cancel. Zero average signed error does not mean the individual predictions were perfect.",
+        "These four fictional examples illustrate calculation, not a sufficient evaluation of a real model. Examine more relevant observations, including different activity levels, days, and conditions. If staffing decisions depend on an estimate, consider whether underprediction and overprediction have different practical consequences. A single average can hide errors in a particular group of situations. It can also hide changes over time if data are aggregated without considering dates.",
+        "Machine learning models can be evaluated against a baseline, such as using last week's corresponding day or a simple historical average for attendance. If a fitted model does not improve decisions under relevant conditions, replacing the baseline may not be worthwhile. The additional complexity, data requirements, and maintenance responsibilities should be justified by evidence."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Day",
+            "Actual visitors",
+            "Predicted visitors",
+            "Absolute error"
+          ],
+          "rows": [
+            [
+              "A",
+              "80",
+              "75",
+              "5"
+            ],
+            [
+              "B",
+              "90",
+              "95",
+              "5"
+            ],
+            [
+              "C",
+              "100",
+              "108",
+              "8"
+            ],
+            [
+              "D",
+              "110",
+              "102",
+              "8"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Responsible implementation and monitoring",
+      "paragraphs": [
+        "A prototype that performs well during development still needs review before use. Define the intended users and purposes, document assumptions, and consider foreseeable consequences if the predictions fail. A prediction of visitor traffic may support scheduling, but a decision affecting people's access to employment, education, or essential services involves additional risks and requires appropriate governance. Do not interpret a predictive association as proof of causation or as a complete judgment about a person.",
+        "Data quality and representation are central. Historical records may reflect inconsistent processes, changing definitions, missing information, or previous discriminatory decisions. A model can reproduce patterns from its training data even when those patterns are undesirable. Where appropriate and lawful, evaluate relevant performance differences and investigate their causes. Avoid collecting sensitive personal attributes simply because a model might use them. Collect the minimum relevant data, follow approved handling and access procedures, and ensure that the use of data is appropriate for the task.",
+        "A deployment plan should specify how people interpret outputs, when human review is required, and how failures are reported. Monitor whether input distributions or actual outcomes change over time. A model trained before a new scheduling policy may become less useful after that policy changes. A shift in the distribution of inputs or in the relationship between inputs and outcomes can require investigation and model review. Automatic retraining without checking data quality and validation could introduce new errors.",
+        "Keep records of model versions, training data scope, evaluation methods, limitations, and authorized decisions. Compare new versions with earlier ones on suitable independent tests. Establish a way to stop using a model if its performance is inadequate or its use no longer matches the purpose. The goal is not simply to train an algorithm; it is to use a learned pattern to support a legitimate decision while recognizing what the model cannot reliably establish."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "1. A company computes a total invoice by multiplying quantity by a fixed price. Does this usually require machine learning?",
+          "answer": "No. An explicit arithmetic rule gives the result under the stated conditions and is simpler and easier to verify."
+        },
+        {
+          "question": "2. Classify a model predicting tomorrow's number of visitors as regression or classification.",
+          "answer": "Regression, because the target is a numerical count rather than a predefined category."
+        },
+        {
+          "question": "3. A model groups products according to sales patterns without known target categories. What kind of approach is this?",
+          "answer": "Unsupervised clustering. Interpret the resulting groups cautiously and consider the data and metric used."
+        },
+        {
+          "question": "4. For a model predicting whether a request requires support, identify an appropriate label and one possible feature.",
+          "answer": "Label: the reviewed support or not-support category. Feature: a relevant characteristic of the request text available when the request arrives."
+        },
+        {
+          "question": "5. Explain why the final delivery status would be unsuitable for predicting whether a parcel will be delivered successfully before delivery occurs.",
+          "answer": "The status is available after the predicted event and can leak the outcome into the inputs. It would not be available at the intended decision time."
+        },
+        {
+          "question": "6. A company forecasts monthly demand. Why might training on earlier months and testing on later months be preferable to a random split?",
+          "answer": "It better reflects prediction from past information to future conditions and can reduce misleading information sharing across time."
+        },
+        {
+          "question": "7. Calculate accuracy in the document sorting example.",
+          "answer": "True positives plus true negatives equals 24 + 60 = 84. Divide by 100 for 84 percent."
+        },
+        {
+          "question": "8. Calculate support-class precision and recall.",
+          "answer": "Precision = 24 / (24 + 10) = approximately 70.6 percent. Recall = 24 / (24 + 6) = 80 percent."
+        },
+        {
+          "question": "9. If the sorting model misses six actual support messages, identify the error type.",
+          "answer": "False negatives, because the true positive class was predicted as not support."
+        },
+        {
+          "question": "10. Calculate the MAE for errors of minus five, plus five, plus eight, and minus eight.",
+          "answer": "Absolute errors are 5, 5, 8, and 8; (5 + 5 + 8 + 8) / 4 = 6.5."
+        },
+        {
+          "question": "11. A model achieves 99 percent training accuracy but 65 percent on an appropriate independent test. Explain a possible concern.",
+          "answer": "The large gap may indicate overfitting, a data distribution difference, or another evaluation issue. Investigate rather than assuming that excellent training performance proves generalization."
+        },
+        {
+          "question": "12. A center changes its operating hours after a visitor prediction model was trained. What should the team do?",
+          "answer": "Review whether the features and historical relationships remain appropriate, evaluate performance on relevant new data, and update or suspend the model through the approved process if needed."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "When is an explicit rule often preferable to a learned model?",
+      "options": [
+        "Whenever an exact and simple known calculation solves the task",
+        "Whenever the available dataset is enormous",
+        "Whenever all users prefer a complex system",
+        "Whenever the desired relationship is unknown"
+      ],
+      "correct": 0,
+      "explanation": "A deterministic rule is suitable when the relevant relationship is known."
+    },
+    {
+      "question": "Which is a supervised classification task?",
+      "options": [
+        "Calculating the total from a fixed formula",
+        "Grouping unlabeled product records",
+        "Predicting the routing category of a request from labeled examples",
+        "Choosing game actions from rewards only"
+      ],
+      "correct": 2,
+      "explanation": "A category label is fitted from examples with known outcomes."
+    },
+    {
+      "question": "What is a feature?",
+      "options": [
+        "A guarantee of model accuracy",
+        "An input variable used to make a prediction",
+        "The final examination result only",
+        "A mandatory personal attribute"
+      ],
+      "correct": 1,
+      "explanation": "Features provide information to the model."
+    },
+    {
+      "question": "What constitutes data leakage?",
+      "options": [
+        "Holding out independent test examples",
+        "Reviewing the data definitions",
+        "Comparing a model to a baseline",
+        "Using information unavailable at the intended prediction time"
+      ],
+      "correct": 3,
+      "explanation": "Leakage lets the model benefit from information it should not have."
+    },
+    {
+      "question": "Why reserve a test set?",
+      "options": [
+        "To evaluate the selected model on evidence not used for fitting or repeated selection",
+        "To guarantee that every future prediction will be correct",
+        "To make the training data public",
+        "To exclude difficult examples automatically"
+      ],
+      "correct": 0,
+      "explanation": "Independent evaluation supports a better estimate of generalization."
+    },
+    {
+      "question": "In the worked sorting example, what is recall for support?",
+      "options": [
+        "24 percent",
+        "70.6 percent",
+        "80 percent",
+        "84 percent"
+      ],
+      "correct": 2,
+      "explanation": "Recall is 24 true positives divided by 30 actual positives."
+    },
+    {
+      "question": "What does a false positive mean in the sorting example?",
+      "options": [
+        "An actual support message was missed.",
+        "A non-support message was incorrectly predicted to need support.",
+        "A support message was identified correctly.",
+        "The message contains no features."
+      ],
+      "correct": 1,
+      "explanation": "The model predicted the positive class incorrectly."
+    },
+    {
+      "question": "Which metric is the average absolute difference between regression predictions and observed values?",
+      "options": [
+        "Accuracy",
+        "Recall",
+        "Precision",
+        "Mean absolute error"
+      ],
+      "correct": 3,
+      "explanation": "MAE measures average error magnitude in target units."
+    },
+    {
+      "question": "What is a possible sign of overfitting?",
+      "options": [
+        "Training performance much better than evaluation on appropriate unseen data",
+        "An exact arithmetic calculation",
+        "All errors are identical on every dataset",
+        "The model uses no inputs at all"
+      ],
+      "correct": 0,
+      "explanation": "A model may fit features specific to training data that do not generalize."
+    },
+    {
+      "question": "Which is a responsible deployment practice?",
+      "options": [
+        "Assume a model will never lose usefulness",
+        "Use every private attribute available",
+        "Define intended use, monitor performance, and provide oversight and review",
+        "Ignore errors if aggregate accuracy is high"
+      ],
+      "correct": 2,
+      "explanation": "Practical use requires governance and ongoing evaluation."
+    }
+  ],
+  "summary": [
+    "Machine learning fits models using data or experience. Match the approach to the task, choose relevant features and labels, and isolate independent evaluation from fitting and model selection.",
+    "Use baseline comparisons and suitable metrics. Precision, recall, accuracy, and mean absolute error answer different questions; none proves that a model is appropriate in every setting.",
+    "Further reading: Google Machine Learning Crash Course, https://developers.google.com/machine-learning/crash-course/exercises . Examples, data, and calculations in this chapter are fictional."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Why machine learning needs independent evaluation",
+      "lang": "en-US",
+      "transcript": "Imagine that a community center wants to predict how many visitors will arrive tomorrow. We can give a model historical data, such as the day of the week, planned opening hours, and past visitor counts. During training, the model learns patterns that help it estimate attendance. It does not know the future. It makes a prediction based on what the data can tell it.\nNow suppose you accidentally give the model tomorrow's actual visitor count as an input during development. The predictions might look perfect, but the model would be useless at the time we need it. That number will not be available until tomorrow is over. This is a common mistake called data leakage. Check that each feature will be available when a prediction is made.\nLet's work through a classification example. Thirty messages genuinely need support. The model correctly identifies twenty four of them, but misses six. What fraction of the actual support messages did it identify? Pause and calculate. Twenty four divided by thirty equals eighty percent. That is recall for the support category. If the system sends many other messages to support unnecessarily, we would also want to examine precision.\nThe same principle applies to a numerical prediction. If you predict eighty visitors and eighty five arrive, your absolute error is five. A useful evaluation uses many relevant new examples, not just the cases the model was trained on.\nRemember that a high training score is not sufficient. Reserve appropriate test data, compare against a simple baseline, protect relevant information, and monitor whether predictions remain useful as conditions change. The value of machine learning comes from supporting real decisions responsibly, not from making a number look impressive.",
+      "src": "audio/artificial-intelligence-002-01.mp3"
+    }
+  ]
+}
