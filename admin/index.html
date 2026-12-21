@@ -558,6 +558,7 @@ const pages=[
   ["messages","MESSAGES","02"],
   ["students","STUDENTS","03"],
   ["results","EXAM RESULTS","04"],
+  ["academicrecords","ACADEMIC RECORDS","DOC"],
   ["certificates","CERTIFICATE QUEUE","05"],
   ["pdfcerts","PDF CERTIFICATES","PDF"],
   ["sendcert","SEND CERTIFICATE","06"],
@@ -636,7 +637,7 @@ function renderNav(){
 }
 function openPage(id){
   setActive(id);
-  const f={overview, messages, students, results, certificates, pdfcerts:pdfCertificates, sendcert:sendCertificate, sheetstudents:sheetStudents, registrations, analytics, malagasyapproval:malagasyApproval, blocks, publish:publishPage, trash, datamanagement:dataManagement}[id];
+  const f={overview, messages, students, results, academicrecords:academicRecords, certificates, pdfcerts:pdfCertificates, sendcert:sendCertificate, sheetstudents:sheetStudents, registrations, analytics, malagasyapproval:malagasyApproval, blocks, publish:publishPage, trash, datamanagement:dataManagement}[id];
   if(f)f();
 }
 
@@ -780,11 +781,130 @@ async function results(){
   content(notice("Loading exam results..."));
   try{
     const rows=await getResults(true);window._results=rows;
-    content(pageHead("Exam Results","All GETI examination results.",'<button class="btn" onclick="results()">REFRESH</button>')+
+    content(pageHead("Exam Results","All GETI examination results.",'<button class="btn" onclick="results()">REFRESH</button> <button class="btn" onclick="openPage(\'academicrecords\')">RESULTS & DOCUMENTS</button>')+
       '<div class="search-row"><input class="search" id="resultQ" placeholder="Search student, email, exam or Candidate ID..." oninput="renderResults()"><span class="count" id="resultCount"></span></div>'+
       '<div class="table-wrap"><table><thead><tr><th>Candidate ID</th><th>Student</th><th>Exam</th><th>Score</th><th>Status</th><th>Certificate</th><th>Date</th><th>Action</th></tr></thead><tbody id="resultRows"></tbody></table></div>');
     renderResults()
   }catch(e){content(notice(e.message,"error"))}
+}
+
+
+/* Read-only academic records. This dashboard never creates or modifies an
+   examination, certificate, transcript or recommendation. */
+let academicRows=[], academicRegistry=null, academicLoadError="", academicRun=0;
+let academicDetails=new Set(), academicUnavailable=[];
+const academicNorm=v=>String(v??"").trim().replace(/\s+/g," ").toUpperCase();
+function academicLink(url,label){
+  return '<a class="btn" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a>';
+}
+function academicStoredURL(v){
+  try {
+    const u=new URL(v);
+    return u.protocol==="https:" && u.hostname===PROJECT+".supabase.co" && u.pathname.startsWith("/storage/v1/object/") && !u.username && !u.password ? u.href : "";
+  }catch{return ""}
+}
+function academicIsActive(run){
+  return run===academicRun && !!document.getElementById("academicRows") && !!document.querySelector('#nav button[data-id="academicrecords"].active');
+}
+function academicRegisterMatch(r){
+  if(!academicRegistry || !r.certificate_id || !r.name || academicNorm(r.status)!=="PASSED")return null;
+  const id=academicNorm(r.certificate_id);
+  const matches=academicRegistry.filter(s=>academicNorm(s.id||s.certificate_id)===id);
+  return matches.length===1 && academicNorm(matches[0].name)===academicNorm(r.name)?matches[0]:null;
+}
+function academicCert(r){
+  const s=academicRegisterMatch(r), id=String(r.certificate_id||"").trim();
+  if(s)return '<span class="badge pass">REGISTER MATCH</span><br><b>'+esc(id)+'</b><br>'+esc(s.certificate||s.type||"")+'<br>'+academicLink(getiQrUrl(id),"OPEN VERIFICATION");
+  if(id)return '<span class="badge pending">ID RECORDED · NOT VERIFIED HERE</span><br>'+esc(id)+'<br>'+academicLink(getiQrUrl(id),"CHECK VERIFICATION");
+  return academicNorm(r.status)==="PASSED"?'<span class="badge pending">NO CERTIFICATE ID RECORDED</span>':'<span class="count">No certificate ID</span>';
+}
+function academicTranscript(r){
+  const subjects=Array.isArray(r.subjects)?r.subjects:[];
+  if(!subjects.length)return '<p>No subject results stored.</p>';
+  return '<div class="table-wrap"><table><thead><tr><th>Subject</th><th>Recorded score</th><th>Recorded percentage</th><th>Recorded grade</th></tr></thead><tbody>'+
+    subjects.map(s=>'<tr><td>'+esc(s.subject??"—")+'</td><td>'+esc(s.score??"—")+(s.total!=null?' / '+esc(s.total):'')+'</td><td>'+esc(s.percentage==null?"—":s.percentage+"%")+'</td><td>'+esc(s.grade??"—")+'</td></tr>').join("")+'</tbody></table></div>';
+}
+function academicLetters(r){
+  if(!Array.isArray(r.recommendations))return '<span class="count">Recommendation status unavailable</span>';
+  if(!r.recommendations.length)return '<span class="count">No official letter recorded</span>';
+  return r.recommendations.map(l=>'<div style="margin-bottom:8px"><span class="badge '+(academicNorm(l.status)==="ISSUED"?"pass":"pending")+'">'+esc(l.status||"UNKNOWN")+'</span> '+esc(l.reference||"")+
+    (l.issued_at?'<br>Issued: '+esc(d(l.issued_at)):"")+(l.revoked_at?'<br>Revoked: '+esc(d(l.revoked_at)):"")+
+    (l.verified_achievement?'<br><b>Recorded achievement:</b> '+esc(l.verified_achievement):"")+
+    (l.reference?'<br>'+academicLink("https://getienglish.com/?recommendation="+encodeURIComponent(l.reference),"CHECK LETTER RECORD"):"")+'</div>').join("");
+}
+function academicFiles(r){
+  const files=Array.isArray(r.pdfs)?r.pdfs:null, certs=Array.isArray(r.certificate_files)?r.certificate_files:null;
+  let html=files===null?'<p>Uploaded PDF lookup unavailable.</p>':files.length?files.map(f=>'<div style="margin:6px 0"><b>'+esc(f.file_name||"PDF document")+'</b> <span class="count">'+esc(d(f.uploaded_at))+'</span> <button class="btn" onclick="academicOpenPdf('+Number(f.id)+','+Number(r.id)+')">OPEN STORED PDF</button> <span class="status" id="academicFile'+Number(f.id)+'"></span></div>').join(""):'<p>No uploaded certificate PDF recorded.</p>';
+  html+=certs===null?'<p>Certificate-file register unavailable.</p>':certs.map(f=>{const url=academicStoredURL(f.file_url);return '<div>Certificate file '+esc(f.id)+' · '+(f.sent?'Sent':'Not marked sent')+(url?' '+academicLink(url,"OPEN FILE"):' · No trusted stored link available')+'</div>'}).join("");
+  const logs=r.transcript_delivery;
+  html+='<p>Transcript email: '+(logs===null?'status unavailable':logs.length?esc(logs[0].state||"Unknown")+(logs[0].sent_at?' · '+esc(d(logs[0].sent_at)):''):'no delivery record')+'.</p>';
+  if(Array.isArray(r.certificate_jobs)&&r.certificate_jobs.length)html+='<p>Certificate generation: '+r.certificate_jobs.map(j=>esc(j.status||"Unknown")).join(", ")+'</p>';
+  return html;
+}
+async function academicOpenPdf(fileId,resultId){
+  const row=academicRows.find(r=>Number(r.id)===resultId);
+  const target=document.getElementById("academicFile"+fileId);
+  if(!row||!target||!Array.isArray(row.pdfs)||!row.pdfs.some(f=>Number(f.id)===fileId))return;
+  target.textContent="Requesting temporary link…";
+  try{
+    const r=await admin("academic_pdf_url",{candidate_id:row.candidate_id,file_id:fileId});
+    const url=academicStoredURL(r.url);
+    if(!url)throw Error("The server did not return a valid stored PDF link.");
+    if(target.isConnected)target.innerHTML=academicLink(url,"VIEW PDF (2 MIN LINK)");
+  }catch(e){if(target.isConnected)target.textContent=e.message;}
+}
+function academicToggle(id){
+  if(academicDetails.has(id))academicDetails.delete(id);else academicDetails.add(id);
+  renderAcademicRecords();
+}
+function renderAcademicRecords(){
+  const body=document.getElementById("academicRows"), count=document.getElementById("academicCount");
+  if(!body||!count)return;
+  const q=String(document.getElementById("academicQ")?.value||"").trim().toLowerCase();
+  const status=document.getElementById("academicStatus")?.value||"ALL";
+  const rows=academicRows.filter(r=>(status==="ALL"||academicNorm(r.status)===status)&&(!q||[r.candidate_id,r.name,r.email,r.program,r.certificate_id,...(r.recommendations||[]).map(l=>l.reference)].join(" ").toLowerCase().includes(q)));
+  const passed=academicRows.filter(r=>academicNorm(r.status)==="PASSED").length, failed=academicRows.filter(r=>academicNorm(r.status)==="FAILED").length;
+  count.textContent=rows.length+" shown · "+academicRows.length+" loaded · "+passed+" passed · "+failed+" failed";
+  document.getElementById("academicRegistryStatus").textContent=academicRegistry===null?"Official certificate registry not loaded; recorded IDs are not verified here.":academicRegistry.length+" certificate register records loaded; certificate matches require the same ID and name. Use SHEET STUDENTS for the full register.";
+  document.getElementById("academicLoadStatus").textContent=academicLoadError||(academicUnavailable.length?"Some document data could not be checked: "+academicUnavailable.join(", "):"");
+  body.innerHTML=rows.length?rows.map(r=>{
+    const id=Number(r.id), show=academicDetails.has(id), letters=r.recommendations;
+    const letterSummary=letters===null?"Unavailable":letters.some(l=>academicNorm(l.status)==="ISSUED")?"Issued letter recorded":letters.length?"Letter record exists":"No official letter recorded";
+    const score=r.percentage==null?"—":esc(r.percentage)+"%";
+    const badge=academicNorm(r.status)==="PASSED"?"pass":academicNorm(r.status)==="FAILED"?"fail":"pending";
+    const pdfCount=Array.isArray(r.pdfs)?r.pdfs.length+" stored PDF(s)":"PDF lookup unavailable";
+    return '<tr><td><b>'+esc(r.candidate_id||"—")+'</b><br>'+esc(d(r.created_at))+'</td><td><b>'+esc(r.name||"—")+'</b><br><span class="count">'+esc(r.email||"")+'</span></td><td>'+esc(r.program||"—")+(r.exam_hours?'<br>'+esc(r.exam_hours):"")+'</td><td><b>'+score+'</b><br><span class="badge '+badge+'">'+esc(r.status||"—")+'</span></td><td>'+academicCert(r)+'<br><span class="count">'+esc(pdfCount)+'</span></td><td>'+esc(letterSummary)+'</td><td><button class="btn" aria-expanded="'+show+'" onclick="academicToggle('+id+')">'+(show?"CLOSE":"VIEW RESULTS & DOCUMENTS")+'</button></td></tr>'+
+      (show?'<tr><td colspan="7"><section style="padding:12px"><h3>Academic transcript — recorded examination results</h3><p class="count">Administrative view of stored scores; no new official transcript or certificate is issued by this page.</p>'+academicTranscript(r)+'<h3>Certificate files and delivery</h3>'+academicFiles(r)+'<h3>Letter of recommendation</h3>'+academicLetters(r)+'</section></td></tr>':"");
+  }).join(""):'<tr><td colspan="7" class="empty">No results match the current filters.</td></tr>';
+}
+async function academicRecords(){
+  const run=++academicRun;
+  academicRows=[];academicRegistry=null;academicDetails.clear();academicLoadError="Loading…";academicUnavailable=[];
+  setActive("academicrecords");
+  content(pageHead("Academic Records","Completed examinations, recorded transcripts, certificates and official recommendation letters.",'<button class="btn" onclick="academicRecords()">REFRESH</button> <button class="btn" onclick="openPage(\'sheetstudents\')">SHEET STUDENTS</button>')+
+    '<div class="notice" id="academicRegistryStatus">Loading official certificate registry…</div><div class="status" id="academicLoadStatus" role="status">Loading…</div>'+
+    '<div class="search-row"><input id="academicQ" class="search" placeholder="Find name, email, programme, candidate, certificate or letter ID" oninput="renderAcademicRecords()"><label>Result <select id="academicStatus" onchange="renderAcademicRecords()"><option>ALL</option><option>PASSED</option><option>FAILED</option></select></label><span class="count" id="academicCount"></span></div>'+
+    '<div class="table-wrap"><table><thead><tr><th>Candidate / date</th><th>Student</th><th>Examination</th><th>Result</th><th>Certificate</th><th>Recommendation</th><th>Details</th></tr></thead><tbody id="academicRows"></tbody></table></div>');
+  const registryPromise=sheetJsonp("list_certificates",{}).then(r=>{
+    if(!r||r.success===false||!Array.isArray(r.records))throw Error("Official certificate registry unavailable");
+    if(academicIsActive(run)){academicRegistry=r.records;renderAcademicRecords();}
+  }).catch(()=>{if(academicIsActive(run)){academicRegistry=null;renderAcademicRecords();}});
+  try{
+    let before=null;const seen=new Set();
+    do{
+      const page=await admin("academic_records",{before});
+      if(!academicIsActive(run))return;
+      if(!Array.isArray(page.results))throw Error("Invalid examination response");
+      for(const r of page.results){if(!seen.has(r.id)){seen.add(r.id);academicRows.push(r);}}
+      if(Array.isArray(page.unavailable))academicUnavailable=[...new Set([...academicUnavailable,...page.unavailable])];
+      const next=page.next_before;
+      if(next!=null&&(!Number.isSafeInteger(next)||next<=0||(before!=null&&next>=before)))throw Error("Invalid examination page cursor");
+      before=next;
+      academicLoadError=before==null?"":"Loading further examination records…";
+      renderAcademicRecords();
+    }while(before!=null);
+  }catch(e){if(academicIsActive(run)){academicLoadError="Unable to load all records: "+e.message;renderAcademicRecords();}}
+  await registryPromise;
 }
 
 /* GETI certificate QR utility: only for an existing certificate ID.
