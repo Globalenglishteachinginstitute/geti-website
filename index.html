@@ -20840,7 +20840,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
   }
   var signupDeadline=0;
   function startResendCooldown(seconds){
-    clearInterval(resendTimer);resendSeconds=seconds||60;
+    clearInterval(resendTimer);resendSeconds=seconds||900;
     var btn=el('getiResendCodeBtn');
     function tick(){if(!btn)return; if(resendSeconds>0){btn.disabled=true;btn.textContent='RESEND AVAILABLE IN '+resendSeconds+'s';resendSeconds--;}else{btn.disabled=false;btn.textContent='SEND CODE AGAIN';clearInterval(resendTimer);}}
     tick();resendTimer=setInterval(tick,1000);
@@ -20862,7 +20862,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
       try{localStorage.setItem('GETI_CERT_EVER_CREATED','yes');}catch(e){}
       status.innerHTML='';
       setCodeStep(true,address);
-      signupDeadline=Date.now()+900000;startResendCooldown(60);
+      signupDeadline=Date.now()+900000;startResendCooldown(900);
     }catch(err){status.innerHTML='<span class="bad">'+esc(String(err.message||'Unable to create account.'))+'</span>';}
   };
 
@@ -20921,7 +20921,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
     if(!pendingEmail){if(status)status.innerHTML='<span class="bad">Please create your account first.</span>';return;}
     if(btn&&btn.disabled)return;
     if(status)status.innerHTML='<span class="ok">Sending a new confirmation code...</span>';
-    try{await api({action:'resend_code',email:pendingEmail});signupDeadline=Date.now()+900000;var oldCode=el('getiSignupCodeInput');if(oldCode)oldCode.value='';if(status)status.innerHTML='<span class="ok">A new confirmation code was sent to your email.</span>';startResendCooldown(60);}catch(err){if(status)status.innerHTML='<span class="bad">'+esc(String(err.message||'Unable to resend confirmation code.'))+'</span>';startResendCooldown(30);}
+    try{await api({action:'resend_code',email:pendingEmail});signupDeadline=Date.now()+900000;var oldCode=el('getiSignupCodeInput');if(oldCode)oldCode.value='';if(status)status.innerHTML='<span class="ok">A new confirmation code was sent to your email.</span>';startResendCooldown(900);}catch(err){if(status)status.innerHTML='<span class="bad">'+esc(String(err.message||'Unable to resend confirmation code.'))+'</span>';startResendCooldown(900);}
   };
 
   window.getiChangeSignupEmail=function(){
@@ -22204,7 +22204,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
     try{
       await api({action:'resend_code',email:p.email});
       if(status)status.innerHTML='<span class="ok">✓ New code sent. Enter only the newest complete code from your email.</span>';
-      var sec=60;
+      var sec=900;
       clearInterval(resendTimer);
       resendTimer=setInterval(function(){
         sec--;
@@ -22369,12 +22369,14 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
     if(tabs){tabs.hidden=true;tabs.style.display='none'}
     if(step)step.hidden=false;if(mail)mail.textContent=email;if(input){input.value='';input.disabled=false;setTimeout(function(){input.focus()},80)}
     setTextStatus('getiFirstCreateStatus','');
-    setTextStatus('getiSignupCodeStatus','<span class="ok">✓ Confirmation code sent. Enter the complete 6- or 8-digit code.</span>');
+    setTextStatus('getiSignupCodeStatus','<span class="ok">✓ Confirmation code sent. Enter the complete 6- or 8-digit code within 15 minutes.</span>');
+    syncSignupResend();
   }
   function showCreateForm(){
     var form=document.querySelector('#getiFirstCreatePane .geti-first-create-form');
     var tabs=document.querySelector('#getiFirstAccountPanel .geti-first-auth-tabs');
     var step=el('getiSignupCodeStep');
+    clearInterval(resendTimer);resendTimer=null;
     if(step)step.hidden=true;
     if(form){form.hidden=false;form.style.display=''}
     if(tabs){tabs.hidden=false;tabs.style.display=''}
@@ -22420,7 +22422,7 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
       var data=await accountApi({action:'verify_signup_code',email:p.email,code:code});
       if(!data.session)throw new Error('Confirmation succeeded but the secure session was not returned.');
       await activateSession(data.session);
-      clearPending();
+      clearPending();clearInterval(resendTimer);resendTimer=null;
       if(status)status.innerHTML='';
       var login=el('getiFirstLoginEmail');if(login)login.value=p.email;
       /* Keep the verified student on a separate success step until Next is clicked. */
@@ -22444,16 +22446,31 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
   };
 
   var resendBusy=false,resendTimer=null;
+  function syncResendButton(id,deadline,timer){
+    clearInterval(timer);
+    var btn=el(id);if(!btn)return null;
+    function tick(){
+      var seconds=Math.max(0,Math.ceil((deadline-Date.now())/1000));
+      btn.disabled=seconds>0;
+      btn.textContent=seconds>0?'RESEND AVAILABLE IN '+seconds+'s':'SEND CODE AGAIN';
+      if(!seconds&&timer){clearInterval(timer);timer=null;}
+      return seconds;
+    }
+    if(tick()>0)timer=setInterval(tick,1000);
+    return timer;
+  }
+  function syncSignupResend(){resendTimer=syncResendButton('getiResendCodeBtn',readPending().deadline,resendTimer);}
   window.getiResendSignupCode=async function(){
     if(resendBusy)return;
     var p=readPending(),status=el('getiSignupCodeStatus'),btn=el('getiResendCodeBtn'),input=el('getiSignupCodeInput');
     if(!p.email){if(status)status.innerHTML='<span class="bad">Create your account again first.</span>';return}
+    if(Date.now()<p.deadline){syncSignupResend();return;}
     resendBusy=true;if(btn){btn.disabled=true;btn.textContent='SENDING...'}if(input)input.value='';
     try{
       await accountApi({action:'resend_code',email:p.email});
       savePending(p.email);
       if(status)status.innerHTML='<span class="ok">✓ New code sent. Use only the newest code.</span>';
-      var sec=60;clearInterval(resendTimer);resendTimer=setInterval(function(){sec--;if(!btn)return;if(sec<=0){clearInterval(resendTimer);resendBusy=false;btn.disabled=false;btn.textContent='SEND CODE AGAIN'}else btn.textContent='RESEND AVAILABLE IN '+sec+'s'},1000);
+      resendBusy=false;syncSignupResend();
     }catch(e){resendBusy=false;if(btn){btn.disabled=false;btn.textContent='SEND CODE AGAIN'}if(status)status.innerHTML='<span class="bad">'+esc(e.message||'Unable to send code.')+'</span>'}
   };
   window.getiChangeSignupEmail=function(){clearPending();showCreateForm();setTextStatus('getiSignupCodeStatus','');var e=el('getiFirstCreateEmail');if(e)setTimeout(function(){e.focus()},50)};
@@ -22504,16 +22521,20 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
     var input=el('getiSimpleForgotEmail');if(input)setTimeout(function(){input.focus()},80);
   };
   function forgotEmail(){var e=el('getiSimpleForgotEmail');var v=String(e&&e.value||'').trim().toLowerCase();if(!v){try{v=sessionStorage.getItem('GETI_RESET_EMAIL')||''}catch(x){}}return v}
-  var forgotDeadline=0;
+  var forgotDeadline=0,forgotResendTimer=null,forgotWaitEmail='';
   var forgotSendBusy=false;
+  function syncForgotResend(){forgotResendTimer=syncResendButton('getiSimpleForgotResendBtn',forgotDeadline,forgotResendTimer);}
   window.getiSimpleForgotSendCode=async function(resend){
     if(forgotSendBusy)return;
     var email=forgotEmail(),status=el('getiFirstResetStatus'),btn=el('getiSimpleForgotSendBtn');
     if(!validEmail(email)){if(status)status.innerHTML='<span class="bad">Enter a valid email address.</span>';return}
+    if(email===forgotWaitEmail&&Date.now()<forgotDeadline){
+      syncForgotResend();if(status)status.innerHTML='<span class="bad">Please wait until the 15-minute resend period ends.</span>';return;
+    }
     forgotSendBusy=true;if(btn)btn.disabled=true;if(status)status.innerHTML='<span class="ok">Sending confirmation code...</span>';
     try{
       recoveryVerifiedEmail='';
-      await accountApi({action:'send_password_reset_code',email:email});forgotDeadline=Date.now()+900000;
+      await accountApi({action:'send_password_reset_code',email:email});forgotDeadline=Date.now()+900000;forgotWaitEmail=email;syncForgotResend();
       try{sessionStorage.setItem('GETI_RESET_EMAIL',email);sessionStorage.removeItem('GETI_RESET_TICKET')}catch(e){}
       var a=el('getiSimpleForgotEmailStep'),b=el('getiSimpleForgotCodeStep'),c=el('getiSimpleForgotPasswordStep'),d=el('getiSimpleForgotEmailDisplay'),code=el('getiSimpleForgotCode');
       if(a)a.hidden=true;if(b)b.hidden=false;if(c)c.hidden=true;if(d)d.textContent=email;if(code){code.value='';setTimeout(function(){code.focus()},80)}
