@@ -1,0 +1,459 @@
+{
+  "title": "Data Cleaning",
+  "subtitle": "Data Science • Preparing trustworthy datasets through evidence-based correction and validation",
+  "objectives": [
+    "Distinguish data quality problems from legitimate variation and identify relevant validation rules.",
+    "Profile records for missing values, duplicates, inconsistent formats, invalid values, and relationship errors.",
+    "Choose appropriate cleaning actions without inventing information or silently discarding observations.",
+    "Reconcile a worked dataset before and after cleaning and document unresolved limitations.",
+    "Design a reproducible cleaning workflow that protects raw evidence and prevents data leakage."
+  ],
+  "sections": [
+    {
+      "heading": "Data quality is relative to a purpose",
+      "paragraphs": [
+        "Data cleaning is the deliberate process of identifying and addressing problems that make a dataset unsuitable for a specified use. It does not mean forcing every record to resemble an average observation. A value can be unusual yet correct, and a file can be complete yet inaccurate. Start by identifying what an analysis is intended to measure and what each observation represents. A table of library visits might contain one row per visit, while a membership table might contain one row per member. Whether repeated membership identifiers are duplicates depends on which of these tables is being examined.",
+        "A data dictionary describes the meaning and expected representation of fields. An inventory movement table might define movement_id as a unique identifier, movement_date as the date items were issued, location as the approved store category, and quantity as a nonnegative whole number. These definitions tell analysts what counts as an error. A negative quantity could be valid in a table representing adjustments and returns, but invalid in a table explicitly restricted to quantities issued. Without definitions, a cleaning rule can erase legitimate information.",
+        "The UK Government Data Quality Framework distinguishes dimensions such as completeness, uniqueness, consistency, timeliness, validity, and accuracy. These dimensions provide complementary ways of describing problems. Completeness concerns whether expected records and important fields are present. Validity concerns conformity with specified rules. Accuracy concerns whether values represent the underlying situation correctly. Ten records may all have valid-looking dates but still contain the wrong dates. Do not report a successful format check as verification of the real events.",
+        "Define quality thresholds according to the analysis. Missing category information may be serious for a regional breakdown but less important for estimating a total when the numeric measurements are independently verified. An incomplete recent month may be unsuitable for comparison with a complete earlier month. A cleaning process should make such distinctions visible instead of presenting a single percentage as proof that the data are reliable for every use."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Quality dimension",
+            "Fictional inventory example",
+            "Check or evidence"
+          ],
+          "rows": [
+            [
+              "Completeness",
+              "An issued quantity is absent",
+              "Count populated required values and identify missing records"
+            ],
+            [
+              "Uniqueness",
+              "One movement appears twice",
+              "Check the defined movement identifier and underlying event"
+            ],
+            [
+              "Validity",
+              "An issue-only quantity is negative",
+              "Test the specified numerical range and type"
+            ],
+            [
+              "Consistency",
+              "A location has two incompatible codes",
+              "Reconcile with the approved reference list"
+            ],
+            [
+              "Timeliness",
+              "Recent movements have not arrived in the extract",
+              "Review the acquisition and reporting dates"
+            ],
+            [
+              "Accuracy",
+              "A value looks valid but differs from the approved record",
+              "Verify against suitable source evidence"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Profile before transforming",
+      "paragraphs": [
+        "Profiling summarizes a dataset so that the analyst can understand its shape and possible problems. Record the number of rows and columns, field names, expected types, missing values, distinct categories, minimum and maximum values, and other relevant distributions. Compare the observed structure with the data dictionary and with any available source totals. A file containing eight columns when nine are expected may indicate an extraction problem rather than a collection problem. A category that suddenly disappears may reflect a change in coding or incomplete coverage.",
+        "Data types require care. An identifier such as \"0042\" is text if leading zeros distinguish its representation; converting it to the integer forty-two may remove important information. Quantities stored as \"7\" may be converted to integers when the format is clear and consistent with the specification. But a value such as \"7 units\" requires a documented interpretation, and \"seven or eight\" should not be arbitrarily converted to one number. Preserve problematic raw values for investigation under appropriate retention and access arrangements.",
+        "Dates are a common source of ambiguity. The string 04/05/2026 could mean April fifth or May fourth depending on the convention. Use a verified source specification or authoritative record rather than guessing from the analyst's own regional format. An unambiguous date representation such as year-month-day can make a cleaned dataset easier to interpret. Time zones and reporting cutoffs may also matter when observations involve precise times. Do not convert a local time into another zone without knowing what the original time represents.",
+        "Keep a protected, appropriately authorized copy of the source data or a reliable path back to it. Process a working version rather than repeatedly overwriting the only copy. Document extract date, source, field definitions, transformations, and versions. When privacy rules limit retention or access, follow approved procedures instead of keeping unnecessary sensitive raw files indefinitely. The purpose of reproducibility is to make analytical changes explainable, not to justify unrestricted copying."
+      ]
+    },
+    {
+      "heading": "Missing values and duplicates",
+      "paragraphs": [
+        "A missing value is not automatically zero. A blank quantity might mean that the quantity was not collected, was temporarily unavailable, or was inapplicable. Zero means an observed quantity of none. Treating blanks as zeros could underestimate an average or total. Likewise, treating every zero as missing can remove real measurements. Establish the meaning of missing codes such as blank, unknown, not applicable, and refused where the source distinguishes them.",
+        "Several responses to missing information are possible. Recover a value from an authorized source if an accurate record exists. Retain a missing marker when no verified value is available. Exclude records from a specific calculation where the relevant field is absent, while reporting the number and possible effect of exclusions. Imputation estimates missing values under defined assumptions and may be appropriate for some statistical aims, but the estimates should not be misrepresented as observed facts. Filling all blanks with the dataset mean can reduce variation and create misleading relationships. Choose a method based on the analytical purpose and the pattern of missingness.",
+        "Consider a small set of observed delivery quantities: four, six, and eight. A fourth record has an unknown quantity. The average of observed values is six, but that does not prove the missing quantity was six. A summary might report an observed total of eighteen for three of four records, with the complete total unresolved. If an analyst uses a statistical estimate for a particular model, distinguish it from recovered observations and examine sensitivity to the assumptions.",
+        "Duplicates also depend on the unit of observation. Two purchases by the same customer are not duplicates merely because they share a customer identifier. Two rows with the same transaction identifier and identical recorded values may indicate repeated extraction of the same event. If the same transaction identifier has conflicting amounts, investigate source records and update rules rather than arbitrarily keeping the first row. A record may legitimately have several versions; the data model must identify the intended current or historical record."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Problem",
+            "Possible action",
+            "Important safeguard"
+          ],
+          "rows": [
+            [
+              "Blank numeric measurement",
+              "Recover from a verified source or retain missing",
+              "Do not assume zero"
+            ],
+            [
+              "Meaningful not-applicable code",
+              "Preserve the distinction in analysis",
+              "Do not treat as a failed observation automatically"
+            ],
+            [
+              "Exact repeated event row",
+              "Remove the confirmed duplicate from the analysis version",
+              "Retain the reason and original trace"
+            ],
+            [
+              "Same event key, conflicting values",
+              "Reconcile with authorized evidence",
+              "Do not choose whichever value looks more convenient"
+            ],
+            [
+              "Legitimate repeated participant identifier",
+              "Keep distinct events",
+              "Use the correct event-level key"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Standardization, outliers, and verification",
+      "paragraphs": [
+        "Standardization makes equivalent values comparable. A location field may contain \"North\", \" north \", and \"NORTH\". If the approved data dictionary establishes that these refer to the same category, trimming surrounding spaces and normalizing case can create a consistent representation. But similar spellings are not always equivalent. A reference list might distinguish North Campus and Northern Warehouse. Do not collapse categories through a broad string match unless the mapping is justified.",
+        "Units also matter. A column may contain weights measured in kilograms and grams. A numerical comparison is invalid unless the units are known and converted consistently. Preserve the original value and unit when appropriate, document the conversion, and validate the resulting values. For example, 750 grams equals 0.75 kilograms, while 750 kilograms is an entirely different magnitude. A value can be numerically plausible but incorrectly scaled.",
+        "An outlier is an observation that stands apart from other values according to a specified criterion. It may arise from an entry error, a different unit, an unusual but genuine event, or a mixture of populations. Do not automatically delete an observation because it lies beyond an arbitrary threshold. Investigate whether it violates a domain rule, differs from independently verified evidence, or represents a meaningful condition. If it is genuine, retaining it may be essential to the analysis. If an analysis needs a robust summary, methods such as a median can reduce sensitivity to extreme values without pretending they never occurred.",
+        "Cross-field checks examine relationships between values. A reservation end date should not precede its start date under an ordinary booking definition. A total based on quantity multiplied by unit price should agree with the specified calculation, allowing for any defined discounts and rounding. A foreign key may be expected to refer to an entity in a reference table. Missing matches can indicate incomplete reference data, an outdated code, or an invalid record. Investigate the relevant cause rather than replacing every unmatched category with the most common one."
+      ]
+    },
+    {
+      "heading": "A worked inventory cleaning exercise",
+      "paragraphs": [
+        "The following fictional issue movement table contains nine rows. The data dictionary specifies one row for each distinct movement identifier, an unambiguous confirmed issue date, locations North, East, or West, and a nonnegative integer quantity. The raw table contains deliberate quality problems for learning.",
+        "An authorized reconciliation of the fictional source establishes that rows two and three represent the same movement, E03 occurred on April fifth, E04 issued five units, E05 issued two units, and E06 truly issued zero. The source confirms the quantity of twelve for E07 but does not establish its approved location. The unusual quantity of forty for E08 is confirmed by its issue record. These details are supplied as evidence within the classroom exercise; an analyst must not invent comparable confirmations for a real dataset.",
+        "Trim and normalize the valid location labels. Remove row three as a confirmed duplicate from the working analysis table. Replace the ambiguous E03 date, missing E04 quantity, and incorrect E05 quantity using the stated verified evidence. Retain zero for E06. Preserve E07 with an unresolved location marker so that its independently verified quantity can contribute to the overall total without being incorrectly assigned to a store. Retain E08 because the unusual quantity is authentic. Record each action and why it was selected.",
+        "The cleaned data contain eight distinct movements. Quantity completeness is eight out of eight because the missing quantity was recovered. Approved-location completeness is seven out of eight, or eighty-seven and a half percent. The overall verified quantity is seventy-two. North accounts for fifty, East five, West five, and unresolved twelve. The approved-location subtotal is sixty. A report should present the unresolved quantity rather than imply that the approved stores accounted for every movement.",
+        "A useful reconciliation records counts and totals at each step, with the reason for any difference. The raw numeric sum is sixty-nine if the blank is omitted and the duplicate and incorrect negative value are included. Removing the duplicate six gives sixty-three, recovering the missing five gives sixty-eight, and replacing minus two with plus two increases the sum by four to seventy-two. This arithmetic explains the difference without treating the raw total as a trustworthy measurement."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Row",
+            "Movement ID",
+            "Date as received",
+            "Location as received",
+            "Quantity as received"
+          ],
+          "rows": [
+            [
+              "1",
+              "E01",
+              "2026-04-03",
+              "North (trailing space)",
+              "4"
+            ],
+            [
+              "2",
+              "E02",
+              "2026-04-03",
+              "north",
+              "6"
+            ],
+            [
+              "3",
+              "E02",
+              "2026-04-03",
+              "north",
+              "6"
+            ],
+            [
+              "4",
+              "E03",
+              "04/05/2026",
+              "East",
+              "3"
+            ],
+            [
+              "5",
+              "E04",
+              "2026-04-05",
+              "West",
+              "blank"
+            ],
+            [
+              "6",
+              "E05",
+              "2026-04-06",
+              "EAST",
+              "-2"
+            ],
+            [
+              "7",
+              "E06",
+              "2026-04-06",
+              "WEST",
+              "0"
+            ],
+            [
+              "8",
+              "E07",
+              "2026-04-06",
+              "South",
+              "12"
+            ],
+            [
+              "9",
+              "E08",
+              "2026-04-07",
+              "North",
+              "40"
+            ]
+          ]
+        },
+        {
+          "headers": [
+            "Movement ID",
+            "Confirmed date",
+            "Cleaned location",
+            "Quantity"
+          ],
+          "rows": [
+            [
+              "E01",
+              "2026-04-03",
+              "North",
+              "4"
+            ],
+            [
+              "E02",
+              "2026-04-03",
+              "North",
+              "6"
+            ],
+            [
+              "E03",
+              "2026-04-05",
+              "East",
+              "3"
+            ],
+            [
+              "E04",
+              "2026-04-05",
+              "West",
+              "5"
+            ],
+            [
+              "E05",
+              "2026-04-06",
+              "East",
+              "2"
+            ],
+            [
+              "E06",
+              "2026-04-06",
+              "West",
+              "0"
+            ],
+            [
+              "E07",
+              "2026-04-06",
+              "Unresolved",
+              "12"
+            ],
+            [
+              "E08",
+              "2026-04-07",
+              "North",
+              "40"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Building reproducible cleaning workflows",
+      "paragraphs": [
+        "A repeatable workflow begins with a documented input version and rule definitions. Profile the extract, flag suspect values, and distinguish mechanical standardization from corrections requiring source evidence. Apply transformations in a known order, record affected rows and reasons, and rerun checks on the output. Where a rule cannot resolve a value reliably, mark it unresolved or send it for authorized review. A successful process does not necessarily eliminate every flag; it describes which issues remain and why.",
+        "Automated checks can test types, key uniqueness, ranges, reference consistency, and relationships. They can also compare record counts or totals with expected values. But a program cannot establish factual accuracy from format alone. A value that satisfies every type and range check can still be wrong. Combine automated rules with independent reconciliation, selective source review, and feedback from people who understand the data collection process.",
+        "In predictive modeling, fit data-dependent preprocessing only on appropriate training data. For instance, a missing-value replacement statistic calculated from the entire dataset before reserving test data can leak information from the test set into the fitted process. Use the training-derived parameter on validation or test examples rather than recomputing it using all observations. Rules established independently of the evaluated outcome may be applied consistently, but the full pipeline must respect the intended information boundary.",
+        "Finally, communicate limitations. Document the number of unresolved categories, the meaning of missing codes, dates covered, removed duplicates, and any estimates used. If the same type of error occurs repeatedly, investigate the upstream form, reference list, extraction method, or collection process. Continuous improvements at the source may reduce later corrections. Data cleaning is most valuable when it improves the reliability and transparency of subsequent analysis."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "1. A customer number occurs in six rows of an event-level table. Is that enough to declare duplicates?",
+          "answer": "No. Those rows may represent distinct events for the same customer. Identify the event key and verify the records."
+        },
+        {
+          "question": "2. Why should an identifier such as 0042 often be stored as text?",
+          "answer": "Leading zeros may be part of the agreed identifier representation. Converting to an ordinary integer can lose that formatting or distinction."
+        },
+        {
+          "question": "3. Explain why a blank quantity differs from an observed zero.",
+          "answer": "A blank lacks a known quantity, while zero explicitly indicates none under the defined measurement. Treating them as equal can distort analysis."
+        },
+        {
+          "question": "4. A date appears as 04/05/2026 without a known convention. What should you do?",
+          "answer": "Seek the source specification or authoritative record. Do not choose a date convention by assumption."
+        },
+        {
+          "question": "5. How many distinct movements remain after removing the confirmed repeated E02 row?",
+          "answer": "Eight, because the raw table has nine rows and one confirmed duplicate is removed."
+        },
+        {
+          "question": "6. Calculate approved-location completeness after cleaning.",
+          "answer": "Seven of eight movements have approved locations; 7 / 8 times 100 equals 87.5 percent."
+        },
+        {
+          "question": "7. Calculate the verified overall issued quantity.",
+          "answer": "4 + 6 + 3 + 5 + 2 + 0 + 12 + 40 = 72."
+        },
+        {
+          "question": "8. Calculate the subtotal attributed to approved locations and explain the remaining amount.",
+          "answer": "North 50, East 5, West 5, total 60. Twelve units belong to the unresolved location and should not be assigned without evidence."
+        },
+        {
+          "question": "9. Why retain quantity forty for E08?",
+          "answer": "Its magnitude is unusual relative to other values but independently confirmed as legitimate. Deleting genuine outliers can distort a dataset."
+        },
+        {
+          "question": "10. The observed values are 4, 6, and 8 with one additional missing observation. What is the observed mean?",
+          "answer": "(4 + 6 + 8) / 3 = 6. This describes the three observed values, not the unknown fourth observation."
+        },
+        {
+          "question": "11. When preparing data for a predictive model, why avoid calculating a missing-value replacement using the complete training and test datasets together?",
+          "answer": "It can allow test-set information to influence preprocessing. Estimate the rule using appropriate training data and apply it consistently to held-out examples."
+        },
+        {
+          "question": "12. Name three items to document after cleaning a dataset.",
+          "answer": "Examples: input version, the correction rule and evidence, affected row count, unresolved values, and output validation results."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What determines whether a value is invalid?",
+      "options": [
+        "Whether it differs from the mean",
+        "Whether it violates the defined rule for the intended data",
+        "Whether the analyst dislikes it",
+        "Whether the row is long"
+      ],
+      "correct": 1,
+      "explanation": "Validity depends on field definitions and appropriate constraints."
+    },
+    {
+      "question": "Which quality dimension concerns the absence of required records or values?",
+      "options": [
+        "Timeliness",
+        "Accuracy alone",
+        "Uniqueness",
+        "Completeness"
+      ],
+      "correct": 3,
+      "explanation": "Completeness measures the presence of expected information."
+    },
+    {
+      "question": "What is a suitable response to an ambiguous date?",
+      "options": [
+        "Verify the source convention or mark it unresolved",
+        "Always use the analyst's local convention",
+        "Delete every date field",
+        "Replace it with today's date"
+      ],
+      "correct": 0,
+      "explanation": "An unsupported conversion can change the meaning."
+    },
+    {
+      "question": "When should an exact repeated row be removed as a duplicate?",
+      "options": [
+        "Whenever a person appears twice",
+        "Whenever two values are equal",
+        "When evidence confirms it represents the same event under the table's definition",
+        "Only when the value is large"
+      ],
+      "correct": 2,
+      "explanation": "The unit of observation and source evidence determine duplication."
+    },
+    {
+      "question": "What is the cleaned overall quantity in the exercise?",
+      "options": [
+        "69",
+        "72",
+        "60",
+        "87.5"
+      ],
+      "correct": 1,
+      "explanation": "The eight verified quantities sum to 72."
+    },
+    {
+      "question": "How should the unresolved E07 location be represented?",
+      "options": [
+        "Assign it to North",
+        "Assign it to the least common store",
+        "Delete its verified quantity from every calculation",
+        "Mark the location unresolved and disclose the affected value in location analysis"
+      ],
+      "correct": 3,
+      "explanation": "This preserves the known quantity without fabricating a location."
+    },
+    {
+      "question": "Which is a valid reason to retain an outlier?",
+      "options": [
+        "Source evidence confirms it is a genuine observation.",
+        "All outliers are errors.",
+        "Extreme values cannot be analyzed.",
+        "The analyst wants a particular result."
+      ],
+      "correct": 0,
+      "explanation": "Genuine unusual events may be relevant and should not be discarded arbitrarily."
+    },
+    {
+      "question": "What is a good purpose of a cleaning log?",
+      "options": [
+        "Hide the original data",
+        "Make transformations impossible to repeat",
+        "Document changes, evidence, and unresolved issues",
+        "Guarantee all future data are accurate"
+      ],
+      "correct": 2,
+      "explanation": "A log makes analytical decisions transparent and reviewable."
+    },
+    {
+      "question": "Why fit data-dependent preprocessing on training data for model evaluation?",
+      "options": [
+        "It always increases accuracy",
+        "It helps prevent leakage from held-out evaluation data",
+        "It avoids needing a test set",
+        "It makes missing values disappear from source records"
+      ],
+      "correct": 1,
+      "explanation": "Keeping the information boundary protects independent evaluation."
+    },
+    {
+      "question": "Which statement about a dataset passing automated format checks is true?",
+      "options": [
+        "Every value is necessarily factual.",
+        "No additional review is ever needed.",
+        "It is fit for every imaginable use.",
+        "It conforms to tested rules but may still contain factual errors."
+      ],
+      "correct": 3,
+      "explanation": "Validity and accuracy are distinct dimensions."
+    }
+  ],
+  "summary": [
+    "Data cleaning addresses quality problems relative to a specified purpose. Start with the unit of observation, data definitions, profiling, and source evidence.",
+    "Standardize known equivalents, reconcile genuine duplicates, distinguish missing values from zero, and retain verified unusual observations. Record unresolved information honestly.",
+    "Further reading: UK Government Data Quality Framework, https://www.gov.uk/government/publications/the-government-data-quality-framework/the-government-data-quality-framework . All inventory records and calculations are original illustrative examples."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Cleaning data without inventing information",
+      "lang": "en-US",
+      "transcript": "Imagine an inventory spreadsheet with a quantity column. One row says four, another says six, a third is blank, and a fourth says zero. What does the blank mean? We don't know yet. It might be an unrecorded quantity, whereas zero might be a genuine measurement. A common mistake is to replace every blank with zero and then calculate a total. That makes the results look complete, but it may introduce incorrect information.\nThe first step is to check the meaning of the data. Does each row represent an issue movement, a customer, or a product? What formats and values are allowed? Then profile the file. Count missing values, repeated identifiers, and unusual categories. Investigate before changing the values.\nHere's a worked example. A movement appears twice with the same identifier, date, and quantity. An authorized source confirms that it is a duplicated record of the same event. If the duplicate quantity is six, remove one occurrence from the analysis table and document the correction. Do not remove other genuine movements just because they also contain six units.\nNow try another example. You find quantities of two, four, and forty. Forty looks unusual. Should you automatically delete it? Pause and decide. No. Check whether it violates the definition or differs from source evidence. If the original issue record confirms forty, retain it. An unusual real observation is not a data entry mistake.\nAfter cleaning, run the checks again. Reconcile the changes in row counts and totals, and report any unresolved issues. Remember, a clean dataset is not simply one that looks tidy. It is one whose changes are justified, whose limitations are visible, and whose quality is appropriate for the analysis.",
+      "src": "audio/data-science-002-01.mp3"
+    }
+  ]
+}
