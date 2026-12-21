@@ -1,0 +1,353 @@
+{
+  "title": "Data Structures",
+  "subtitle": "Computer Science • Organising information for correct and efficient operations",
+  "objectives": [
+    "Distinguish an abstract data type from its possible implementations.",
+    "Select arrays, linked lists, stacks, queues, maps, sets, trees and graphs according to required operations.",
+    "Explain elementary time and space trade-offs using concrete examples.",
+    "Trace operations and edge cases while preserving data structure invariants."
+  ],
+  "sections": [
+    {
+      "heading": "From individual values to organised collections",
+      "paragraphs": [
+        "A computer program often handles a collection of related information rather than a single value. A library application may store book records, a ticket system may maintain requests, and a route planner may represent connections between locations. A data structure is a way of organising data so particular operations can be performed reliably. Some structures are designed for finding a record from an identifier; others preserve the order in which records arrived. No structure is universally best. The choice depends on the operations the program performs frequently, the size of the data, the required ordering and the available memory.",
+        "An abstract data type describes behaviour independently of a particular representation. A queue, for instance, allows additions at one end and removals at the other. It promises first-in, first-out behaviour. The queue may be implemented with a circular array or linked nodes. A user of the queue need not know exactly where each element resides in memory. The implementation must maintain the behaviour specified by the type. This separation makes it possible to change representation without rewriting all code that relies on its public operations.",
+        "An invariant is a condition that must remain true whenever the structure is in a valid observable state. A queue must not remove a later element while an earlier unremoved element still waits, unless its specified operation explicitly changes that order. A sorted array must maintain its ordering after an insertion intended to preserve sorting. A map has at most one mapping for each distinct key under its equality rules. Such conditions provide a practical way to check correctness. Before writing an operation, state the invariant and determine how that operation will preserve it.",
+        "Complexity describes how resources grow with input size. In this lesson, n represents the number of stored elements, and Big O describes an upper bound on asymptotic growth, not a precise running time in seconds. A direct indexed access in a conventional array is constant time under the usual random-access memory model. A linear search through unsorted data examines up to n elements. Doubling the size of the collection can roughly double the work for a simple linear scan, but constant factors and machine behaviour matter too."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Required operation",
+            "Suitable starting structure",
+            "Reason"
+          ],
+          "rows": [
+            [
+              "Retrieve the element at a known position",
+              "Array",
+              "Direct indexed access"
+            ],
+            [
+              "Take the most recently added unfinished task",
+              "Stack",
+              "Last-in, first-out behaviour"
+            ],
+            [
+              "Serve requests in arrival order",
+              "Queue",
+              "First-in, first-out behaviour"
+            ],
+            [
+              "Look up a record by a unique identifier",
+              "Map",
+              "Associates keys with values"
+            ],
+            [
+              "Check whether a label has already appeared",
+              "Set",
+              "Maintains distinct elements"
+            ],
+            [
+              "Represent connections between stations",
+              "Graph",
+              "Represents arbitrary relationships"
+            ],
+            [
+              "Represent folders and subfolders",
+              "Tree",
+              "Models hierarchical relationships"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Arrays and linked lists",
+      "paragraphs": [
+        "An array stores a sequence of indexed elements, commonly in contiguous storage. In a zero-based array containing red, blue, green and gold, index zero selects red and index two selects green. If the program uses an array with four elements, index four is outside the valid range. A robust operation checks that the index is at least zero and less than the current length when the language or runtime does not handle that check automatically. The physical representation of a language-level sequence may differ, so consult the language specification before relying on exact memory layout.",
+        "Suppose a sorted list of customer codes contains A12, A18, B04 and C09. Inserting A15 between the first two elements in a conventional packed array requires opening a position. Elements at and after that position move one step toward the end. Inserting near the front may require moving nearly all existing elements. Appending can be inexpensive if spare capacity is available. Dynamic arrays periodically allocate larger storage and copy existing elements when capacity is exhausted; a sequence of appends may have amortised constant cost even though an individual growth operation can take linear time.",
+        "A singly linked list represents each element using a node with a value and a reference to the next node. Its first node is identified by a head reference. Suppose the chain contains A, B and C. To insert X after the node holding A, first point X toward B, then point A toward X. The chain is now A, X, B, C. This local insertion can be constant time when the predecessor node is already known. Finding that predecessor by position or value may require a linear traversal. A doubly linked list additionally links to the previous node, making some local updates and backwards traversal easier at the cost of extra memory and links to keep consistent.",
+        "The two structures have distinct strengths. A packed array supports quick arbitrary positional access and often has good locality of memory access. A linked list allows inexpensive insertion or removal at a known suitable position without moving all later elements. Individual nodes require extra storage and may be scattered in memory. When deleting the first node, update the head. When deleting the only node, the head becomes empty; if the representation also maintains a tail reference, reset it. Failing to reset the tail leaves a reference to a node no longer belonging to the sequence."
+      ]
+    },
+    {
+      "heading": "Stacks and queues",
+      "paragraphs": [
+        "A stack supports operations often called push, pop and peek. Push adds a new element to the top, pop removes the top element, and peek inspects it without removing it. Consider an editor history represented by a stack. The user inserts a sentence, changes its formatting and moves it to another paragraph. If the system supports undoing the latest action first, the move is undone before formatting, and formatting before insertion. Starting with an empty stack, push A, push B, pop, push C, peek. The popped value is B, and the final peek returns C. The stack contains A below C.",
+        "A queue supports enqueue and dequeue. An enqueue places a value at the rear; a dequeue removes the front. Suppose requests R1, R2 and R3 arrive in order. After removing R1, adding R4 and removing again, R2 is removed, and the waiting order is R3 followed by R4. A priority queue has a different selection rule: it removes an element according to priority rather than necessarily arrival order. A queue is not automatically a priority queue just because its users consider some requests urgent.",
+        "A queue implemented using a packed array could delete index zero and shift every remaining element. This design makes removal unnecessarily costly for a large queue. A circular buffer retains a fixed array of positions with front and rear indices that wrap around at the end. For example, with capacity five, moving an index from four to the next position returns it to zero. Track count or another unambiguous full/empty convention. A dynamic queue can expand if its design permits. The representation must distinguish an empty queue from a full circular buffer even when the front and rear indices appear identical."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Structure and operation",
+            "Typical cost under stated assumptions",
+            "Important qualification"
+          ],
+          "rows": [
+            [
+              "Array indexed access",
+              "O(1)",
+              "Valid index and conventional random access"
+            ],
+            [
+              "Packed array middle insertion",
+              "O(n)",
+              "Later elements may shift"
+            ],
+            [
+              "Dynamic array append",
+              "Amortised O(1)",
+              "A resizing append can cost O(n)"
+            ],
+            [
+              "Singly linked list search",
+              "O(n)",
+              "No direct index lookup"
+            ],
+            [
+              "Linked insertion after known node",
+              "O(1)",
+              "Does not include finding that node"
+            ],
+            [
+              "Stack push and pop",
+              "O(1) amortised with dynamic array",
+              "Capacity management matters"
+            ],
+            [
+              "Circular queue enqueue and dequeue",
+              "O(1) without resizing",
+              "Full and empty states must be handled"
+            ],
+            [
+              "Hash map lookup",
+              "Expected O(1) under suitable conditions",
+              "Collisions and implementation can worsen cost"
+            ],
+            [
+              "Balanced search tree lookup",
+              "O(log n)",
+              "Balance must be maintained"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Maps and sets",
+      "paragraphs": [
+        "A map, also called a dictionary or associative array, links a key to a value. A student records application might associate the identifier S104 with a record containing a name, programme and enrolment status. To change the status, the application uses the identifier rather than searching through all names. A map does not permit two different current values for one key unless the value itself is designed to be a collection. If several books share an author, a map from author identifiers to lists of book identifiers can represent that relationship correctly.",
+        "A hash map computes a hash from a key and uses it to select a storage region. Distinct keys can produce equal hash values, so collision handling is necessary. A representation may use buckets or probing to deal with multiple keys. The lookup must still check key equality rather than accepting a matching hash alone. With appropriate hashing and a controlled load, expected operations can be efficient. Worst-case performance may differ, particularly under severe collisions or poorly chosen assumptions. Do not assume every map is hash-based: a tree-based map may provide ordered traversal and logarithmic search when balanced.",
+        "A set represents unique elements and supports membership testing. If a report receives the labels retail, wholesale, retail and online, a set of distinct labels contains retail, wholesale and online. A set does not preserve repeated occurrences. To count occurrences, use a map from label to frequency: retail maps to two, wholesale to one and online to one. This illustrates that the question determines the structure. A set answers whether a label is present, whereas the frequency map answers how many times it appeared. Some set implementations preserve order and others do not; do not write a program whose output depends on unspecified iteration order."
+      ]
+    },
+    {
+      "heading": "Trees and graphs",
+      "paragraphs": [
+        "A rooted tree consists of nodes arranged in a hierarchy, with a distinguished root and paths from nodes to descendants. In a folder-like representation, the root may contain two directories, and each directory may contain files. A binary tree permits at most two children for each node. A binary search tree additionally follows an ordering condition, such as keys smaller than the node's key appearing in its left subtree and larger keys in the right subtree, given an agreed handling policy for equality.",
+        "Imagine a search tree with root key 40, left child 20 and right child 70. If the target is 70, compare it with 40, move right and find the target. To find 10, move left from 40 to 20 and then left again; if that child is absent, the target is not stored. A balanced search tree keeps height controlled relative to its size. An ordinary search tree built by inserting increasing keys without rebalancing can become a long chain, making search linear rather than logarithmic. The ordering property does not by itself guarantee balance.",
+        "A graph represents vertices and edges. It is appropriate when relationships do not form a simple hierarchy. A transit example has stations Oak, Pine and Lake, with connections Oak to Pine and Pine to Lake. If travel is allowed both ways, the representation can use undirected edges. If a connection has a direction, use a directed edge. An adjacency list records each vertex and its neighbours. An adjacency matrix records the existence or weight of connections in a rectangular array. With v vertices, a full matrix uses space proportional to v squared, while an adjacency list commonly uses space proportional to vertices plus edges. For sparse networks with relatively few edges, a list can be much smaller.",
+        "When exploring a graph with breadth-first search, a queue supports processing vertices in layers from a starting vertex. Maintain a visited set to avoid repeatedly adding vertices connected through cycles. For a simple unweighted graph, breadth-first search can identify a path using the minimum number of edges. It does not necessarily find the cheapest path in a weighted network. Distinguish number of connections from travel time, cost or distance before selecting an algorithm. Depth-first traversal uses a stack or recursive calls and can be useful for exploring connected regions and structure."
+      ]
+    },
+    {
+      "heading": "Choose by operations and test boundaries",
+      "paragraphs": [
+        "Suppose a service program maintains waiting requests, looks up their details by identifier and prevents duplicate identifiers. A queue can preserve arrival order, a map can hold identifiers and records, and a set may support membership if the map alone is insufficient. A program can combine structures, but multiple representations must remain consistent. If a request is removed from the queue while cancelled records remain in the map for auditing, distinguish active requests from historical records. If the map is intended to contain only active requests, removing an active request must update both representations.",
+        "Test a structure with an empty collection, a single element, several elements, duplicate keys where permitted or prohibited, invalid indices, repeated additions and removals, and capacity boundaries. Check both returned values and the final contents. For a stack, popping an empty structure must follow its documented behaviour, such as raising an error or returning a specified result. Do not silently return a normal-looking value that could also be a legitimate stored item unless the interface clearly distinguishes the two states. Tests should check invariants after operations rather than merely verifying that the program does not crash."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Which array index selects the third item using zero-based indexing?",
+          "answer": "Index two."
+        },
+        {
+          "question": "Insert X after B in [A, B, C, D].",
+          "answer": "[A, B, X, C, D]; later elements shift in a packed array."
+        },
+        {
+          "question": "Push A, B, C; pop twice. What remains?",
+          "answer": "A remains; the removed values are C and B in that order."
+        },
+        {
+          "question": "Enqueue 1, 2, 3, dequeue, enqueue 4. What remains?",
+          "answer": "2, 3, 4 from front to rear."
+        },
+        {
+          "question": "A circular array has capacity six and rear index five. What following index wraps around?",
+          "answer": "Zero."
+        },
+        {
+          "question": "Why does finding the fourth linked list node usually require traversal?",
+          "answer": "A conventional linked list has no directly indexed address calculation for arbitrary positions."
+        },
+        {
+          "question": "Choose a structure for unique registration identifiers.",
+          "answer": "A set for membership or a map if each identifier needs an associated record."
+        },
+        {
+          "question": "Count occurrences of A, B, A, C, A.",
+          "answer": "Map A to 3, B to 1 and C to 1."
+        },
+        {
+          "question": "Why must hash lookup compare keys after calculating hashes?",
+          "answer": "Distinct keys may collide and share a hash."
+        },
+        {
+          "question": "Search for 15 in a tree rooted at 30 with left child 15.",
+          "answer": "Compare with 30, move left and find 15."
+        },
+        {
+          "question": "What structure fits roads between towns with multiple possible routes?",
+          "answer": "A graph, because relationships can be many-to-many rather than hierarchical."
+        },
+        {
+          "question": "Which additional structure helps avoid revisiting vertices during graph traversal?",
+          "answer": "A visited set."
+        },
+        {
+          "question": "Why can a search tree become inefficient without balancing?",
+          "answer": "Ordered inserts may form a chain with linear height."
+        },
+        {
+          "question": "Give two stack boundary tests.",
+          "answer": "Pop from empty according to the contract; push and then pop a single element and verify empty state."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "Which operation is normally constant time in a conventional array?",
+      "options": [
+        "Direct indexed access",
+        "Front insertion",
+        "Unsorted search",
+        "Copy all elements"
+      ],
+      "correct": 0,
+      "explanation": "The index identifies a position without scanning."
+    },
+    {
+      "question": "A queue removes which element first?",
+      "options": [
+        "Largest value",
+        "Latest arrival",
+        "Earliest unremoved arrival",
+        "Random item"
+      ],
+      "correct": 2,
+      "explanation": "A standard queue follows first-in, first-out."
+    },
+    {
+      "question": "A stack removes which element first?",
+      "options": [
+        "Smallest identifier",
+        "Most recently pushed unremoved value",
+        "Oldest arrival",
+        "Middle element"
+      ],
+      "correct": 1,
+      "explanation": "It follows last-in, first-out."
+    },
+    {
+      "question": "Which structure pairs unique keys with associated values?",
+      "options": [
+        "Plain stack",
+        "Queue",
+        "Single numeric variable",
+        "Map"
+      ],
+      "correct": 3,
+      "explanation": "A map associates each key with a value."
+    },
+    {
+      "question": "What does a set represent?",
+      "options": [
+        "Distinct elements",
+        "Always ordered duplicates",
+        "Only numerical arrays",
+        "A full graph matrix"
+      ],
+      "correct": 0,
+      "explanation": "A set maintains membership without duplicate elements."
+    },
+    {
+      "question": "What can happen to an unbalanced search tree?",
+      "options": [
+        "It always becomes logarithmic",
+        "It loses every key",
+        "It may form a linear chain",
+        "It always becomes a queue"
+      ],
+      "correct": 2,
+      "explanation": "Height can grow linearly when insertion order is unfavourable."
+    },
+    {
+      "question": "Why can linked insertion after a known node be inexpensive?",
+      "options": [
+        "It searches all data twice",
+        "Local references change without shifting later elements",
+        "It requires a full array copy",
+        "All values are identical"
+      ],
+      "correct": 1,
+      "explanation": "The local link update does not require moving all later nodes."
+    },
+    {
+      "question": "Which representation is often compact for a sparse graph?",
+      "options": [
+        "Full adjacency matrix only",
+        "Sorted labels without edges",
+        "Stack of totals",
+        "Adjacency list"
+      ],
+      "correct": 3,
+      "explanation": "Lists store neighbour relationships without reserving every vertex pair."
+    },
+    {
+      "question": "What does amortised constant append cost allow?",
+      "options": [
+        "Occasional expensive resize operations",
+        "Every append must take identical time",
+        "Unlimited memory without allocation",
+        "No input validation"
+      ],
+      "correct": 0,
+      "explanation": "Total work across many appends can grow linearly despite occasional resizing."
+    },
+    {
+      "question": "What should a test verify after a deletion?",
+      "options": [
+        "Just the screen colour",
+        "Nothing if no crash occurred",
+        "Returned result and structure invariant",
+        "Only the variable name"
+      ],
+      "correct": 2,
+      "explanation": "Correctness includes contents and structural consistency."
+    }
+  ],
+  "summary": [
+    "Choose structures by operation requirements and invariants.",
+    "Arrays, linked lists, stacks, queues, maps and sets have distinct trade-offs.",
+    "Trees organise hierarchies; graphs represent general connections.",
+    "Test boundary behaviour and remember that performance assumptions matter."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Data structures",
+      "lang": "en-US",
+      "transcript": "Hello, let's imagine you are building a small help desk application. Requests arrive in order, and you want to serve the oldest waiting request first. Which structure would you choose, a stack or a queue? Think about what happens at a supermarket checkout. The first person waiting should normally be the first served. That is a queue. If three requests arrive, A, B and C, removing one leaves B and C. A stack would remove C instead, which makes it useful for things like undoing the latest edit. Now suppose you need to find the details of request B from its identifier. A queue still tells you the order, but a map is often a better way to retrieve details from a key. You may need both structures, and if a request is removed, their information must remain consistent. Here is another important distinction. An array can find an element by index directly. Inserting in the middle of a packed array can require shifting many later elements. A linked list can insert beside a known node with a few changes to links, but finding that node may take a scan. So don't say that a linked list is always faster. Ask which operation you are measuring and what information you already have. Finally, check empty and single-element cases. Can you remove the last element and still have a valid empty structure? A good choice is not merely fast: it preserves the behaviour your program promises.",
+      "src": "audio/computer-science-003-01.mp3"
+    }
+  ]
+}

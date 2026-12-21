@@ -1,0 +1,316 @@
+{
+  "title": "Network Security",
+  "subtitle": "Cybersecurity • Protecting authorised communications, systems and information across connected environments",
+  "objectives": [
+    "Explain confidentiality, integrity and availability in a network context.",
+    "Identify network assets, trust boundaries and legitimate communication requirements.",
+    "Select layered defensive controls, including segmentation, access control, encryption and monitoring.",
+    "Evaluate a proposed network security design and plan safe verification and incident escalation."
+  ],
+  "sections": [
+    {
+      "heading": "Understand what networking exposes",
+      "paragraphs": [
+        "A network allows computers, applications and other devices to exchange information. Connectivity provides useful services, from sharing documents to receiving orders, but it also creates pathways through which mistakes, compromised devices and unauthorised access can affect other systems. Network security focuses on protecting communication and connected resources against inappropriate access, modification, disruption and misuse. It is not simply a matter of installing one firewall or making the internet connection faster. It requires understanding which resources exist, who needs access and what should happen when something unexpected occurs.",
+        "Confidentiality means information should be accessible only to the authorised people and systems that require it. Integrity means the information and its processing should remain accurate and protected against unauthorised modification. Availability means legitimate users should be able to access required resources when needed. In a fictional training organisation, student contact information must remain confidential, assessment schedules must not be altered without approval, and the registration portal must be available when students enrol. A service outage can be a security problem even if no personal data has been stolen. Likewise, a tampered schedule is an integrity issue even if the portal remains online.",
+        "A network security design starts with an inventory of assets and their legitimate dependencies. Draw a diagram showing user devices, network links, switches, routers, access points, servers, cloud services and any managed devices. An inventory should identify responsible owners, the purpose of each resource, its authorised users, its expected communication and the sensitivity of the data it handles. A device without a known owner is difficult to patch, monitor or retire. An undocumented dependency can cause a service failure when a protective rule is introduced. An inventory is therefore not a one-time drawing; it is a record maintained as devices and services change."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Resource or service",
+            "Legitimate communication needed",
+            "Main security concern"
+          ],
+          "rows": [
+            [
+              "Public information website",
+              "Visitors obtain published pages",
+              "Integrity of content and availability"
+            ],
+            [
+              "Internal records system",
+              "Authorised staff access assigned records",
+              "Confidentiality and integrity"
+            ],
+            [
+              "Guest wireless network",
+              "Guests access approved internet services",
+              "Separation from private systems"
+            ],
+            [
+              "Managed backup storage",
+              "Authorised backup service transfers protected copies",
+              "Availability, integrity and restricted access"
+            ],
+            [
+              "Network management interface",
+              "Designated administrators perform approved maintenance",
+              "Prevention of unauthorised configuration changes"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Boundaries, segmentation and traffic control",
+      "paragraphs": [
+        "A network segment is a logical or physical grouping of resources with a defined relationship to other groups. A flat network allows many devices to interact directly without meaningful separation. Segmentation introduces controlled boundaries so that reaching one segment does not automatically imply access to another. For example, guest wireless users should not need direct access to staff records or network administration systems. Separate guest access from internal resources and permit only the necessary traffic across the boundary. Similarly, a public-facing service may need carefully controlled communication with an internal application, but external visitors should not gain unrestricted access to the organisation's private network.",
+        "A virtual local area network can group devices logically on shared switching infrastructure. A VLAN helps define network separation, but the security outcome depends on the overall configuration and enforcement between groups. If routing permits every connection between VLANs without restrictions, the labels alone do not establish a strong access boundary. Firewalls, access control rules and application-level authorisation can work together to limit permitted interactions. Document the intended paths before implementation, and ensure the resulting rules reflect business needs rather than unrestricted convenience.",
+        "A firewall applies rules to communication. A simplified policy may distinguish source, destination, requested service, direction and connection state. A stateful firewall can use information about established connections, whereas other controls may inspect application-related characteristics depending on implementation. Rules should be based on a documented need. The principle of denying unnecessary access is useful because every unused permission creates an additional pathway that must be considered. However, changing a live firewall without testing and rollback planning can interrupt legitimate work. Use proper authorisation, staged testing, backups of applicable configuration and a documented change process.",
+        "A policy table is a design artefact, not a complete vendor-specific firewall configuration. Real services may require name resolution, time synchronisation, identity services or other dependencies. Review these requirements with their owners before changes. Keep the rule descriptions clear enough that another authorised administrator can understand why a permission exists. Record who approved the rule, what it facilitates and when it should be reviewed. Remove obsolete exceptions through the same controlled process used to create them."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Proposed policy",
+            "Defensive reason",
+            "Verification question"
+          ],
+          "rows": [
+            [
+              "Guest network may use approved internet access only",
+              "Guests do not need private records",
+              "Can guests use intended services without reaching staff systems?"
+            ],
+            [
+              "Staff may reach the application through its approved service",
+              "Limits unnecessary direct access",
+              "Can legitimate staff complete the expected workflow?"
+            ],
+            [
+              "Administration access is restricted to designated management paths and authorised roles",
+              "Protects sensitive configuration",
+              "Are administrative access and changes appropriately recorded?"
+            ],
+            [
+              "Backup service communicates only with its authorised destinations",
+              "Reduces unrelated exposure",
+              "Are backup and restoration operations functional?"
+            ],
+            [
+              "Unneeded cross-segment communication is denied",
+              "Limits unnecessary reachability",
+              "Have all required dependencies been identified and tested?"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Identity, encrypted communication and device protection",
+      "paragraphs": [
+        "A network address identifies a communication endpoint in a networking context, but it does not prove that the person operating a device is authorised to access a particular record. Authentication establishes an identity through an appropriate process, while authorisation determines the permitted actions. A user may be successfully authenticated yet lack permission to change a financial record or administer a server. Restrict privileged access to people and services that need it; avoid shared administrative accounts when individual accountability is possible. Use appropriate multifactor authentication for sensitive access and implement account lifecycle procedures so access is reviewed when responsibilities change.",
+        "A zero-trust design avoids treating network location alone as proof that an account or device deserves access. This does not mean every network must abandon segmentation. Instead, segmentation, identity checks, device assurance and resource-specific authorisation can reinforce one another. A staff member on an internal network still needs appropriate access rights to a protected application. A remote worker with a properly authorised device and account may need secure access to the same application. Decisions should reflect the actual trust requirements of the resource rather than an assumption that internal traffic is automatically harmless.",
+        "Encryption in transit protects information as it moves between endpoints when appropriate secure protocols and properly managed keys and certificates are used. For example, a browser can use HTTPS to protect communication with a service and validate its presented identity according to the browser's trust and certificate mechanisms. Encryption is not a universal cure. A legitimate application can still expose information to an improperly authorised user, and a compromised endpoint may mishandle information after decryption. Users should not routinely ignore certificate warnings or substitute unauthorised communication channels for approved ones. Instead they should report unexpected warnings through the designated support process.",
+        "Device security also contributes to network security. Apply approved updates, remove unsupported software where practical, maintain secure configurations and restrict administrative capabilities. A device that connects to an internal network may be an employee laptop, a printer, a wireless access point or a specialised system. The management requirements differ, but each device needs a known owner, a supported lifecycle and a documented purpose. If a specialised device cannot receive an immediate update because of operational constraints, consult the system owner and security team about compensating controls, access limitations and a plan to address the risk. Avoid making unapproved changes to sensitive operational systems."
+      ]
+    },
+    {
+      "heading": "Monitoring and defensive response",
+      "paragraphs": [
+        "Security monitoring collects information about what is happening in the environment. Authentication records, firewall events, network flow summaries, application access records and device health reports can support investigations. Logs must be protected against inappropriate access and alteration. They may contain sensitive identifiers or operational details, so collection, retention and access should follow institutional requirements. Consistent time information helps investigators correlate events from different systems. For a training exercise, use synthetic records or authorised test data rather than exposing real student or employee information.",
+        "An alert is a signal that deserves assessment, not proof of an attack. An unusual rise in blocked connections might reflect a configuration error, newly deployed software or malicious activity. Investigators can compare the alert with expected behaviour, recent authorised changes and available endpoint information. Suppose staff reports a records application is unreachable shortly after a documented firewall update. The first response should include checking service status and the approved change record. Do not assume the outage has been deliberately caused, and do not disable security controls indiscriminately to restore access. Follow the authorised rollback or incident process and preserve relevant observations.",
+        "Defensive incident handling separates detection, assessment, containment, recovery and improvement. If an authorised security team determines a device presents a credible risk, it may isolate it from specific network paths under the organisation's incident procedures. Isolation should be coordinated with the system owner, especially if availability is critical. Preserve evidence according to approved procedures and minimise unnecessary access to private data. Communicate status and uncertainty accurately to designated stakeholders. Once normal service is restored, review the event and update the design, monitoring or training without treating one unverified explanation as a final conclusion."
+      ]
+    },
+    {
+      "heading": "Worked design review",
+      "paragraphs": [
+        "Consider a training centre with a public website, staff workstations, a student records application, guest wireless connectivity and a backup service. Begin with a table of allowed business interactions. Visitors need published website information. Guests need ordinary approved internet access. Staff require their assigned functions on the records application, not direct administrative access to every server. Designated administrators need controlled management access. The backup service requires access to the resources it is authorised to back up and its protected storage. These different requirements support separate segments and explicit controlled interactions.",
+        "A designer proposes using one shared wireless network for all devices because deployment is easy. This simplifies initial configuration but creates a larger space of unnecessary connectivity. A stronger proposal separates guest and staff traffic, places sensitive application resources behind controlled access, and restricts management pathways. It also requires identity checks and role-based authorisation at the application, encrypted communication where appropriate, monitored administrative access, and safe backup and restoration procedures. The design should include an inventory, a change plan and a test matrix before implementation. No one feature guarantees the security of the whole system.",
+        "Suppose the team validates the guest separation using only a successful internet connection. That test confirms one intended function, but it does not confirm that private services are inaccessible. An authorised verification plan also checks that prohibited communication is blocked, while approved staff workflows continue to work. These tests should use designated test devices, accounts and service endpoints agreed by the organisation. Do not probe unrelated systems or perform unauthorised intrusive testing. Document expected and actual outcomes, the responsible reviewer and any follow-up correction. If a test fails, investigate the reason and retest after approved changes.",
+        "Network security is a continuing process. When a service is added or retired, revisit the inventory and access requirements. When someone changes roles, review access permissions. When a new protective rule is introduced, monitor service performance and legitimate user impact. Regularly inspect whether backups are usable through authorised restoration exercises. A network that meets today's design requirements may develop new gaps as workflows and dependencies change. The goal is a maintained, accountable system rather than a claim that no incident can ever occur."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Identify the security property affected if an unauthorised person reads private student records.",
+          "answer": "Confidentiality."
+        },
+        {
+          "question": "Identify the property affected if an approved schedule is secretly altered.",
+          "answer": "Integrity."
+        },
+        {
+          "question": "Identify the property affected if legitimate staff cannot access the application when needed.",
+          "answer": "Availability."
+        },
+        {
+          "question": "Why separate guest wireless from staff records?",
+          "answer": "Guests have no legitimate need for private records, and a controlled boundary reduces unnecessary connectivity."
+        },
+        {
+          "question": "Does placing devices in separate VLANs automatically guarantee security?",
+          "answer": "No. Inter-segment routing, rules, identity and application permissions determine actual access."
+        },
+        {
+          "question": "A staff account can authenticate but cannot approve invoices. What concept explains this?",
+          "answer": "Authorisation determines permissions after identity authentication."
+        },
+        {
+          "question": "Why should an internal device not be trusted solely because it is inside the network?",
+          "answer": "Location does not prove identity, current device assurance or resource-specific authorisation."
+        },
+        {
+          "question": "What does encryption in transit not solve by itself?",
+          "answer": "It does not prevent an authorised but inappropriate application disclosure or secure a compromised endpoint after decryption."
+        },
+        {
+          "question": "A new firewall rule has no documented purpose. What should the reviewer do?",
+          "answer": "Ask for the approved business requirement, owner and review plan before permitting unnecessary access."
+        },
+        {
+          "question": "An alert appears immediately after a known authorised change. What should happen?",
+          "answer": "Assess the alert alongside the change record and service status; escalate or roll back through approved procedures."
+        },
+        {
+          "question": "Give one permitted and one prohibited guest-network verification.",
+          "answer": "Verify approved internet access works and verify access to a designated private test service is denied, within authorised scope."
+        },
+        {
+          "question": "Why protect and limit access to logs?",
+          "answer": "Logs may contain sensitive details and must retain evidence integrity."
+        },
+        {
+          "question": "Is one successful backup run proof recovery will work?",
+          "answer": "No. Authorised restoration tests are necessary to confirm usability."
+        },
+        {
+          "question": "Why include a rollback procedure in a network change plan?",
+          "answer": "A tested rollback provides a controlled way to recover legitimate service if the new configuration causes problems."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "Which property protects information from unauthorised disclosure?",
+      "options": [
+        "Availability",
+        "Scalability",
+        "Confidentiality",
+        "Formatting"
+      ],
+      "correct": 2,
+      "explanation": "Confidentiality concerns appropriate access to information."
+    },
+    {
+      "question": "What is a main purpose of segmentation?",
+      "options": [
+        "Control communication between groups of resources",
+        "Increase all permissions",
+        "Disable all identity checking",
+        "Remove every service"
+      ],
+      "correct": 0,
+      "explanation": "Controlled boundaries reduce unnecessary communication pathways."
+    },
+    {
+      "question": "Which network design is suitable for guest access?",
+      "options": [
+        "Direct access to private records",
+        "Shared administration account",
+        "All traffic unrestricted",
+        "Separate guest access with limited permitted communication"
+      ],
+      "correct": 3,
+      "explanation": "Guests should only access necessary services."
+    },
+    {
+      "question": "Authentication establishes what?",
+      "options": [
+        "Unlimited privilege",
+        "An identity through an appropriate process",
+        "Backup integrity automatically",
+        "Every device's location"
+      ],
+      "correct": 1,
+      "explanation": "Authorisation separately defines permitted actions."
+    },
+    {
+      "question": "What should be done with unexpected certificate warnings?",
+      "options": [
+        "Ignore every warning",
+        "Share passwords",
+        "Report through the authorised process",
+        "Disable encryption permanently"
+      ],
+      "correct": 2,
+      "explanation": "Unexpected warnings deserve appropriate verification."
+    },
+    {
+      "question": "What is an alert?",
+      "options": [
+        "A signal requiring assessment",
+        "Proof of every suspected cause",
+        "A guaranteed breach",
+        "A reason to erase logs"
+      ],
+      "correct": 0,
+      "explanation": "The underlying event requires investigation."
+    },
+    {
+      "question": "Why document permitted connections?",
+      "options": [
+        "To publish internal secrets",
+        "To give everyone privileges",
+        "To avoid all maintenance",
+        "To identify legitimate dependencies and justify rules"
+      ],
+      "correct": 3,
+      "explanation": "Documentation supports review and controlled change."
+    },
+    {
+      "question": "What must an authorised segmentation test include?",
+      "options": [
+        "Only internet speed",
+        "Expected allowed and denied paths",
+        "Random external probing",
+        "Deleting user data"
+      ],
+      "correct": 1,
+      "explanation": "Testing should confirm both functionality and protection."
+    },
+    {
+      "question": "What does zero trust reject as the sole basis of access?",
+      "options": [
+        "Resource-specific authorisation",
+        "Approved identity checks",
+        "Physical or network location",
+        "Account review"
+      ],
+      "correct": 2,
+      "explanation": "Location alone does not establish sufficient trust."
+    },
+    {
+      "question": "What should guide a live network change?",
+      "options": [
+        "Approved plan, test and rollback procedures",
+        "A guess about dependencies",
+        "Unrestricted access",
+        "Concealing changes from owners"
+      ],
+      "correct": 0,
+      "explanation": "Change controls reduce security and availability risks."
+    }
+  ],
+  "summary": [
+    "Identify resources and legitimate communication before choosing controls.",
+    "Use segmentation, identity, encryption, device protection and monitoring as complementary defences.",
+    "Verify intended permissions and prohibited paths in authorised test environments.",
+    "Maintain records, review changes and escalate incidents through designated procedures."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Network security",
+      "lang": "en-US",
+      "transcript": "Hello, let's imagine a training centre with a guest wireless network and a private records application. A visitor only needs internet access. Should that visitor's device be able to communicate directly with the records server? Think about it for a moment. No, because there is no legitimate service requirement. We can separate the guest network and enforce a boundary that allows appropriate internet access but prevents unnecessary access to private resources. Now here is an important mistake. Some people believe that as soon as they put devices into separate virtual networks, their job is finished. But if the routing and access rules still allow every connection between those networks, the separation has not achieved the intended protection. We must check the actual permitted paths. Next, consider a staff member who can reach the records application. Does reaching that application prove the staff member can change every record? No. The application still needs to authenticate the account and check its specific permissions. That is why network controls and identity controls work together. Let's add encryption and logging. Encryption protects appropriate communication in transit, but it does not authorise a user to access the information. Logging helps us investigate unexpected activity, but an alert is not proof of a particular cause. Finally, a safe verification plan checks that approved access works and unapproved access is denied, using authorised test systems. Keep this central principle in mind: protect each resource based on the communication it actually needs, then verify and maintain the protection.",
+      "src": "audio/cybersecurity-003-01.mp3"
+    }
+  ]
+}

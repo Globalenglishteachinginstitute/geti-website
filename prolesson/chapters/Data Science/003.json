@@ -1,0 +1,365 @@
+{
+  "title": "Descriptive Statistics",
+  "subtitle": "Data Science • Summarising the distribution, centre, variation and relationships in observed data",
+  "objectives": [
+    "Distinguish data types, observations, populations and samples.",
+    "Calculate and interpret frequencies, measures of centre and measures of spread.",
+    "Choose appropriate summaries and visual displays for different data distributions.",
+    "Explain limitations of descriptive results and communicate findings without unsupported causal claims."
+  ],
+  "sections": [
+    {
+      "heading": "Describe the data before modelling it",
+      "paragraphs": [
+        "Descriptive statistics are methods for organising and summarising a collection of observed values. They answer questions such as how many observations were recorded, what a typical value looks like, how much values vary and whether the distribution has unusual features. A statistic may describe a single variable, such as the duration of a service request, or the relationship between several variables. Descriptive analysis helps a data scientist understand what the available records show before fitting a predictive model or drawing broader conclusions.",
+        "The observation unit determines what each row represents. In a service centre example, one row might represent a completed request. Alternatively, it could represent a customer, an employee shift or a calendar day. These are different units. If some customers submit multiple requests, a request-level average does not necessarily describe the typical customer. Define the unit, the measurement period and the inclusion criteria before calculating summaries. The description should also identify missing data and excluded observations.",
+        "A population is the complete collection of units relevant to a defined question. A sample is a subset observed from that population. Suppose a company maintains records for all 120 requests it completed last month. If the question concerns exactly those completed requests, the records may represent the full finite population for that question, assuming they are complete. If the question concerns all requests the company will receive next year, the same records are a limited historical sample, not the entire future population. The statistical purpose determines which distinction is relevant.",
+        "Variables may be categorical or numerical. A nominal categorical variable names categories without a natural ordering: for example, contact channel may be email, telephone or in person. An ordinal category has an intended order, such as low, moderate and high satisfaction, but the distance between categories may not be equally measurable. A discrete numerical variable may count requests; a continuous numerical variable may measure duration or distance. The choice of summary should respect what the values mean. Averaging numeric codes assigned to unordered categories generally produces a number without a meaningful interpretation."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Variable",
+            "Data type",
+            "Suitable initial summaries"
+          ],
+          "rows": [
+            [
+              "Contact channel",
+              "Nominal category",
+              "Counts and proportions by channel"
+            ],
+            [
+              "Satisfaction level: low, medium, high",
+              "Ordinal category",
+              "Ordered frequencies and possibly median category"
+            ],
+            [
+              "Number of requests per shift",
+              "Discrete numerical",
+              "Mean, median, range and distribution of counts"
+            ],
+            [
+              "Request duration in minutes",
+              "Continuous numerical concept",
+              "Median, mean, quartiles and suitable spread"
+            ],
+            [
+              "Request identifier",
+              "Identifier",
+              "Record counts and duplicate checks, not average identifier"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Frequencies and proportions",
+      "paragraphs": [
+        "A frequency is a count of observations belonging to a category or having a particular value. Relative frequency expresses that count as a fraction of an identified total. Suppose a service centre receives twenty completed requests through the following channels: eight by email, seven by telephone and five in person. The relative frequency for email is eight divided by twenty, equal to 0.40, or forty percent. Telephone represents thirty-five percent and in-person requests represent twenty-five percent. The counts add to twenty, and the proportions add to one. These checks are useful for detecting accidental omission or overlap when each request belongs to exactly one category.",
+        "If a variable allows several labels per observation, the proportions may add to more than one. For example, a request can involve both billing and delivery issues. A report must state whether the denominator is all requests, all assigned labels or a different group. Similarly, if two records have no contact channel, percentages among eighteen known channels differ from percentages among twenty total requests. Report the denominator and missing count clearly rather than silently changing the base. A table of counts alongside percentages often improves interpretation, particularly when groups differ greatly in size."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Contact channel",
+            "Count",
+            "Relative frequency",
+            "Percentage"
+          ],
+          "rows": [
+            [
+              "Email",
+              "8",
+              "0.40",
+              "40%"
+            ],
+            [
+              "Telephone",
+              "7",
+              "0.35",
+              "35%"
+            ],
+            [
+              "In person",
+              "5",
+              "0.25",
+              "25%"
+            ],
+            [
+              "Total",
+              "20",
+              "1.00",
+              "100%"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Measures of centre",
+      "paragraphs": [
+        "The arithmetic mean is the sum of numerical observations divided by their number. If five completed repairs take two, four, four, six and nine hours, their total duration is twenty-five hours. Dividing by five gives a mean of five hours. The mean is sensitive to each value. If the nine-hour repair instead takes twenty-nine hours, the sum becomes forty-five and the mean becomes nine hours. A single valid long repair can therefore move the average substantially. The change in mean is real, but the mean alone may no longer describe the experience of most customers particularly well.",
+        "The median is the middle observation after arranging the values in order. With five values, the third value is the median; the original five repair durations have median four. With six values, the median is the mean of the third and fourth values after sorting. The median is resistant to some extreme changes because it depends primarily on ordering rather than the size of every value. Changing the largest duration from nine to twenty-nine does not change the original median of four. That does not make the mean wrong; the two measures answer different questions. Reporting both can reveal useful features of a skewed distribution.",
+        "The mode is a value or category occurring most frequently. In the original duration example, four occurs twice while other values occur once, making four the mode. The mode can also summarise nominal data, such as the most frequent contact channel. A collection can have more than one mode when several values tie for greatest frequency. If each of many distinct numerical values appears equally often, a mode may offer little useful information. When measurements are grouped into intervals, the most frequent interval is a modal class and does not establish an exact most frequent underlying value.",
+        "A weighted mean gives different importance to observations or group means through defined weights. Suppose a workshop completed four requests with a mean duration of thirty minutes on Monday and six with a mean duration of fifty minutes on Tuesday. The combined total duration is four times thirty plus six times fifty, equal to four hundred twenty minutes. Divide by ten requests to obtain forty-two minutes. Simply averaging thirty and fifty produces forty minutes, incorrectly treating the two groups as equally large. Use the correct denominator for the observation unit."
+      ]
+    },
+    {
+      "heading": "Measures of variation",
+      "paragraphs": [
+        "Centre is not enough to describe a distribution. Compare two teams with request durations of four, five and six minutes, and one, five and nine minutes. Both means are five and both medians are five. The second team experiences much greater variation. If consistent duration matters to users, centre alone would conceal that difference. Range, interquartile range and standard deviation reveal different aspects of spread.",
+        "The range is the largest value minus the smallest value. For the original repairs, nine minus two equals seven hours. The range is easy to calculate, but it relies entirely on the two extremes. Quartiles divide ordered data using a specified calculation convention. There are several legitimate conventions for finite samples, so report the one used when exact reproducibility matters. In this lesson, for an even number of observations, divide the ordered data into equal lower and upper halves and take their medians as the first and third quartiles. For eight durations of two, four, five, six, eight, nine, ten and fourteen, the lower half median is the mean of four and five, equal to four and a half. The upper half median is the mean of nine and ten, equal to nine and a half. The interquartile range is five hours, calculated as nine and a half minus four and a half.",
+        "Variance averages squared deviations from a mean, using the denominator appropriate to the statistical purpose. For a full defined population, the population variance divides the sum of squared deviations by the number of observations. For a sample variance used as the customary unbiased estimator of a population variance under appropriate sampling assumptions, divide by the number of observations minus one. The sample variance is defined for at least two observations. The standard deviation is the square root of the relevant variance, bringing spread back into the original measurement units.",
+        "Treat the five observed repairs as a complete population for this exercise. Population variance equals twenty-eight divided by five, or five point six hours squared. Its standard deviation is the square root of five point six, approximately two point three seven hours. If the five repairs are instead treated as a sample and the usual sample variance is required, divide twenty-eight by four, giving seven hours squared. The sample standard deviation is approximately two point six five hours. These two answers are not interchangeable without specifying the purpose. Squaring deviations prevents positive and negative differences from cancelling, but it also means large deviations receive greater weight."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Duration x",
+            "Deviation from mean 5",
+            "Squared deviation"
+          ],
+          "rows": [
+            [
+              "2",
+              "-3",
+              "9"
+            ],
+            [
+              "4",
+              "-1",
+              "1"
+            ],
+            [
+              "4",
+              "-1",
+              "1"
+            ],
+            [
+              "6",
+              "1",
+              "1"
+            ],
+            [
+              "9",
+              "4",
+              "16"
+            ],
+            [
+              "Total",
+              "0",
+              "28"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Distribution shape and visual summaries",
+      "paragraphs": [
+        "A frequency table is useful for categories or a small number of discrete values. A bar chart represents categories using separate bars whose lengths indicate counts or proportions. Preserve meaningful category order for ordinal data. For nominal categories, a sensible ordering may be alphabetical or descending frequency, depending on the goal. A bar chart should not imply an artificial numerical distance between categories. Use clear labels and make the denominator visible when showing percentages.",
+        "A histogram groups numerical values into intervals. The bars describe frequencies or densities within those intervals, and their placement reflects the numerical scale. A histogram can reveal a concentration of values, a long tail, gaps or multiple clusters. With equal-width intervals, frequency heights are straightforward to interpret. If intervals have unequal widths, a frequency density display makes bar areas reflect frequency rather than misleadingly treating all heights as comparable counts. An analyst should report interval boundaries and avoid choosing them simply to exaggerate a preferred pattern.",
+        "A box plot summarises the median and quartiles, with whiskers whose definition depends on the plotting convention. Some plots use a rule based on the interquartile range to mark values beyond the whiskers. Such values are candidates for investigation, not automatically errors. For example, a fourteen-hour repair may be legitimate because a rare part was needed. Check the original observation and context before removing a large or small value. Report exclusions and compare results where appropriate, rather than changing the dataset until it produces the desired summary.",
+        "A distribution with a longer right tail is often described as right-skewed. In many such examples the mean exceeds the median because large values pull the mean upward, although the relationship between shape and the measures should be checked rather than assumed as a universal rule. A distribution with more than one concentration may indicate different groups, such as simple maintenance and complex repairs. A single average may obscure this structure. Inspect the distribution and consider defensible subgroup summaries where relevant."
+      ]
+    },
+    {
+      "heading": "Comparing groups and relationships",
+      "paragraphs": [
+        "Descriptive statistics can compare groups or describe associations between variables. Consider two branches with twenty and two hundred completed requests. If four requests were delayed in the first branch and twenty in the second, the second has more delayed requests by count, while the first has a higher delay rate. Four divided by twenty equals twenty percent; twenty divided by two hundred equals ten percent. Both counts and rates are meaningful, but they answer different questions. State the observation period, group sizes and consistent definition of delay.",
+        "A scatter plot represents paired numerical measurements, such as waiting time and satisfaction score for each completed questionnaire. The pattern can show a positive or negative association, non-linear relationships, clusters or unusual pairs. A correlation coefficient can describe the direction and strength of a specified form of association; the Pearson product-moment correlation specifically concerns linear association between numerical variables when the calculation is defined. A near-zero linear correlation does not establish that there is no relationship of any kind. A strong association does not establish that one variable causes changes in the other. Differences in case complexity, measurement quality, selection and other variables can affect patterns.",
+        "When publishing a short descriptive report, include the source period, observation unit, inclusion rules, number of observed values, missingness, chosen measures and relevant limitations. A claim such as \"the median completion time among recorded completed requests was four hours\" is more defensible than \"all future repairs will take four hours.\" Descriptive summaries tell readers about the available values. Broader inference, forecasting or causal conclusions require additional design, assumptions and evidence."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Find the mean of 3, 5, 8, 8.",
+          "answer": "Twenty-four divided by four equals six."
+        },
+        {
+          "question": "Find the median of 8, 2, 4, 10.",
+          "answer": "Sort to 2, 4, 8, 10; median is (4 + 8) / 2 = 6."
+        },
+        {
+          "question": "Find the mode of A, B, A, C, A.",
+          "answer": "A, occurring three times."
+        },
+        {
+          "question": "Find the range of 7, 9, 12, 15.",
+          "answer": "15 minus 7 equals 8."
+        },
+        {
+          "question": "Twelve of forty records belong to one category. Find its proportion and percentage.",
+          "answer": "12 / 40 = 0.30, or 30%."
+        },
+        {
+          "question": "Three of thirty records lack a channel. If percentages describe only known channels, what is the denominator?",
+          "answer": "Twenty-seven; separately report three missing records."
+        },
+        {
+          "question": "A group of three has mean 10 and a group of seven has mean 20. Find combined mean.",
+          "answer": "(3 times 10 + 7 times 20) / 10 = 17."
+        },
+        {
+          "question": "For 1, 3, 5, 7, 9, 11, 13, 15 using the lesson's quartile method, find Q1 and Q3.",
+          "answer": "Lower median is 4, upper median is 12; the interquartile range is 8."
+        },
+        {
+          "question": "Find the population variance of 2, 4, 6.",
+          "answer": "Mean 4; squared deviations 4, 0, 4; variance 8 / 3, approximately 2.67."
+        },
+        {
+          "question": "Find the sample variance of 2, 4, 6.",
+          "answer": "Sum of squared deviations 8; divide by 2 to get 4."
+        },
+        {
+          "question": "What is the sample standard deviation for the preceding exercise?",
+          "answer": "Square root of 4 equals 2 in the original units."
+        },
+        {
+          "question": "Branch A has 5 delayed of 50, branch B 12 delayed of 200. Which has greater rate?",
+          "answer": "A has 10%, B has 6%; A has the greater rate despite fewer delayed cases."
+        },
+        {
+          "question": "Which display is suitable for the shape of numerical repair durations?",
+          "answer": "A histogram with suitable intervals; a box plot can supplement it."
+        },
+        {
+          "question": "Does a scatter plot association establish cause?",
+          "answer": "No. It describes a pattern, and competing explanations require additional investigation."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What defines an observation unit?",
+      "options": [
+        "What one row represents",
+        "The file extension",
+        "The longest name",
+        "The chart colour"
+      ],
+      "correct": 0,
+      "explanation": "Statistical interpretation depends on whether a row represents a request, person or other unit."
+    },
+    {
+      "question": "Which statistic is suitable for the most frequent nominal category?",
+      "options": [
+        "Variance",
+        "Arithmetic mean",
+        "Mode",
+        "Standard deviation"
+      ],
+      "correct": 2,
+      "explanation": "A mode identifies the most common value or category."
+    },
+    {
+      "question": "What is the mean of 2, 4, 9?",
+      "options": [
+        "4",
+        "5",
+        "6",
+        "9"
+      ],
+      "correct": 1,
+      "explanation": "The total is fifteen and there are three values."
+    },
+    {
+      "question": "What is the median of 1, 3, 7, 9?",
+      "options": [
+        "3",
+        "7",
+        "9",
+        "5"
+      ],
+      "correct": 3,
+      "explanation": "It is the average of the two middle values."
+    },
+    {
+      "question": "Which measure uses only the minimum and maximum?",
+      "options": [
+        "Range",
+        "Mean",
+        "Variance",
+        "Mode"
+      ],
+      "correct": 0,
+      "explanation": "Range is maximum minus minimum."
+    },
+    {
+      "question": "Which denominator applies to the usual sample variance of six observations?",
+      "options": [
+        "Six",
+        "Twelve",
+        "Five",
+        "One"
+      ],
+      "correct": 2,
+      "explanation": "The usual sample variance uses n minus one."
+    },
+    {
+      "question": "What are the units of standard deviation when durations use hours?",
+      "options": [
+        "Hours squared",
+        "Hours",
+        "Percent only",
+        "No units ever"
+      ],
+      "correct": 1,
+      "explanation": "Taking the square root restores the original units."
+    },
+    {
+      "question": "Which chart shows frequencies across numerical intervals?",
+      "options": [
+        "Unlabelled category chart",
+        "Pie chart of identifiers",
+        "Single mean",
+        "Histogram"
+      ],
+      "correct": 3,
+      "explanation": "A histogram represents numerical intervals and frequencies or densities."
+    },
+    {
+      "question": "Which proportion corresponds to 15 of 60?",
+      "options": [
+        "25%",
+        "15%",
+        "60%",
+        "75%"
+      ],
+      "correct": 0,
+      "explanation": "Fifteen divided by sixty is one quarter."
+    },
+    {
+      "question": "What does a descriptive association prove about causality?",
+      "options": [
+        "It proves both directions",
+        "It proves the larger value is the cause",
+        "It does not establish cause by itself",
+        "It proves no outside influence"
+      ],
+      "correct": 2,
+      "explanation": "An observed association may have competing explanations."
+    }
+  ],
+  "summary": [
+    "Define the population, observation unit and variable type before summarising.",
+    "Report denominators and missingness with frequencies and proportions.",
+    "Combine appropriate measures of centre and variation.",
+    "Inspect distribution shape and distinguish descriptive evidence from inference and causation."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Descriptive statistics",
+      "lang": "en-US",
+      "transcript": "Hello, let's learn why one average is rarely the whole story. Imagine five repair durations: two, four, four, six and nine hours. Add them and you get twenty-five. Divide by five and the mean is five hours. Now find the middle value in the ordered list. What is it? Pause for a moment. It is four hours, our median. Suppose that final nine becomes twenty-nine because of a long delay. Our sum becomes forty-five, so the mean becomes nine. But our median is still four. The mean has captured the unusually long wait, while the median describes the middle of the observed durations. Neither answer is wrong; they describe different things. Let's also compare two teams. One has durations four, five and six. The other has one, five and nine. Both have the same mean, but the second varies more. This is why we also calculate spread. Standard deviation looks at distances from the mean and expresses typical variation in the original units, although it is sensitive to extremes. Remember that population and sample variance use different denominators in the standard calculations. One more mistake: a branch with more late requests doesn't necessarily have a worse late-request rate. Always check how many requests it handled in total. To recap, define what was observed, choose appropriate measures of centre and spread, look at the distribution, and report your denominator. A descriptive statistic summarises evidence; it does not automatically prove a cause or forecast the future.",
+      "src": "audio/data-science-003-01.mp3"
+    }
+  ]
+}
