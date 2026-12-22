@@ -1,0 +1,439 @@
+{
+  "title": "Scheduling",
+  "subtitle": "Project Management • Building an achievable schedule from dependencies, durations and resources",
+  "objectives": [
+    "Convert deliverables into activities with measurable completion conditions.",
+    "Determine logical dependencies, calculate early and late dates, and identify total float.",
+    "Distinguish effort, duration, capacity, calendar time and contingency.",
+    "Construct a baseline schedule and update forecasts using actual evidence.",
+    "Explain schedule tradeoffs and communicate a reasoned response to delay."
+  ],
+  "sections": [
+    {
+      "heading": "From a list of work to a model of time",
+      "paragraphs": [
+        "A project schedule is a model of when work can occur, considering the order of activities, the available resources and relevant commitments. It is not simply a list of desired dates. A useful schedule shows why an activity is due at a particular time and where a change would affect other work. It also makes the assumptions behind time estimates visible. When someone reports that a delivery is delayed, a manager should be able to trace the downstream effects rather than assign blame or move every activity by the same number of days.",
+        "The work breakdown structure identifies deliverables and manageable portions of work. An activity is an action that produces a defined result or enables another action. For a project to open a community learning room, the deliverables might include a completed room layout, furniture delivered, equipment installed and staff orientation. Activities could include measuring the space, approving a layout, ordering appropriate desks, assembling furniture, testing equipment and orienting staff. Define a completion criterion for each activity. The phrase \"work on furniture\" is weak because observers may disagree about whether it is finished. \"Assemble and inspect eight desks in the approved locations\" is testable.",
+        "The appropriate detail depends on the decision being supported. A director may need a milestone summary, while the installation team needs specific activities and handovers. Excessive detail can make weekly updates costly and obscure the important dependencies. Insufficient detail conceals risks. For uncertain future work, it can be appropriate to plan the next few weeks in detail and leave later work in larger packages until its contents become clearer. A detailed plan is not more reliable simply because it contains more rows.",
+        "A milestone marks a significant event or acceptance point. It has zero duration in a network model, though the activities that lead to it take time. \"Layout approved\" is a milestone; \"review layout\" is an activity. A milestone may be a contractual deadline, a funding decision or an internal coordination point. A date assigned without the preceding work and prerequisites is merely a target until its feasibility is evaluated."
+      ]
+    },
+    {
+      "heading": "Dependencies and calendar assumptions",
+      "paragraphs": [
+        "A logical dependency states how one activity relates to another. A finish-to-start relation means the successor cannot start until the predecessor finishes. If desks must be assembled before safety inspection, the inspection follows assembly. A start-to-start relation constrains a successor to start no earlier than the predecessor starts, possibly with a lag. For example, an editing team may begin reviewing chapters when drafting has started and a suitable portion is available. A finish-to-finish relation constrains the successor's completion in relation to the predecessor's completion. Proofreading cannot finish before the material it reviews has been completed. A start-to-finish relation exists but is less common: a replacement service may need to begin before an existing service can finish. State any other constraints required to make each model accurate; the dependency type does not automatically represent all real conditions.",
+        "A lag adds waiting time to a specified relationship. After a supplier confirms production, the planned shipping activity may not start for two working days. If that gap is caused by work that needs management, it is often clearer to schedule an explicit activity than hide it inside a lag. A lead allows overlap, such as beginning an early review before all drafting is complete. Overlap can shorten the timeline but introduces potential rework if upstream material changes. Explain the reason for every significant dependency rather than accepting links solely because software offers them.",
+        "Effort measures the amount of labor needed, such as ten person-hours. Duration measures elapsed working time under the applicable calendar and allocation. Ten person-hours can occupy two days when a worker contributes five hours each day. Two workers may not reduce every activity's duration by half; work can require sequencing, specialist approval, equipment access or communication. Calendars identify working days, local holidays, shifts and availability. A three-day activity starting on a Thursday with a Monday-through-Friday work pattern may finish on Monday, not Saturday. The simple grid calculations below use numbered working-time boundaries rather than civil dates so that calendar effects do not obscure the logic.",
+        "There are different origins of dependencies. A technical constraint may be mandatory because physical or logical sequence requires it. A discretionary dependency may be chosen for efficiency or quality and could be reconsidered. An external dependency is influenced by something outside the team's control, such as a delivery confirmation. A planned calendar restriction may limit a start because a venue is unavailable. Record the source and owner of each significant constraint so a proposed acceleration can be evaluated realistically."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Dependency",
+            "Meaning with zero lag",
+            "Example"
+          ],
+          "rows": [
+            [
+              "Finish to start",
+              "B cannot start before A finishes",
+              "Finish unpacking before a final inventory check"
+            ],
+            [
+              "Start to start",
+              "B cannot start before A starts",
+              "Begin collecting observations once a trial starts"
+            ],
+            [
+              "Finish to finish",
+              "B cannot finish before A finishes",
+              "Reconciliation stays open until transactions are recorded"
+            ],
+            [
+              "Start to finish",
+              "B cannot finish before A starts",
+              "Temporary front desk remains staffed until replacement coverage begins"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Forward and backward passes",
+      "paragraphs": [
+        "Consider a fictional training room project. All relationships in this example are finish-to-start with zero lag, resources are initially assumed to be available whenever required and times are measured in working days. The starting boundary is time zero. An activity starting at zero with duration three finishes at time three. It consumes the intervals from zero to one, one to two and two to three.",
+        "The forward pass obtains the earliest start and finish for every activity. With the stated assumptions, earliest finish equals earliest start plus duration. If an activity has several predecessors it must wait until the latest of their earliest finishes. For A, earliest start is zero and earliest finish is two. B follows A and finishes at five. C follows B and finishes at nine. D also follows A and finishes at seven. E follows C and finishes at eleven. F must wait for both D and E, so it starts at eleven rather than seven and finishes at fourteen. G finishes at sixteen. The earliest completion of the project under these assumptions is time sixteen.",
+        "The backward pass works from a chosen project finish, normally the earliest feasible finish when identifying the unconstrained critical path. Start at time sixteen. G has latest finish sixteen and latest start fourteen. F must finish by fourteen and has latest start eleven. E must finish by eleven and starts no later than nine. C must finish by nine and starts no later than five. B must finish by five and starts no later than two. D must finish by eleven and can start as late as six. A has two successors; select the smaller of their latest starts because A must meet both constraints, so A finishes no later than two.",
+        "Total float is the difference between latest and earliest start, or equivalently latest and earliest finish when the same duration applies. In this simple model D has four days of total float. The critical path is A, B, C, E, F, G, with a total duration of sixteen. A one-day delay on a zero-float activity will delay the modeled finish by one day if no other assumptions change. A schedule can have multiple critical paths, and criticality can change as actual dates and durations become known.",
+        "Free float is the time an activity can be delayed without delaying the earliest start of an immediate successor. It is not always the same as total float. In this particular example D's successor F starts at eleven, D finishes at seven, and free float is also four. In other networks, an activity can have positive total float while having zero free float if delay would affect its successor but not the project finish. Float belongs to the shared logic of the schedule; it should not be treated as a personal entitlement."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Activity",
+            "Duration in working days",
+            "Immediate predecessors",
+            "Completion condition"
+          ],
+          "rows": [
+            [
+              "A Measure room",
+              "2",
+              "None",
+              "Measurements and constraints documented"
+            ],
+            [
+              "B Approve layout",
+              "3",
+              "A",
+              "Layout signed off by authorized owner"
+            ],
+            [
+              "C Order furniture",
+              "4",
+              "B",
+              "Required furniture arrives"
+            ],
+            [
+              "D Prepare network",
+              "5",
+              "A",
+              "Connection points tested"
+            ],
+            [
+              "E Assemble furniture",
+              "2",
+              "C",
+              "Furniture installed and inspected"
+            ],
+            [
+              "F Install computers",
+              "3",
+              "D, E",
+              "Devices installed and function tested"
+            ],
+            [
+              "G Orient staff",
+              "2",
+              "F",
+              "Staff orientation delivered"
+            ]
+          ]
+        },
+        {
+          "headers": [
+            "Activity",
+            "Earliest start",
+            "Earliest finish",
+            "Latest start",
+            "Latest finish",
+            "Total float"
+          ],
+          "rows": [
+            [
+              "A",
+              "0",
+              "2",
+              "0",
+              "2",
+              "0"
+            ],
+            [
+              "B",
+              "2",
+              "5",
+              "2",
+              "5",
+              "0"
+            ],
+            [
+              "C",
+              "5",
+              "9",
+              "5",
+              "9",
+              "0"
+            ],
+            [
+              "D",
+              "2",
+              "7",
+              "6",
+              "11",
+              "4"
+            ],
+            [
+              "E",
+              "9",
+              "11",
+              "9",
+              "11",
+              "0"
+            ],
+            [
+              "F",
+              "11",
+              "14",
+              "11",
+              "14",
+              "0"
+            ],
+            [
+              "G",
+              "14",
+              "16",
+              "14",
+              "16",
+              "0"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Capacity and uncertainty",
+      "paragraphs": [
+        "The calculation assumed unconstrained resources, but the same technician might be required for both measuring and network preparation or another project. Resource leveling changes activity dates to respect actual availability. Suppose the technician responsible for D is unavailable until time five because of a previously approved commitment. D can run from five to ten without changing F's earliest start of eleven. If availability begins at time seven, D ends at twelve and F begins at twelve. Project completion becomes seventeen unless the team adopts a feasible response. This demonstrates why an unconstrained critical path is a useful structural analysis rather than a complete execution plan.",
+        "Estimates are conditional predictions rather than guarantees. Instead of asking only for a single duration, invite the person who performs the work to describe a reasonable optimistic, most likely and pessimistic estimate and the assumptions behind them. A simple weighted three-point estimate sometimes used for planning is (optimistic + four times most likely + pessimistic) divided by six. If values are two, five and eight working days, the estimate is five. Such an estimate does not prove a probability of on-time completion; the underlying range and model must be examined. Dependencies, common causes of delay and correlations can change overall schedule risk. A transparent range with clear ownership is often more useful than a falsely precise finish date.",
+        "A buffer is deliberately reserved time, not permission to waste resources. Identify where the uncertainty is concentrated and how reserve use will be decided. Avoid counting a supplier's contingency twice if the quoted duration already includes a reasonable allowance. A milestone date imposed by an external sponsor should be compared with the forecast, not substituted for it. If the sponsor demands a finish earlier than modeled feasibility, report the gap and present options with their consequences."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Planning item",
+            "Question to ask",
+            "Example response"
+          ],
+          "rows": [
+            [
+              "Labor capacity",
+              "When is the specialist actually available?",
+              "Reserve the network technician from time five"
+            ],
+            [
+              "Facility calendar",
+              "When can installation occur?",
+              "Work only during approved building access hours"
+            ],
+            [
+              "Delivery uncertainty",
+              "What is the realistic range of arrival times?",
+              "Confirm a range with the supplier and review weekly"
+            ],
+            [
+              "Acceptance",
+              "Who must approve a finished item?",
+              "Schedule review before the decision deadline"
+            ],
+            [
+              "Contingency",
+              "What risk warrants an explicit reserve?",
+              "Keep a visible buffer for uncertain delivery rather than padding every task"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Baselines, progress and corrective action",
+      "paragraphs": [
+        "A baseline is the approved schedule against which performance is compared. A forecast is the current best estimate of future dates. Record actual starts and finishes and update remaining durations based on evidence. Maintain baselines so that change is visible. Do not reset the original plan merely to make a dashboard appear on time. A formally authorized scope change may justify a new baseline, but preserve the earlier version and the reason for revision.",
+        "At the end of working time nine, suppose C has not arrived and is expected to finish at twelve instead. A, B and D are complete. E can now begin at twelve, finishing at fourteen; F runs from fourteen to seventeen; G finishes at nineteen. Compared with the baseline sixteen, the forecast slippage is three days. Estimate the consequences for stakeholders and investigate alternatives. Could the supplier send a partial delivery that meets an agreed quality standard? Could another competent supplier satisfy the specification? Could staff orientation be divided into independent material that is useful before equipment installation and practical work that requires installed devices? Each change must preserve acceptance, resource conditions and safety. Do not delete a legitimate dependency just to obtain a more attractive date.",
+        "Fast tracking overlaps activities that were originally sequential. Crashing adds or reallocates resources to reduce duration when this is practical and worth the additional cost. Neither technique guarantees success. If the outstanding furniture order requires transport time that cannot be altered, extra installers do not shorten that particular activity. It may be possible to expedite delivery at a higher cost, but the decision should compare the added cost, expected benefit and risks. Sometimes the responsible answer is to negotiate a later date or reduce nonessential scope with approval.",
+        "Progress measurement should correspond to actual deliverables. An activity described as ninety percent complete for several weeks may conceal difficult remaining work. Ask what has been accepted, what remains, who owns it and how long the remainder will take. For repetitive units, count completed and inspected quantities. For complex intellectual work, define milestones or observable outputs rather than relying solely on a subjective percentage. Update the forecast with remaining work, not merely with the portion of the planned duration consumed.",
+        "A schedule communication should state the status date, relevant baseline milestone, forecast milestone, significant drivers, any assumptions, and decisions needed. The team may use a network chart for analysis and a time-scaled bar chart for communication. A bar chart visualizes planned and actual work over time, but its appearance alone cannot establish that the underlying dependencies are correct. Maintain the logic and review constraints before presenting a finish date."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [
+        "Use the same working-time boundary convention as the example. When a question changes a condition, assume all other conditions remain unchanged unless specified."
+      ],
+      "exercises": [
+        {
+          "question": "Distinguish activity and milestone for a software demonstration.",
+          "answer": "Preparing and running the demonstration takes time; acceptance of the demonstrated feature is a milestone with zero duration."
+        },
+        {
+          "question": "Find earliest finish for an activity starting at four with duration six.",
+          "answer": "Ten, because earliest finish equals earliest start plus duration."
+        },
+        {
+          "question": "X finishes at five and Y finishes at eight. Both precede Z with zero lag. Find earliest start of Z.",
+          "answer": "Eight, since both predecessors must finish."
+        },
+        {
+          "question": "Identify the critical path in the original network.",
+          "answer": "A, B, C, E, F, G; the durations sum to sixteen working days."
+        },
+        {
+          "question": "Calculate D's total float.",
+          "answer": "Latest start six minus earliest start two equals four working days."
+        },
+        {
+          "question": "D begins at six rather than two. When does it finish?",
+          "answer": "At eleven. F can still begin at eleven, so the project finish remains sixteen."
+        },
+        {
+          "question": "D begins at eight. What is the new completion?",
+          "answer": "D finishes thirteen, F finishes sixteen, G finishes eighteen. Delay is two days."
+        },
+        {
+          "question": "C is delayed from finish nine to finish eleven. Calculate the forecast project finish.",
+          "answer": "E finishes thirteen, F sixteen and G eighteen. The finish shifts from sixteen to eighteen."
+        },
+        {
+          "question": "The layout review needs eight labor hours and the reviewer is available four hours daily. Estimate working duration.",
+          "answer": "Two working days if the hours can be applied productively without further dependencies."
+        },
+        {
+          "question": "A three-point estimate has optimistic three, most likely six and pessimistic nine days. Calculate weighted estimate.",
+          "answer": "(3 + 24 + 9) divided by 6 equals six days."
+        },
+        {
+          "question": "Why should a manager not replace an original baseline every time a supplier slips?",
+          "answer": "The baseline is a comparison reference; preserve it to show variance, while updating the current forecast."
+        },
+        {
+          "question": "Suggest an example of fast tracking with a clear condition.",
+          "answer": "Start preparing orientation notes while installation is underway, provided the stable information is known and practical demonstrations wait for tested equipment."
+        },
+        {
+          "question": "Suggest a resource constraint that could invalidate early dates.",
+          "answer": "The only installation technician may already be assigned to another site during the assumed start period. Update the calendar and recalculate."
+        },
+        {
+          "question": "Write a brief schedule report if the forecast is nineteen against a baseline of sixteen.",
+          "answer": "At status time nine, furniture delivery is forecast for time twelve. Project finish is nineteen versus baseline sixteen, three working days late; assess expedited delivery and report the decision by the next review."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What distinguishes an activity from a milestone?",
+      "options": [
+        "A milestone has measured labor effort",
+        "Activities have duration while milestones represent events",
+        "Activities never have predecessors",
+        "Milestones can never be given dates"
+      ],
+      "correct": 1,
+      "explanation": "A milestone marks an event; activities consume time."
+    },
+    {
+      "question": "A successor has predecessors finishing at seven and eleven. Its earliest start is what?",
+      "options": [
+        "Four",
+        "Seven",
+        "Eleven",
+        "Eighteen"
+      ],
+      "correct": 2,
+      "explanation": "It must wait for the later predecessor."
+    },
+    {
+      "question": "In a backward pass with two successors starting no later than times six and nine, the predecessor must finish by which time?",
+      "options": [
+        "Six",
+        "Nine",
+        "Fifteen",
+        "Three"
+      ],
+      "correct": 0,
+      "explanation": "It must satisfy both constraints, so choose the earlier bound."
+    },
+    {
+      "question": "What is total float if early start is three and late start is eight?",
+      "options": [
+        "Eleven days",
+        "Three days",
+        "Eight days",
+        "Five days"
+      ],
+      "correct": 3,
+      "explanation": "Late start minus early start equals five."
+    },
+    {
+      "question": "Which path determines the original network finish?",
+      "options": [
+        "A D F G",
+        "A B C E F G",
+        "B D E",
+        "D E G"
+      ],
+      "correct": 1,
+      "explanation": "It is the longest valid dependency path at sixteen days."
+    },
+    {
+      "question": "What does resource leveling address?",
+      "options": [
+        "Grammar of the report",
+        "Renaming the deliverable",
+        "Conflicts with real resource availability",
+        "Making every activity critical"
+      ],
+      "correct": 2,
+      "explanation": "Actual calendars and capacity can require adjusted dates."
+    },
+    {
+      "question": "A specialist needs twelve person-hours and has six productive hours per day. What is the simple duration estimate?",
+      "options": [
+        "Two working days",
+        "Twelve calendar days",
+        "Six working days",
+        "One hour"
+      ],
+      "correct": 0,
+      "explanation": "Divide effort by daily productive capacity under the stated assumptions."
+    },
+    {
+      "question": "Which change is an example of fast tracking?",
+      "options": [
+        "Eliminating all inspections",
+        "Falsifying completed work",
+        "Resetting the baseline silently",
+        "Starting independent orientation preparation while installation proceeds"
+      ],
+      "correct": 3,
+      "explanation": "Appropriate overlap may reduce overall duration without deleting necessary work."
+    },
+    {
+      "question": "What is a forecast?",
+      "options": [
+        "The current estimate of future dates",
+        "An unchangeable historic target",
+        "A record of only completed work",
+        "A promise without assumptions"
+      ],
+      "correct": 0,
+      "explanation": "Forecasts incorporate latest status and remaining duration."
+    },
+    {
+      "question": "Which measure is best for updating progress of assembled desks?",
+      "options": [
+        "Subjective enthusiasm",
+        "Count of assembled and inspected desks",
+        "Number of emails sent",
+        "Budget alone"
+      ],
+      "correct": 1,
+      "explanation": "A verified deliverable count is observable and relevant."
+    }
+  ],
+  "summary": [
+    "Schedule logic connects activities to deliverables, dependencies, calendars and capacity.",
+    "The forward and backward passes calculate early and late dates; float and criticality depend on the modeled finish.",
+    "Resource availability and uncertainty can change the feasible schedule.",
+    "Keep approved baselines, update forecasts honestly and evaluate tradeoffs before altering work."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Finding the critical path",
+      "lang": "en-US",
+      "transcript": "Take a moment to imagine preparing a room for a training course. The furniture must arrive before it can be assembled, but the network technician can work separately. If the network takes five days and furniture preparation takes nine days, can computer installation start after five days? No. It must wait for the furniture and the network.\nThat is the key idea in a schedule. We do not simply add every activity duration together. Some work runs in parallel, and some work waits for other work. Start at time zero and calculate each finish by adding its duration. Whenever two paths meet, choose the later finish as the next start. That is a forward pass.\nNow suppose installation cannot start until day eleven. The network finishes at day seven. How much can the network slip without changing the installation start? Pause and work it out. Four days, because eleven minus seven equals four. We call that available time float in this particular network.\nA common mistake is to treat float as a personal allowance, or to assume the calculation guarantees a deadline. The technician could become unavailable or another delay could consume that float. Check the real calendars and update the remaining work when something changes.\nSo, remember: describe the work, link the dependencies, calculate early and late dates, check resources, then compare the current forecast with the approved baseline. A useful schedule helps the team make decisions before delays become surprises.",
+      "src": "audio/project-management-003-01.mp3"
+    }
+  ]
+}

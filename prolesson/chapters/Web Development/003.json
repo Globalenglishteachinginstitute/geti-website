@@ -1,0 +1,320 @@
+{
+  "title": "Responsive Design",
+  "subtitle": "Web Development • Creating layouts that adapt to available space, content and user needs",
+  "objectives": [
+    "Explain the difference between viewport width, CSS pixels and physical display pixels.",
+    "Build flexible layouts with semantic HTML, CSS Grid or Flexbox and appropriately selected breakpoints.",
+    "Adapt images, typography, navigation and controls without removing essential information.",
+    "Test responsive layouts under constrained widths, zoom and varied content.",
+    "Diagnose overflow and revise layouts using observable browser behavior."
+  ],
+  "sections": [
+    {
+      "heading": "Start with the content, not a list of devices",
+      "paragraphs": [
+        "Responsive web design is an approach in which the layout and presentation of a website adjust to the available display space and relevant user preferences. An interface should remain usable when viewed in a narrow browser window, a wide desktop window, a portrait or landscape display, or a window enlarged through browser zoom. It should also accommodate content of different lengths and users who interact with keyboard, touch, mouse or assistive technology. A responsive design is not simply a desktop page reduced in size until it fits.",
+        "Imagine a training provider's page listing workshop courses. On a wide display the page can show a sidebar and several course cards in a grid. On a narrow display a student should still read each title, see essential details, and use registration controls. Giving the narrow display a tiny scaled-down desktop view would force people to zoom and pan repeatedly. A responsible solution reorganizes the content into a single column, allows text to wrap, maintains readable font sizes and preserves meaningful actions.",
+        "A viewport is the area available for displaying a document. CSS layout normally works in CSS pixels, an abstract unit that is not necessarily one physical display pixel. High-density displays can use several physical pixels to render one CSS pixel. Responsive breakpoints are typically expressed in CSS units rather than relying on an assumption about the physical dimensions of a particular phone. The viewport can change when a browser window is resized, placed alongside another application, zoomed, or used in a different orientation. Avoid using device brand names as proxies for width.",
+        "For typical mobile web pages, the HTML viewport meta tag instructs the browser to use a viewport width based on the device and an initial scale of one. Place the following in the document head: <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">. The tag does not automatically make a layout responsive; it establishes a suitable viewport behavior on which flexible CSS can operate. Do not use it to disable zoom. A user who needs to enlarge text should remain able to do so."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Term",
+            "Meaning",
+            "Example"
+          ],
+          "rows": [
+            [
+              "Viewport width",
+              "Available layout width measured in CSS units",
+              "A browser window may be approximately 360 CSS pixels wide"
+            ],
+            [
+              "Physical pixels",
+              "Hardware display pixels",
+              "A dense screen may use several hardware pixels per CSS pixel"
+            ],
+            [
+              "Breakpoint",
+              "A condition where styling changes",
+              "Use a two-column layout when both panels fit comfortably"
+            ],
+            [
+              "Intrinsic size",
+              "Size influenced by content itself",
+              "A long unbroken word can determine a box's minimum width"
+            ],
+            [
+              "Reflow",
+              "Rearrangement of content as available space changes",
+              "Cards stack vertically when there is no room for several columns"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Flexible dimensions and layout systems",
+      "paragraphs": [
+        "Begin with semantic HTML that follows a logical reading order. A navigation region contains useful links, a main element contains the main content, and buttons perform actions. Headings clarify the hierarchy regardless of the layout. CSS can change visual arrangement, but the source order still matters for reading and keyboard navigation. Avoid using visual CSS ordering to create a route through the interface that conflicts with the logical sequence of meaningful focusable controls.",
+        "A common layout pattern sets a maximum measure for the content while allowing it to shrink. For a wrapper, try the rule .wrapper { width: min(100%, 72rem); margin-inline: auto; padding-inline: 1rem; box-sizing: border-box; }. The wrapper occupies the available width up to a maximum and includes padding inside its width. Applying box-sizing: border-box generally makes width calculations easier because declared width includes padding and border. Without this box sizing, a container declared as width 100 percent plus horizontal padding can overflow its parent.",
+        "Flexbox distributes items along a main axis and is useful for components such as a toolbar, a row of buttons or a horizontal list. The rule .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; } permits elements to move onto another line when needed. Add an appropriate minimum width or other constraint to elements if they must remain usable. Text in a flexible item can still cause overflow when an intrinsic minimum is too large. For certain flexible items, min-width: 0 allows the item to shrink; then text wrapping can do useful work. This is not a universal fix because shrinking a component below the space its content needs may make it illegible.",
+        "Grid organizes the layout along rows and columns and supports flexible tracks. A course list might use .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem; }. Each card occupies at least sixteen rem when space permits, but the minimum can shrink to the container width on a very narrow screen. The flexible unit distributes remaining space. The auto-fit repetition collapses unused tracks when appropriate; auto-fill behaves differently by retaining space for empty tracks. Neither option substitutes for testing with one, two and many items."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Layout situation",
+            "Suitable starting technique",
+            "Reason"
+          ],
+          "rows": [
+            [
+              "A row of action buttons",
+              "Flexbox with wrapping and gap",
+              "Items can shift to subsequent lines as needed"
+            ],
+            [
+              "A collection of similarly sized cards",
+              "Grid with responsive repeated tracks",
+              "Supports regular columns determined by available space"
+            ],
+            [
+              "A centered article",
+              "Maximum width and fluid outer width",
+              "Prevents overlong lines and fits narrow containers"
+            ],
+            [
+              "A large image inside a text column",
+              "Maximum inline size and automatic height",
+              "Scales the image without distorting its proportions"
+            ],
+            [
+              "An unusually wide data table",
+              "Contained horizontal scroll where justified",
+              "Keeps the rest of the document within the viewport"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Media queries and content-driven breakpoints",
+      "paragraphs": [
+        "Media queries apply CSS conditionally. They can respond to dimensions and other supported media characteristics. A mobile-first style usually begins with the simpler narrow layout and introduces enhancements when sufficient space becomes available. For example, start with .layout { display: grid; gap: 1rem; } and add @media (min-width: 48rem) { .layout { grid-template-columns: minmax(0, 1fr) 18rem; } }. Below the breakpoint the grid has its normal one-column flow; at and above the query threshold it has a flexible main region and a defined sidebar. The choice of forty-eight rem is illustrative, not a universal dividing point between phones and computers.",
+        "Choose a breakpoint by resizing the design while looking for an actual layout problem. Perhaps a navigation menu wraps awkwardly at approximately seven hundred CSS pixels, or a sidebar makes the main reading column too narrow. Add or adjust a breakpoint when the content needs one. A screen width of 768 pixels does not guarantee that a particular layout is usable. A longer translation, increased default text size or extra menu item can change the width needed by the interface.",
+        "CSS can often adapt without explicit media queries. The flexible cards above respond automatically to their container width. Container queries, where suitable and supported in the intended environment, can help a reusable component respond to the size of its containing area rather than the entire viewport. A card in a narrow sidebar may need a compact arrangement even when the browser is wide. The design should use an appropriate fallback and test actual target browsers when introducing newer features.",
+        "The following worked example uses a fictional site wrapper exactly 960 CSS pixels wide, assuming there is no internal padding and grid gaps are 16 CSS pixels. Three tracks of equal width with two gaps have (960 minus 32) divided by three, or about 309.33 pixels each. Four tracks with three gaps would have (960 minus 48) divided by four, or 228 pixels each. If a comfortable card must have at least 256 pixels of usable track width, three columns fit but four do not. At a container width of 540 pixels, two 256-pixel tracks plus one 16-pixel gap require 528 pixels, so two fit. At a width of 500 pixels they do not. This calculation explains why a responsive grid naturally changes column counts with available space. Real cards may also require padding, border and extra room for content; include those conditions when testing."
+      ]
+    },
+    {
+      "heading": "Media, type and accessible interaction",
+      "paragraphs": [
+        "Responsive images should avoid exceeding their containing region. A useful default for many content images is img { max-width: 100%; height: auto; }. This preserves proportions when scaling down. Use width and height attributes corresponding to the image's intrinsic dimensions when appropriate, helping the browser anticipate its aspect ratio and reserve space. An image may also need different source sizes to avoid transferring a large file for a small display. HTML srcset with width descriptors and sizes gives the browser information to choose a suitable resource. The picture element can provide alternative crops or formats through its source elements. A src attribute remains important as the fallback on img. Do not merely shrink the desktop image visually if it has already transferred unnecessarily large data, particularly when users have limited network capacity.",
+        "An illustrative image element for course photography is <img src=\"course-640.jpg\" srcset=\"course-320.jpg 320w, course-640.jpg 640w, course-1280.jpg 1280w\" sizes=\"(min-width: 60rem) 33vw, (min-width: 36rem) 50vw, 100vw\" width=\"640\" height=\"400\" alt=\"Learners discussing a worksheet\">. The sizes expression estimates layout width; the browser combines the estimate with display characteristics and candidate resource information. The image files must actually exist and have the dimensions described by their width descriptors. For meaningful images, alt text communicates relevant purpose; a decorative image may instead require empty alternative text so it is not announced unnecessarily. Responsive visual changes must not remove essential information embedded solely in an image.",
+        "Typography should remain readable. Use relative units and a suitable line height, and keep paragraph line length comfortable. A fluid heading can use font-size: clamp(1.5rem, 1rem + 2vw, 2.5rem); the minimum and maximum prevent uncontrolled shrinkage or growth. The middle expression combines a relative unit and a viewport component. Test zoom and user text-size preferences rather than assuming the expression guarantees accessibility. A layout that clips text within fixed-height cards can lose important information. Let text wrap and give the component enough room to grow where possible.",
+        "Controls should remain identifiable and easy to activate, with visible focus indicators and sufficient spacing. A responsive navigation may switch between an expanded menu and a compact disclosure. If the compact menu is controlled by a button, give it a meaningful label and indicate expanded or collapsed state using appropriate semantics and state updates. Keep keyboard and screen reader behavior consistent with the visual state. Closing the menu should not leave its hidden links mysteriously focusable. Avoid offering important details only on hover, because touch and some keyboard users may not have that interaction available. A visible label or explicit control is more dependable.",
+        "Users may request reduced motion, which can be accommodated through the prefers-reduced-motion media feature. A design can preserve the same actions and information while removing unnecessary animation for such users. This is an enhancement, not a reason to change the substantive flow of the page."
+      ]
+    },
+    {
+      "heading": "Testing and debugging a responsive interface",
+      "paragraphs": [
+        "Testing should examine both widths and content. Open the developer tools responsive mode, resize gradually and check for overflow, readable text, usable controls, expected ordering and functioning navigation. Then test users' enlarged text or browser zoom and verify actual devices or browsers if available. An emulator is useful but cannot reproduce every aspect of physical touch interaction, browser behavior, display density or assistive technology. Document which tests were simulated and which were performed in a real environment.",
+        "Check widths such as 320, 480, 768 and 1280 CSS pixels as examples, but also test between them and at the intended breakpoint boundary. Try long headings, translated labels, unbroken words, empty cards, missing optional images and errors. A website can look polished with three short example titles and fail when a real visitor encounters a long course name or an extended status message.",
+        "Horizontal overflow often originates from a child with fixed width, excessive padding, an intrinsic minimum or a long unbroken string. Inspect the element in developer tools and compare its bounding box with the container. Avoid hiding horizontal overflow globally merely to conceal a problem; important controls or text can become inaccessible. A targeted solution might use max-width: 100% for an oversized image, min-width: 0 for a flexible child, overflow-wrap: anywhere for exceptional long strings, or a dedicated scroll area for a data table whose meaning depends on two-dimensional structure.",
+        "A practical release checklist includes confirming navigation links, form labels and validation errors, text enlargement, content order, image behavior, focus visibility, and intended interaction modes. Use the same representative real content across the comparisons. If a bug appears at 520 pixels, record the URL or component, observed width, zoom if relevant, the offending element, expected behavior and a reproducible sequence. Fix the smallest relevant cause, then retest narrow and wide layouts to ensure the improvement has not caused a regression. Responsiveness is a property of an implemented experience, not an image of a design."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "A parent is 360 CSS pixels wide, and its child has width: 100% and 16 pixels of padding on each side with default content-box sizing. What is the child's total outer width if there are no borders?",
+          "answer": "392 pixels. The content width is 360 and the padding adds 32; border-box sizing would include that padding within the declared width."
+        },
+        {
+          "question": "A container is 760 pixels wide with two equal columns and a 20-pixel gap. Calculate each track.",
+          "answer": "(760 minus 20) divided by two equals 370 pixels."
+        },
+        {
+          "question": "Four cards need at least 220 pixels per track and three 16-pixel gaps. What container width is required?",
+          "answer": "Four times 220 plus three times 16 equals 928 pixels, before any additional outer padding."
+        },
+        {
+          "question": "Why is device model an unreliable breakpoint?",
+          "answer": "The actual viewport and text or content constraints vary with browser windows, zoom, orientation and user settings."
+        },
+        {
+          "question": "Write a media query for a sidebar appearing when the viewport is at least 52 rem.",
+          "answer": "@media (min-width: 52rem) { .layout { grid-template-columns: minmax(0, 1fr) 16rem; } } with .layout already defined as grid."
+        },
+        {
+          "question": "A hero image overflows its column. Suggest a targeted CSS rule.",
+          "answer": "img { max-width: 100%; height: auto; } if suitable for that image, preserving its aspect ratio."
+        },
+        {
+          "question": "What is the difference between srcset and sizes?",
+          "answer": "Srcset lists candidate image resources and their descriptors; sizes describes expected layout widths for selection with width descriptors."
+        },
+        {
+          "question": "A menu only opens on hover. How can interaction be improved?",
+          "answer": "Use a semantic button that can be activated with touch or keyboard, expose its state, and ensure links remain accessible."
+        },
+        {
+          "question": "An article has width 900 pixels even when its container is 350. Rewrite it flexibly.",
+          "answer": "Set width: 100%; max-width: 900px; box-sizing: border-box; and ensure child elements can also fit."
+        },
+        {
+          "question": "What can be tested by developer tools responsive mode, and what may still need real device testing?",
+          "answer": "Width-dependent layout and some emulated conditions can be inspected; actual touch, browser and assistive technology behavior may still need direct testing."
+        },
+        {
+          "question": "A course title is visibly truncated inside a fixed-height card. What is a better first fix than hiding overflow?",
+          "answer": "Permit wrapping and natural height growth while keeping the title readable; test with longer content."
+        },
+        {
+          "question": "Explain why the logical HTML order matters even if CSS can move elements.",
+          "answer": "Keyboard focus and assistive technology reading may follow source order, so visual arrangement should not create an inconsistent path."
+        },
+        {
+          "question": "A data table with many necessary columns overflows. Suggest a targeted solution.",
+          "answer": "Wrap that table in a labeled, accessible scroll container or provide an equally meaningful narrow representation; avoid scrolling the whole page."
+        },
+        {
+          "question": "Name four tests before release.",
+          "answer": "Test intermediate widths and breakpoint boundaries, zoom and long text, menu keyboard operation, and images or forms with realistic content."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What does responsive design aim to preserve?",
+      "options": [
+        "A fixed screenshot",
+        "Usability and meaning across varying layout conditions",
+        "Only the desktop grid",
+        "The same physical pixel count"
+      ],
+      "correct": 1,
+      "explanation": "Responsive presentation adapts while retaining information and actions."
+    },
+    {
+      "question": "Which statement about CSS pixels is accurate?",
+      "options": [
+        "They always equal physical pixels",
+        "They depend only on screen brand",
+        "They are abstract units used for CSS layout",
+        "They cannot be used in media queries"
+      ],
+      "correct": 2,
+      "explanation": "Physical and CSS pixel counts can differ."
+    },
+    {
+      "question": "Which rule helps a 100 percent width element include padding within its declared width?",
+      "options": [
+        "box-sizing: border-box",
+        "position: fixed",
+        "overflow: hidden everywhere",
+        "font-size: 8px"
+      ],
+      "correct": 0,
+      "explanation": "Border-box sizing includes padding and border in the given width."
+    },
+    {
+      "question": "Which layout system is particularly suited to repeated rows and columns?",
+      "options": [
+        "An image tag",
+        "Document title",
+        "A meta description alone",
+        "CSS Grid"
+      ],
+      "correct": 3,
+      "explanation": "Grid explicitly manages two-dimensional tracks."
+    },
+    {
+      "question": "Which approach chooses good breakpoints?",
+      "options": [
+        "Use identical points for every site",
+        "Find where the actual content layout needs adjustment",
+        "Use only device brand names",
+        "Disable zoom"
+      ],
+      "correct": 1,
+      "explanation": "Breakpoints should address observed layout requirements."
+    },
+    {
+      "question": "A 720-pixel container has three equal tracks and two 12-pixel gaps. Track width is what?",
+      "options": [
+        "240 pixels",
+        "228 pixels",
+        "232 pixels",
+        "216 pixels"
+      ],
+      "correct": 2,
+      "explanation": "(720 minus 24) divided by three is 232."
+    },
+    {
+      "question": "Which attribute lists alternative candidate image widths?",
+      "options": [
+        "srcset",
+        "alt",
+        "id",
+        "role"
+      ],
+      "correct": 0,
+      "explanation": "Srcset describes candidate resources."
+    },
+    {
+      "question": "Which interface adjustment improves access?",
+      "options": [
+        "Make all labels hover-only",
+        "Hide focus outlines without replacement",
+        "Prevent text enlargement",
+        "Give compact menu controls keyboard-operable buttons and meaningful state"
+      ],
+      "correct": 3,
+      "explanation": "A menu should work beyond mouse hover and communicate its state."
+    },
+    {
+      "question": "Which illustrates a targeted overflow correction?",
+      "options": [
+        "Hide all page overflow globally",
+        "Inspect the overflowing child and adjust its sizing or wrapping",
+        "Make every font smaller",
+        "Remove needed content"
+      ],
+      "correct": 1,
+      "explanation": "Solve the actual cause without concealing information."
+    },
+    {
+      "question": "Which is a responsible testing conclusion?",
+      "options": [
+        "Emulation helps find layout issues but does not replace all real-device tests",
+        "A single viewport proves all layouts work",
+        "Browser zoom is irrelevant",
+        "Short sample text eliminates every edge case"
+      ],
+      "correct": 0,
+      "explanation": "Actual device behavior and content variation can reveal further issues."
+    }
+  ],
+  "summary": [
+    "Responsive design begins with flexible, semantic content rather than fixed device assumptions.",
+    "Grid, Flexbox, fluid dimensions and content-driven queries support layout adaptation.",
+    "Images, typography and controls must remain useful and accessible as space changes.",
+    "Test real content, zoom, focus order, interaction and overflow; distinguish simulations from direct browser tests."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Why responsive layouts change",
+      "lang": "en-US",
+      "transcript": "Think about three course cards sitting side by side on a wide screen. If we simply make the browser narrower, what happens to those cards? Their text needs room, their images need space, and their buttons must still be usable. Shrinking everything until it is tiny is not a good answer. We want the content to reflow.\nLet's calculate a simple example. Imagine a container six hundred pixels wide. Two equal cards with a sixteen-pixel gap each get two hundred and ninety-two pixels, Subtract sixteen from six hundred first, then divide the result by two. If the available width becomes four hundred pixels, giving each card roughly one hundred and ninety-two pixels may be too narrow. The solution might be one column instead.\nYour turn. A large image sticks out of a narrow article. Would you immediately hide all horizontal overflow on the page? Pause and decide.\nNo. First inspect which element exceeds its container. A maximum width of one hundred percent and automatic height may make the image fit while preserving its shape. Hiding overflow could conceal text or controls.\nRemember the workflow. Start with a usable narrow layout. Add flexible columns and breakpoints when the content needs them. Keep essential information, accessible controls and zoom. Then test narrow and wide windows, long text, images and actual interactions. A responsive page adapts to people, not just a few named devices.",
+      "src": "audio/web-development-003-01.mp3"
+    }
+  ]
+}
