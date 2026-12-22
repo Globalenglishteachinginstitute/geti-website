@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><base href="/"><title>GETI | Get My Certificate</title>
 <style>
-body{margin:0;background:#eef2f7;color:#12314d;font:16px Arial,sans-serif}header.viewer-head{padding:22px 28px;background:#123763;color:white}header.viewer-head h1{font-size:24px;margin:0 0 10px}header.viewer-head nav{display:flex;gap:16px;flex-wrap:wrap}header.viewer-head nav button{color:white;background:transparent;border:1px solid #b6d1ee;border-radius:5px;padding:8px 12px;cursor:pointer}header.viewer-head a{color:white}main.viewer-main{max-width:1100px;margin:auto;padding:20px}section.viewer-panel{background:white;border:1px solid #cddaea;border-radius:8px;margin:0 0 22px;padding:18px;scroll-margin-top:16px}section.viewer-panel>h2{margin-top:0}button.btn,.viewer-panel button{background:#1d5799;color:white;border:0;padding:10px 15px;border-radius:5px;cursor:pointer;margin:4px}button:disabled{opacity:.5;cursor:not-allowed}.viewer-panel a{color:#174ca4}.viewer-panel p{line-height:1.45}.geti-lor-scroll,.geti-tr-preview{overflow:auto}.geti-lor-page .lor-new-records{font-weight:bold}.viewer-head #viewerStatus{color:white}
+body{margin:0;background:#eef2f7;color:#12314d;font:16px Arial,sans-serif}header.viewer-head{padding:22px 28px;background:#123763;color:white}header.viewer-head h1{font-size:24px;margin:0 0 10px}.geti-embedded-admin-view header.viewer-head{padding:14px 20px}.geti-embedded-admin-view main.viewer-main{padding-top:12px}header.viewer-head nav{display:flex;gap:16px;flex-wrap:wrap}header.viewer-head nav button{color:white;background:transparent;border:1px solid #b6d1ee;border-radius:5px;padding:8px 12px;cursor:pointer}header.viewer-head a{color:white}main.viewer-main{max-width:1100px;margin:auto;padding:20px}section.viewer-panel{background:white;border:1px solid #cddaea;border-radius:8px;margin:0 0 22px;padding:18px;scroll-margin-top:16px}section.viewer-panel>h2{margin-top:0}button.btn,.viewer-panel button{background:#1d5799;color:white;border:0;padding:10px 15px;border-radius:5px;cursor:pointer;margin:4px}button:disabled{opacity:.5;cursor:not-allowed}.viewer-panel a{color:#174ca4}.viewer-panel p{line-height:1.45}.geti-lor-scroll,.geti-tr-preview{overflow:auto}.geti-lor-page .lor-new-records{font-weight:bold}.viewer-head #viewerStatus{color:white}
 @media(max-width:700px){main.viewer-main{padding:8px}section.viewer-panel{padding:10px}}
 
 .tefl-dynamic-qr,.tesol-dynamic-qr,.tesl-dynamic-qr,.tour-guide-dynamic-qr,.proficiency-dynamic-qr,.tesol-premium-second .tesol-premium-qr,.tefl-premium-second .premium-qr,.sheet .footer .qr,.sheet .footer .qr img,.sheet .footer .qr a,.qr,.qr img,.geti-tr-qr,.geti-tr-qr a,.geti-tr-qr img,.geti-lor-qr,.geti-lor-qr a,.geti-lor-qr img,.geti-academic-transcript .qr-footer .qr-holder{background:transparent!important;border:0!important;outline:0!important;box-shadow:none!important;border-radius:0!important;padding:0!important} 
@@ -310,7 +310,9 @@ async function getiAdminNativePrint(page,title){
  "use strict";
  const status=document.getElementById('viewerStatus'),title=document.getElementById('viewerTitle');
  const cert=document.getElementById('certificate'), transcript=document.getElementById('transcript'), recommendation=document.getElementById('recommendation');
- const openerWindow=window.opener;
+ const embedded=window.parent!==window;
+ const openerWindow=embedded?window.parent:window.opener;
+ if(embedded)document.body.classList.add('geti-embedded-admin-view');
  document.querySelectorAll('[data-view-target]').forEach(button=>button.addEventListener('click',()=>document.getElementById(button.dataset.viewTarget)?.scrollIntoView({block:'start'})));
  const text=(element,msg)=>{const p=document.createElement('p');p.textContent=msg;element.append(p);return p;};
  const norm=v=>String(v??'').trim().replace(/\s+/g,' ').toUpperCase();
@@ -374,8 +376,14 @@ async function getiAdminNativePrint(page,title){
  async function receive(e){
    if(e.origin!==location.origin||e.source!==openerWindow||e.data?.type!=='geti-admin-document-record')return;
    window.removeEventListener('message',receive);
-   try{await render(e.data.record,e.data.registry,e.data.view);}catch(err){status.textContent='Unable to display documents: '+(err.message||err);}
-   try{window.opener=null;}catch{}
+   try{
+     await render(e.data.record,e.data.registry,e.data.view);
+     if(embedded)openerWindow.postMessage({type:'geti-admin-document-rendered',ok:true},location.origin);
+   }catch(err){
+     status.textContent='Unable to display documents: '+(err.message||err);
+     if(embedded)openerWindow.postMessage({type:'geti-admin-document-rendered',ok:false},location.origin);
+   }
+   if(!embedded)try{window.opener=null;}catch{}
  }
  window.addEventListener('message',receive);
  openerWindow.postMessage({type:'geti-admin-document-ready'},location.origin);

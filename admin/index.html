@@ -499,7 +499,7 @@ html,body{overflow-x:hidden}
 .geti-status-chip{display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;padding:7px 10px;border-radius:999px;font-weight:850;font-size:12px;letter-spacing:.025em;border:1px solid transparent}
 .geti-chip-active{color:#067348!important;background:#dcfbe8!important;border-color:#8adaae!important}
 .geti-chip-inactive{color:#975020!important;background:#fff1d9!important;border-color:#edcc91!important}
-</style></head>
+</style><style id="academic-student-dialog-style">.academic-student-document-dialog::backdrop{background:rgba(10,28,50,.64)}.academic-student-document-dialog:not([open]){display:none}</style></head>
 <body>
 <div id="login" class="login-screen">
   <div class="login-card">
@@ -639,6 +639,7 @@ function renderNav(){
   ).join("");
 }
 function openPage(id){
+  academicCloseDocuments();
   setActive(id);
   const f={overview, messages, students, results, academicrecords:academicRecords, certificates, pdfcerts:pdfCertificates, sendcert:sendCertificate, sheetstudents:sheetStudents, registrations, analytics, malagasyapproval:malagasyApproval, blocks, publish:publishPage, trash, datamanagement:dataManagement}[id];
   if(f)f();
@@ -858,24 +859,53 @@ function academicDocumentSummary(r){
  '<small><b>Recommendation:</b> '+recordedLetters+'</small>'+
  (academicNorm(r.status)==="PASSED"?'<button class="btn" onclick="academicOpenDocuments('+Number(r.id)+',\'recommendation\')">View recommendation</button>':'')+'</div>';
 }
+let academicDocumentDialog=null;
+function academicCloseDocuments(){
+ const active=academicDocumentDialog;if(!active)return;
+ academicDocumentDialog=null;
+ clearTimeout(active.timer);window.removeEventListener("message",active.ready);
+ active.frame.src="about:blank";active.dialog.remove();
+}
 function academicOpenDocuments(id,view){
  const r=academicRows.find(x=>Number(x.id)===Number(id));
  if(!r||!["all","certificate","transcript","recommendation"].includes(view))return;
  const registry=academicRegisterMatch(r);
  if(view==="certificate"&&!registry){alert("The certificate is not verified in the official register.");return;}
  if((view==="all"||view==="recommendation")&&academicNorm(r.status)!=="PASSED")return;
- const popup=window.open("/admin/academic-document-viewer.html?v=student-documents-20261222","_blank");
- if(!popup){alert("Allow pop-ups to open GETI academic documents.");return;}
+ academicCloseDocuments();
+ // Keep the student's existing document renderer inside the authenticated Admin page.
+ const dialog=document.createElement("dialog");
+ dialog.className="academic-student-document-dialog";dialog.setAttribute("aria-labelledby","academicStudentDocumentTitle");
+ dialog.style.cssText="box-sizing:border-box;position:fixed;inset:0;width:min(1200px,96vw);max-width:96vw;height:94dvh;max-height:94dvh;margin:auto;padding:0;border:1px solid #b8cadb;border-radius:12px;background:#f2f6fa;color:#163652;z-index:99999;overflow:hidden";
+ const header=document.createElement("div");header.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;border-bottom:1px solid #c3d2e0;background:white";
+ const title=document.createElement("div");title.id="academicStudentDocumentTitle";title.style.cssText="font-weight:700;font-size:15px;min-width:0;overflow-wrap:anywhere";title.textContent="Get My Certificate — "+String(r.name||"Recorded student");
+ const close=document.createElement("button");close.type="button";close.className="btn";close.textContent="Close";close.addEventListener("click",academicCloseDocuments);
+ header.append(title,close);
+ const feedback=document.createElement("p");feedback.setAttribute("role","status");feedback.style.cssText="margin:0;padding:8px 16px;background:#e9f1fa;font-size:13px";feedback.textContent="Loading the original student document viewer…";
+ const frame=document.createElement("iframe");frame.title="GETI student certificate, transcript and recommendation";frame.style.cssText="display:block;border:0;width:100%;flex:1;min-height:0;background:white";
+ const layout=document.createElement("div");layout.style.cssText="height:100%;display:flex;flex-direction:column;min-height:0";layout.append(header,feedback,frame);dialog.append(layout);
+ dialog.addEventListener("cancel",e=>{e.preventDefault();academicCloseDocuments();});
+ dialog.addEventListener("close",()=>{if(academicDocumentDialog?.dialog===dialog)academicCloseDocuments();});
+ 
  const record={id:r.id,candidate_id:r.candidate_id,name:r.name,program:r.program,exam_hours:r.exam_hours,percentage:r.percentage,status:r.status,subjects:Array.isArray(r.subjects)?r.subjects:[],certificate_id:r.certificate_id,nationality:r.nationality||r.country,created_at:r.created_at,completed_at:r.completed_at,level:r.level||r.exam_level,transcript_id:r.transcript_id,recommendations:Array.isArray(r.recommendations)?r.recommendations:[]};
  const register=registry?{id:registry.id||registry.certificate_id,name:registry.name,program:registry.program||registry.certificate||registry.type,certificate:registry.certificate,type:registry.type,nationality:registry.nationality||registry.country,exam_hours:registry.exam_hours||registry.hours||registry.course_hours||registry.training_hours||registry.duration_hours,completion_date:registry.completion_date||registry.completed_at||registry.course_completion_date||registry.completionDate||registry.date_of_completion,candidate_id:registry.candidate_id||registry.candidateId,exam_result_id:registry.exam_result_id||registry.examResultId,issue_date:registry.issue_date||registry.date_of_issue||registry.issueDate||registry.issued_date||registry.issued_at||registry.date||"",date:registry.date}:null;
- let timer;
+ const state={dialog,frame,ready:null,timer:null};
  const ready=e=>{
-   if(e.source!==popup||e.origin!==location.origin||e.data?.type!=="geti-admin-document-ready")return;
-   clearTimeout(timer);window.removeEventListener("message",ready);
-   popup.postMessage({type:"geti-admin-document-record",record,registry:register,view},location.origin);
+   if(academicDocumentDialog!==state||e.source!==frame.contentWindow||e.origin!==location.origin)return;
+   if(e.data?.type==="geti-admin-document-ready"){
+     if(state.sent)return;state.sent=true;
+     feedback.textContent="Preparing the recorded examination documents…";
+     frame.contentWindow.postMessage({type:"geti-admin-document-record",record,registry:register,view},location.origin);
+   }else if(e.data?.type==="geti-admin-document-rendered"&&state.sent){
+     clearTimeout(state.timer);window.removeEventListener("message",ready);
+     feedback.textContent=e.data.ok?"Student document view loaded. Use the document's buttons to download or print.":"Document preview could not be loaded. See the error below.";
+   }
  };
- window.addEventListener("message",ready);
- timer=setTimeout(()=>window.removeEventListener("message",ready),20000);
+ state.ready=ready;academicDocumentDialog=state;window.addEventListener("message",ready);
+ frame.src="/admin/academic-document-viewer.html?v=student-documents-20261222-inline";
+ document.body.append(dialog);
+ if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","");
+ state.timer=setTimeout(()=>{if(academicDocumentDialog!==state)return;feedback.textContent="The document viewer has not finished loading. Close it, refresh Academic Records and try again.";window.removeEventListener("message",ready);},25000);
 }
 function academicShowTranscript(id){
  if(!academicRows.some(r=>Number(r.id)===id))return;
@@ -935,6 +965,7 @@ function renderAcademicRecords(){
  }).join(""):'<tr><td colspan="5" class="empty">No matching records.</td></tr>';
 }
 async function academicRecords(){
+  academicCloseDocuments();
   const run=++academicRun;
   academicRows=[];academicPage=1;academicRegistry=null;academicDetails.clear();academicLoadError="Loading…";academicUnavailable=[];
   setActive("academicrecords");
