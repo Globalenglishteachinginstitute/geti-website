@@ -852,10 +852,30 @@ function academicDocumentSummary(r){
  const certificateStatus=matched?'Registered certificate':r.certificate_id?'ID recorded; verification pending':'No certificate ID recorded';
  const pdfStatus=uploads===null||certFiles===null?'Stored file lookup incomplete': uploads||certFiles?uploads+' uploaded PDF(s) · '+certFiles+' certificate file record(s)':'No PDF file stored';
  return '<div class="academic-doc-summary"><small><b>Certificate:</b> '+certificateStatus+'</small>'+
- (matched?academicLink(getiQrUrl(r.certificate_id),"View certificate"):'')+
+ (matched?'<button class="btn" onclick="academicOpenDocuments('+Number(r.id)+',\'certificate\')">View certificate</button>':'')+
  '<small>'+pdfStatus+'</small><small><b>Transcript:</b> '+(subjects?'Recorded scores available':'No recorded scores')+'</small>'+
- (subjects?'<button class="btn" onclick="academicShowTranscript('+Number(r.id)+')">View transcript</button>':'')+
- '<small><b>Recommendation:</b> '+recordedLetters+'</small></div>';
+ (subjects?'<button class="btn" onclick="academicOpenDocuments('+Number(r.id)+',\'transcript\')">View transcript PDF</button>':'')+
+ '<small><b>Recommendation:</b> '+recordedLetters+'</small>'+
+ (academicNorm(r.status)==="PASSED"?'<button class="btn" onclick="academicOpenDocuments('+Number(r.id)+',\'recommendation\')">View recommendation</button>':'')+'</div>';
+}
+function academicOpenDocuments(id,view){
+ const r=academicRows.find(x=>Number(x.id)===Number(id));
+ if(!r||!["certificate","transcript","recommendation"].includes(view))return;
+ const registry=academicRegisterMatch(r);
+ if(view==="certificate"&&!registry){alert("The certificate is not verified in the official register.");return;}
+ if(view==="recommendation"&&academicNorm(r.status)!=="PASSED")return;
+ const popup=window.open("/admin/academic-document-viewer.html","_blank");
+ if(!popup){alert("Allow pop-ups to open GETI academic documents.");return;}
+ const record={id:r.id,candidate_id:r.candidate_id,name:r.name,program:r.program,exam_hours:r.exam_hours,percentage:r.percentage,status:r.status,subjects:Array.isArray(r.subjects)?r.subjects:[],certificate_id:r.certificate_id,created_at:r.created_at,recommendations:Array.isArray(r.recommendations)?r.recommendations:[]};
+ const register=registry?{id:registry.id||registry.certificate_id,name:registry.name,program:registry.program||registry.certificate||registry.type,certificate:registry.certificate,type:registry.type,nationality:registry.nationality,issue_date:registry.issue_date||registry.date_of_issue||registry.issueDate||registry.issued_date||registry.issued_at||registry.date||"",date:registry.date}:null;
+ let timer;
+ const ready=e=>{
+   if(e.source!==popup||e.origin!==location.origin||e.data?.type!=="geti-admin-document-ready")return;
+   clearTimeout(timer);window.removeEventListener("message",ready);
+   popup.postMessage({type:"geti-admin-document-record",record,registry:register,view},location.origin);
+ };
+ window.addEventListener("message",ready);
+ timer=setTimeout(()=>window.removeEventListener("message",ready),20000);
 }
 function academicShowTranscript(id){
  if(!academicRows.some(r=>Number(r.id)===id))return;
