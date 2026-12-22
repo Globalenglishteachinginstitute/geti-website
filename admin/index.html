@@ -851,7 +851,7 @@ function academicDocumentSummary(r){
  const recordedLetters=letters===null?'Lookup unavailable':letters.length?letters.length+' letter record(s)':'No official letter recorded';
  const certificateStatus=matched?'Registered certificate':r.certificate_id?'ID recorded; verification pending':'No certificate ID recorded';
  const pdfStatus=uploads===null||certFiles===null?'Stored file lookup incomplete': uploads||certFiles?uploads+' uploaded PDF(s) · '+certFiles+' certificate file record(s)':'No PDF file stored';
- return '<div class="academic-doc-summary"><small><b>Certificate:</b> '+certificateStatus+'</small>'+
+ return '<div class="academic-doc-summary">'+(academicNorm(r.status)==="PASSED"?'<button class="btn primary" onclick="academicOpenDocuments('+Number(r.id)+',\'all\')">Get My Certificate</button>':'')+'<small><b>Certificate:</b> '+certificateStatus+'</small>'+
  (matched?'<button class="btn" onclick="academicOpenDocuments('+Number(r.id)+',\'certificate\')">View certificate</button>':'')+
  '<small>'+pdfStatus+'</small><small><b>Transcript:</b> '+(subjects?'Recorded scores available':'No recorded scores')+'</small>'+
  (subjects?'<button class="btn" onclick="academicOpenDocuments('+Number(r.id)+',\'transcript\')">View transcript PDF</button>':'')+
@@ -860,14 +860,14 @@ function academicDocumentSummary(r){
 }
 function academicOpenDocuments(id,view){
  const r=academicRows.find(x=>Number(x.id)===Number(id));
- if(!r||!["certificate","transcript","recommendation"].includes(view))return;
+ if(!r||!["all","certificate","transcript","recommendation"].includes(view))return;
  const registry=academicRegisterMatch(r);
  if(view==="certificate"&&!registry){alert("The certificate is not verified in the official register.");return;}
- if(view==="recommendation"&&academicNorm(r.status)!=="PASSED")return;
- const popup=window.open("/admin/academic-document-viewer.html","_blank");
+ if((view==="all"||view==="recommendation")&&academicNorm(r.status)!=="PASSED")return;
+ const popup=window.open("/admin/academic-document-viewer.html?v=student-documents-20261222","_blank");
  if(!popup){alert("Allow pop-ups to open GETI academic documents.");return;}
- const record={id:r.id,candidate_id:r.candidate_id,name:r.name,program:r.program,exam_hours:r.exam_hours,percentage:r.percentage,status:r.status,subjects:Array.isArray(r.subjects)?r.subjects:[],certificate_id:r.certificate_id,created_at:r.created_at,recommendations:Array.isArray(r.recommendations)?r.recommendations:[]};
- const register=registry?{id:registry.id||registry.certificate_id,name:registry.name,program:registry.program||registry.certificate||registry.type,certificate:registry.certificate,type:registry.type,nationality:registry.nationality,issue_date:registry.issue_date||registry.date_of_issue||registry.issueDate||registry.issued_date||registry.issued_at||registry.date||"",date:registry.date}:null;
+ const record={id:r.id,candidate_id:r.candidate_id,name:r.name,program:r.program,exam_hours:r.exam_hours,percentage:r.percentage,status:r.status,subjects:Array.isArray(r.subjects)?r.subjects:[],certificate_id:r.certificate_id,nationality:r.nationality||r.country,created_at:r.created_at,completed_at:r.completed_at,level:r.level||r.exam_level,transcript_id:r.transcript_id,recommendations:Array.isArray(r.recommendations)?r.recommendations:[]};
+ const register=registry?{id:registry.id||registry.certificate_id,name:registry.name,program:registry.program||registry.certificate||registry.type,certificate:registry.certificate,type:registry.type,nationality:registry.nationality||registry.country,exam_hours:registry.exam_hours||registry.hours||registry.course_hours||registry.training_hours||registry.duration_hours,completion_date:registry.completion_date||registry.completed_at||registry.course_completion_date||registry.completionDate||registry.date_of_completion,candidate_id:registry.candidate_id||registry.candidateId,exam_result_id:registry.exam_result_id||registry.examResultId,issue_date:registry.issue_date||registry.date_of_issue||registry.issueDate||registry.issued_date||registry.issued_at||registry.date||"",date:registry.date}:null;
  let timer;
  const ready=e=>{
    if(e.source!==popup||e.origin!==location.origin||e.data?.type!=="geti-admin-document-ready")return;
