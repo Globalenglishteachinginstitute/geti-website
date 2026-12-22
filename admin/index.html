@@ -843,10 +843,26 @@ async function academicDownload(url,name,button){
  try{if(!academicStoredURL(url))throw Error("Invalid document URL");const response=await fetch(url);if(!response.ok)throw Error("Document unavailable or link expired");const blob=await response.blob();const header=await blob.slice(0,5).text();if(header!=="%PDF-")throw Error("Stored file is not a PDF");const local=URL.createObjectURL(blob);const a=document.createElement("a");a.href=local;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(local),30000);}catch(e){alert(e.message);}finally{button.disabled=false;button.textContent=old;}
 }
 function academicDocumentSummary(r){
- const cert=Array.isArray(r.pdfs)?r.pdfs.length:null;
+ const matched=academicRegisterMatch(r);
+ const uploads=Array.isArray(r.pdfs)?r.pdfs.length:null;
+ const certFiles=Array.isArray(r.certificate_files)?r.certificate_files.length:null;
  const subjects=Array.isArray(r.subjects)?r.subjects.length:0;
- const letters=Array.isArray(r.recommendations)?r.recommendations.length:null;
- return '<div class="academic-doc-summary"><small>Certificate: '+(cert===null?'Unavailable':cert+' stored PDF(s)')+'</small><small>Transcript: '+(subjects?'Recorded scores':'No recorded scores')+'</small><small>Recommendation: '+(letters===null?'Unavailable':letters+' recorded')+'</small></div>';
+ const letters=Array.isArray(r.recommendations)?r.recommendations:null;
+ const recordedLetters=letters===null?'Lookup unavailable':letters.length?letters.length+' letter record(s)':'No official letter recorded';
+ const certificateStatus=matched?'Registered certificate':r.certificate_id?'ID recorded; verification pending':'No certificate ID recorded';
+ const pdfStatus=uploads===null||certFiles===null?'Stored file lookup incomplete': uploads||certFiles?uploads+' uploaded PDF(s) · '+certFiles+' certificate file record(s)':'No PDF file stored';
+ return '<div class="academic-doc-summary"><small><b>Certificate:</b> '+certificateStatus+'</small>'+
+ (matched?academicLink(getiQrUrl(r.certificate_id),"View certificate"):'')+
+ '<small>'+pdfStatus+'</small><small><b>Transcript:</b> '+(subjects?'Recorded scores available':'No recorded scores')+'</small>'+
+ (subjects?'<button class="btn" onclick="academicShowTranscript('+Number(r.id)+')">View transcript</button>':'')+
+ '<small><b>Recommendation:</b> '+recordedLetters+'</small></div>';
+}
+function academicShowTranscript(id){
+ if(!academicRows.some(r=>Number(r.id)===id))return;
+ academicDetails.add(id);
+ renderAcademicRecords();
+ const heading=document.getElementById("academicTranscript"+id);
+ if(heading){heading.focus();heading.scrollIntoView({block:"nearest"});}
 }
 function academicPrintTranscript(id){
  const r=academicRows.find(x=>Number(x.id)===id);if(!r||!Array.isArray(r.subjects)||!r.subjects.length)return;
@@ -891,11 +907,11 @@ function renderAcademicRecords(){
  count.textContent=rows.length+" matching records · Page "+academicPage+" / "+pages;
  document.getElementById("academicPrev").disabled=academicPage===1;document.getElementById("academicNext").disabled=academicPage===pages;
  document.getElementById("academicRegistryStatus").textContent=academicRegistry===null?"Certificate registry unavailable or loading. Recorded IDs are not verified here.":academicRegistry.length+" certificate register records loaded.";
- document.getElementById("academicLoadStatus").textContent=academicLoadError||(academicUnavailable.length?"Some document data unavailable: "+academicUnavailable.join(", "):"");
+ document.getElementById("academicLoadStatus").textContent=academicLoadError||(academicUnavailable.length?"Some document data unavailable: "+academicUnavailable.join(", "):"Document records loaded. A registered certificate can be viewed even when no PDF is stored.");
  body.innerHTML=rows.length?rows.slice((academicPage-1)*size,academicPage*size).map(r=>{
  const id=Number(r.id),show=academicDetails.has(id), st=academicNorm(r.status), badge=st==="PASSED"?"pass":st==="FAILED"?"fail":"pending";
  const cert=r.certificate_id?esc(r.certificate_id):"—";
- return '<tr><td><b>'+esc(r.name||"—")+'</b><small>'+esc(r.email||"")+'</small></td><td>'+esc(r.program||"—")+'<small>'+esc(r.exam_hours||"")+'</small></td><td><span class="badge '+badge+'">'+esc(st||"—")+'</span><small>'+(r.percentage==null?"Score unavailable":esc(r.percentage)+"%")+'</small></td><td>'+cert+'<small>'+ (academicRegisterMatch(r)?"Register match":r.certificate_id?"Not verified":"No ID")+'</small></td><td><button class="btn" aria-expanded="'+show+'" onclick="academicToggle('+id+')">'+(show?"Close":"View details")+'</button>'+academicDocumentSummary(r)+'</td></tr>'+(show?'<tr><td colspan="5"><div class="academic-detail"><p><b>Candidate:</b> '+esc(r.candidate_id||"—")+' · '+esc(d(r.created_at))+'</p><h3>Certificate & verification</h3>'+academicCert(r)+'<h3>Stored documents & delivery</h3>'+academicFiles({...r,transcript_delivery:r.transcript_delivery??null})+'<h3>Transcript — recorded scores</h3>'+academicTranscript(r)+(Array.isArray(r.subjects)&&r.subjects.length?'<button class="btn primary" onclick="academicPrintTranscript('+id+')">PRINT / SAVE RECORDED TRANSCRIPT AS PDF</button>':'')+'<h3>Letter of recommendation</h3>'+academicLetters(r)+'</div></td></tr>':"");
+ return '<tr><td><b>'+esc(r.name||"—")+'</b><small>'+esc(r.email||"")+'</small></td><td>'+esc(r.program||"—")+'<small>'+esc(r.exam_hours||"")+'</small></td><td><span class="badge '+badge+'">'+esc(st||"—")+'</span><small>'+(r.percentage==null?"Score unavailable":esc(r.percentage)+"%")+'</small></td><td>'+cert+'<small>'+ (academicRegisterMatch(r)?"Register match":r.certificate_id?"Not verified":"No ID")+'</small></td><td><button class="btn" aria-expanded="'+show+'" onclick="academicToggle('+id+')">'+(show?"Close":"View details")+'</button>'+academicDocumentSummary(r)+'</td></tr>'+(show?'<tr><td colspan="5"><div class="academic-detail"><p><b>Candidate:</b> '+esc(r.candidate_id||"—")+' · '+esc(d(r.created_at))+'</p><h3>Certificate & verification</h3>'+academicCert(r)+'<h3>Stored documents & delivery</h3>'+academicFiles({...r,transcript_delivery:r.transcript_delivery??null})+'<h3 id="academicTranscript'+id+'" tabindex="-1">Transcript — recorded scores</h3>'+academicTranscript(r)+(Array.isArray(r.subjects)&&r.subjects.length?'<button class="btn primary" onclick="academicPrintTranscript('+id+')">PRINT / SAVE RECORDED TRANSCRIPT AS PDF</button>':'')+'<h3>Letter of recommendation</h3>'+academicLetters(r)+'</div></td></tr>':"");
  }).join(""):'<tr><td colspan="5" class="empty">No matching records.</td></tr>';
 }
 async function academicRecords(){
