@@ -12436,7 +12436,7 @@ function showFinalResult(timeExpired){
         '<br>'+
 
         '<p>'+
-        (getiAllowsTwentyHourRetake(record.program,record.hours)?'You may retake this 20-hour GETI examination. Your existing result remains saved.':'You cannot take this same GETI examination again after passing.')+
+        'You cannot take this same GETI examination again after passing.'+
         '</p>'+
 
         '</div>';
@@ -13317,15 +13317,14 @@ function getiPassedExamKey(title,hours){
  return t+'|'+h;
 }
 function getiAllowsTwentyHourRetake(title,hours){
- const explicit=String(hours??'').trim().match(/^(\d{1,4})(?:\s*[- ]?\s*(?:hours?|hrs?|h))?$/i);
- return getiPassedExamKey(title,hours).endsWith('|20')&&(!explicit||Number(explicit[1])===0||Number(explicit[1])===20);
+ return false; // All passed examinations are permanently locked, including 20 hours.
 }
 function getiPassedRecordMatches(r,exam,title,hours){
  if(String(r.status||'').trim().toUpperCase()!=='PASSED')return false;
  const selected=getiPassedExamKey(title||exam,hours);
  const h=getiRecordedExamHours(r)||r.teflHours||0;
- const primary=r.program||r.exam||r.examTitle||r.exam_title||r.exam_name||r.title||r.baseExam||r.base_exam;
- return !!primary&&getiPassedExamKey(primary,h)===selected;
+ const names=[r.program,r.exam,r.examTitle,r.exam_title,r.exam_name,r.title,r.baseExam,r.base_exam].filter(Boolean);
+ return names.some(name=>getiPassedExamKey(name,h)===selected);
 }
 async function getiGetPassedHistory(exam,title,hours,email){
  const session=await getiRegistrationSession(email);
@@ -13385,7 +13384,7 @@ async function openGeti30Registration(examName,course){
     // Check authoritative history before opening or resuming the exact examination.
     const historyTitle=savedSession?.examTitle||selectedTitle;
     const historyHours=savedSession?.teflHours||hours||getGetiExamHoursFromTitle(historyTitle)||(examName==="A2 Exam"?20:0);
-    if(historyHours||savedSession){
+    {
         try{
             const history=await getiGetPassedHistory(examName,historyTitle,historyHours,current.user.email);
             if(sequence!==getiPassedSelectionSequence)return;
@@ -17132,7 +17131,7 @@ function getiMountDocumentCenter(card,raw,user){
             const request=++documentRequest;showOnly(kind);
             if(!await ensure()||request!==documentRequest)return;
             showOnly(kind);
-            const target=host.querySelector(selector);
+            const target=download&&kind==='transcript'?Array.from(host.querySelectorAll('.geti-tr-actions button')).find(b=>/pdf|download|print/i.test(b.textContent+' '+b.title+' '+(b.getAttribute('aria-label')||''))):host.querySelector(selector);
             if(!target){note.textContent='This document is not available for this result.';return;}
             note.textContent=passed&&!record.sheetVerifiedCertificate?'Certificate verification pending. Documents available without official QR.':'';
             if(download){if(target.disabled){note.textContent=(kind==='transcript'&&host.querySelector('.geti-tr-layout-warning')?.textContent)||'Document is preparing. Please retry.';return;}target.click();}
@@ -17245,7 +17244,17 @@ function getiMountDocumentCenter(card,raw,user){
         bar.classList.add('geti-document-center');bar.removeAttribute('style');
         bar.innerHTML='<header><h3>Your Official Documents</h3><p>'+escapeHTML(record.program||'GETI Examination')+(record.hours?' · '+escapeHTML(String(record.hours))+' Training Hours':'')+'</p></header>'+documents.map(([key,title,desc,icon])=>'<section class="geti-document-tile"><div class="geti-document-info"><span aria-hidden="true">'+icon+'</span><div><strong>'+title+'</strong><small>'+desc+'</small></div></div><div class="geti-document-buttons"><button type="button" data-geti-doc="'+key+'-view" aria-label="Preview '+title+'">Preview</button><button type="button" data-geti-doc="'+key+'-download" aria-label="Download '+title+' PDF">PDF</button></div></section>').join('');
         bar.querySelectorAll('button[data-geti-doc]').forEach(btn=>{const action=actions[btn.dataset.getiDoc];if(action)btn.addEventListener('click',()=>Promise.resolve().then(action).catch(error=>{console.warn('GETI document action:',error);note.textContent='Document temporarily unavailable. Please retry.';}));});
-        if(passed){Promise.resolve().then(()=>useCertificate(false,true)).catch(e=>{console.warn('GETI certificate:',e);note.textContent='Unable to load the certificate. Please select VIEW CERTIFICATE to retry.';});}
+        if(passed){
+          if(card.classList.contains('geti-final-document-center')){
+            card._getiPrepareAll=async()=>{
+              await viewAll(true);
+              if(!record.sheetVerifiedCertificate || !host.querySelector('.geti-exam-result-certificate iframe') || !host.querySelector('.geti-academic-transcript') || !host.querySelector('.geti-lor-professional')) throw Error(note.textContent||'Documents are not ready yet.');
+              if(premiumEligible){await usePremium(false);if(!host.querySelector('.geti-student-premium iframe,.geti-student-premium svg'))throw Error('Premium certificate is not ready.');}
+              showOnly('all');
+            };
+            window.getiStartDocumentGate?.(card);
+          }else Promise.resolve().then(()=>useCertificate(false,true)).catch(e=>{console.warn('GETI certificate:',e);note.textContent='Unable to load the certificate. Please select VIEW CERTIFICATE to retry.';});
+        }
 
 }
 function getiMountFinalDocuments(panel,record){
@@ -18324,7 +18333,7 @@ async function submitGeti30Registration(){
             return;
         }
 
-        if(check.exam_passed){
+        if(check.exam_passed&&!history.retakeAllowed){
             alert(
                 "You already passed this examination. A passed GETI examination cannot be taken again."+
                 (check.certificate_id ? "\nCertificate ID: "+check.certificate_id : "")
@@ -18610,7 +18619,7 @@ function showGeti30FinalResult(){
     '</div>';
 
     // Always display the complete result immediately after submission.
-    // The registration check locks already-passed exams except 20-hour retakes.
+    // The registration check locks all already-passed exams, including 20-hour exams.
     // The result page itself provides the admin email action.
     showGeti30ActualResult();
 
@@ -21414,6 +21423,8 @@ function getiResetSpecialRetry(state,items){
     const p=pPanel();if(!p)return;pStopAudio();p.classList.add("active");
     p.innerHTML='<div class="result-box">Checking saved examination…</div>';
     try{
+        const history=await getiGetPassedHistory("English Proficiency Exam","English Proficiency Exam",0);
+        if(history.record){getiShowPassedHistory(history,"English Proficiency Exam","English Proficiency Exam",0,p.id);return;}
         const saved=await getiLoadSpecialRetry("English Proficiency Exam",P_ITEMS);
         if(saved){pState=saved;if(saved.retryReady){p.innerHTML='<div class="result-box"><h2>CONTINUE YOUR EXAMINATION</h2><p>Your registration and answers are saved.</p><button class="btn btn-gold" onclick="getiRetryProficiencyExam()">CONTINUE EXAM</button></div>';await window.getiRetryProficiencyExam();}else pRender();return;}
     }catch(e){p.innerHTML='<div class="result-box">'+pEsc(e.message||"Unable to check saved examination.")+' <button class="btn btn-gold" onclick="openEnglishAchievementSelector()">TRY AGAIN</button></div>';return;}
@@ -21750,6 +21761,8 @@ function getiResetSpecialRetry(state,items){
     p.classList.add("active");
     p.innerHTML='<div class="result-box">Checking saved examination…</div>';
     try{
+        const history=await getiGetPassedHistory("Expert Exam","Expert Exam",0);
+        if(history.record){getiShowPassedHistory(history,"Expert Exam","Expert Exam",0,p.id);return;}
         const saved=await getiLoadSpecialRetry("Expert Exam",EXPERT_ITEMS);
         if(saved){state=saved;if(saved.retryReady){p.innerHTML='<div class="result-box"><h2>CONTINUE YOUR EXAMINATION</h2><p>Your registration and answers are saved.</p><button class="btn btn-gold" onclick="getiRetryExpertExam()">CONTINUE EXAM</button></div>';await window.getiRetryExpertExam();}else render();return;}
     }catch(e){p.innerHTML='<div class="result-box">'+esc(e.message||"Unable to check saved examination.")+' <button class="btn btn-gold" onclick="openExpertExamRegistration()">TRY AGAIN</button></div>';return;}
@@ -23174,19 +23187,16 @@ body:not(.geti-second-area-open) #verify #verifyResult:not(:empty){display:block
 
   function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 
-  window.getiDownloadCertificatePdf=function(url,fileName){
+  window.getiDownloadCertificatePdf=async function(url,fileName){
     try{
-      const a=document.createElement("a");
-      a.href=String(url||"");
-      a.download=String(fileName||"GETI-Certificate.pdf");
-      a.rel="noopener";
-      a.style.display="none";
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(function(){a.remove()},100);
-    }catch(e){
-      window.open(String(url||""),"_blank","noopener");
-    }
+      const response=await fetch(String(url||""));
+      if(!response.ok)throw Error('PDF download failed');
+      const blob=await response.blob();
+      if(await blob.slice(0,5).text()!=='%PDF-')throw Error('Invalid PDF');
+      const objectUrl=URL.createObjectURL(new Blob([blob],{type:'application/pdf'}));
+      const a=document.createElement('a');a.href=objectUrl;a.download=String(fileName||'GETI-Certificate.pdf');
+      document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);
+    }catch(e){alert('Unable to download PDF. Please retry.');}
   };
 
   function forceDownloadUrl(url,file){return url+(url.includes("?")?"&":"?")+"download="+encodeURIComponent(file||"GETI-Certificate.pdf")}
@@ -28390,6 +28400,82 @@ dialog.geti-premium-frame-dialog iframe{display:block;width:100%!important;max-w
         }
         return previous.apply(this,arguments);
     };
+})();
+</script>
+
+<style id="geti-transcript-black-text-final">
+html body .geti-academic-transcript,
+html body .geti-academic-transcript *,
+html body .geti-academic-transcript *::before,
+html body .geti-academic-transcript *::after {
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  text-shadow: none !important;
+}
+html body .geti-academic-transcript svg text,
+html body .geti-academic-transcript svg tspan { fill: #000000 !important; }
+</style>
+<script id="geti-direct-document-pdf">
+(function(){
+ const libs=new Map();
+ function load(url,ready){if(ready())return Promise.resolve();if(!libs.has(url))libs.set(url,new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=url;s.onload=()=>ready()?resolve():reject(Error('PDF library unavailable'));s.onerror=()=>{s.remove();reject(Error('PDF library unavailable'));};document.head.append(s);}).catch(e=>{libs.delete(url);throw e}));return libs.get(url);}
+ document.addEventListener('click',async function(e){
+ const b=e.target.closest?.('[data-exam-download],[data-geti-lor-download],.geti-tr-actions button');if(!b||b.disabled)return;
+ const cert=b.hasAttribute('data-exam-download'),lor=b.hasAttribute('data-geti-lor-download');if(!cert&&!lor&&!/pdf|print|download/i.test(b.textContent+' '+b.title))return;
+ e.preventDefault();e.stopImmediatePropagation();const label=b.textContent;b.disabled=true;b.textContent='Preparing PDF…';let frame;
+ try{
+ await Promise.all([load('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',()=>!!window.html2canvas),load('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js',()=>!!window.jspdf?.jsPDF)]);
+ const host=b.closest(cert?'.geti-exam-result-certificate':lor?'.geti-recommendation-service':'.geti-tr-preview')||b.closest('.geti-final-document-center,.geti-document-host')||b.parentElement.parentElement;
+ let paper=host.querySelector(cert?'iframe':lor?'.geti-lor-professional,iframe':'.geti-academic-transcript');
+ if(!paper&&lor){host.querySelector('[data-geti-lor-view]')?.click();paper=host.querySelector('.geti-lor-professional,iframe');}
+ if(!paper)throw Error('Document not ready');
+ if(paper.tagName==='IFRAME'){
+ if(!paper.srcdoc)throw Error('Document preview unavailable');
+ const parsed=new DOMParser().parseFromString(paper.srcdoc,'text/html');parsed.querySelectorAll('script').forEach(n=>n.remove());frame=document.createElement('iframe');frame.setAttribute('sandbox','allow-same-origin');frame.style.cssText='position:fixed;left:-15000px;top:0;width:1120px;height:1200px;border:0;';await new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error('Preview timed out')),20000);frame.onload=()=>{clearTimeout(t);resolve();};frame.srcdoc='<!doctype html>'+parsed.documentElement.outerHTML;document.body.append(frame);});paper=frame.contentDocument.querySelector('.sheet,.geti-lor-professional,.verified-certificate-preview')||frame.contentDocument.body;
+ }
+ await paper.ownerDocument.fonts?.ready;
+ await Promise.all([...paper.querySelectorAll('img')].map(i=>i.decode().catch(()=>{if(!i.naturalWidth)throw Error('Document image unavailable');})));
+ const canvas=await window.html2canvas(paper,{scale:3,backgroundColor:'#fff',useCORS:true,logging:false,onclone:doc=>{doc.querySelectorAll('.geti-academic-transcript,.geti-academic-transcript *').forEach(el=>{el.style.setProperty('color','#000','important');el.style.setProperty('-webkit-text-fill-color','#000','important');});}});
+ if(!canvas.width||!canvas.height)throw Error('Empty document');
+ const landscape=cert&&canvas.width>canvas.height,pw=landscape?297:210,ph=landscape?210:297,ratio=canvas.width/canvas.height,w=Math.min(pw,ph*ratio),h=w/ratio;
+ const pdf=new window.jspdf.jsPDF({orientation:landscape?'landscape':'portrait',unit:'mm',format:'a4',compress:true});pdf.addImage(canvas.toDataURL('image/png'),'PNG',(pw-w)/2,(ph-h)/2,w,h);pdf.save('GETI-'+(cert?'Official-Certificate':lor?'Letter-of-Recommendation':'Academic-Transcript')+'.pdf');
+ }catch(err){console.error(err);alert('Unable to download PDF. Please open the document preview and try again.');}finally{frame?.remove();b.disabled=false;b.textContent=label;}
+ },true);
+})();
+</script>
+<style id="geti-mobile-result-actions-fix">
+@media (max-width: 768px) {
+.geti-final-document-center,.geti-document-center,.geti-document-host,.geti-document-tile,.geti-document-info,.geti-document-buttons {box-sizing:border-box!important;min-width:0!important;max-width:100%!important;width:100%!important;}
+.geti-final-document-center,.geti-document-center,.geti-document-tile {overflow:visible!important;height:auto!important;max-height:none!important;}
+.geti-document-center {padding:10px!important;}
+.geti-document-info>div {min-width:0;overflow-wrap:anywhere;}
+.geti-document-buttons {display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px!important;}
+.geti-document-buttons button {display:block!important;visibility:visible!important;opacity:1!important;width:100%!important;min-width:0!important;min-height:44px!important;height:auto!important;white-space:normal!important;overflow-wrap:anywhere;touch-action:manipulation;}
+.geti-tr-actions:not([hidden]),.geti-premium-download-actions,.geti-premium-panel-actions,.verified-certificate-toolbar {flex-wrap:wrap!important;max-width:100%!important;min-width:0!important;height:auto!important;}
+.geti-tr-actions button,.geti-premium-download-actions button,.geti-premium-panel-actions button,[data-exam-download],[data-geti-lor-download] {max-width:100%!important;white-space:normal!important;min-height:44px!important;}
+#myResultOverlay.show .myresult-shell,#getCertOverlay.show .getcert-modal {overflow:visible!important;box-sizing:border-box!important;}
+.exam-panel.active,#geti30ExamPanel.active {max-width:100%!important;min-width:0!important;box-sizing:border-box!important;}
+}
+</style>
+<script id="geti-final-document-gate">
+(function(){
+ let active=null;
+ const nav=/^(?:[←↩‹×✕]\s*)?(?:back(?:\s+to.*)?|home|close|log\s*out|return(?:\s+to.*)?|exit|retour|×|✕)$/i;
+ function block(e){if(!active)return;const b=e.target.closest?.('button,a,[role="button"]');if(!b||active.contains(b))return;if(nav.test(b.textContent.trim())||nav.test(b.getAttribute('aria-label')||'')||b.closest('nav,header')){e.preventDefault();e.stopImmediatePropagation();}}
+ document.addEventListener('click',block,true);
+ window.addEventListener('beforeunload',e=>{if(active){e.preventDefault();e.returnValue='';}});
+ window.getiStartDocumentGate=function(card){
+  if(active===card)return;active=card;
+  const gate=document.createElement('div');gate.style.cssText='padding:16px;border:1px solid #c5d0df;border-radius:12px;margin:12px 0;color:#111;background:#fff';gate.setAttribute('role','status');card.prepend(gate);
+  let generation=0;
+  function release(){if(active===card)active=null;}
+  async function run(){const id=++generation;active=card;gate.textContent='Preparing your official documents… Please stay on this page until your certificate, transcript and recommendation are ready.';
+   let timer;try{await Promise.race([card._getiPrepareAll(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Document preparation timed out.')),180000);})]);if(id!==generation)return;release();gate.textContent='Your official documents are ready. You may now return.';}
+   catch(err){if(id!==generation)return;release();gate.textContent='Documents are not ready: '+err.message+' ';const retry=document.createElement('button');retry.type='button';retry.textContent='TRY AGAIN';retry.onclick=run;gate.append(retry);const exit=document.createElement('span');exit.textContent=' You may return and check My Result later.';gate.append(exit);}
+   finally{clearTimeout(timer);}
+  }run();
+ };
+ new MutationObserver(()=>{if(active&&!active.isConnected)active=null;}).observe(document.body,{childList:true,subtree:true});
 })();
 </script>
 </body>
