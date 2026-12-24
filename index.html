@@ -8040,7 +8040,7 @@ button:not([disabled]),a[href],[role="button"]{touch-action:manipulation}
 button[aria-busy="true"],a[aria-busy="true"]{cursor:progress!important}
 #geti-team{scroll-margin-top:92px}
 </style>
-</head>
+<style id="geti-document-center-style">.geti-document-center{display:grid;gap:12px;margin-top:18px;padding:16px;border:1px solid #d5deea;border-radius:14px;background:#fff;color:#10294d}.geti-document-center header h3{margin:0;font-size:20px;color:#10294d}.geti-document-center header p{margin:5px 0;color:#52647b;font-size:13px}.geti-document-tile{border:1px solid #d5deea;border-radius:12px;padding:12px;background:#fff}.geti-document-info{display:flex;align-items:center;gap:12px}.geti-document-info>span{display:grid;place-items:center;width:44px;height:44px;flex:none;background:#edf2f8;border-radius:9px;font-size:24px;color:#10294d}.geti-document-info strong,.geti-document-info small{display:block}.geti-document-info small{color:#52647b;margin-top:4px;font-size:12px}.geti-document-buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.geti-document-buttons button{cursor:pointer;border:1px solid #10294d;border-radius:7px;background:#fff;color:#10294d;padding:10px;font-weight:700}.geti-document-buttons button:last-child{background:#10294d;color:#fff}.geti-document-buttons button:focus-visible{outline:3px solid #b88b32;outline-offset:2px}</style></head>
 
 <body translate="no" class="notranslate">
 <a class="geti-skip-link" href="#main-content">Skip to main content</a>
@@ -9324,11 +9324,6 @@ button[aria-busy="true"],a[aria-busy="true"]{cursor:progress!important}
           <span><strong>Collaboration with GETI</strong><small>Open your collaboration application</small></span>
           <b>›</b>
         </button>
-        <a class="geti-first-quick-card" href="/email-preferences.html" target="_blank" rel="noopener noreferrer" style="text-decoration:none;color:inherit;" aria-label="Manage optional GETI email reminders">
-          <span class="geti-first-quick-icon">✉</span>
-          <span><strong>Email Reminders</strong><small>Choose your daily GETI updates and local time zone</small></span>
-          <b>›</b>
-        </a>
       </div>
     </div>
   </div>
@@ -13368,7 +13363,7 @@ function getiShowPassedHistory(history,exam,title,hours,panelId){
  const rows=record.subjects.map(a=>{const percentage=a.percentage??a.percent;return percentage!=null&&Number.isFinite(Number(percentage))?buildGetiSubjectGradeCard(a.subject||a.name||'Subject',percentage,a.grade):'<div class="subject-result"><span>'+esc(String(a.subject||a.name||'Subject'))+'</span><strong>'+esc(String(a.score??'Not available'))+(a.total?' / '+esc(String(a.total)):'')+'</strong></div>';}).join('');
  p.classList.add('active');
  p.innerHTML='<div class="result-box geti-passed-history"><h2>FINAL EXAMINATION RESULT</h2><p><strong>'+esc(record.name)+'</strong></p><p>Candidate ID: <strong>'+esc(String(record.id||''))+'</strong></p><p>Exam: <strong>'+esc(String(record.exam))+'</strong></p><div class="final-score">'+esc(String(record.percentage??'—'))+'%</div><h2 class="pass">PASSED</h2><div class="exam-message">You have already passed this examination. Your saved result is displayed below. Retaking this exact examination is not permitted.</div><h3>Subject Results</h3>'+(rows||'<p>Detailed subject results are not available in the saved record.</p>')+(record.certificate_id?'<p>Certificate ID: <strong>'+esc(String(record.certificate_id))+'</strong></p>':'')+'<div class="geti-passed-mail-action"><button type="button" class="geti-passed-email-retry" data-geti-candidate="'+esc(String(record.id||''))+'" onclick="getiRetryPassedEmail(this)">RESEND PASSED EMAIL</button><p class="geti-passed-mail-note" aria-live="polite"></p></div><button type="button" class="btn geti-final-view-results" onclick="openMyResult()">VIEW MY RESULTS</button></div>';
- if(typeof window.getiAppendExamTranscript==='function'){ if(String(record.status).toUpperCase()==='PASSED')window.getiVerifiedSheetCertificate(record,record.certificate_id).then(id=>{record.sheetVerifiedCertificate=id;record.certificate_id=id;window.getiAppendExamTranscript(p.id,record);}).catch(()=>window.getiAppendExamTranscript(p.id,record));else window.getiAppendExamTranscript(p.id,record); }
+ if(String(record.status).toUpperCase()==='PASSED')getiMountFinalDocuments(p,record);else if(typeof window.getiAppendExamTranscript==='function')window.getiAppendExamTranscript(p.id,record);
  p.scrollIntoView({behavior:'smooth',block:'start'});
 }
 
@@ -17056,7 +17051,10 @@ window.getiMalagasyCertificateFeeMessage=function(record){
     }
     const value=String(nationality||record?.country||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
     if(!/^(malagasy|malgache|madagascar|madagasikara)$/.test(value))return '';
-    return 'The certificate fee starts at $20 and varies depending on the number of training hours.';
+    const fees={20:14,30:15,40:16,50:17,60:18,80:19,100:20,120:21,140:22,150:23,168:24,180:25,200:26,250:27,300:28,420:29};
+    const hours=getiRecordedExamHours(record);
+    const fee=fees[hours];
+    return (fee===undefined?'Please confirm the certificate fee with the administrator.':'The certificate fee is $'+fee+'.')+' You can contact the administrator at certificate@getienglish.com to arrange payment.';
 };
 
 function renderMyResults(results,user){
@@ -17097,11 +17095,17 @@ function renderMyResults(results,user){
     applyFilter('all');
     results.forEach(function(raw,index){
         const card=cards[index];if(!card)return;
+        getiMountDocumentCenter(card,raw,user);
+    });
+}
+
+let getiDocumentHostSequence=0;
+function getiMountDocumentCenter(card,raw,user){
         const candidate=String(raw.candidate_id||raw.id||'');
         const state=String(raw.status||'').trim().toUpperCase();
         if(state==='PENDING REVIEW'||state==='PENDING ACADEMIC REVIEW')return;
         const record=Object.assign({},raw,{exam_result_id:raw.exam_result_id||raw.id,id:candidate,candidate_id:candidate,name:getiNormalizePublicRecord(raw).name,nationality:getiNormalizePublicRecord(raw).nationality,program:getiNormalizePublicRecord(raw).program||'GETI Examination',hours:getiRecordedExamHours(raw),date:raw.date||raw.completed_at||raw.created_at,historyReadOnly:true,certificate_id:String(raw.certificate_id||raw.certificateId||'').trim().toUpperCase(),status:String(raw.status||'').trim().toUpperCase()});
-        const host=document.createElement('div');host.id='geti-my-result-documents-'+index;host.className='geti-my-result-documents';host.style.cssText='min-width:0;max-width:100%;';
+        const host=document.createElement('div');host.id='geti-my-result-documents-'+(++getiDocumentHostSequence);host.className='geti-my-result-documents';host.style.cssText='min-width:0;max-width:100%;';
         let bar=card.querySelector('.geti-history-document-bar');
         if(!bar){bar=document.createElement('div');bar.className='geti-history-document-bar';bar.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid #c5d0df';card.append(bar);}
         const note=document.createElement('p');note.style.cssText='font-size:12px;color:#50637a;margin:8px 0';note.setAttribute('role','status');
@@ -17120,7 +17124,7 @@ function renderMyResults(results,user){
         let activeDocument='', documentRequest=0;
         function showOnly(kind){
             activeDocument=kind;
-            const groups={certificate:'.geti-exam-result-certificate',recommendation:'.geti-recommendation-service',transcript:'.geti-tr-preview,.geti-tr-actions'};
+            const groups={premium:'.geti-student-premium',certificate:'.geti-exam-result-certificate',recommendation:'.geti-recommendation-service',transcript:'.geti-tr-preview,.geti-tr-actions'};
             for(const [name,selector] of Object.entries(groups))host.querySelectorAll(selector).forEach(el=>{const visible=kind==='all'||name===kind;el.hidden=!visible;el.style.setProperty('display',visible?'':'none',visible?'':'important');});
         }
         async function use(selector,download){
@@ -17218,10 +17222,39 @@ function renderMyResults(results,user){
             await useCertificate(false,true,true,request);
         }
         const actions={ 'all-view':()=>viewAll(), 'certificate-view':()=>useCertificate(false),'certificate-download':()=>useCertificate(true),'tefl-view':()=>useCertificate(false),'tefl-download':()=>useCertificate(true), 'transcript-view':()=>use('.geti-tr-preview',false), 'transcript-download':()=>use('.geti-tr-actions button',true), 'recommendation-view':()=>use('.geti-recommendation-service',false), 'recommendation-download':()=>use('.geti-recommendation-service button[data-geti-lor-download]',true) };
-        bar.querySelectorAll('button[data-geti-doc]').forEach(btn=>{btn.style.cssText='margin:0;flex:1 1 180px';const action=actions[btn.dataset.getiDoc];if(action)btn.addEventListener('click',()=>Promise.resolve().then(action).catch(error=>{console.warn('GETI document action:',error);note.textContent='Document temporarily unavailable. Please retry.';}));});
+        const premiumEligible=passed&&/^(TEFL|TESOL)$/i.test(String(record.program||record.exam||'').trim());
+        async function usePremium(download){
+            const request=++documentRequest;
+            if(!premiumEligible||!await ensureCertificate()||request!==documentRequest)return;
+            showOnly('premium');
+            let panel=host.querySelector('.geti-student-premium');
+            if(!panel){panel=document.createElement('section');panel.className='geti-student-premium';host.append(panel);}
+            const row=record._getiLiveSheetRow;
+            if(!row){note.textContent='Official certificate record unavailable.';return;}
+            const c={...row,id:record.sheetVerifiedCertificate};
+            const details={title:c.certificate||c.program||record.program};
+            panel.innerHTML=/\bTESOL\b/i.test(record.program)?getiReplacementTesolPremium(c,details):getiReplacementTeflPremium(c,details);
+            panel.hidden=false;panel.style.display='block';
+            const frame=panel.querySelector('iframe');
+            if(download){const button=panel.querySelector('[data-geti-premium-download="pdf"]');if(button)button.click();}
+            else frame?.scrollIntoView({block:'center'});
+        }
+        actions['premium-view']=()=>usePremium(false);
+        actions['premium-download']=()=>usePremium(true);
+        const documents=[...(passed?[['certificate','Official Certificate','Official GETI certificate with QR code','★']]:[]),['transcript','Academic Transcript','Detailed examination scores and results','▤'],...(passed?[['recommendation','Letter of Recommendation','Professional recommendation document','✉']]:[]),...(premiumEligible?[['premium','Premium Certificate','Premium certificate format','♛']]:[])];
+        bar.classList.add('geti-document-center');bar.removeAttribute('style');
+        bar.innerHTML='<header><h3>Your Official Documents</h3><p>'+escapeHTML(record.program||'GETI Examination')+(record.hours?' · '+escapeHTML(String(record.hours))+' Training Hours':'')+'</p></header>'+documents.map(([key,title,desc,icon])=>'<section class="geti-document-tile"><div class="geti-document-info"><span aria-hidden="true">'+icon+'</span><div><strong>'+title+'</strong><small>'+desc+'</small></div></div><div class="geti-document-buttons"><button type="button" data-geti-doc="'+key+'-view" aria-label="Preview '+title+'">Preview</button><button type="button" data-geti-doc="'+key+'-download" aria-label="Download '+title+' PDF">PDF</button></div></section>').join('');
+        bar.querySelectorAll('button[data-geti-doc]').forEach(btn=>{const action=actions[btn.dataset.getiDoc];if(action)btn.addEventListener('click',()=>Promise.resolve().then(action).catch(error=>{console.warn('GETI document action:',error);note.textContent='Document temporarily unavailable. Please retry.';}));});
         if(passed){Promise.resolve().then(()=>useCertificate(false,true)).catch(e=>{console.warn('GETI certificate:',e);note.textContent='Unable to load the certificate. Please select VIEW CERTIFICATE to retry.';});}
 
-    });
+}
+function getiMountFinalDocuments(panel,record){
+    if(!panel||String(record.status||'').trim().toUpperCase()!=='PASSED')return;
+    const old=panel.querySelector('.geti-final-document-center');
+    if(old)old.remove();
+    const card=document.createElement('section');card.className='geti-final-document-center';
+    panel.append(card);
+    getiMountDocumentCenter(card,record,{email:record.email});
 }
 
 /* GETI PASSED EMAIL RETRY — authenticated student only; server checks ownership. */
@@ -21148,6 +21181,8 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
  }
  function certificate(panel,record,exam,paid){
   if(panel)panel.querySelectorAll(".geti-special-exam-certificate,.geti-exam-certificate-payment,.geti-certificate-fee-notice").forEach(el=>el.remove());
+  if(!panel||!record||record.serverConfirmed!==true||String(record.status||'').toUpperCase()!=='PASSED')return;
+  if(!panel.querySelector('.geti-final-document-center'))getiMountFinalDocuments(panel,{...record,program:record.program||exam});
  }
  function display(panel,record,exam,paid){
   if(!panel)return;
@@ -21162,7 +21197,10 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
     '<h3>Subject Results</h3>'+
     (subjects.length?subjects.map(a=>'<div class="subject-result"><span>'+safe(a.subject)+'</span><strong>'+safe(a.score??'—')+'/'+safe(a.total??12)+' — '+safe(a.percentage??'—')+'%</strong></div>').join(''):'<p>Detailed subject results are not stored on this device.</p>')+'</div>';
   certificate(panel,record,exam,paid);
-  if(record && record.id && typeof window.getiAppendExamTranscript==="function")window.getiAppendExamTranscript(panel.id,record);
+  if(record && record.id && typeof window.getiAppendExamTranscript==="function"){
+    if(record.serverConfirmed===true) getiMountFinalDocuments(panel,record);
+    else window.getiAppendExamTranscript(panel.id,record);
+  }
   panel.scrollIntoView({behavior:'smooth',block:'start'});
  }
  // Never trust localStorage, email, return URL or the browser to authorize a paid retake.
@@ -22195,8 +22233,8 @@ function getiResetSpecialRetry(state,items){
                 Object.assign(record,confirmed);
                 for(const panelId of ['examPanel','geti30ExamPanel']){
                     const panel=document.getElementById(panelId);
-                    if(panel?.querySelector('.result-box')?.textContent.includes(key)&&typeof window.getiAppendExamTranscript==='function'){
-                        window.getiAppendExamTranscript(panelId,{...confirmed,historyReadOnly:false});
+                    if(panel?.querySelector('.result-box')?.textContent.includes(key)){
+                        if(confirmed.status==='PASSED')getiMountFinalDocuments(panel,confirmed);else if(typeof window.getiAppendExamTranscript==='function')window.getiAppendExamTranscript(panelId,{...confirmed,historyReadOnly:false});
                         if(confirmed.sheetVerifiedCertificate&&typeof window.getiRefreshTranscriptCertificate==='function')window.getiRefreshTranscriptCertificate(key,confirmed.certificate_id);
                     }
                 }
