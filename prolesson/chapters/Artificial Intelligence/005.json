@@ -1,0 +1,365 @@
+{
+  "title": "Unsupervised Learning",
+  "subtitle": "Artificial Intelligence • Discovering useful structure without predefined target labels",
+  "objectives": [
+    "Contrast unsupervised learning with supervised learning using concrete examples.",
+    "Calculate a simple clustering assignment and update a centroid.",
+    "Explain dimensionality reduction, anomaly detection and the effect of preprocessing.",
+    "Evaluate discovered patterns cautiously using quantitative checks and domain knowledge."
+  ],
+  "sections": [
+    {
+      "heading": "Learning from observations without supplied answers",
+      "paragraphs": [
+        "In supervised learning, a model receives examples accompanied by a target, such as an inspection result indicating whether a manufactured component passed or failed. A supervised classifier learns a mapping from measured features to that target. Unsupervised learning starts with observations but no supplied target for the pattern-discovery task. A researcher may have measurements for thousands of components and wish to find groups of similar shapes. The available data might include width, height, texture and weight; no one has assigned each component to a predefined group. An unsupervised model can provide a proposed organization of those observations.",
+        "The absence of target labels does not mean there are no decisions to make. People choose the measurements, representation, distance function, algorithm, hyperparameters and criteria used to judge the result. Different choices can produce different structures from the same observations. A clustering algorithm may identify a group of heavy components, while another representation highlights components with similar proportions. Neither result is automatically the right grouping. The appropriate grouping depends on what a researcher needs to investigate, whether the features are reliable, and how the resulting structure will be used.",
+        "Some anomaly detection methods use labeled examples or a labeled subset, so the phrase anomaly detection does not by itself define the learning paradigm. Similarly, semi-supervised learning combines labeled and unlabeled observations in an appropriate model. These distinctions matter because evaluation differs according to what evidence is available."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Task",
+            "Available information",
+            "Example output"
+          ],
+          "rows": [
+            [
+              "Supervised classification",
+              "Features and known category targets",
+              "Predicted pass or fail for a new component."
+            ],
+            [
+              "Supervised regression",
+              "Features and numerical targets",
+              "Estimated measured lifetime."
+            ],
+            [
+              "Unsupervised clustering",
+              "Features without target groups",
+              "Groups of components with similar dimensions."
+            ],
+            [
+              "Dimensionality reduction",
+              "Multiple measured features",
+              "A smaller set of derived coordinates for visualization."
+            ],
+            [
+              "Anomaly detection without labels",
+              "Measurements and assumptions about typical observations",
+              "A score indicating unusually distant or rare patterns."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Representing observations and measuring similarity",
+      "paragraphs": [
+        "A dataset can be understood as a matrix with one row per observation and one column per feature. A small dataset about fictional greenhouse seedlings might record height in centimeters and leaf count. A point with coordinates (12, 4) represents a seedling twelve centimeters tall with four leaves. Another point (15, 8) differs by three centimeters and four leaves. If we use raw Euclidean distance, the difference is the square root of three squared plus four squared, or five. This distance is a numerical measure under the chosen representation; it does not literally measure five centimeters or five leaves.",
+        "When features use different units or greatly different ranges, raw distance can place too much weight on the feature with larger numerical values. Suppose plants are measured by height in centimeters and water volume in milliliters. A change of hundreds of milliliters could dominate a difference of several centimeters even though both variables may be relevant. Scaling can reduce this effect. One common standardization transforms a feature by subtracting its mean and dividing by its standard deviation. A resulting value of one denotes one standard deviation above the fitted mean. Constant features have no variation and require suitable handling. A categorical feature such as pot material cannot simply be assigned arbitrary numbers and treated as a meaningful Euclidean scale without considering what those numbers imply.",
+        "Preprocessing should reflect the problem. Consider missing measurements: replacing every missing leaf count with zero implies that a missing record means the plant has no leaves. That assumption may be false. Investigate why measurements are absent; decide whether to exclude unreliable observations, impute with an appropriate method, or represent missingness explicitly. Similarly, a very large observation might be a genuine unusual case rather than a typo. Inspect records and measurement procedures rather than deleting points solely because they make a model look less tidy.",
+        "If you intend to evaluate stability on held-out data or apply your model to future observations, fit scaling and imputation using the training observations only and apply those fitted transformations consistently. Otherwise, information about the evaluation dataset may influence the fitted representation. Even without target labels this can give a misleading estimate of future performance."
+      ]
+    },
+    {
+      "heading": "K-means clustering step by step",
+      "paragraphs": [
+        "K-means is a commonly taught clustering algorithm for numeric feature vectors. The user chooses a number of clusters, k. A centroid is the arithmetic mean of the vectors assigned to a cluster. The standard algorithm alternates between assigning each observation to its nearest centroid and recomputing the centroids from their assigned observations. Its objective is to reduce the sum of squared distances from observations to their assigned centroids. The process stops when an appropriate stopping criterion is met. Different starting centroids can lead to different solutions, so repeated initializations and comparisons are useful.",
+        "Begin with a one-dimensional classroom example using fictional scores for the length of a routine machine cycle: 2, 4, 5, 10, 12 and 15 seconds. Let k equal two and initialize centroids at 4 and 12. Because this is one dimension, the squared Euclidean distance is the square of the difference between an observation and a centroid. For value 5, distance squared to 4 is 1 and to 12 is 49. Therefore it belongs to the first cluster for this iteration. Value 10 is six units from 4 but only two units from 12, so it belongs to the second cluster.",
+        "The centroid for A updates to (2 plus 4 plus 5) divided by 3, or approximately 3.67. The centroid for B updates to (10 plus 12 plus 15) divided by 3, or approximately 12.33. Their midpoint is 8. All first-cluster observations are below that boundary, and all second-cluster observations are above it, so assignments remain unchanged on the next iteration. The initial sum of squared distances for the assigned clusters is 4 plus 0 plus 1 plus 4 plus 0 plus 9, or 18. The updated centroids reduce the objective to approximately 17.33. The result suggests shorter and longer machine cycles. It does not establish a fault, a causal explanation, or a pass/fail classification.",
+        "In two dimensions the same process calculates separate means for the two coordinates. If a cluster contains points (2, 1), (4, 3) and (6, 2), its centroid is (4, 2). A centroid need not correspond to an actual observed point. This distinction matters if the output is used to represent a prototype: a computed average may combine features in a way that no individual observation actually exhibits."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Observation",
+            "Squared distance to 4",
+            "Squared distance to 12",
+            "Initial assignment"
+          ],
+          "rows": [
+            [
+              "2",
+              "4",
+              "100",
+              "Cluster A"
+            ],
+            [
+              "4",
+              "0",
+              "64",
+              "Cluster A"
+            ],
+            [
+              "5",
+              "1",
+              "49",
+              "Cluster A"
+            ],
+            [
+              "10",
+              "36",
+              "4",
+              "Cluster B"
+            ],
+            [
+              "12",
+              "64",
+              "0",
+              "Cluster B"
+            ],
+            [
+              "15",
+              "121",
+              "9",
+              "Cluster B"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Other methods and choosing a representation",
+      "paragraphs": [
+        "Hierarchical clustering builds a hierarchy of groups rather than requiring the user to commit to a single partition at the beginning. A common agglomerative strategy begins with each observation in its own group and repeatedly merges groups according to a chosen measure of distance between groups, called linkage. The resulting hierarchy can be displayed as a dendrogram. Cutting the hierarchy at different heights can produce different groupings. A merge height depends on the linkage and distance definition, so interpreting the diagram requires understanding those choices.",
+        "Density-based clustering, such as DBSCAN, can identify connected dense regions and label some points as noise. Its parameters include a neighborhood scale and a minimum number of samples used in defining core points. This approach may be useful when clusters are not shaped like roughly spherical groups around means. It can struggle when groups have substantially different densities or when high-dimensional distances become less informative. It is not necessary to force every observation into a cluster when the scientific question allows exceptional or ambiguous cases.",
+        "Principal component analysis, often abbreviated PCA, is a dimensionality reduction method. With appropriately centered numerical data, the first principal component is a direction along which projected values have the greatest variance. Further components are orthogonal directions capturing remaining variance in sequence. If two measurements are strongly related, projecting onto one principal component may retain much of the variation while reducing dimensionality. However, retaining variance is not the same as retaining every meaningful distinction. A direction with little overall variance might still matter for a rare event. Scaling features before PCA can change the result and must be chosen deliberately.",
+        "Anomaly detection is useful as a way to prioritize review. For example, a greenhouse sensor network may record temperature and humidity at regular intervals. A measurement far from recent comparable readings can be flagged for inspection. It could be a broken sensor, a transcription issue or a real weather-related change. The score suggests that investigation is worthwhile, not that a particular cause has been proven. Avoid treating anomaly scores about people as objective diagnoses or making consequential decisions from them without appropriate safeguards and review."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Method",
+            "Useful output",
+            "Important limitation"
+          ],
+          "rows": [
+            [
+              "K-means",
+              "Centroids and group assignments",
+              "Requires chosen cluster count and is sensitive to scaling and unusual points."
+            ],
+            [
+              "Agglomerative clustering",
+              "Hierarchy of nested groupings",
+              "Linkage choice influences merge structure."
+            ],
+            [
+              "DBSCAN",
+              "Dense connected groups and noise labels",
+              "Neighborhood parameters can be difficult with varying densities."
+            ],
+            [
+              "PCA",
+              "Derived coordinates and explained variance",
+              "Linear projection may hide low-variance or nonlinear structure."
+            ],
+            [
+              "Distance-based anomaly scoring",
+              "Relative unusualness of observations",
+              "Unusual does not automatically mean erroneous or harmful."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Evaluating results and avoiding overinterpretation",
+      "paragraphs": [
+        "In supervised learning, known target labels allow direct calculation of prediction accuracy or other performance measures. In unsupervised clustering, evaluation often uses internal measures, held-out observations, sensitivity analysis and contextual evidence. The k-means objective always becomes no worse when additional centroids are available in an ideal optimum. Merely selecting the number of clusters with the smallest possible within-cluster sum can therefore favor too many groups. Examine the reduction across several values of k, consider whether groups are stable and interpretable, and check if the grouping serves a real purpose.",
+        "The silhouette coefficient compares how close an observation is to members of its own cluster with how close it is to the nearest other cluster, using average distances. Values near one suggest stronger separation under the chosen distance measure; values near zero indicate that the observation may be near a boundary; negative values suggest that it may fit another group better by that measure. Silhouette measures require a suitable nontrivial partition. A score alone cannot establish that the discovered clusters correspond to meaningful external categories. For a dataset with a complicated shape, a method favored by one internal measure may not suit the intended analysis.",
+        "A responsible analysis documents feature definitions, preprocessing, algorithm, parameter settings and evaluation conditions. Compare the output before and after plausible preprocessing changes. Repeat fitting with different initializations or subsamples and consider whether similar groups recur. If the purpose is to discover unusual machine cycles, ask operational specialists whether the groups align with observed differences in machine configuration. That is a hypothesis test or further investigation, not automatic validation by appealing to the algorithm.",
+        "Consider a worksheet where students cluster fictional library opening periods by visitor count and booking count. Two resulting groups might be quieter and busier periods. Before recommending staffing changes, examine days of the week, special events and missing records; verify that the data reflect actual work demands. The algorithm discovered a numerical structure, not a complete staffing policy. Use an unsupervised model as a lens for exploration, with appropriate contextual evidence and human judgment."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Classify a model grouping plants by height and leaf count without known group labels.",
+          "answer": "Unsupervised clustering, because no target class labels are provided."
+        },
+        {
+          "question": "Calculate Euclidean distance from (2, 4) to (5, 8).",
+          "answer": "The differences are 3 and 4; square root of 9 plus 16 equals 5."
+        },
+        {
+          "question": "Why might raw water volume dominate height in a Euclidean distance?",
+          "answer": "Its numerical range may be much larger; scale appropriately based on the features and purpose."
+        },
+        {
+          "question": "A feature has mean 20 and standard deviation 5. Standardize value 30.",
+          "answer": "(30 minus 20) divided by 5 equals 2."
+        },
+        {
+          "question": "Why is replacing every missing leaf count with zero questionable?",
+          "answer": "Missing means unobserved, not necessarily zero. Investigate missingness and choose an appropriate method."
+        },
+        {
+          "question": "With centroids 4 and 12, assign value 10.",
+          "answer": "Cluster B; squared distances are 36 and 4 respectively."
+        },
+        {
+          "question": "Calculate the updated centroid of points 3, 6 and 9.",
+          "answer": "(3 plus 6 plus 9) divided by 3 equals 6."
+        },
+        {
+          "question": "For vectors (2, 1) and (4, 7), calculate the centroid.",
+          "answer": "(3, 4), the mean of each coordinate."
+        },
+        {
+          "question": "What does a centroid represent?",
+          "answer": "The arithmetic mean of assigned feature vectors, not necessarily an actual data point."
+        },
+        {
+          "question": "Why not choose the largest k simply because within-cluster squared error decreases?",
+          "answer": "Additional clusters can trivially reduce the objective; interpretability, stability and meaningful structure also matter."
+        },
+        {
+          "question": "What is the general meaning of a negative silhouette coefficient?",
+          "answer": "The chosen average distances suggest the observation may fit a different cluster better."
+        },
+        {
+          "question": "Explain why an unusual temperature reading is not proof of a faulty sensor.",
+          "answer": "It might result from a genuine event, error or other change; examine contextual evidence."
+        },
+        {
+          "question": "State one difference between PCA and k-means.",
+          "answer": "PCA projects features into derived coordinates; k-means assigns observations to centroid-based clusters."
+        },
+        {
+          "question": "Describe an evaluation plan before using discovered groups to guide operations.",
+          "answer": "Document preprocessing, compare parameters and repeated fits, investigate group stability, and verify operational relevance with independent evidence."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "Which input differentiates ordinary supervised classification from unsupervised clustering?",
+      "options": [
+        "A keyboard",
+        "Known target class labels",
+        "Numeric features",
+        "A dataset with rows"
+      ],
+      "correct": 1,
+      "explanation": "Supervised classification learns from supplied target classes."
+    },
+    {
+      "question": "What does Euclidean distance measure in a given feature representation?",
+      "options": [
+        "Probability of correctness",
+        "Number of missing records",
+        "Geometric separation",
+        "Whether a person is trustworthy"
+      ],
+      "correct": 2,
+      "explanation": "It measures geometric distance in the specified coordinates."
+    },
+    {
+      "question": "What operation updates a centroid in ordinary k-means?",
+      "options": [
+        "Calculate the mean of assigned vectors",
+        "Choose the largest identifier",
+        "Delete the smallest value",
+        "Add all data without dividing"
+      ],
+      "correct": 0,
+      "explanation": "The centroid is the arithmetic mean."
+    },
+    {
+      "question": "With centroids 0 and 10, which centroid is nearest to value 8?",
+      "options": [
+        "0",
+        "Both are exactly equal",
+        "Neither can be calculated",
+        "10"
+      ],
+      "correct": 3,
+      "explanation": "Absolute differences are 8 and 2."
+    },
+    {
+      "question": "What is the k in k-means?",
+      "options": [
+        "The number of data features always",
+        "The number of clusters requested",
+        "A known target label",
+        "The largest feature value"
+      ],
+      "correct": 1,
+      "explanation": "The model seeks that number of centroid-based groups."
+    },
+    {
+      "question": "Which method can explicitly label observations as noise in dense-region clustering?",
+      "options": [
+        "Linear regression",
+        "PCA alone",
+        "DBSCAN",
+        "Basic arithmetic averaging"
+      ],
+      "correct": 2,
+      "explanation": "Density-based clustering may leave observations outside clusters."
+    },
+    {
+      "question": "What is the first principal component of centered numerical data?",
+      "options": [
+        "A direction maximizing projected variance",
+        "The first observation",
+        "A randomly assigned class",
+        "The mean of the target labels"
+      ],
+      "correct": 0,
+      "explanation": "PCA seeks variance-capturing orthogonal directions."
+    },
+    {
+      "question": "What is an important limitation of a high silhouette score?",
+      "options": [
+        "It proves every record was measured correctly",
+        "It guarantees causal explanations",
+        "It proves the chosen model is ethical",
+        "It measures separation under assumptions, not real-world meaning"
+      ],
+      "correct": 3,
+      "explanation": "Contextual validity requires further evidence."
+    },
+    {
+      "question": "When fitting a preprocessing transformation for later evaluation, what is good practice?",
+      "options": [
+        "Fit separately using future evaluation data",
+        "Fit using training observations and apply consistently",
+        "Delete the evaluation data",
+        "Use target labels to scale every feature"
+      ],
+      "correct": 1,
+      "explanation": "Consistent fitted preprocessing avoids evaluation information influencing the model."
+    },
+    {
+      "question": "What should an analyst conclude from an anomaly score alone?",
+      "options": [
+        "The observation is fraudulent",
+        "The observation must be deleted",
+        "The observation merits appropriate investigation",
+        "The observation has a confirmed diagnosis"
+      ],
+      "correct": 2,
+      "explanation": "Unusualness is not proof of cause."
+    }
+  ],
+  "summary": [
+    "Unsupervised learning explores patterns without supplied task targets.",
+    "Similarity depends on feature representation and preprocessing choices.",
+    "K-means, density methods, hierarchy and PCA produce distinct forms of structure.",
+    "Evaluate stability and real-world relevance before interpreting or acting on results."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Discovering groups without labels",
+      "lang": "en-US",
+      "transcript": "Imagine that you've measured six seedlings, and nobody has told you which ones belong together. That's a nice little unsupervised learning problem. Let's use just height for now: two, four, five, ten, twelve and fifteen centimeters. We could start with two representative heights, four and twelve. Take the plant that measures five. Is five nearer four or twelve? Of course, four. Now take the plant that measures ten. It's nearer twelve. So we put two, four and five in one group, and ten, twelve and fifteen in the other. Next, instead of keeping our original representatives, calculate each group's mean. The first mean is about three point seven; the second is about twelve point three. That's the heart of k-means: assign to a nearest center, then update the centers. Here's a question for you. If we also measure water in milliliters, and its values are in the hundreds, could that change how the grouping works? Pause for a few seconds. Yes. Numerical differences in that feature could overwhelm height unless we choose a sensible representation and scaling. A common mistake is believing that the groups must be real categories just because the algorithm produces them. The groups are a proposal based on your measurements and assumptions. Check whether they remain useful with other reasonable choices, then talk to someone who understands the plants. Remember, unsupervised learning can help us notice patterns, but interpretation and decisions still require evidence.",
+      "src": "audio/artificial-intelligence-005-01.mp3"
+    }
+  ]
+}

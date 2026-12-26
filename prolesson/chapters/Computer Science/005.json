@@ -1,0 +1,363 @@
+{
+  "title": "Computer Architecture",
+  "subtitle": "Computer Science • Understanding how processors, memory and input-output cooperate",
+  "objectives": [
+    "Distinguish instruction set architecture from processor implementation and system organization.",
+    "Trace a simplified fetch, decode and execute sequence with registers and memory.",
+    "Explain memory hierarchy, locality, input-output and parallel execution.",
+    "Calculate introductory performance measures and reason about bottlenecks."
+  ],
+  "sections": [
+    {
+      "heading": "From a program to physical operations",
+      "paragraphs": [
+        "Computer architecture describes the organization and behavior of a computer system, including how instructions are represented and executed, how data is stored and accessed, and how the components communicate. Software provides instructions and data in forms the system can use. Hardware realizes operations through physical circuitry. A program written in a high-level language does not directly instruct each individual transistor. Depending on the software environment, it is compiled, interpreted, translated at runtime or otherwise executed using machine instructions that the processor understands.",
+        "An instruction set architecture, or ISA, defines an interface between machine-level software and a processor. It specifies such matters as available instructions, programmer-visible registers, data representations and architectural effects of operations. Microarchitecture is the internal organization used to implement that interface. Two processors can implement the same ISA while using different cache sizes, pipeline designs and execution resources. They may execute the same valid machine instructions but differ considerably in power consumption, speed or physical construction. This distinction helps explain why knowing that a system runs a particular program does not uniquely identify its internal hardware design.",
+        "For an introductory mental model, consider a stored-program computer in which instructions and data are represented in memory. That idea does not require that every modern processor use one undivided physical memory system: implementations may have separate instruction and data caches, multiple memory controllers and different buses or interconnection networks. The model helps us trace the relationship between program code, processing and memory without assuming that its simplified diagram describes every detail of an actual device.",
+        "Real processors contain many additional structures, including floating-point units, prediction hardware and control mechanisms. The boundaries between these components vary with design. For example, a system-on-chip can place processor cores, memory controllers and device interfaces on one chip. That integration does not eliminate the logical differences between calculation, memory access and communication."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Component",
+            "Primary function in a simplified model",
+            "Example"
+          ],
+          "rows": [
+            [
+              "Central processing unit",
+              "Executes machine instructions",
+              "Adds two numbers in registers."
+            ],
+            [
+              "Control unit",
+              "Coordinates instruction processing",
+              "Selects relevant data and operations from an instruction."
+            ],
+            [
+              "Arithmetic logic unit",
+              "Performs arithmetic and logical operations",
+              "Compares values or performs integer addition."
+            ],
+            [
+              "Registers",
+              "Hold small amounts of rapidly accessible processor state",
+              "Store operands, results or instruction location."
+            ],
+            [
+              "Main memory",
+              "Holds active instructions and data",
+              "Contains a running program's array."
+            ],
+            [
+              "Persistent storage",
+              "Retains data across normal power loss",
+              "Stores an installed application and saved files."
+            ],
+            [
+              "Input-output interfaces",
+              "Connect computation to external devices and communication",
+              "Receive an input event or transfer data to a display."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "The instruction cycle and a worked example",
+      "paragraphs": [
+        "A simplified instruction cycle has three conceptual stages: fetch, decode and execute. During fetch, an instruction is obtained using an address identified by the program counter or equivalent instruction-address mechanism. Decoding identifies the operation, its operands and required resources. Execution performs the operation, possibly accessing memory or writing a result. The address of the following instruction is established according to the architecture's rules, unless an instruction such as a branch changes the normal sequence.",
+        "For a teaching example, assume a tiny fictitious processor with registers R1, R2 and R3. Its readable pseudo-instructions are not intended to be the exact syntax of a real commercial ISA. The memory at address 100 contains integer 7 and memory at address 104 contains integer 9. Addresses 100 and 104 are conceptual data addresses, separate from the example's instruction numbering. Assume a simple model where the instruction pointer advances by one instruction slot unless changed by a branch.",
+        "Trace the values individually. The first LOAD retrieves the data at address 100 rather than placing the integer 100 in R1. An immediate operand, in contrast, could instruct a processor to place a literal number into a register. The ADD reads both operands, performs arithmetic and stores the result in R3 according to our pseudo-instruction convention. The STORE transfers the value of R3 back to the specified memory location. This is why a program can use the same algorithm with different input data: the instructions specify operations, while the data values can change.",
+        "Actual processor instruction processing may overlap, reorder internally, or use several execution units. The observable architectural result must follow the applicable architecture's rules, even when the internal implementation does not perform these stages as strictly separate sequential events. Some architectures distinguish conditions through flags; others use explicit comparison instructions or compare-and-branch instructions. To understand a real ISA, consult its own documentation rather than assuming that the fictional example defines it."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Step",
+            "Pseudo-instruction",
+            "Result in the teaching model"
+          ],
+          "rows": [
+            [
+              "1",
+              "LOAD R1, [100]",
+              "R1 becomes 7; memory address 100 unchanged."
+            ],
+            [
+              "2",
+              "LOAD R2, [104]",
+              "R2 becomes 9."
+            ],
+            [
+              "3",
+              "ADD R3, R1, R2",
+              "R3 becomes 16; R1 and R2 unchanged."
+            ],
+            [
+              "4",
+              "STORE [108], R3",
+              "Memory at address 108 becomes 16."
+            ],
+            [
+              "5",
+              "HALT",
+              "Execution of the example stops."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Data representation and memory addressing",
+      "paragraphs": [
+        "A bit represents one of two logical states. A byte conventionally contains eight bits in most current general-purpose computing systems. With eight bits, there are 256 possible bit patterns. An unsigned integer interpretation gives values from zero to 255. The same bit pattern can represent something else, such as a signed integer under a specified encoding or part of a character or instruction. Meaning depends on the format and operation. For example, the eight-bit pattern 11111111 represents 255 as an unsigned value, but minus one under eight-bit two's complement signed interpretation.",
+        "Memory addresses identify locations or units of storage under the architecture's addressing rules. In a byte-addressable memory, successive byte addresses identify successive bytes. A value occupying four bytes at address 100 occupies addresses 100 through 103. A second four-byte value can begin at address 104. Byte order determines how a multi-byte value is laid out. In little-endian order, the least significant byte of a value is placed at the lowest address; in big-endian order, the most significant byte is placed there. For the hexadecimal value 0x1234, a two-byte little-endian representation places 0x34 first and 0x12 second. A big-endian representation uses the opposite order. Programs communicating between systems must follow the explicitly specified representation.",
+        "Storage capacity and address width are related but not identical. If a fictional byte-addressable architecture uses eight address bits, there are 256 possible byte addresses, from zero through 255. Real systems can reserve some address ranges for special functions, use virtual addresses translated to physical addresses, and support physical memory capacity different from the theoretical virtual address space. A virtual address used by one process need not correspond to the same physical location as an identical virtual address used by another process. Hardware and operating system mechanisms cooperate to establish mappings and access permissions. This high-level explanation is enough to distinguish address space from installed memory; actual details depend on the architecture and operating system."
+      ]
+    },
+    {
+      "heading": "The memory hierarchy and locality",
+      "paragraphs": [
+        "Processing units require instructions and data, but accessing storage can take longer than arithmetic. A hierarchy combines different technologies to balance capacity, latency, persistence and cost. Registers are small and directly involved in processor operations. Caches keep copies of recently or nearby accessed data and instructions to reduce waiting for slower levels. Main memory holds active working data; persistent storage keeps files and programs across ordinary power loss. The hierarchy is not solely about physical location. It is about how much information can be retained, how quickly it can be retrieved and under what conditions it persists.",
+        "An access is a cache hit if the needed data is already available at the relevant cache level and a miss if it must be obtained elsewhere. Temporal locality means that a recently accessed item is likely to be accessed again; spatial locality means that nearby locations are likely to be accessed. A loop that repeatedly accesses a small array exhibits temporal locality across repetitions, and accessing consecutive array elements generally exhibits spatial locality when elements are stored consecutively. The exact cache behavior depends on cache mapping, block size, capacity, code generation and competing accesses, so these are explanatory principles rather than guaranteed performance outcomes.",
+        "Suppose a simplified system has a cache hit time of two nanoseconds and a cache miss requires an additional forty nanoseconds. With a hit rate of ninety percent, the miss rate is ten percent. The average time is the hit time plus the miss rate multiplied by the additional miss penalty: 2 plus 0.1 times 40 equals 6 nanoseconds. If a revised access pattern improves the hypothetical hit rate to ninety-five percent, the average becomes 2 plus 0.05 times 40 equals 4 nanoseconds. This example assumes the same hit time and miss penalty; actual processors may overlap operations and have more than one cache level. Distinguish the additional miss penalty from the total time for a miss, which in this example is 42 nanoseconds."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Level",
+            "Typical role",
+            "Trade-off"
+          ],
+          "rows": [
+            [
+              "Registers",
+              "Operands and architectural or internal state",
+              "Very small capacity, extremely fast use."
+            ],
+            [
+              "Processor cache",
+              "Copies of selected memory blocks",
+              "Limited capacity, much faster access than many lower levels."
+            ],
+            [
+              "Main memory (RAM)",
+              "Working set of executing processes",
+              "Larger volatile storage, higher access cost than nearby cache."
+            ],
+            [
+              "Persistent storage",
+              "Saved files and installed programs",
+              "Large capacity and persistence, usually much greater access latency."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Performance, pipelines and parallelism",
+      "paragraphs": [
+        "Processor clock frequency indicates the number of clock cycles per second, not the number of instructions finished per second. A program may need a different number of cycles per instruction depending on its operations and hardware behavior. An introductory performance estimate is execution time equals instruction count multiplied by average cycles per instruction, divided by clock frequency. If a fictional program executes 300 million instructions, averages two cycles per instruction and runs at a clock frequency of two billion cycles per second, the estimated processor time is 0.3 seconds. A second processor at one billion cycles per second with an average of one cycle per instruction gives the same estimate of 0.3 seconds for the same instruction count. Frequency alone is insufficient for comparing workload performance.",
+        "Pipelining divides instruction processing into stages so different instructions can occupy different stages at the same time. Think of a three-stage teaching model in which reading, interpreting and executing each take one cycle. Without overlap, four instructions would take twelve cycles. With ideal overlap, the first instruction completes after three cycles and each following instruction completes one cycle later, giving six cycles for four instructions. This simplified calculation assumes no interruptions or hazards. Data dependencies, resource conflicts and changes in instruction flow can prevent ideal overlap. Improving throughput does not necessarily reduce the latency of one instruction.",
+        "Multicore processors contain multiple processing cores that can execute different sequences of instructions concurrently. Parallel software may divide independent calculations among cores. If a task has a serial portion that cannot be divided, adding cores cannot eliminate that portion. Suppose a batch job takes 100 seconds on one core, of which 20 seconds must remain serial and 80 seconds can be perfectly divided among four cores. Ignoring coordination overhead, the new time is 20 plus 80 divided by 4, or 40 seconds. The ideal speedup is 100 divided by 40, or 2.5, not four. Real systems also have scheduling, synchronization, memory bandwidth and communication costs."
+      ]
+    },
+    {
+      "heading": "Input-output and system-level bottlenecks",
+      "paragraphs": [
+        "A computer often needs to wait for external devices or other systems. A device controller exposes an interface through which the processor and operating system coordinate transfers. Interrupts can notify the processor of events such as completion of a device operation; polling repeatedly checks a status condition. Direct memory access mechanisms can transfer certain data between device and memory under system control without requiring the CPU to copy each individual unit. These mechanisms vary across systems, and software must respect the architecture's synchronization and memory ordering rules.",
+        "A slow application may have a bottleneck outside the arithmetic unit. Consider a program that reads records from persistent storage, performs simple additions, and writes a result. If the processor spends most of its time waiting for data, a faster arithmetic unit may make little difference. Improving the order of accesses, reading appropriately sized batches or reducing unnecessary storage operations may be more useful. Conversely, a simulation performing intensive numerical operations with data already in cache may be more sensitive to processor execution resources. A useful performance investigation starts by measuring the actual workload using appropriate tools and controlled conditions rather than guessing which component is slow."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Distinguish ISA from microarchitecture.",
+          "answer": "ISA describes the programmer-visible machine instruction interface; microarchitecture describes the internal organization implementing it."
+        },
+        {
+          "question": "In the fictitious machine, memory at address 100 holds 7. What does LOAD R1, [100] do?",
+          "answer": "It transfers the value 7 into register R1, not the literal address 100."
+        },
+        {
+          "question": "If R1 is 4 and R2 is 11, trace ADD R3, R1, R2.",
+          "answer": "R3 becomes 15 under the example's rules; both source registers remain unchanged."
+        },
+        {
+          "question": "What does STORE [108], R3 do if R3 contains 15?",
+          "answer": "It places 15 in memory at address 108 under the teaching model."
+        },
+        {
+          "question": "Calculate the number of distinct eight-bit patterns.",
+          "answer": "Two raised to the eighth power equals 256."
+        },
+        {
+          "question": "Interpret 11111111 as both unsigned and eight-bit two's complement.",
+          "answer": "Unsigned 255; signed minus one."
+        },
+        {
+          "question": "A byte-addressable fictional system has ten address bits. How many byte addresses are possible?",
+          "answer": "Two to the tenth power equals 1,024."
+        },
+        {
+          "question": "Represent hexadecimal 0xABCD using two bytes in little-endian order.",
+          "answer": "The lowest address holds 0xCD; the next holds 0xAB."
+        },
+        {
+          "question": "Give an example of temporal locality.",
+          "answer": "Repeatedly reading the same loop counter or the same small data array."
+        },
+        {
+          "question": "Given hit time 3 ns, additional miss penalty 60 ns and miss rate 0.05, calculate average time.",
+          "answer": "3 plus 0.05 times 60 equals 6 ns under the simplified assumptions."
+        },
+        {
+          "question": "A program executes 100 million instructions at average CPI 3 and 1.5 billion cycles per second. Estimate time.",
+          "answer": "300 million cycles divided by 1.5 billion cycles per second equals 0.2 seconds."
+        },
+        {
+          "question": "How many cycles ideally process five instructions in a four-stage pipeline?",
+          "answer": "Four cycles for the first and four more for the rest, totaling eight."
+        },
+        {
+          "question": "A task takes 60 seconds serial and 40 parallelizable. Estimate ideal time on four cores.",
+          "answer": "60 plus 40 divided by 4 equals 70 seconds; overhead would change the estimate."
+        },
+        {
+          "question": "Why might increasing CPU clock frequency not greatly accelerate file processing?",
+          "answer": "The workload may spend significant time waiting for storage or other input-output; measure the bottleneck."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "Which term describes the machine instruction interface exposed to software?",
+      "options": [
+        "Cache block",
+        "Instruction set architecture",
+        "Storage controller",
+        "File format only"
+      ],
+      "correct": 1,
+      "explanation": "The ISA specifies architectural instructions, state and behavior."
+    },
+    {
+      "question": "Which component directly holds operands in the simplified processor example?",
+      "options": [
+        "Persistent file directory",
+        "Network cable",
+        "Registers",
+        "Text editor"
+      ],
+      "correct": 2,
+      "explanation": "Registers hold quickly accessed processor values."
+    },
+    {
+      "question": "What does a LOAD from a memory address obtain?",
+      "options": [
+        "The value stored at the address under the instruction's rules",
+        "Always the address itself as a literal",
+        "The current clock rate",
+        "The filename of the source program"
+      ],
+      "correct": 0,
+      "explanation": "Memory access retrieves data at the designated location."
+    },
+    {
+      "question": "How many possible unsigned values fit in eight bits?",
+      "options": [
+        "8",
+        "16",
+        "128",
+        "256"
+      ],
+      "correct": 3,
+      "explanation": "Eight independent binary positions yield 256 patterns."
+    },
+    {
+      "question": "Which order puts the least significant byte first at the lowest address?",
+      "options": [
+        "Big-endian",
+        "Little-endian",
+        "Alphabetical",
+        "Random"
+      ],
+      "correct": 1,
+      "explanation": "Little-endian uses the lowest address for the least significant byte."
+    },
+    {
+      "question": "Which behavior demonstrates spatial locality?",
+      "options": [
+        "Reading an unrelated random address each time",
+        "Waiting for input without memory access",
+        "Accessing consecutively stored array elements",
+        "Repeatedly turning a device off"
+      ],
+      "correct": 2,
+      "explanation": "Nearby addresses are accessed within a short time."
+    },
+    {
+      "question": "Hit time 2 ns, miss rate 0.2, additional penalty 30 ns gives what average?",
+      "options": [
+        "8 ns",
+        "2 ns",
+        "32 ns",
+        "6 ns"
+      ],
+      "correct": 0,
+      "explanation": "Add 2 to 0.2 times 30."
+    },
+    {
+      "question": "What does pipelining primarily enable?",
+      "options": [
+        "All instructions have zero latency",
+        "Every processor becomes identical",
+        "Persistent storage becomes volatile",
+        "Overlap of instruction processing stages"
+      ],
+      "correct": 3,
+      "explanation": "Different instructions may use different stages concurrently."
+    },
+    {
+      "question": "Why does four-core hardware not guarantee fourfold speedup?",
+      "options": [
+        "Cores cannot execute code",
+        "Serial work and overhead limit parallel benefits",
+        "All clocks stop",
+        "Every program runs on one register"
+      ],
+      "correct": 1,
+      "explanation": "Work that cannot be parallelized and coordination costs remain."
+    },
+    {
+      "question": "What should be investigated when an application is slow?",
+      "options": [
+        "Only processor brand",
+        "Only memory capacity",
+        "Measured workload bottlenecks, including memory and input-output",
+        "The color of the computer"
+      ],
+      "correct": 2,
+      "explanation": "Performance depends on where the workload spends time."
+    }
+  ],
+  "summary": [
+    "The ISA specifies architectural behavior while different internal implementations can realize it.",
+    "Registers, processing units and memory cooperate to execute instructions and retain data.",
+    "Locality and memory hierarchy affect data access and performance.",
+    "Measure instruction costs, parallel limitations and input-output bottlenecks rather than relying on clock frequency alone."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Following instructions through the computer",
+      "lang": "en-US",
+      "transcript": "Let's pretend we're a tiny processor. Somewhere in memory there are two numbers, seven and nine. We want to add them. First, an instruction tells us to load seven into a small storage place called a register. Then another instruction loads nine into a second register. The next instruction asks the arithmetic unit to add those register values, placing sixteen into a third register. Finally, a store instruction writes sixteen back to a memory location. That's the essence of our little program. Notice that the instructions are not the numbers themselves. An instruction describes an operation, while the data are the values being operated on. Now think about why we bother with caches. If a loop keeps using the same nearby data, retrieving every value from a slower memory level would waste time. A small, fast cache can help keep useful blocks available. Here's a question. Suppose a processor has a higher clock frequency than another processor. Does that prove it finishes every program sooner? Pause and think. No. The instruction count, cycles needed per instruction and time spent waiting for data or devices all matter. A common mistake is comparing machines using only their clock speeds. We should measure a representative workload instead. So remember the three ideas: the instruction set tells software what operations are available, the implementation performs them, and memory and input-output affect how quickly the entire task can finish.",
+      "src": "audio/computer-science-005-01.mp3"
+    }
+  ]
+}
