@@ -1,0 +1,333 @@
+{
+  "title": "Databases",
+  "subtitle": "Managing operational data, relational integrity, queries and reliable access",
+  "objectives": [
+    "Distinguish database management systems from individual files and application interfaces.",
+    "Design relational tables with meaningful keys and constraints.",
+    "Read and construct basic retrieval queries, joins and aggregate reports.",
+    "Explain transactions, indexing, access control and tested recovery in operational systems."
+  ],
+  "sections": [
+    {
+      "heading": "Why organizations use databases",
+      "paragraphs": [
+        "A database is an organized collection of data. A database management system, commonly abbreviated DBMS, provides mechanisms to define, store, retrieve and change the data under controlled conditions. A business application might present a simple form to a staff member, but the database behind the form has to support consistent records, multiple users and reliable operations. The distinction matters when troubleshooting: an interface can display incorrect values because of application logic even when the stored data are correct, while a functioning interface can conceal missing constraints in the database.",
+        "A small spreadsheet may be suitable when a single person tracks a simple list, but shared operational information often requires defined relationships, access rules and concurrent updates. Imagine a fictional repair workshop. It receives equipment, records repair jobs, assigns technicians and tracks parts. If each technician maintains a separate copy of the entire job list, changes may conflict. A central database can represent jobs once, associate them with technicians and maintain the authoritative state through application procedures and transactions. Centralization introduces its own obligations: outages, security controls and recovery arrangements require planning.",
+        "A relational database organizes data as tables with columns and rows. Each table represents a type of entity or event with a defined structure. A row is a particular recorded instance, and a column is an attribute with a declared type and meaning. The table definition is part of the schema, which may also specify relationships, constraints and other database objects. Structured query language, known as SQL, expresses many operations in relational systems. Dialects differ across products, so consult the documentation for the database being used rather than assuming that every feature has identical syntax.",
+        "Not all databases are relational. Document-oriented systems store structured documents; key-value systems associate keys with values; graph databases represent nodes and relationships for suitable traversals. The choice relates to the access patterns, consistency requirements, operational capacity and data model of the application. A nonrelational database is not necessarily easier, faster or free of structure. Some support multiple models, and features vary. This module focuses on relational design because it provides a clear foundation for organizing operational records and understanding integrity."
+      ]
+    },
+    {
+      "heading": "Model the repair workshop",
+      "paragraphs": [
+        "The fictional workshop records a customer account, each received device and each repair job. A customer can own several devices; each device can have several repair jobs over time. If we store the customer's contact information in every job row, changes to the contact details may leave inconsistent copies. Instead, create a customer table and reference its identifier from devices. Each job references the relevant device. This design separates enduring entities from individual events and allows the application to retrieve associated information when needed.",
+        "A primary key identifies a row uniquely and must not be missing. A candidate key is a minimal set of attributes that uniquely identifies a row under the intended business rules. The table can have more than one candidate key, with one selected as its primary key. A foreign key constrains a relationship by requiring a referenced value to exist in the referenced table, subject to the schema's defined treatment of missing values. A generated identifier may be convenient because a customer's name is not necessarily unique or stable.",
+        "The JobParts table demonstrates a many-to-many relationship. A job can use several different parts and a part can occur in multiple jobs. An associative table records each job and part combination with its quantity. In this simplified model the pair of identifiers identifies a row; additional requirements, such as tracking several separate deliveries of the same part to one job, may need a different structure. The correct schema follows the meaning of the real process rather than a universal table pattern.",
+        "Normalization is a set of principles for reducing problematic redundancy and preserving dependencies among attributes. For introductory purposes, ask what one row represents, what values identify it and whether each non-key attribute describes that row rather than a different entity. If the same customer name is repeated in every device record, editing one could leave conflicting names. If a particular part is entered only through a job row, deleting the final job might remove the only record of the part. Separating tables can avoid such update, insertion and deletion anomalies. In practice, database designers may introduce carefully managed redundant information for performance or historical requirements, but the reason and consistency strategy should be explicit.",
+        "Choose column types to fit meaning. Labor minutes are nonnegative whole quantities; a cost may require an exact decimal representation; dates should use appropriate date or timestamp types with documented time-zone handling. Text fields can represent labels. Do not treat an identifier that contains leading zeros as an ordinary number if those zeros carry meaning. Set constraints at the database level for rules that should hold regardless of which authorized application writes the record. The application still needs appropriate business validation and error handling."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Table",
+            "Primary key",
+            "Selected fields",
+            "Relationship or constraint"
+          ],
+          "rows": [
+            [
+              "Customers",
+              "customer_id",
+              "display_name",
+              "Unique identifier, required name"
+            ],
+            [
+              "Devices",
+              "device_id",
+              "customer_id, device_label",
+              "customer_id references Customers"
+            ],
+            [
+              "Jobs",
+              "job_id",
+              "device_id, status, labor_minutes",
+              "device_id references Devices, permitted status"
+            ],
+            [
+              "Parts",
+              "part_id",
+              "part_name, unit_cost",
+              "Nonnegative unit cost under the business model"
+            ],
+            [
+              "JobParts",
+              "job_id and part_id",
+              "quantity",
+              "Both identifiers reference their tables; positive quantity"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Retrieve and interpret records",
+      "paragraphs": [
+        "The sample data below use only fictional identifiers and labels. Customer records are separate; device labels are short descriptive names. Each job has one status and a recorded number of labor minutes. The exercise uses a limited set of statuses for illustration.",
+        "A retrieval query begins with selecting columns and specifying the table. SELECT job_id, status FROM Jobs returns the two chosen columns for each matching job. Adding WHERE status = 'completed' restricts the rows to the three completed jobs in the table. Adding ORDER BY labor_minutes DESC places the completed jobs in descending labor time, yielding job 105 first, then 101 and 103. If ordering is important, specify it explicitly; a result without an order clause should not be assumed to have a stable display order.",
+        "Conditions can be combined using logical expressions. SELECT job_id FROM Jobs WHERE status = 'completed' AND labor_minutes >= 60 returns jobs 101 and 105 from the sample. An OR expression includes a row when either condition is true under the query's rules. Use parentheses for clarity when combining conditions. SQL missing values are represented with NULL, distinct from zero or an empty string. To identify a missing labor measurement in a schema that permits it, use IS NULL, not an ordinary equality comparison with NULL. Many SQL expressions involving NULL produce an unknown result; a WHERE condition selects rows for which the condition is true.",
+        "Aggregate functions summarize groups of rows. COUNT(*) counts rows; COUNT(column) counts non-null values in that column. SUM(labor_minutes) over the sample is 240 minutes, and AVG(labor_minutes) gives 48 minutes. Restricting to completed jobs gives a total of 195 minutes across three jobs, with average 65 minutes. SELECT status, COUNT(*) FROM Jobs GROUP BY status gives one result row per status, with three completed, one waiting and one active. A grouped query returns summaries rather than individual job details. Use an appropriate grouping column and define what counts as a record before drawing conclusions.",
+        "Joins combine information through related values. Suppose Devices has device_id and device_label. A query such as SELECT Jobs.job_id, Devices.device_label FROM Jobs JOIN Devices ON Jobs.device_id = Devices.device_id retrieves job identifiers and corresponding labels for matching device records. An inner join returns matched row combinations. A left join retains rows from the left side even when a matching row on the right is absent, supplying nulls for unmatched right-side fields. If one device has several jobs, it can appear repeatedly in the joined result. That repetition reflects the relationship rather than being an automatic duplication error.",
+        "A reporting query can accidentally multiply records when joining two separate one-to-many relationships. For example, if a job has two parts and three inspection entries, directly joining both detail tables can produce six combinations for that job. Summing job labor minutes across those rows would count the same labor repeatedly. Analyze the grain of each intermediate result, and aggregate each detail relationship to the appropriate level before combining summaries where necessary. Confirm reports against known small datasets before relying on larger production results."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "job_id",
+            "device_id",
+            "status",
+            "labor_minutes"
+          ],
+          "rows": [
+            [
+              "101",
+              "21",
+              "completed",
+              "60"
+            ],
+            [
+              "102",
+              "22",
+              "waiting",
+              "15"
+            ],
+            [
+              "103",
+              "21",
+              "completed",
+              "45"
+            ],
+            [
+              "104",
+              "23",
+              "active",
+              "30"
+            ],
+            [
+              "105",
+              "24",
+              "completed",
+              "90"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Maintain integrity during updates",
+      "paragraphs": [
+        "An operational application changes data through operations such as inserting a new job, updating the status or recording a part used. Every change should respect the business rules and database constraints. A technician should not be able to record work against an unregistered device if the business requires every job to reference a device. A completed job may require additional information under the workflow. The system must define permitted state transitions and ensure that all authorized interfaces enforce them.",
+        "Transactions allow related operations to be treated as a unit. Consider a fictional inventory with one replacement part remaining. Recording a completed repair may require reducing inventory and inserting a JobParts record. If the inventory change succeeds but the job record fails, the records become inconsistent. A transaction can arrange for the related changes to commit together or roll back upon failure. Consistency also depends on the constraints and business logic implemented. Appropriate concurrency controls are needed when multiple users act on the same records simultaneously.",
+        "Atomicity concerns the all-or-nothing nature of the transaction. Consistency concerns preservation of required rules as operations move the data between valid states. Isolation concerns how concurrent transactions interact and what effects each can observe. Durability concerns committed data surviving failures under the system's defined guarantees and configuration. These properties are often summarized as ACID. Isolation behavior differs across levels and database engines. Developers and administrators need to choose mechanisms that protect the business invariant without making unfounded assumptions about concurrency.",
+        "An example of a business invariant is that the available count must not fall below zero. Two technicians might attempt to reserve the last part almost simultaneously. Test the real transaction behavior on an authorized test system: only an allowed reservation should succeed, the count should remain valid and the relationship records must match the outcome. Do not rely on a screen that displays the earlier count if it can become stale between reading and updating. The database operation needs to enforce the relevant condition consistently."
+      ]
+    },
+    {
+      "heading": "Operate a reliable database service",
+      "paragraphs": [
+        "An index is a data structure that can help a database locate rows more efficiently for suitable queries. An index on a column frequently used in selective searches may reduce the work needed to find matching records. Indexes consume storage and can add maintenance cost when data changes. The usefulness depends on query predicates, ordering, data distribution, table size and the database's query planner. Creating indexes on every column is not a universal optimization. Review representative queries, use the appropriate execution-plan tools and measure performance in a suitable environment.",
+        "Database privacy begins by collecting only necessary records and granting access according to responsibility. An employee preparing aggregate reports may not need to see individual customer contact information. Use dedicated identities and appropriately restricted permissions, protect credentials, and verify that applications enforce record-level authorization where required. Parameterized statements help keep supplied values separate from SQL syntax; follow the database library's documented parameter interface. Avoid embedding credentials or unnecessary personal data in source code, debugging logs or training examples. All changes and tests in this chapter belong in an authorized environment.",
+        "Backups provide copies or recovery data, but a backup is not proof of recovery until the process is tested. A recovery point objective indicates the targeted limit of data loss measured in time, while a recovery time objective indicates the targeted time for restoring a service. These objectives inform backup frequency, replication arrangements and operational procedures. Replication can improve availability, but it can also replicate accidental deletions or corrupted changes. Independent recovery arrangements remain important. Test restoration using an isolated environment, check that restored tables and relationships are intact, and document responsible owners and procedures.",
+        "An operational database review can start with the question of which service consumes the data and what would happen if the data were incorrect or unavailable. Inventory schemas, permissions, dependencies and recovery arrangements. Track migrations through a controlled change process and test how existing data fit new constraints. A migration that adds a required field to a populated table must address existing rows before enforcing a new requirement. Plan for failure and communicate service changes responsibly. Database management is not only writing queries; it is stewardship of data throughout its lifecycle."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Choose the primary key for a device table containing repeated descriptive labels.",
+          "answer": "Use a unique device identifier rather than the label, which may be shared by many devices."
+        },
+        {
+          "question": "A job references device 99, which does not exist. Which constraint can prevent this?",
+          "answer": "A foreign key from Jobs.device_id to Devices.device_id, defined with suitable mandatory-value rules."
+        },
+        {
+          "question": "Why separate customers from devices?",
+          "answer": "Customer attributes describe the customer, not each individual device. Separation reduces conflicting repeated information and supports one-to-many relationships."
+        },
+        {
+          "question": "Which sample jobs match completed status?",
+          "answer": "Jobs 101, 103 and 105."
+        },
+        {
+          "question": "Which completed sample jobs have labor minutes of at least 60?",
+          "answer": "Jobs 101 and 105; job 103 has only 45 minutes."
+        },
+        {
+          "question": "Find the total labor minutes across the five sample jobs.",
+          "answer": "60 plus 15 plus 45 plus 30 plus 90 equals 240 minutes."
+        },
+        {
+          "question": "Calculate the average labor time of completed sample jobs.",
+          "answer": "The completed total is 195 across three jobs, giving 65 minutes."
+        },
+        {
+          "question": "Which SQL condition finds missing measurements?",
+          "answer": "Use labor_minutes IS NULL if the schema permits missing measurements."
+        },
+        {
+          "question": "Why can a join between Devices and Jobs return a device more than once?",
+          "answer": "Each matching job produces a result combination, so a device with several jobs appears for each job."
+        },
+        {
+          "question": "How many combinations can arise by joining two parts with three inspection entries for one job?",
+          "answer": "Six combinations. Avoid summing a job-level value across these multiplied rows."
+        },
+        {
+          "question": "Two related updates must succeed together. What mechanism supports this?",
+          "answer": "Use a transaction with suitable constraints and error handling so the related changes commit or roll back as a unit."
+        },
+        {
+          "question": "Why should a reporting account have limited privileges?",
+          "answer": "Grant only necessary read access and restrict sensitive fields or unrelated operations according to the reporting responsibility."
+        },
+        {
+          "question": "A backup job reports success every night. What additional evidence is needed?",
+          "answer": "Perform a safe isolated restore test and verify the required data, relationships and restoration time against the recovery objectives."
+        },
+        {
+          "question": "A query is slow. Should every column be indexed immediately?",
+          "answer": "No. Inspect representative queries and execution plans, select suitable indexes and measure the effect on retrieval, storage and updates."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What is a primary key used for?",
+      "options": [
+        "Unique row identification",
+        "Formatting a page",
+        "Storing every password",
+        "Replacing all tables"
+      ],
+      "correct": 0,
+      "explanation": "A primary key identifies a row uniquely and is not null."
+    },
+    {
+      "question": "Which constraint supports a valid device reference from a job?",
+      "options": [
+        "A decorative label",
+        "A foreign key",
+        "A chart title",
+        "A printer setting"
+      ],
+      "correct": 1,
+      "explanation": "A foreign key enforces the defined reference relationship."
+    },
+    {
+      "question": "Which table models the many-to-many job and part relationship?",
+      "options": [
+        "Customers only",
+        "Devices only",
+        "JobParts",
+        "An unrelated file"
+      ],
+      "correct": 2,
+      "explanation": "An associative table records job and part combinations."
+    },
+    {
+      "question": "What does WHERE status = completed with appropriate SQL string quoting do?",
+      "options": [
+        "Creates a new server",
+        "Deletes every row",
+        "Changes the schema",
+        "Selects rows that match the completed status"
+      ],
+      "correct": 3,
+      "explanation": "WHERE filters result rows by conditions."
+    },
+    {
+      "question": "What is the completed average labor time in the sample?",
+      "options": [
+        "65 minutes",
+        "48 minutes",
+        "90 minutes",
+        "195 minutes"
+      ],
+      "correct": 0,
+      "explanation": "195 divided by three gives 65."
+    },
+    {
+      "question": "Which expression correctly tests for a missing SQL value?",
+      "options": [
+        "Equals zero",
+        "IS NULL",
+        "Equals empty text in all cases",
+        "ORDER BY"
+      ],
+      "correct": 1,
+      "explanation": "NULL is a distinct missing or unknown marker."
+    },
+    {
+      "question": "Why use a transaction for related updates?",
+      "options": [
+        "To make every query faster",
+        "To remove access checks",
+        "To support all-or-nothing changes",
+        "To guarantee there are no errors forever"
+      ],
+      "correct": 2,
+      "explanation": "Related operations can commit together or roll back."
+    },
+    {
+      "question": "Which statement about indexes is correct?",
+      "options": [
+        "They never use storage",
+        "They make all operations faster automatically",
+        "Every column must always have one",
+        "They may speed suitable queries but add maintenance costs"
+      ],
+      "correct": 3,
+      "explanation": "Design indexes using actual access patterns and trade-offs."
+    },
+    {
+      "question": "What is an appropriate recovery test?",
+      "options": [
+        "Restore in an isolated authorized environment and validate data",
+        "Assume backups always work",
+        "Delete production data without permission",
+        "Publish private records"
+      ],
+      "correct": 0,
+      "explanation": "Restoration evidence checks that recovery arrangements work."
+    },
+    {
+      "question": "Why use bound query parameters?",
+      "options": [
+        "To replace all constraints",
+        "To keep supplied values separate from query syntax",
+        "To remove the need for authentication",
+        "To make a backup larger"
+      ],
+      "correct": 1,
+      "explanation": "Parameter binding helps preserve the instruction-data boundary."
+    }
+  ],
+  "summary": [
+    "Model entities, relationships, keys and constraints according to the business process.",
+    "Use filters, ordering, aggregates and joins while respecting the grain of result rows.",
+    "Protect related updates and concurrent operations with suitable transaction mechanisms.",
+    "Maintain appropriate permissions, query performance and tested recovery processes."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Databases and reliable relationships",
+      "lang": "en-US",
+      "transcript": "Let's imagine a repair shop. One customer brings in two devices, a radio and a printer. Over the next few months, the radio needs two repairs. If we put the customer's name and contact details in every repair row, what happens when the contact details change? We have to find every copy, and if we miss one, our database disagrees with itself. A better starting design is a customer table, a device table and a job table. Each customer has an identifier. Each device refers to its owner, and each repair job refers to its device. The identifiers let us connect the records without repeating the customer's details in every job. Now consider a report. If the radio has two jobs and the printer has one, a join from devices to jobs may show the radio twice. Is that necessarily a mistake? Think for a moment. No, each row represents a matching job. But if we want to count devices, we must use a measure appropriate to devices, not blindly count those joined rows. Another common mistake is to assume a form is enough to protect consistency. The database needs suitable constraints, and a transaction can protect related changes such as recording the use of a part and reducing inventory. So remember three questions: what does one row represent, how do records relate, and what rules must hold when data changes? A well-designed database helps the organization answer all three reliably.",
+      "src": "audio/information-technology-006-01.mp3"
+    }
+  ]
+}
