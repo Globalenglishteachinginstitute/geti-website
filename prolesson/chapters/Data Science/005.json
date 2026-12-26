@@ -1,0 +1,382 @@
+{
+  "title": "Exploratory Analysis",
+  "subtitle": "Data Science • Discovering patterns, checking data quality and developing testable questions",
+  "objectives": [
+    "Define exploratory data analysis and distinguish exploration from confirmation.",
+    "Inspect data types, missing values, duplicates, units and plausible ranges.",
+    "Calculate and interpret descriptive summaries, distributions and group comparisons.",
+    "Use visual reasoning to form cautious hypotheses and document analytical decisions."
+  ],
+  "sections": [
+    {
+      "heading": "Explore before fitting a model",
+      "paragraphs": [
+        "Exploratory data analysis is the process of investigating a dataset to understand its contents, quality, structure and possible relationships before advancing to more formal inference or prediction. A data scientist might receive records of library visits, appointment schedules, equipment measurements or customer inquiries. The first step should rarely be choosing a complex algorithm. Instead, ask what each observation represents, which measurements are available, how they were collected and what questions can reasonably be addressed. A beautiful chart or sophisticated prediction can be misleading if the underlying units or population are misunderstood.",
+        "Imagine a fictional community library that requests an analysis of visitor activity. A file contains the date, branch, number of visits, staffed hours and program attendance. What is a row? It might represent a day at one branch. Number of visits might count entries rather than unique individuals. Program attendance might include the same person participating twice. Staffed hours might refer to opening duration or total staff labor hours. The difference is important: ten hours of opening time with three staff members is not the same as thirty staff hours. Clarify definitions before calculating rates.",
+        "Exploration is often iterative. A histogram may reveal a strange value that leads back to checking an instrument or source record. A comparison by branch may look surprising until you separate weekdays and weekends. As questions change, the analyst may create additional summaries, inspect subsets or correct documented data quality problems. Keep track of each step so that another analyst can reproduce the useful findings and understand the limitations. Exploration can generate hypotheses, but discovering an interesting pattern in the same data is not equivalent to independently confirming that pattern. If the result will support a strong statistical claim, design appropriate subsequent validation."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Question",
+            "Data check",
+            "Reason"
+          ],
+          "rows": [
+            [
+              "What does each row represent?",
+              "Read definitions and inspect several example rows.",
+              "Prevent double-counting or mixing units of observation."
+            ],
+            [
+              "Are measurements comparable?",
+              "Check units, types and date conventions.",
+              "Values may look numeric but have incompatible meanings."
+            ],
+            [
+              "Are records absent?",
+              "Count missing values by variable and group.",
+              "Missingness may be systematic rather than random."
+            ],
+            [
+              "Are observations repeated?",
+              "Examine identifiers and expected uniqueness.",
+              "Repeated events may be valid or unintended duplicates."
+            ],
+            [
+              "Are extreme values plausible?",
+              "Inspect source evidence and distributions.",
+              "Avoid removing genuine observations or retaining clear errors."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Inspect and prepare a small dataset",
+      "paragraphs": [
+        "Consider the following original fictional records for a library branch over eight days. The visits field counts entries at the branch, not unique people. Opening hours are actual opening duration. Program is a categorical indicator of whether a scheduled group activity occurred. A dash in visits indicates an unavailable count, not zero. The analyst has not yet determined why that value is missing.",
+        "There are eight recorded days but only seven observed visit counts. The analyst should report that distinction. Treating the missing value as zero would lower the estimated mean and might incorrectly suggest that no one entered on Sunday. If a count is unavailable, the analyst can investigate the record collection process; if no correction is possible, descriptive statistics can be calculated using observed records with the omission stated. For a later model, an imputation strategy may be appropriate, but its assumptions must be documented and evaluated.",
+        "Data types determine what operations make sense. Day labels indicate time ordering; branch names and program indicators belong to categories; counts are discrete numerical variables; opening duration is quantitative. A spreadsheet may import a count as text if it contains symbols or commas. Convert it carefully, verifying that the raw input remains available and that invalid values are not silently converted to zero. Check whether identifiers are unique at the intended row level. A second record for Monday could be another branch or a correction rather than a duplicate. Preserve the original dataset and perform transformations on a working copy with a reproducible record.",
+        "Privacy matters during exploration. Even if a dataset contains names, contact details or exact addresses, an analysis of aggregate library visits may not need those fields. Work with appropriate access permissions, remove unnecessary identifying information and avoid sharing small-group results in ways that expose personal details. Aggregation can reduce privacy risk but does not guarantee anonymity in all circumstances."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Day",
+            "Opening hours",
+            "Visits",
+            "Program"
+          ],
+          "rows": [
+            [
+              "Monday",
+              "6",
+              "24",
+              "No"
+            ],
+            [
+              "Tuesday",
+              "6",
+              "30",
+              "No"
+            ],
+            [
+              "Wednesday",
+              "8",
+              "40",
+              "Yes"
+            ],
+            [
+              "Thursday",
+              "6",
+              "26",
+              "No"
+            ],
+            [
+              "Friday",
+              "8",
+              "48",
+              "Yes"
+            ],
+            [
+              "Saturday",
+              "4",
+              "28",
+              "Yes"
+            ],
+            [
+              "Sunday",
+              "4",
+              "—",
+              "No"
+            ],
+            [
+              "Monday next week",
+              "6",
+              "34",
+              "No"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Descriptive statistics and distribution shape",
+      "paragraphs": [
+        "The mean of a numerical variable is the sum of observed values divided by their number. For the seven available visit counts, the sum is 230 and the mean is approximately 32.86 visits per observed day. Sort the values: 24, 26, 28, 30, 34, 40, 48. The median is the central fourth value, 30. The smallest count is 24 and the largest is 48, giving a range of 24. A measure of center by itself does not describe all the variation. Two groups could have the same average but vastly different distribution patterns.",
+        "The median is less affected by a relatively extreme value than the arithmetic mean. If Friday's count of 48 were replaced by 90 while the other six values remained unchanged, the mean would rise by 42 divided by 7, or six visits. The median would stay at 30. This does not make the median universally better; the mean is relevant when the sum matters and can be a useful measure for many distributions. Choose a summary that answers the analytical question and inspect the shape of the data before reporting it.",
+        "Quartiles summarize positions in an ordered distribution. Different software can use different conventions for computing percentiles, especially with a small dataset, so identify the method when comparing results. For the seven sorted values above, using the median of the lower three and upper three observations, the first quartile is 26 and third quartile is 40. The interquartile range is 14. A common boxplot convention draws potential outlier boundaries at one and a half times the interquartile range below the first quartile and above the third quartile. Here the illustrative boundaries are 5 and 61. A value beyond a boundary is a candidate for investigation, not automatic evidence of an error.",
+        "Standard deviation measures dispersion around the mean, expressed in the same units as the variable. Variance is the corresponding squared-unit measure. Sample and population standard deviation formulas use different denominators; choose consistently with the analytical context. A group whose observations are close together has lower dispersion than another with widely separated observations, all else equal. Report spread alongside center when inconsistency or variation affects a decision."
+      ]
+    },
+    {
+      "heading": "Choose a visualization for the question",
+      "paragraphs": [
+        "A visualization should express the structure of the data, not merely decorate a report. A bar chart can compare counts or summaries for categories. A histogram divides numerical values into intervals and shows how many observations fall into each interval. Its appearance depends on the selected intervals and sample size. For chronological measurements, a time-series plot preserves the order of events and can highlight trends, cycles or disruptions. A scatter plot compares paired numerical measurements and can reveal clusters, variation, outliers and possible relationships. A boxplot summarizes distribution positions and can help compare groups when sample sizes and context are understood.",
+        "When displaying a chart, label both axes with meaningful units and include a clear time period or population. A bar chart of counts is usually easiest to interpret with a zero baseline because the length represents magnitude. A time-series chart may use a narrower scale when needed to reveal variation, but communicate the scale clearly and avoid exaggerating changes. If categories have unequal sample sizes, percentages and counts may both be necessary. A branch receiving more visits over twenty recorded days cannot necessarily be compared directly to one observed for five days.",
+        "For the fictional dataset, a scatter plot of visits versus opening duration would show two program days with eight hours and higher counts than a four-hour program day. That observation prompts an appropriate question: are program days busier because of the activity, because of opening duration, because of day-of-week differences or because another factor affects both? A chart can expose the relationship, but cannot answer the causal question on its own."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Question",
+            "Useful visual",
+            "Caution"
+          ],
+          "rows": [
+            [
+              "How are daily visit counts distributed?",
+              "Histogram or individual-point plot",
+              "Very small samples may be clearer as individual observations."
+            ],
+            [
+              "Do program days differ from non-program days?",
+              "Grouped dot plots or boxplots",
+              "Check group sample sizes and differences in opening hours."
+            ],
+            [
+              "Have visits changed over time?",
+              "Time-series plot with dates",
+              "Missing days should not be silently treated as zeros."
+            ],
+            [
+              "Are visits associated with opening duration?",
+              "Scatter plot",
+              "Association does not establish cause."
+            ],
+            [
+              "Which branch received the most visits?",
+              "Ranked bar chart",
+              "Total visits may reflect different observation periods."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Group comparison, rates and misleading aggregates",
+      "paragraphs": [
+        "The three observed program days have 40, 48 and 28 visits. Their total is 116 and their mean is approximately 38.67 visits per day. The four observed non-program days have 24, 30, 26 and 34 visits, totaling 114 with a mean of 28.5. The observed program days have more visits on average. However, they also have more varied opening durations and the sample excludes Sunday's missing count. The analyst should not immediately conclude that the program increased attendance by about ten visits every day.",
+        "One useful adjustment for exploration is to examine visits per opening hour. For Wednesday the rate is 40 divided by 8, or 5 visits per hour. Friday's rate is 6 visits per hour. Saturday's rate is 7 visits per hour. The pooled program-day rate equals 116 divided by 20, or 5.8 visits per hour. The observed non-program days each have six opening hours, giving a pooled rate of 114 divided by 24, or 4.75 visits per hour. These are descriptive rates, not estimates of a treatment effect. A simple average of daily rates would give each day equal weight, whereas the pooled rate gives each hour equal weight. Both can answer useful but distinct questions.",
+        "Comparisons can also change when records are grouped differently. Suppose one service center receives different proportions of simple and difficult inquiries than another. Comparing only overall completion times may obscure that the first center handles more difficult cases. A stratified analysis examines performance within comparable categories. It can reveal differences hidden by aggregation or show that an overall difference reflects composition rather than better service. Avoid choosing groups after looking at results solely to create a desired conclusion. Document the reason for each subgroup and recognize that small groups yield unstable summaries."
+      ]
+    },
+    {
+      "heading": "From exploration to a responsible report",
+      "paragraphs": [
+        "A practical exploratory report might state that seven of eight daily visit counts were available, with an observed average of 32.86 entries and a median of 30. Program days showed higher observed counts and higher pooled visits per opening hour, but the data are limited and cannot isolate the effect of the program. The recommended next step could be checking Sunday's missing count and collecting comparable observations across more weeks, while recording holiday periods and program times.",
+        "Record the exact filters, transformations and summary methods. Show the original data definitions and explain any excluded observations. Where you have tried many comparisons, avoid highlighting only favorable results. If a prediction model is planned, preserve a suitable independent assessment dataset or time period before using exploratory results to repeatedly optimize choices. Exploring the held-out data until it supports the desired model undermines the independence of evaluation. The aim of exploratory analysis is to produce a trustworthy understanding and useful next questions, not to manufacture certainty."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Define the row unit in the library example.",
+          "answer": "A recorded day at one branch with opening duration, visit count and program indicator."
+        },
+        {
+          "question": "How many visit counts are available?",
+          "answer": "Seven of eight; Sunday is missing rather than zero."
+        },
+        {
+          "question": "Calculate the total visits for available observations.",
+          "answer": "24 plus 30 plus 40 plus 26 plus 48 plus 28 plus 34 equals 230."
+        },
+        {
+          "question": "Calculate the mean of the available counts.",
+          "answer": "230 divided by 7 is approximately 32.86."
+        },
+        {
+          "question": "Determine the median from the ordered values.",
+          "answer": "The fourth of seven is 30."
+        },
+        {
+          "question": "Find the range.",
+          "answer": "48 minus 24 equals 24."
+        },
+        {
+          "question": "Using the stated quartile convention, find the interquartile range.",
+          "answer": "Q3 40 minus Q1 26 equals 14."
+        },
+        {
+          "question": "If 48 changes to 90, calculate the new mean.",
+          "answer": "272 divided by 7 is approximately 38.86."
+        },
+        {
+          "question": "Calculate the Wednesday visit rate.",
+          "answer": "40 visits divided by 8 opening hours equals 5 per hour."
+        },
+        {
+          "question": "Compute pooled program-day visits per hour.",
+          "answer": "116 visits divided by 20 hours equals 5.8."
+        },
+        {
+          "question": "Why distinguish pooled from mean daily rates?",
+          "answer": "The former weights by exposure hours; the latter weights days equally."
+        },
+        {
+          "question": "Which chart shows visits in date order?",
+          "answer": "A time-series plot, with missing observations represented honestly."
+        },
+        {
+          "question": "Does the program-day difference prove the program caused increased visits?",
+          "answer": "No. Opening hours, day type and other factors may influence both variables."
+        },
+        {
+          "question": "What should a report say about a filtered dataset?",
+          "answer": "State filtering rules, excluded rows, reasons and the effect on the scope of interpretation."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What is the first useful step before modelling a new dataset?",
+      "options": [
+        "Fit the largest model",
+        "Inspect definitions and data quality",
+        "Delete unusual rows",
+        "Choose the desired conclusion"
+      ],
+      "correct": 1,
+      "explanation": "Understand the observations and their limitations first."
+    },
+    {
+      "question": "A missing count is represented by a dash. What does that establish?",
+      "options": [
+        "Exactly zero visits",
+        "A duplicate record",
+        "No count is available in the file",
+        "The branch was closed"
+      ],
+      "correct": 2,
+      "explanation": "Missingness does not establish a numerical value."
+    },
+    {
+      "question": "Which value is the median of 2, 5, 7, 9, 20?",
+      "options": [
+        "7",
+        "8.6",
+        "20",
+        "5"
+      ],
+      "correct": 0,
+      "explanation": "The center of five sorted observations is 7."
+    },
+    {
+      "question": "Which chart is designed for a numerical distribution in intervals?",
+      "options": [
+        "Pie chart of categories",
+        "Text table only",
+        "Organizational chart",
+        "Histogram"
+      ],
+      "correct": 3,
+      "explanation": "Histograms divide numerical values into intervals."
+    },
+    {
+      "question": "Why inspect extreme observations?",
+      "options": [
+        "Always remove them",
+        "Determine whether they are valid, unusual or erroneous",
+        "Force the mean to equal the median",
+        "Hide inconvenient results"
+      ],
+      "correct": 1,
+      "explanation": "Extreme values may be genuine or errors."
+    },
+    {
+      "question": "A total of 60 visits in 12 hours yields what rate?",
+      "options": [
+        "12 per hour",
+        "720 per hour",
+        "5 per hour",
+        "48 per hour"
+      ],
+      "correct": 2,
+      "explanation": "Divide the count by the exposure duration."
+    },
+    {
+      "question": "Which comparison helps when groups have different mixes of case difficulty?",
+      "options": [
+        "Stratify by relevant difficulty categories",
+        "Ignore difficulty",
+        "Use names as numerical scores",
+        "Remove all dates"
+      ],
+      "correct": 0,
+      "explanation": "Comparable subgroups help distinguish composition effects."
+    },
+    {
+      "question": "Why keep an independent evaluation period?",
+      "options": [
+        "To never test a model",
+        "To discard all training data",
+        "To avoid documenting analysis",
+        "To assess choices without repeatedly tuning to the evaluation results"
+      ],
+      "correct": 3,
+      "explanation": "Independence supports more trustworthy evaluation."
+    },
+    {
+      "question": "Which statement is most justified by the library observations?",
+      "options": [
+        "Program attendance caused every visit",
+        "Program days had higher observed pooled visit rates",
+        "All missing counts equal zero",
+        "Every day is identical"
+      ],
+      "correct": 1,
+      "explanation": "The rate is descriptive and does not establish causation."
+    },
+    {
+      "question": "What does a good exploratory report include?",
+      "options": [
+        "Only final favorable charts",
+        "Unrecorded corrections",
+        "Definitions, assumptions, methods and limitations",
+        "Guaranteed predictions"
+      ],
+      "correct": 2,
+      "explanation": "Documentation permits interpretation and reproducibility."
+    }
+  ],
+  "summary": [
+    "Investigate units, scope, missingness and data quality before modelling.",
+    "Use appropriate summaries and visualizations to identify patterns and possible errors.",
+    "Interpret group comparisons with exposure and composition in mind.",
+    "Document findings as exploratory and seek independent evidence for strong claims."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Ask the data a better question",
+      "lang": "en-US",
+      "transcript": "Let's imagine you're analyzing a small cafe's daily visits. You receive five rows. Four have counts of twenty, thirty, forty and fifty. The fifth is blank. What is the first thing to do? Don't turn the blank into a zero. Ask whether the counter was unavailable or whether no visits actually occurred. Using only the four observed counts, the mean is twenty plus thirty plus forty plus fifty, divided by four. That's thirty-five. Now suppose the cafe opened for different lengths of time. On one day, forty visitors arrived over eight hours. On another, thirty arrived over four hours. Which day had the higher rate per hour? Pause and work it out. Forty divided by eight is five. Thirty divided by four is seven and a half. The day with fewer total visits actually had the higher rate. That's a good example of why exploratory analysis is more than sorting numbers or drawing attractive charts. We choose a measure that matches our question. A common mistake is noticing that busy days also have a special event, then immediately declaring the event caused the extra visitors. Maybe the event is held on a weekend or the cafe stays open longer. Explore those differences before making a claim. Remember: understand your rows, examine missing values and unusual observations, compare suitable summaries, and record what the data can and cannot tell you.",
+      "src": "audio/data-science-005-01.mp3"
+    }
+  ]
+}

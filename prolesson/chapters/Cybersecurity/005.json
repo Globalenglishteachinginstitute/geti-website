@@ -1,0 +1,320 @@
+{
+  "title": "Cryptography",
+  "subtitle": "Cybersecurity • Protecting information through appropriate cryptographic mechanisms",
+  "objectives": [
+    "Distinguish confidentiality, integrity, authentication and encoding.",
+    "Explain symmetric encryption, public-key cryptography, hashes and signatures.",
+    "Identify the purpose of keys, secure randomness, authentication and protocol validation.",
+    "Evaluate cryptographic design choices in safe educational scenarios."
+  ],
+  "sections": [
+    {
+      "heading": "Begin with the security property",
+      "paragraphs": [
+        "Cryptography uses mathematical mechanisms to protect information and support trust in communications or stored data. Consider a fictional research team sending a draft report to a partner. The team may want only the intended partner to read the report, to detect accidental or unauthorized modification, and to verify that the approved sender produced it. These are related but different requirements. Encrypting the report does not automatically prove who made it. Publishing a hash of the report does not automatically prevent someone from replacing both the report and the published hash. A suitable system begins by identifying the property required and the conditions under which it should hold.",
+        "Confidentiality means restricting readable content to authorized parties. Integrity concerns whether information has been changed without authorization. Authentication establishes a claimed identity or origin to an appropriate degree of confidence. Availability concerns whether information and services remain accessible when needed; encryption alone cannot guarantee availability. A lost encryption key may make valuable records inaccessible even when the encrypted storage is working perfectly. Security goals must be considered with the organization's operational needs and the sensitivity of the information.",
+        "The term plaintext describes the original readable information in an encryption operation, even when it is not ordinary text. Plaintext might be a photograph, a compressed file or a structured record. Ciphertext is the result of encryption. A cryptographic algorithm defines the mathematical procedure, while the key is a parameter that controls the operation. Security should not depend on keeping the general algorithm secret. Widely reviewed standardized methods and properly configured implementations are preferable to a private scheme invented for a single application."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Requirement",
+            "Example",
+            "Mechanism to consider"
+          ],
+          "rows": [
+            [
+              "Confidentiality",
+              "Protect a private backup kept on removable storage.",
+              "Approved encryption and protected key storage."
+            ],
+            [
+              "Integrity",
+              "Detect whether a release file changed during distribution.",
+              "Authenticated integrity information, such as a verified signature."
+            ],
+            [
+              "Origin authentication",
+              "Verify that a trusted publisher approved a file.",
+              "Signature verification with a trusted public key."
+            ],
+            [
+              "Shared secret authentication",
+              "Check a message between services that share a protected key.",
+              "A suitable message authentication code."
+            ],
+            [
+              "Availability and recovery",
+              "Restore an encrypted archive after a device failure.",
+              "Tested authorized backup and key recovery procedures."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Symmetric encryption and public-key mechanisms",
+      "paragraphs": [
+        "Symmetric encryption uses shared secret key material for encryption and authorized decryption. In an educational picture, Alice has a confidential note, a suitable encryption algorithm and a key. She encrypts the note and sends the ciphertext. Bob, who has the required secret key, decrypts it. Someone who observes the ciphertext should not be able to recover the original note under the assumed security conditions. However, if the secret key is disclosed to that observer, the protection may be lost. A key is not the same thing as a password entered by a user. Passwords often have less entropy than randomly generated cryptographic keys and may need a specialized derivation process.",
+        "Modern authenticated encryption combines confidentiality with a method of detecting unauthorized changes when used according to the specified algorithm and protocol. An associated data field can be authenticated without being encrypted; for instance, a protocol may authenticate a public message header alongside the encrypted content. Some schemes require a nonce, a value that must satisfy particular uniqueness or generation rules for a given key. A nonce is not necessarily secret. Its requirements depend on the selected construction. Using an inappropriate nonce-generation method or accepting ciphertext without its required authentication checks can invalidate important security assumptions. Use vetted libraries and follow current standards, rather than designing a new encryption format.",
+        "Public-key cryptography uses related private and public keys with different roles. A properly implemented public-key encryption mechanism allows a sender to encrypt information for a recipient using the recipient's authentic public key; the recipient uses the corresponding private key to decrypt. Not every public-key algorithm supports encryption, and not every key is suitable for every purpose. Key agreement mechanisms allow parties to establish shared key material, with authentication and protocol checks as required. Digital signatures use a private signing key and public verification key; the purpose is to authenticate data rather than conceal it.",
+        "In practical secure communication, a protocol can combine public-key mechanisms to establish or protect shared key material with symmetric encryption for application data. This is often called hybrid cryptography. The precise steps depend on the protocol. For example, suppose a team needs to communicate with a newly configured service. It is not safe simply to accept an arbitrary public key from an untrusted message and assume it belongs to the intended service. The system needs a trustworthy means of binding the key to the expected identity, such as an appropriate certificate validation process. Otherwise encrypting to a substituted key could protect data for the wrong recipient."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Technique",
+            "Key arrangement",
+            "Main intended use"
+          ],
+          "rows": [
+            [
+              "Symmetric encryption",
+              "Shared secret key",
+              "Confidentiality of data."
+            ],
+            [
+              "Authenticated encryption",
+              "Secret key with scheme-specific parameters",
+              "Confidentiality and authenticated integrity."
+            ],
+            [
+              "Public-key encryption",
+              "Recipient public and private key pair",
+              "Confidentiality for the intended key holder."
+            ],
+            [
+              "Digital signature",
+              "Private signing key and public verification key",
+              "Origin assurance and integrity under trusted key assumptions."
+            ],
+            [
+              "Cryptographic hash",
+              "No secret key required for an ordinary hash",
+              "Produce a digest of data for supported integrity-related uses."
+            ],
+            [
+              "Message authentication code",
+              "Shared secret key",
+              "Authenticate a message and detect modification among key holders."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Hash functions, signatures and safe comparisons",
+      "paragraphs": [
+        "A cryptographic hash function maps input data to a fixed-length digest for a particular algorithm. Small changes in input generally produce very different digests for well-designed cryptographic hashes. The digest is not an encrypted file. There is no ordinary decryption operation that retrieves the original arbitrary file from the digest. Because there are more possible inputs than possible digests, collisions must exist mathematically. A secure hash function is designed so that finding particular forms of collisions or preimages is computationally difficult under its security assumptions.",
+        "Imagine that two authorized team members possess copies of an approved public schedule. Comparing digests computed using the same appropriate algorithm can help identify whether the bytes are identical. If the expected digest itself is taken from a maliciously modified web page, however, matching the digest only establishes consistency with that page. It does not independently authenticate the original schedule. Protect the expected integrity information through a trusted channel or authenticate it appropriately. An ordinary checksum or hash can be useful for accidental corruption checks, but a plain digest alone is insufficient whenever an attacker may replace both the content and its expected digest.",
+        "A message authentication code, often abbreviated MAC, uses secret key material. Someone who does not possess the secret should not be able to produce a valid authentication tag for a new modified message under the assumed security model. Both authorized communicating parties may possess the shared key, so a valid MAC does not normally distinguish which key holder created the message. A digital signature provides a different arrangement: the signing party protects a private key and verification can be performed by others using the corresponding trusted public key. A valid signature does not prove that every statement inside the signed document is factually true; it shows that the signature corresponds to the document and key under the applicable validation conditions.",
+        "Passwords must not be treated as ordinary files to encrypt and routinely decrypt for login comparison. A well-designed password verification system typically uses an appropriate password hashing or password-based derivation mechanism with individual salts and suitable cost settings, following current organizational standards. A salt is a non-secret value used with an individual password to reduce the effectiveness of precomputed comparisons and avoid identical stored representations for identical passwords when salts differ. It does not replace strong password practices, access controls or protective measures for the verification database. This chapter concerns design principles and does not provide methods for obtaining or attempting to recover other people's credentials."
+      ]
+    },
+    {
+      "heading": "Key management across the lifecycle",
+      "paragraphs": [
+        "Good cryptography depends on good key management. Generate keys through suitable cryptographically secure randomness or an approved key-establishment mechanism, rather than predictable names, sequential numbers or ordinary simulation randomness. Establish where the key lives, which applications may use it and who is responsible for approving access. A private signing key should not be embedded in publicly distributed scripts. A shared secret should not be copied casually into documentation, chat messages or logs. Separate keys used for different functions when required by the protocol and security policy.",
+        "Key rotation, revocation, expiration, backup and destruction require planning. Rotation involves introducing replacement keys and arranging for protected data or services to continue operating according to a documented transition procedure. Revocation communicates that a key or associated credential should no longer be trusted for an applicable purpose. For example, if a signing key may have been exposed, an organization must follow its incident response and key management process, investigate affected uses, establish trust in a replacement, and communicate the applicable trust changes to verifiers. Simply deleting the key from one device would not remove copies that might already exist elsewhere.",
+        "Encryption at rest protects stored data under specified conditions, such as when an encrypted drive is offline and its key is unavailable to an unauthorized person. Encryption in transit protects data while moving across a communication channel under protocol assumptions. Neither automatically protects information once it is decrypted and displayed to a compromised endpoint. Least privilege, secure software updates, careful access management, monitoring, and user awareness remain important. An attacker does not always need to defeat the cryptographic calculation if information is accessible through a weaker system component."
+      ]
+    },
+    {
+      "heading": "Apply the principles in a safe design review",
+      "paragraphs": [
+        "Suppose a fictional museum stores images of unpublished research and distributes public exhibit schedules. The private images need confidentiality and authorized recovery. Public schedules need no secrecy, but users should be able to verify that the published content was approved. The archive team chooses an organization-approved encrypted storage system with controlled key access and tests recovery using non-sensitive sample material. The publishing team uses an approved signing workflow and distributes the public verification information through an established trusted channel. Neither team invents its own cipher or claims every document is genuine simply because the filename looks familiar.",
+        "Now imagine a report that a signed schedule did not verify. The first response should be to treat the content as unverified, preserve relevant evidence and consult the authorized distribution and incident process. Possible explanations include a damaged download, using the wrong trusted key, a different file version or an actual unauthorized modification. Avoid declaring an attack without evidence, and do not bypass validation merely to make the file open. The investigation should establish the cause through authorized means, obtain confirmed content from an appropriate source, and document any trust changes.",
+        "Cryptographic standards change as research and deployment needs evolve. Organizations should follow the applicable current standards and migration plans, especially for long-lived systems and stored information that needs protection for many years. For example, post-quantum cryptography is a field concerned with algorithms intended to resist attacks using both classical and sufficiently capable quantum computers. Selecting a migration approach depends on data lifetime, protocol compatibility, implementation support and organizational policy. Do not assume a new algorithm can be substituted directly into any application without validation. Consult qualified guidance and tested implementations."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "A report must be unreadable to outsiders. Which property is needed?",
+          "answer": "Confidentiality, supported by appropriate encryption and key protection."
+        },
+        {
+          "question": "A published schedule is public but readers must verify its origin. What mechanism is suitable?",
+          "answer": "A verified digital signature with a trusted public verification key."
+        },
+        {
+          "question": "State the difference between plaintext and ciphertext.",
+          "answer": "Plaintext is the original input; ciphertext is the encrypted output."
+        },
+        {
+          "question": "Can a plain hash alone prove origin when an attacker can replace the file and digest?",
+          "answer": "No. Authenticate the expected digest or file through a suitable trusted mechanism."
+        },
+        {
+          "question": "Why is the same cryptographic hash not guaranteed unique for every possible file?",
+          "answer": "Inputs are unbounded or more numerous than fixed-length digest values, so collisions exist mathematically."
+        },
+        {
+          "question": "Which key must be protected in a signature system?",
+          "answer": "The private signing key; verification uses the corresponding trusted public key."
+        },
+        {
+          "question": "Why should a nonce follow the specified scheme's rules?",
+          "answer": "Inappropriate reuse or generation may violate assumptions necessary for authenticated encryption security."
+        },
+        {
+          "question": "Contrast a MAC and digital signature with respect to key sharing.",
+          "answer": "A MAC uses a secret shared by key holders; a signature uses a private signing key and public verification key."
+        },
+        {
+          "question": "A team publishes a private signing key by mistake. What is the appropriate next step?",
+          "answer": "Report through authorized incident procedures, investigate exposed uses and follow revocation and replacement policy."
+        },
+        {
+          "question": "Why should individual password salts not be secret passwords?",
+          "answer": "Salts are normally public unique parameters used with password verification mechanisms; password secrets must remain protected."
+        },
+        {
+          "question": "Explain why an encrypted disk does not protect data displayed on a compromised unlocked device.",
+          "answer": "The data is decrypted for use, so endpoint compromise can bypass storage confidentiality."
+        },
+        {
+          "question": "A signature fails to verify. What should the user do?",
+          "answer": "Treat the file as unverified, preserve evidence and obtain confirmed content through the authorized process."
+        },
+        {
+          "question": "What does a recovery test establish?",
+          "answer": "Whether authorized personnel can restore sample protected data using approved backups and key procedures."
+        },
+        {
+          "question": "Why use established standards instead of a custom cipher?",
+          "answer": "Reviewed implementations and standards provide more reliable security analysis and interoperability than an unreviewed scheme."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "Which property restricts readable data to authorized parties?",
+      "options": [
+        "Availability only",
+        "Confidentiality",
+        "Compression",
+        "Formatting"
+      ],
+      "correct": 1,
+      "explanation": "Confidentiality is the protection of information from unauthorized disclosure."
+    },
+    {
+      "question": "What is a cryptographic key?",
+      "options": [
+        "Always a filename",
+        "The entire plaintext",
+        "A parameter controlling a cryptographic operation",
+        "A list of users"
+      ],
+      "correct": 2,
+      "explanation": "Keys determine particular operations within an algorithm."
+    },
+    {
+      "question": "Which mechanism can combine encryption with authenticated integrity?",
+      "options": [
+        "Authenticated encryption",
+        "Plain text encoding",
+        "A filename extension",
+        "A generic checksum alone"
+      ],
+      "correct": 0,
+      "explanation": "Proper authenticated encryption protects confidentiality and checks modification."
+    },
+    {
+      "question": "What does a signature verify under appropriate trust assumptions?",
+      "options": [
+        "Every proposition is true",
+        "Data is always private",
+        "The file cannot be deleted",
+        "The signature corresponds to the data and signing key"
+      ],
+      "correct": 3,
+      "explanation": "Signatures support origin and integrity, not factual truth or availability."
+    },
+    {
+      "question": "Why verify the binding of a public key to an identity?",
+      "options": [
+        "To make it secret",
+        "To avoid protecting data for an unintended key holder",
+        "To disable encryption",
+        "To remove all recipients"
+      ],
+      "correct": 1,
+      "explanation": "The authentic public key of the intended party matters."
+    },
+    {
+      "question": "What is a cryptographic hash digest?",
+      "options": [
+        "A reversible encrypted copy",
+        "The private key itself",
+        "A fixed-length output of a hash algorithm",
+        "A login password"
+      ],
+      "correct": 2,
+      "explanation": "A hash maps input data to a digest."
+    },
+    {
+      "question": "Which storage practice protects a private signing key?",
+      "options": [
+        "Restrict use through approved key management",
+        "Embed it in public application code",
+        "Send it to all users",
+        "Print it on each document"
+      ],
+      "correct": 0,
+      "explanation": "Controlled key access preserves the signing trust model."
+    },
+    {
+      "question": "What is a realistic limitation of encryption at rest?",
+      "options": [
+        "It cannot encrypt any bits",
+        "It always deletes files",
+        "It makes all access public",
+        "It may not protect plaintext on a compromised unlocked endpoint"
+      ],
+      "correct": 3,
+      "explanation": "Decrypted information can be exposed through the endpoint."
+    },
+    {
+      "question": "What should happen when a file fails signature validation?",
+      "options": [
+        "Ignore the result",
+        "Treat the file as unverified and investigate appropriately",
+        "Invent a signature",
+        "Replace the trusted key with any available key"
+      ],
+      "correct": 1,
+      "explanation": "Validation failure calls for investigation, not bypass."
+    },
+    {
+      "question": "Why plan key recovery?",
+      "options": [
+        "To publish private keys",
+        "To remove access controls",
+        "To preserve authorized access to protected records if key storage fails",
+        "To turn hashes into plaintext"
+      ],
+      "correct": 2,
+      "explanation": "Secure recovery supports availability without casually exposing secret material."
+    }
+  ],
+  "summary": [
+    "Identify the security property required before choosing a cryptographic mechanism.",
+    "Encryption, hashes, signatures and authentication codes serve distinct purposes.",
+    "Trust depends on correct key binding, protected key material and validated protocols.",
+    "Combine cryptography with appropriate access controls, incident procedures and recovery."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Choose protection for the actual problem",
+      "lang": "en-US",
+      "transcript": "Imagine you're sending a private message to a colleague and also publishing a public announcement. These two jobs need different kinds of protection. For the private message, you want only the intended recipient to read it. That's confidentiality. But the public announcement doesn't need to be hidden. Readers need to know that your team approved it and that it wasn't changed. A digital signature can help with that. The person signing protects a private key, and readers verify using a trusted public key. Now consider a third thing, a hash. A hash produces a short, fixed-size digest of information. It can help you notice that files differ, but a matching hash isn't enough if someone could replace the file and the expected hash together. Here's a question. Suppose you receive an encrypted message. Does encryption alone prove who sent it? Pause and think. No, not automatically. We need the authentication properties of the particular mechanism and a trustworthy way to identify the key holder. That's why approved protocols combine several techniques, rather than inventing a single secret formula. A common mistake is focusing on the algorithm while leaving the key exposed. A publicly readable private key breaks the trust assumptions even if the algorithm is excellent. To recap, identify whether you need secrecy, integrity, or origin assurance, select a reviewed mechanism, and protect keys throughout their lifecycle. And remember, cryptography is part of security, not a replacement for all other protections.",
+      "src": "audio/cybersecurity-005-01.mp3"
+    }
+  ]
+}
