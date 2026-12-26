@@ -1,0 +1,353 @@
+{
+  "title": "Operating Systems",
+  "subtitle": "Computer Science • Resource abstraction, processes, scheduling, memory, synchronization and persistence",
+  "objectives": [
+    "Explain how an operating system mediates between applications and physical resources.",
+    "Distinguish processes, threads, kernel mode and system calls.",
+    "Calculate basic scheduling measures and translate a simplified virtual address.",
+    "Analyze race conditions, storage abstraction and practical protection mechanisms."
+  ],
+  "sections": [
+    {
+      "heading": "The operating system's role",
+      "paragraphs": [
+        "An operating system manages computer resources and supplies abstractions through which applications can request services. Rather than having to manipulate the details of each storage device, an application can usually open, read and write files through established interfaces. Rather than assuming exclusive access to a processor, applications run in execution contexts managed by the operating system. These abstractions support general-purpose computing by allowing multiple programs to share resources while providing isolation and mechanisms for coordination.",
+        "The kernel is the core part of an operating system responsible for privileged operations such as managing address spaces, scheduling execution and controlling hardware access. Other system components may provide login services, graphical interfaces, shells, networking utilities and background services. The precise division varies across operating system designs. A monolithic kernel may implement many services within kernel space, while a microkernel places more services in isolated user-space components. These designs involve trade-offs involving complexity, communication overhead, reliability and engineering choices; one label alone does not determine performance or security.",
+        "Modern general-purpose systems commonly use hardware privilege levels to distinguish restricted user execution from privileged kernel execution. Applications ordinarily invoke kernel services through system calls, which transfer control to an authorized entry point in the kernel. For example, when a program asks to read a file, a kernel service checks the request, considers access rights and arranges the operation. The application cannot simply switch to privileged mode whenever it wishes. A library function is not necessarily a system call: some operations are implemented entirely in user space, whereas others ultimately use kernel services."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Resource",
+            "OS abstraction",
+            "Example service"
+          ],
+          "rows": [
+            [
+              "Processor",
+              "Process or thread scheduling",
+              "Choose the next runnable execution context"
+            ],
+            [
+              "Main memory",
+              "Virtual address space",
+              "Map pages and enforce access permissions"
+            ],
+            [
+              "Persistent storage",
+              "Files and directories",
+              "Open and read named data"
+            ],
+            [
+              "Network device",
+              "Socket and protocol interfaces",
+              "Send or receive authorized data"
+            ],
+            [
+              "Peripheral device",
+              "Device driver and interfaces",
+              "Request input or output operation"
+            ],
+            [
+              "Protection",
+              "Identity, privileges and isolation",
+              "Check permission before opening a resource"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Processes, threads and state changes",
+      "paragraphs": [
+        "A program is a set of instructions stored or represented as code. A process is an execution environment for a running program, including a virtual address space and associated resources such as open file references and credentials. A process can have one or more threads of execution. Threads within a process typically share its address space and other process resources, but each thread has its own execution state, including a program counter, register values and stack. Separate processes usually have separate address spaces; shared memory and other interprocess communication mechanisms allow intentional exchange when properly established.",
+        "A simple process-state model has ready, running and blocked states. Ready means the execution context can proceed if assigned processor time. Running means it is currently executing on a processor. Blocked means it is waiting for an event, such as completion of an input operation. A running thread receiving a timer interrupt may be preempted and returned to the ready queue. A blocked thread becomes ready when the event it awaits occurs. Actual systems represent additional states and may schedule threads rather than entire processes; the simplified model helps explain the essential transitions.",
+        "A context switch saves the execution state of one context and restores another. This allows processor time to be shared even when there are more runnable threads than available logical processors. Context switches have overhead, including saving and restoring state and potential effects on caches and address translation. On a multicore system, distinct threads may execute simultaneously on different cores. Concurrency refers to overlapping progress among tasks; parallelism refers to simultaneous execution. A single core can support concurrency by interleaving tasks without executing them all literally at the same instant."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "State",
+            "Meaning",
+            "Example transition"
+          ],
+          "rows": [
+            [
+              "Ready",
+              "Can execute when scheduled",
+              "Scheduler selects it, becoming running"
+            ],
+            [
+              "Running",
+              "Executing on a processor",
+              "Requests unavailable input, becoming blocked"
+            ],
+            [
+              "Blocked",
+              "Waiting for an event",
+              "Input arrives, becoming ready"
+            ],
+            [
+              "Terminated",
+              "Execution has ended",
+              "Resources are subsequently reclaimed according to system design"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Scheduling and performance",
+      "paragraphs": [
+        "A scheduler selects runnable execution contexts according to its policy and constraints. Scheduling goals may include responsiveness, throughput, fairness, meeting deadlines and efficient processor utilization. These goals can conflict. A policy that optimizes average waiting time on a simplified workload may not offer good responsiveness to an interactive application. Real schedulers may use priorities, multiple queues, processor affinity and load balancing. In this section assume a single processor, known CPU burst lengths, no input/output and negligible context-switch cost.",
+        "First-come, first-served scheduling executes tasks in arrival order, without preempting them in the basic version. Shortest-job-first selects the ready task with the shortest known CPU burst, and its nonpreemptive form lets a selected task finish. Round robin assigns a maximum time quantum to each runnable task, then returns an unfinished task to the end of the queue. The choice of quantum matters: a very large quantum can approach first-come, first-served behavior, while a very small quantum may produce more switching overhead.",
+        "Consider three processes A, B and C, all arriving at time zero in that order. Their CPU bursts are six, two and four time units respectively. Under first-come, first-served, A runs from zero to six, B from six to eight, and C from eight to twelve. Waiting times are zero, six and eight; their average is fourteen divided by three, approximately 4.67. Turnaround time equals completion time minus arrival time, giving six, eight and twelve, average 8.67. Response time, in this example, equals the first start time minus arrival time.",
+        "Under nonpreemptive shortest-job-first, B runs from zero to two, C from two to six, and A from six to twelve. Waiting times for B, C, A are zero, two and six; average is eight divided by three, about 2.67. This improves average waiting time for this known workload but assumes accurate burst information and does not by itself ensure fair service when new short tasks keep arriving.",
+        "With round robin and quantum two, A runs zero to two, B two to four and finishes, C four to six, A six to eight, C eight to ten and finishes, then A ten to twelve and finishes. Completion times A=12, B=4, C=10. Waiting time equals turnaround minus CPU service under the stated assumptions: A waits six, B two, C six, average 4.67. First response times A=0, B=2, C=4, average two. The improved first response for C compared with first-come, first-served demonstrates a possible benefit of time-sharing even when average waiting does not decrease."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Policy",
+            "Execution order in worked example",
+            "Average waiting",
+            "Average first response"
+          ],
+          "rows": [
+            [
+              "First-come first-served",
+              "A, B, C",
+              "4.67",
+              "4.67"
+            ],
+            [
+              "Shortest-job-first",
+              "B, C, A",
+              "2.67",
+              "2.67"
+            ],
+            [
+              "Round robin quantum two",
+              "A, B, C, A, C, A",
+              "4.67",
+              "2.00"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Virtual memory and address translation",
+      "paragraphs": [
+        "Virtual memory gives each process an abstraction of its own address space. A virtual address need not equal a physical memory address. Hardware and operating system structures cooperate to translate addresses and enforce access rules. Paging divides virtual address spaces into fixed-size pages and physical memory into page frames of corresponding size. A page table records mappings and attributes. A translation lookaside buffer caches recent address translations in hardware to reduce the cost of repeated translation.",
+        "For a simplified byte-addressed system with page size 1,024 bytes, a virtual address 2,500 belongs to virtual page number two, because integer division of 2,500 by 1,024 gives two. The offset within that page is 452, because 2,500 minus 2,048 equals 452. Suppose the page table maps virtual page two to physical frame seven. The physical address is seven times 1,024 plus 452, which equals 7,620. This calculation assumes zero-based numbering and a valid readable mapping. Real architectures may use multiple page-table levels, multiple page sizes and additional hardware features.",
+        "A page fault occurs when a memory access requires intervention from the operating system, for example because a referenced page is not currently mapped to a resident physical frame or because the access violates protection rules. If the reference is valid but data must be brought into memory, the system may allocate or locate a frame and obtain the contents from appropriate backing storage or a mapped file. Some page faults can be satisfied without disk access, such as allocating a zero-filled page. An invalid or disallowed access may instead lead to an error or process signal. Therefore a page fault is not automatically a disk read or a fatal problem.",
+        "Memory replacement policies decide which resident page can be removed when memory resources are constrained. Modified pages may need to be written back where required, whereas some clean file-backed pages can be discarded and reloaded later. Excessive faults can reduce useful work substantially. A once-simple example may suggest that larger virtual memory means unlimited capacity, but storage space, physical memory and implementation limits remain finite. Monitoring memory pressure and actual working-set needs is more informative than relying on a single memory percentage."
+      ]
+    },
+    {
+      "heading": "Concurrency, critical sections and deadlock",
+      "paragraphs": [
+        "Suppose two threads share a counter initially equal to zero. Each intends to read the value, add one, and store the result. Thread A reads zero; before it stores, thread B reads zero. A stores one, then B stores one. The final counter is one rather than two. A race condition occurs because the outcome depends on the timing of operations. The source statement counter = counter + 1 is not necessarily an indivisible hardware operation. Even if a particular language runtime or hardware provides special atomic behavior, do not assume that arbitrary compound operations are atomic.",
+        "A critical section is a portion of code that must follow a coordination rule when accessing shared resources. A mutex can provide mutual exclusion: one thread acquires the lock, performs the protected operations, and releases it so another thread can enter. For the counter, protect both read and update within the same critical section or use a suitable atomic increment provided by the environment. Locks themselves require correct design and usage. Keep the protected region appropriate to the operation, avoid unnecessary blocking inside it, and release the lock even when errors occur, using the language's appropriate mechanism.",
+        "Deadlock can occur when execution contexts wait indefinitely for resources held by one another. Imagine thread A holds lock X and needs lock Y while thread B holds Y and needs X. Neither can proceed without the other's release. A consistent global acquisition order for locks can prevent this particular circular-wait pattern if every participant follows the order. Other approaches include avoidance, detection and recovery or design that limits resource dependencies. Deadlock differs from starvation: a starved task keeps being denied needed service while other tasks continue to make progress. The correct remedy depends on resource relationships and policy."
+      ]
+    },
+    {
+      "heading": "Files, persistence and protection",
+      "paragraphs": [
+        "A file is a named abstraction for stored data and associated metadata. Directories organize names and provide a way to navigate hierarchical or other filesystem structures. Applications may work with an open file handle or descriptor after requesting access to a pathname. The operating system can cache data in memory to reduce device operations. Consequently, a successful ordinary write call does not universally mean the data has reached durable storage. Applications requiring durability need appropriate synchronization interfaces and storage guarantees, depending on the operating system and hardware. Filesystem journaling commonly records information to help recover consistency after a crash; it is not a universal substitute for application-level transactions or backups.",
+        "Resource protection combines hardware mechanisms and operating system policy. Memory isolation helps prevent one ordinary process from directly accessing another's private memory. File permissions and access-control systems determine which identities may read, modify or execute permitted resources. Least privilege means assigning only the access needed for the intended function. It does not guarantee security by itself, but reduces unnecessary exposure. Updates, careful configuration, backups and monitoring remain important. A virtual machine often presents virtualized hardware to a guest operating system; containers typically share the host kernel while using isolation mechanisms for processes and resources. These abstractions have different trust boundaries and limitations. Neither is an automatic guarantee of complete separation."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Distinguish program and process.",
+          "answer": "A program is code; a process is its execution environment with resources and state."
+        },
+        {
+          "question": "Explain why applications invoke system calls.",
+          "answer": "To request authorized kernel services rather than perform arbitrary privileged operations directly."
+        },
+        {
+          "question": "Which resource is divided into page frames in the simplified paging model?",
+          "answer": "Physical memory."
+        },
+        {
+          "question": "A ready job begins executing. What is its new state?",
+          "answer": "Running."
+        },
+        {
+          "question": "What happens when a blocked context's awaited event occurs?",
+          "answer": "It can become ready for scheduling."
+        },
+        {
+          "question": "Under first-come first-served in the example, what is B's waiting time?",
+          "answer": "Six time units."
+        },
+        {
+          "question": "Under shortest-job-first, calculate the average waiting time.",
+          "answer": "(0+2+6)/3, approximately 2.67."
+        },
+        {
+          "question": "Under round robin, when does C finish?",
+          "answer": "Time ten."
+        },
+        {
+          "question": "What is C's response time under round robin?",
+          "answer": "Four units."
+        },
+        {
+          "question": "Translate virtual address 2,500 using page size 1,024 and mapping page two to frame seven.",
+          "answer": "Offset 452; physical address 7,620."
+        },
+        {
+          "question": "Explain why a page fault may not require disk access.",
+          "answer": "A valid reference can sometimes be resolved through existing memory or allocation of a zero-filled page."
+        },
+        {
+          "question": "Two threads read zero then both store one. What is the issue?",
+          "answer": "A lost update caused by a race condition."
+        },
+        {
+          "question": "Suggest a coordination method for the shared counter.",
+          "answer": "Protect the read-modify-write operation with a mutex or suitable atomic operation."
+        },
+        {
+          "question": "Why should an ordinary successful write not be equated with durable storage universally?",
+          "answer": "Data may be cached; appropriate synchronization and durability guarantees are implementation-dependent."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What is an operating system's central purpose?",
+      "options": [
+        "Manage resources and supply abstractions",
+        "Compile all programs by itself",
+        "Replace all hardware",
+        "Store passwords publicly"
+      ],
+      "correct": 0,
+      "explanation": "The OS controls access and provides services."
+    },
+    {
+      "question": "What usually distinguishes threads within one process?",
+      "options": [
+        "They each have entirely separate kernels",
+        "They share the address space but have distinct execution state",
+        "They cannot run concurrently",
+        "They never have stacks"
+      ],
+      "correct": 1,
+      "explanation": "Each thread has own execution context within shared process resources."
+    },
+    {
+      "question": "What is the simplified meaning of blocked?",
+      "options": [
+        "Permanently terminated",
+        "Always using CPU",
+        "Waiting for an event",
+        "Newly installed"
+      ],
+      "correct": 2,
+      "explanation": "Blocked execution cannot proceed until a condition is met."
+    },
+    {
+      "question": "In the first-come first-served example, when does C start?",
+      "options": [
+        "Two",
+        "Six",
+        "Four",
+        "Eight"
+      ],
+      "correct": 3,
+      "explanation": "A and B use the first eight units."
+    },
+    {
+      "question": "Which policy in the example has the lowest average waiting time?",
+      "options": [
+        "Shortest-job-first",
+        "First-come first-served",
+        "Round robin",
+        "All equal"
+      ],
+      "correct": 0,
+      "explanation": "Its mean waiting time is 2.67."
+    },
+    {
+      "question": "With page size 1,024, what is the offset of address 2,500?",
+      "options": [
+        "2",
+        "452",
+        "1,024",
+        "7,620"
+      ],
+      "correct": 1,
+      "explanation": "Subtract the two preceding pages."
+    },
+    {
+      "question": "What does a translation lookaside buffer do?",
+      "options": [
+        "Stores every file permanently",
+        "Replaces the scheduler",
+        "Caches recent address translations",
+        "Provides unlimited virtual memory"
+      ],
+      "correct": 2,
+      "explanation": "It speeds repeated address translation."
+    },
+    {
+      "question": "Which describes a possible deadlock?",
+      "options": [
+        "Two threads increment distinct counters",
+        "A process finishes",
+        "A ready queue contains several jobs",
+        "Each of two threads holds a lock needed by the other"
+      ],
+      "correct": 3,
+      "explanation": "Circular waiting can prevent both from progressing."
+    },
+    {
+      "question": "What is a mutex used for?",
+      "options": [
+        "Coordinating mutually exclusive access",
+        "Increasing disk size",
+        "Compiling source code",
+        "Removing all authentication"
+      ],
+      "correct": 0,
+      "explanation": "It can protect a critical section."
+    },
+    {
+      "question": "Which statement about containers is generally correct?",
+      "options": [
+        "Every container has its own physical CPU",
+        "Containers typically share the host kernel",
+        "Containers guarantee absolute isolation",
+        "All containers are virtual machines with guest kernels"
+      ],
+      "correct": 1,
+      "explanation": "They commonly use host-kernel isolation facilities."
+    }
+  ],
+  "summary": [
+    "Operating systems abstract and manage processor, memory, storage and other resources.",
+    "Processes and threads have execution states; scheduling policies balance competing performance goals.",
+    "Virtual memory translates addresses and enforces isolation through hardware and kernel cooperation.",
+    "Synchronization, persistence and least privilege are essential to correct and secure resource use."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Operating Systems",
+      "lang": "en-US",
+      "transcript": "Imagine three programs need the same processor at the same moment. One needs six units of work, another needs two, and the last needs four. If the operating system simply runs them in arrival order, the short job might wait six units before it begins. A scheduling policy can make different choices. Round robin gives each runnable task a slice of processor time. If the slice is two units, the first program runs for two, then the short program runs for two and finishes. The third program can now start, instead of waiting for the first program to finish all six. That improves its initial response, although switching between tasks can have costs. Here's a question. Are all three programs literally executing at the same instant on our simplified single core? Pause. No. They make overlapping progress because execution is interleaved. On multiple cores, some threads can really execute simultaneously. That leads to an important problem when threads share data. If two threads both read a counter of zero and both store one, we lose an update. A mutex or appropriate atomic operation can coordinate that shared update. Memory also needs protection. The operating system and hardware translate virtual addresses and check whether an access is allowed. An ordinary application can't simply decide to use privileged kernel resources without an authorized interface. Remember, the operating system is more than a desktop screen. It manages limited resources, offers useful abstractions and coordinates safe, correct access to those resources.",
+      "src": "audio/computer-science-006-01.mp3"
+    }
+  ]
+}

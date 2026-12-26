@@ -1,0 +1,361 @@
+{
+  "title": "Neural Networks",
+  "subtitle": "Artificial Intelligence • Neurons, nonlinear transformations, training and responsible evaluation",
+  "objectives": [
+    "Explain the relationship between features, weights, biases, activations and predictions.",
+    "Calculate a forward pass through a small feedforward neural network.",
+    "Describe loss, gradients, backpropagation and the training-validation-test distinction.",
+    "Select appropriate output functions and evaluate generalization and limitations."
+  ],
+  "sections": [
+    {
+      "heading": "From linear models to layered representations",
+      "paragraphs": [
+        "An artificial neural network is a parameterized mathematical model that composes transformations of input data. Its name draws an analogy with biological nervous systems, but a standard computational neuron is not a detailed representation of a living brain. In an introductory feedforward network, information travels from input features through one or more hidden layers to an output. Each layer transforms its input using learned parameters and, usually, a nonlinear function. This allows later layers to combine intermediate features rather than being limited to a single weighted sum of the original variables.",
+        "Consider a simple model that predicts whether a fictional garden seedling needs inspection using two measured features, such as standardized soil moisture and a standardized leaf-color measurement. A linear decision rule can separate cases on opposite sides of a line in a two-feature plot. But imagine the relevant pattern is more complex: inspection is frequently needed for combinations of very low moisture with certain leaf conditions, or very high moisture with other leaf conditions. A single linear boundary might not capture both patterns. A neural network with suitable nonlinear activations can represent more flexible relationships. Whether it actually learns a useful relationship depends on its design, the data, training and evaluation. Increased flexibility does not guarantee improved accuracy.",
+        "In a fully connected or dense layer, each output unit receives all input values of that layer. For a neuron with two inputs, let z = w1*x1 + w2*x2 + b, where the x terms are input values, the w terms are weights and b is a bias. An activation function converts z into an output a. Weights determine the contribution of inputs to the preactivation; the bias shifts that preactivation independently of the inputs. During supervised training, weights and biases are adjusted to reduce a chosen objective. They are not normally hand-selected for every neuron, although small illustrative networks can be computed by hand."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Term",
+            "Meaning",
+            "Example"
+          ],
+          "rows": [
+            [
+              "Feature",
+              "Numerical representation of input information",
+              "Standardized soil moisture"
+            ],
+            [
+              "Weight",
+              "Learned multiplier relating an input to a unit",
+              "w1 = 0.5"
+            ],
+            [
+              "Bias",
+              "Additive parameter",
+              "b = -0.2"
+            ],
+            [
+              "Preactivation",
+              "Weighted sum plus bias",
+              "z = 0.5*x1 + 0.8*x2 - 0.2"
+            ],
+            [
+              "Activation",
+              "Function or transformed output",
+              "ReLU(z) = max(0,z)"
+            ],
+            [
+              "Parameter",
+              "Quantity updated during training",
+              "Weight or bias"
+            ],
+            [
+              "Hyperparameter",
+              "Training or design setting selected by the practitioner",
+              "Learning rate or layer width"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Activation functions and forward computation",
+      "paragraphs": [
+        "A linear transformation followed by another linear transformation, including the associated biases, is still an affine transformation overall. Adding many such layers without nonlinear hidden activations does not give the network the expressive advantage of nonlinear composition. A common hidden-layer activation is the rectified linear unit, ReLU, defined by max(0,z). It returns zero for negative inputs and returns the original value for positive inputs. For z = -3, its value is zero; for z = 2.5, its value is 2.5. Networks using ReLU can create piecewise linear mappings, with different combinations of units active in different regions.",
+        "The sigmoid function maps a real-valued input to a number between zero and one, using 1/(1+exp(-z)). For z = 0, sigmoid returns one half. Large positive inputs approach one; large negative inputs approach zero. In binary classification with an appropriate objective, a sigmoid output is often treated as an estimated positive-class probability. However, a value of 0.8 does not automatically imply well-calibrated real-world confidence. Calibration must be evaluated. For regression, an unrestricted linear output may be suitable when the target can take a range of real values. For mutually exclusive multiclass classification, softmax converts a vector of scores into nonnegative numbers summing to one. It is often paired with categorical cross-entropy.",
+        "Now perform a two-layer forward pass. Suppose a network's input vector is x1 = 2 and x2 = 1. Hidden unit A has weights 0.5 and -1 with bias 0.5. Its preactivation is 0.5*2 - 1*1 + 0.5 = 0.5. ReLU returns 0.5. Hidden unit B has weights -0.5 and 2 with bias 0. Its preactivation is -0.5*2 + 2*1 = 1. ReLU returns 1. An output unit combines the two hidden activations using weights 2 and 1 and bias -1. The score is 2*0.5 + 1*1 - 1 = 1. With a sigmoid output, the predicted probability is about 0.731. With a declared threshold of 0.5, the predicted class is positive. This threshold is an example decision rule, not a universal choice. The scores are from invented weights and the example does not establish a valid classifier for real plants.",
+        "For a different input, x1 = 0 and x2 = 1, hidden unit A has preactivation -0.5 and activation zero. Hidden unit B has preactivation 2 and activation 2. The output score becomes 1 again. Different inputs can produce the same score; a network may combine or discard information through its transformations. You can inspect intermediate outputs to understand a forward pass, but individual units in a large trained network do not necessarily correspond to human-readable concepts."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Activation or output",
+            "Typical role",
+            "Domain of output",
+            "Example"
+          ],
+          "rows": [
+            [
+              "ReLU",
+              "Hidden unit",
+              "Nonnegative real values",
+              "ReLU(-2) = 0"
+            ],
+            [
+              "Sigmoid",
+              "Binary output or selected hidden units",
+              "Between 0 and 1",
+              "sigmoid(0) = 0.5"
+            ],
+            [
+              "Linear",
+              "Regression output",
+              "Real values",
+              "score 4.2 stays 4.2"
+            ],
+            [
+              "Softmax",
+              "Mutually exclusive class output",
+              "Positive values summing to 1",
+              "Equal scores for three classes give 1/3 each"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Loss, gradients and backpropagation",
+      "paragraphs": [
+        "Training requires a quantitative measure of the difference between predictions and targets. For regression, mean squared error averages squared prediction errors over examples. If two true values are 3 and 7 and predictions are 4 and 5, the errors are 1 and -2. Their squares are 1 and 4, so mean squared error is 2.5. The square penalizes large differences and ensures errors of opposite sign do not cancel. Other losses may be better suited to different objectives and distributions.",
+        "For binary classification, binary cross-entropy for a label y and predicted probability p is minus the sum of y*log(p) and (1-y)*log(1-p), using natural logarithms. For a positive example with p = 0.8, the loss is -log(0.8), about 0.223. Predicting p = 0.2 for the same label gives loss about 1.609. Confident incorrect predictions incur larger penalties. In software, stable numerical implementations usually combine logits and loss calculations to avoid taking logarithms of values rounded to zero or one. Do not manually round probabilities before computing training loss.",
+        "A gradient tells how a differentiable objective changes locally as a parameter changes. Gradient descent updates parameters in a direction that reduces the objective locally. A learning rate controls the size of a step. Consider a simplified regression model with prediction w*x, input x = 2, target y = 6 and starting weight w = 1. The initial prediction is 2. Define the single-example loss L = (prediction-y)^2/2. Its derivative with respect to w is (w*x-y)*x. At w = 1, the derivative is (2-6)*2 = -8. With learning rate 0.1, update w to 1 - 0.1*(-8) = 1.8. The prediction becomes 3.6, and the loss decreases from 8 to 2.88. Repeating controlled updates can move the parameter toward a useful value, but overly large steps can overshoot or destabilize learning. Optimizers may use more sophisticated update rules than this simple method.",
+        "Backpropagation efficiently computes gradients through a composition of operations using the chain rule. The forward pass stores or recomputes necessary intermediate values. The loss provides a starting gradient at the output, and derivatives are propagated backward through layers to determine how parameters contributed to the loss. Backpropagation computes derivatives; the optimizer decides how to update the parameters. These are related but distinct operations. ReLU is not differentiable at zero in the ordinary two-sided sense; implementations generally choose a conventional subgradient there. In deep networks the scale of gradients can cause difficulties, which is one reason initialization, activation choice, normalization and architecture matter."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Phase of training",
+            "Operation",
+            "Important distinction"
+          ],
+          "rows": [
+            [
+              "Forward pass",
+              "Calculate intermediate activations and prediction",
+              "No parameter update required"
+            ],
+            [
+              "Loss calculation",
+              "Compare prediction with target",
+              "Scalar objective for optimization"
+            ],
+            [
+              "Backward pass",
+              "Compute gradients",
+              "Chain rule, not a second prediction"
+            ],
+            [
+              "Optimizer step",
+              "Change parameters",
+              "Uses gradients and learning settings"
+            ],
+            [
+              "Validation",
+              "Estimate performance on separate data",
+              "Does not directly update weights"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Data, generalization and evaluation",
+      "paragraphs": [
+        "A neural network may learn patterns useful for new examples, or memorize quirks of the training data. Training loss alone cannot distinguish these outcomes. Divide appropriate data into training, validation and test sets. Use training data to optimize model parameters, validation data to tune architecture, thresholds or stopping decisions, and an untouched test set to estimate final generalization. For data containing repeated measurements of the same object, grouping by object may be necessary so closely related samples do not appear in both training and evaluation. For time-sensitive predictions, chronological separation may be more appropriate than random shuffling. Preprocessing such as normalization should use parameters learned from the training set and then apply them consistently to later partitions.",
+        "Imagine a training loss steadily decreases for twenty epochs while validation loss initially decreases and then rises. This may indicate overfitting, although other explanations such as noisy validation measurements or distribution differences are possible. Early stopping selects a checkpoint based on a validation criterion rather than simply training for the longest time. Other techniques include smaller models, collecting better data, weight penalties and dropout, which randomly removes certain activations during training under a specified convention. Dropout is typically disabled during ordinary inference, with scaling handled by the implementation.",
+        "Accuracy can hide important errors when classes are imbalanced. Suppose a binary classifier evaluated on one hundred examples has thirty true positives, ten false positives, five false negatives and fifty-five true negatives. Accuracy is eighty-five percent because eighty-five predictions are correct. Precision is 30/(30+10) = 0.75, and recall is 30/(30+5), approximately 0.857. These metrics answer different questions. Precision asks how many positive predictions are correct; recall asks how many actual positives are detected. The desired trade-off depends on the application, the consequences of errors and the available review process. Do not use a metric alone to assert suitability for a high-stakes deployment.",
+        "Model performance can differ among relevant subgroups or environments. Assess coverage, data quality, and failure modes before deployment, and monitor changes over time. Privacy matters during training and evaluation: use authorized data, minimize sensitive fields and avoid leaking identifying examples. A neural model's output is an estimate, not proof of causation or objective truth. For consequential applications, appropriate human oversight, risk assessment and domain expertise remain important."
+      ]
+    },
+    {
+      "heading": "Practical design exercise",
+      "paragraphs": [
+        "Suppose a student team builds a fictional classifier for recognizing whether a manufactured component in a controlled demonstration has visible surface marks. Inputs could be image pixels or derived features. A small dense network may serve as a teaching baseline; a convolutional network often uses spatial structure by sharing filters across positions. The team should define labels carefully, collect authorized diverse examples, keep related images of the same component in one partition and compare against a simple baseline. The label must describe what is observed rather than an unsupported prediction of future failure.",
+        "Choose a binary output and a suitable loss. Train on the training partition, monitor validation performance and compare thresholds with the expected consequences of false positives and false negatives. Once design choices are fixed, evaluate on separate test examples, inspect failures and report limitations. If results are promising only on images with uniform lighting, evaluate sensitivity to changes in lighting rather than claiming the model works everywhere. This example concerns a classroom demonstration, not certification for actual industrial safety. A responsible evaluation describes the conditions, dataset, metrics, limitations and unresolved uncertainty."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Calculate z for x1 = 3, x2 = 2, weights 0.5 and -1, bias 1.",
+          "answer": "z = 1.5 - 2 + 1 = 0.5."
+        },
+        {
+          "question": "Find ReLU(-4) and ReLU(2.2).",
+          "answer": "Zero and 2.2 respectively."
+        },
+        {
+          "question": "What is sigmoid(0)?",
+          "answer": "0.5."
+        },
+        {
+          "question": "Why are nonlinear hidden activations valuable?",
+          "answer": "Stacked affine transformations without nonlinearities collapse to an affine transformation; nonlinear functions allow more flexible mappings."
+        },
+        {
+          "question": "In the first forward pass, what are the two hidden outputs?",
+          "answer": "0.5 and 1."
+        },
+        {
+          "question": "Calculate the output score from those activations with weights 2 and 1, bias -1.",
+          "answer": "1."
+        },
+        {
+          "question": "Two true values are 5 and 8; predictions are 3 and 9. Compute mean squared error.",
+          "answer": "(4+1)/2 = 2.5."
+        },
+        {
+          "question": "A positive example has predicted probability 0.5. What is binary cross-entropy approximately?",
+          "answer": "-ln(0.5) = 0.693."
+        },
+        {
+          "question": "Why distinguish backpropagation from the optimizer?",
+          "answer": "Backpropagation computes gradients; the optimizer uses them to update parameters."
+        },
+        {
+          "question": "A gradient is -4, weight is 2 and learning rate is 0.1. Find the next gradient-descent weight.",
+          "answer": "2 - 0.1*(-4) = 2.4."
+        },
+        {
+          "question": "What does rising validation loss alongside falling training loss suggest?",
+          "answer": "Possible overfitting; examine evidence and consider early stopping or other adjustments."
+        },
+        {
+          "question": "Why split repeated images of the same object together?",
+          "answer": "To reduce leakage between training and evaluation."
+        },
+        {
+          "question": "Calculate precision from 30 true positives and 10 false positives.",
+          "answer": "30/40 = 0.75."
+        },
+        {
+          "question": "Calculate recall from 30 true positives and 5 false negatives.",
+          "answer": "30/35, approximately 85.7 percent."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What does a bias do in a typical dense unit?",
+      "options": [
+        "Adds an independent offset to the weighted sum",
+        "Deletes all features",
+        "Replaces training data",
+        "Forces output to zero"
+      ],
+      "correct": 0,
+      "explanation": "The bias shifts preactivation."
+    },
+    {
+      "question": "What is ReLU(-2)?",
+      "options": [
+        "-2",
+        "0",
+        "2",
+        "1"
+      ],
+      "correct": 1,
+      "explanation": "ReLU returns the maximum of zero and input."
+    },
+    {
+      "question": "Which output is commonly suitable for binary classification?",
+      "options": [
+        "An unbounded negative-only output",
+        "A file index",
+        "Sigmoid probability estimate",
+        "A fixed class unrelated to input"
+      ],
+      "correct": 2,
+      "explanation": "Sigmoid maps a score between zero and one."
+    },
+    {
+      "question": "What is the first forward-pass score before sigmoid?",
+      "options": [
+        "0.5",
+        "-1",
+        "2",
+        "1"
+      ],
+      "correct": 3,
+      "explanation": "Combining activations gives 2*0.5+1-1=1."
+    },
+    {
+      "question": "What does backpropagation compute?",
+      "options": [
+        "Parameter gradients",
+        "A guaranteed optimal architecture",
+        "Future test labels",
+        "An unrelated dataset split"
+      ],
+      "correct": 0,
+      "explanation": "It computes derivatives using the chain rule."
+    },
+    {
+      "question": "Why use a separate validation set?",
+      "options": [
+        "To train directly on every validation label",
+        "To make design choices using held-out evidence",
+        "To guarantee perfect calibration",
+        "To eliminate testing"
+      ],
+      "correct": 1,
+      "explanation": "Validation estimates performance for tuning choices."
+    },
+    {
+      "question": "What is precision for 30 true positives and 10 false positives?",
+      "options": [
+        "85 percent",
+        "30 percent",
+        "75 percent",
+        "100 percent"
+      ],
+      "correct": 2,
+      "explanation": "Precision is 30 divided by 40."
+    },
+    {
+      "question": "What may cause overfitting?",
+      "options": [
+        "Evaluating on new examples",
+        "Keeping related samples grouped",
+        "Comparing a baseline",
+        "Learning training-specific quirks rather than general patterns"
+      ],
+      "correct": 3,
+      "explanation": "Overfit models generalize poorly."
+    },
+    {
+      "question": "What is appropriate for preprocessing?",
+      "options": [
+        "Fit transformations using training data, then apply consistently",
+        "Fit them independently to test labels",
+        "Use test data for training",
+        "Ignore units"
+      ],
+      "correct": 0,
+      "explanation": "This reduces leakage and inconsistent transformations."
+    },
+    {
+      "question": "Is a network score of 0.8 automatically calibrated confidence?",
+      "options": [
+        "Yes, always",
+        "No, calibration requires evaluation",
+        "Only when all weights are equal",
+        "Only if no test set exists"
+      ],
+      "correct": 1,
+      "explanation": "Interpretation requires evidence of calibration."
+    }
+  ],
+  "summary": [
+    "Neural networks compose parameterized transformations and nonlinear activations.",
+    "A forward pass computes predictions; loss, backpropagation and optimization support learning.",
+    "Separate data partitions and appropriate metrics help evaluate generalization.",
+    "Report limitations, data provenance, calibration and responsible use rather than treating predictions as certainties."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Neural Networks",
+      "lang": "en-US",
+      "transcript": "Let's build a tiny neural network together. Think of two numerical features entering one unit. We multiply each feature by a weight, add those products, then add a bias. For example, the inputs are two and one. The weights are one half and minus one, and the bias is one half. Two times one half is one. Subtract one, then add one half. The result is one half. If we use a rectified linear activation, which returns zero for negative inputs and the original amount for positive inputs, that half passes through unchanged. Now ask yourself: if the sum were minus two, what would the activation be? Pause. It would be zero. This simple nonlinearity helps a network combine features in more flexible ways than a stack of linear transformations alone. During training, the model makes a prediction, compares it with the target using a loss function, and calculates gradients. Backpropagation calculates those gradients. An optimizer uses them to update the weights. Don't confuse those operations. Also, a low training loss does not mean the network will work on new data. Keep validation and test examples separate, and compare appropriate metrics. A network can learn a useful pattern, but it can also memorize the examples it saw. Our goal is not merely to make training scores look good. It is to evaluate how well predictions generalize under the conditions that matter.",
+      "src": "audio/artificial-intelligence-006-01.mp3"
+    }
+  ]
+}
