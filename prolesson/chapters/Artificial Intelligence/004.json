@@ -1,0 +1,336 @@
+{
+  "title": "Supervised Learning",
+  "subtitle": "Artificial Intelligence • Learning predictive relationships from labeled examples",
+  "objectives": [
+    "Define supervised learning and distinguish classification from regression.",
+    "Organize examples into features and targets without leaking the answer.",
+    "Evaluate predictions against held-out records and interpret common errors.",
+    "Explain overfitting, representativeness, limitations and responsible deployment."
+  ],
+  "sections": [
+    {
+      "heading": "What makes learning supervised?",
+      "paragraphs": [
+        "A supervised learning system learns a mapping from input information to a target outcome using examples for which the target is known. The supervision is supplied by the labeled examples, not necessarily by a person watching the computer during training. Imagine a small orchard sorting photographs of fruit into three quality categories. Each reviewed image has a label supplied according to an agreed inspection procedure. A system could learn patterns from those examples and predict a category for a new image. It is not given the new image's correct category at prediction time. The useful task is generalizing from the reviewed examples to unfamiliar ones.",
+        "The input representation is called the features. For a simple orchard model, features might include measured diameter, length and color values. A photograph-based system could instead take pixel values as input and learn more complex representations. A target is the quantity or category the model should predict, such as the inspector's recorded quality category. The target must be defined carefully. If inspectors disagree about the standard of quality, the labels may encode disagreement rather than a consistent property. Human labels should not be treated as automatically true merely because they appear in a spreadsheet.",
+        "Training involves choosing parameters of a model so that its predictions satisfy an objective measured on training examples. For instance, a line connecting the amount of fabric used in a project with the measured cost might be fitted by minimizing squared errors. A model is the resulting mathematical or computational mapping, not the same thing as the training data. The learning algorithm describes how the mapping is fitted. After a model is trained, applying it to a new observation is called inference or prediction.",
+        "A conventional program might assign a shipment to the large category when its weight exceeds a fixed threshold chosen by its developer. This is a rule rather than a learned prediction. A supervised classifier could learn from past examples where the desired category depends on multiple measurements. Neither approach is necessarily better. A clear deterministic rule is often preferable when a reliable standard exists. A learned model is useful where the relationship is uncertain, complex or more readily expressed through examples than a fixed instruction."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Term",
+            "Example in plant nursery",
+            "Purpose"
+          ],
+          "rows": [
+            [
+              "Feature",
+              "Leaf length in centimeters",
+              "Input available before prediction"
+            ],
+            [
+              "Label",
+              "Confirmed plant variety",
+              "Training target for classification"
+            ],
+            [
+              "Training algorithm",
+              "Procedure that fits a classifier",
+              "Selects model parameters"
+            ],
+            [
+              "Model",
+              "Fitted classifier",
+              "Converts a new measurement into a prediction"
+            ],
+            [
+              "Inference",
+              "Predict variety for a new plant",
+              "Applies the mapping without training on the answer"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Two common kinds of target",
+      "paragraphs": [
+        "Classification predicts a category. A parcel could be classified as small, medium or large according to previously labeled examples. A binary classifier chooses between two classes; a multiclass classifier chooses among more than two. Some classifiers output scores or estimated probabilities for the possible classes. These scores can support a decision but require separate validation before interpreting them as reliable probabilities. Turning a score into a class often requires a threshold or a choice rule.",
+        "Regression predicts a numerical quantity. If past deliveries contain route length and recorded travel duration, a regression model could estimate duration for a new route. The output might be 42 minutes. Unlike categories, numerical outcomes support meaningful differences in magnitude. An estimate of 43 minutes is closer to an actual 42 than an estimate of 90. A prediction can also be outside the physically meaningful range, depending on the model; checking and designing appropriate output constraints is a separate responsibility.",
+        "The same business context can support several problems. A library might classify whether a book returned for inspection requires repair, or estimate the number of minutes the repair will take. The correct task depends on who will use the output and how. Avoid building a model merely because a column is available. Define the desired decision, potential benefit and cost of mistakes first. A target that is convenient to measure may not actually represent the intended outcome."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Problem",
+            "Target",
+            "Suitable task",
+            "Possible measure"
+          ],
+          "rows": [
+            [
+              "Predict a package's recorded category",
+              "Small, medium, large",
+              "Classification",
+              "Accuracy and class-specific recall"
+            ],
+            [
+              "Estimate recorded delivery duration",
+              "Minutes",
+              "Regression",
+              "Mean absolute error"
+            ],
+            [
+              "Identify whether equipment requires inspection",
+              "Yes or no",
+              "Binary classification",
+              "Recall and precision"
+            ],
+            [
+              "Estimate material used for a completed job",
+              "Kilograms",
+              "Regression",
+              "Mean absolute error"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "From cases to a dataset",
+      "paragraphs": [
+        "Suppose a craft workshop wants to estimate how long simple frames take to assemble. For each completed frame, it records the number of joints and the measured assembly minutes. A dataset might include rows with two joints and 15 minutes, four joints and 24 minutes, six joints and 36 minutes, and eight joints and 43 minutes. Here the input is the joint count and the target is assembly time. We might fit a simple linear relationship. A teaching example model might predict five times the joint count plus five minutes. This is an illustrative fitted relationship rather than a claim that all workshops follow this rule.",
+        "With four joints it predicts 25 minutes, compared with the observed 24. With six joints it predicts 35 minutes instead of 36. The errors have absolute magnitudes of one minute each. With five joints, an example not listed, it predicts 30 minutes. The prediction assumes the conditions are sufficiently similar. If future frames require several additional painting steps not represented in the dataset, this model may no longer be useful.",
+        "In a real project, data preparation includes checking units, missing values, contradictory labels and repeated records. If a previous job uses minutes and a later job uses hours, the values must be converted consistently before fitting. If a field is missing, the team must decide how the model handles missing inputs at prediction time. A preprocessing step learned from data, such as the median value used for missing features, should be fitted using training observations and applied consistently to later observations. Otherwise information from the evaluation set can influence training.",
+        "A major problem is target leakage. Imagine including the final measured assembly time in a feature called completion timestamp minus start timestamp. This would reveal the answer rather than demonstrate prediction. A subtler problem occurs when using a field created only after inspection, even if that field is not exactly the target. Ask whether each input will genuinely be available at the moment the model must make a prediction. In a forecasting problem, later events must not be used as features for earlier predictions."
+      ]
+    },
+    {
+      "heading": "Training, validation and testing",
+      "paragraphs": [
+        "A model can fit training examples well without being reliable on new examples. Separate data according to the purpose of each subset. The training set is used to fit model parameters. The validation set supports choices such as model complexity or a prediction threshold. The test set provides a final estimate of performance for the chosen procedure. Repeatedly changing a model to improve its test result turns that test into a form of validation, so its result becomes less independent. Preserve a final evaluation that has not guided those choices.",
+        "How the records are split matters. If several photographs show the same individual object, putting one image in training and another in testing can exaggerate performance on genuinely new objects. Group related observations into the same partition when appropriate. For predictions made over time, use a split that reflects the actual temporal sequence. A model predicting next month's demand should not be trained using records from months after its evaluation period. The separation should resemble the deployment situation rather than merely follow a convenient random procedure.",
+        "Small datasets pose a challenge because a single split can give unstable estimates. Cross-validation can help compare candidates by fitting on different training folds and evaluating on the remaining fold. Each preprocessing operation that learns from data must also be fitted within the relevant training fold. Cross-validation is not magic: if identical or strongly related examples cross fold boundaries, the evaluation can still be misleading. The final held-out test should retain its purpose as an independent check whenever feasible.",
+        "Underfitting occurs when a model is too restricted to capture useful patterns. Overfitting occurs when a model exploits incidental details of training examples that fail to generalize. A model with enough flexibility to match every recorded frame time exactly may learn noise such as an unusually slow day, rather than a reusable relationship. Compare training and validation performance. High error in both can suggest an inadequate representation or model. Low training error but high validation error can suggest overfitting, distribution differences or other problems that require investigation."
+      ]
+    },
+    {
+      "heading": "Evaluation with small numbers",
+      "paragraphs": [
+        "For binary classification, suppose a held-out batch contains twenty objects, eight of which truly need repair under the inspection standard. A model predicts repair for six of those eight and for three of the twelve objects that do not need repair. The result is six true positives, two false negatives, three false positives and nine true negatives. A confusion matrix summarizes these counts. The word positive refers to the selected target class rather than an objectively desirable outcome.",
+        "Accuracy is the fraction of all predictions that are correct, here fifteen divided by twenty or 75 percent. Precision for the repair class is six divided by nine, approximately 66.7 percent: of the nine objects flagged, six actually require repair. Recall is six divided by eight, or 75 percent: the model finds six of the eight actual repair cases. These measures answer different questions. If missing a repair is particularly costly, recall deserves attention. If unnecessary inspection consumes scarce capacity, precision also matters. Precision is undefined when there are no predicted positives unless a chosen reporting convention handles that case explicitly.",
+        "A naive baseline can be revealing. An always no-repair classifier would achieve twelve correct predictions out of twenty, or 60 percent, despite finding none of the actual repair cases. With rare positive cases, an always-negative classifier can have very high accuracy. Therefore compare against a meaningful baseline and inspect errors relevant to the decision. In regression, mean absolute error is the average of the magnitudes of prediction errors. If true assembly times are 20, 30 and 40 minutes and predictions are 18, 34 and 37, absolute errors are two, four and three, giving an average of three minutes. Squared-error measures put relatively more weight on large errors."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Actual class",
+            "Predicted repair",
+            "Predicted no repair"
+          ],
+          "rows": [
+            [
+              "Repair needed",
+              "6",
+              "2"
+            ],
+            [
+              "Repair not needed",
+              "3",
+              "9"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Responsible use and monitoring",
+      "paragraphs": [
+        "Before a model is deployed, establish the conditions where it should be used, the data expected and the action taken when confidence is low or the input is outside its intended range. A prediction is not a guarantee. Human review is important when consequences are significant, and the person reviewing a prediction needs enough context to challenge it. Evaluate relevant subgroups when possible, since aggregate performance may hide poor results for specific conditions. Protect personal information, and collect only data that has a justified purpose and appropriate authorization.",
+        "After deployment, performance may change because the input population or the relationship between features and targets changes. A season of unusually complex frames could make a duration model less accurate. Compare predictions with actual outcomes when they become available; inspect error patterns and record model versions. Do not automatically retrain on the model's own predictions as if those predictions were verified labels. A responsible supervised learning workflow includes defining the target, checking the data, selecting metrics, estimating generalization and monitoring the actual use of the model."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Identify feature and target for predicting paint quantity from wall area.",
+          "answer": "Wall area is a feature; measured paint quantity is the numerical target."
+        },
+        {
+          "question": "Predict one of four plant varieties. Which task?",
+          "answer": "Multiclass classification because the output is a category."
+        },
+        {
+          "question": "Choose a task for estimating assembly minutes.",
+          "answer": "Regression because duration is numeric."
+        },
+        {
+          "question": "A model predicts 38 minutes; actual time is 42. Absolute error?",
+          "answer": "Four minutes, the magnitude of 38 minus 42."
+        },
+        {
+          "question": "Actual values are 10, 20, 30; predictions 13, 18, 31. Compute MAE.",
+          "answer": "Absolute errors 3, 2, 1; mean 6/3 = 2."
+        },
+        {
+          "question": "True positives 7, false positives 3. Calculate precision.",
+          "answer": "7/(7+3) = 70 percent."
+        },
+        {
+          "question": "True positives 7, false negatives 5. Calculate recall.",
+          "answer": "7/12, approximately 58.3 percent."
+        },
+        {
+          "question": "A model has 18 correct predictions out of 25. Accuracy?",
+          "answer": "18/25 = 72 percent."
+        },
+        {
+          "question": "Why exclude a completed inspection report when predicting before inspection?",
+          "answer": "It is unavailable at prediction time and may leak the target."
+        },
+        {
+          "question": "Photos of one plant appear in both training and testing. Suggest a remedy.",
+          "answer": "Group all related photographs by plant into the same partition."
+        },
+        {
+          "question": "Training error near zero and validation error high. What should you investigate?",
+          "answer": "Overfitting or differences between sets, including representation, noise and leakage."
+        },
+        {
+          "question": "A model's predictions become less accurate in a new season. What should happen?",
+          "answer": "Compare actual and predicted results, investigate changed conditions, review suitability and validate any revised model."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What is the defining feature of supervised training?",
+      "options": [
+        "Labeled target examples",
+        "No examples",
+        "Only fixed thresholds",
+        "Random predictions"
+      ],
+      "correct": 0,
+      "explanation": "Supervision comes from targets associated with training examples."
+    },
+    {
+      "question": "Which target suggests regression?",
+      "options": [
+        "Parcel category",
+        "Delivery duration",
+        "Plant species",
+        "Repair yes or no"
+      ],
+      "correct": 1,
+      "explanation": "Duration is a numerical quantity."
+    },
+    {
+      "question": "Which information is leakage when predicting job duration before work?",
+      "options": [
+        "Frame size",
+        "Number of joints",
+        "Final elapsed time",
+        "Planned material"
+      ],
+      "correct": 2,
+      "explanation": "Final duration reveals the outcome."
+    },
+    {
+      "question": "Which set supports final independent assessment?",
+      "options": [
+        "Training data",
+        "Model output",
+        "Feature column",
+        "Held-out test data"
+      ],
+      "correct": 3,
+      "explanation": "A test set should not guide model selection."
+    },
+    {
+      "question": "What does low training error and high validation error suggest?",
+      "options": [
+        "Possible overfitting",
+        "Certain success",
+        "Perfect labels",
+        "No need to investigate"
+      ],
+      "correct": 0,
+      "explanation": "The pattern can indicate poor generalization."
+    },
+    {
+      "question": "Which quantity is TP divided by TP plus FP?",
+      "options": [
+        "Recall",
+        "Precision",
+        "MAE",
+        "Number of features"
+      ],
+      "correct": 1,
+      "explanation": "Precision measures correct positives among predicted positives."
+    },
+    {
+      "question": "Actual 17, predicted 21: absolute error?",
+      "options": [
+        "38",
+        "17",
+        "4",
+        "21"
+      ],
+      "correct": 2,
+      "explanation": "The magnitude of the difference is four."
+    },
+    {
+      "question": "An always-negative classifier finds none of eight positives. Recall?",
+      "options": [
+        "100 percent",
+        "80 percent",
+        "40 percent",
+        "0 percent"
+      ],
+      "correct": 3,
+      "explanation": "No actual positive has been found."
+    },
+    {
+      "question": "When should preprocessing parameters be fitted?",
+      "options": [
+        "On training data only within the relevant split",
+        "On test data first",
+        "After reading future outcomes",
+        "On all data before an independent test"
+      ],
+      "correct": 0,
+      "explanation": "Test information must not influence fitting."
+    },
+    {
+      "question": "What is a sound response to changed deployment conditions?",
+      "options": [
+        "Ignore outcomes",
+        "Monitor errors and validate revisions",
+        "Declare all predictions correct",
+        "Use predictions as verified labels"
+      ],
+      "correct": 1,
+      "explanation": "Evaluation after deployment identifies deteriorating usefulness."
+    }
+  ],
+  "summary": [
+    "Supervised models learn from examples with defined targets.",
+    "Classification predicts categories; regression estimates numerical outcomes.",
+    "Separate training, validation and test functions and avoid target leakage.",
+    "Evaluate meaningful errors, protect data and monitor real use."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Supervised learning",
+      "lang": "en-US",
+      "transcript": "Imagine that I give you a notebook with the number of joints in each frame and the minutes it took to assemble. Your job is to estimate the time for a frame that has not been built yet. That is supervised learning: the notebook provides examples with known answers, and you try to learn a relationship that works on new examples. Suppose our model says five minutes for every joint, plus five extra minutes. For four joints, it predicts twenty five minutes. If the real job took twenty eight minutes, our error is three minutes. Now let me ask you something. Would you include the final recorded assembly time among the inputs when making the prediction before assembly? Think about that for a moment. No, because it gives away the answer and would not be available when we actually need the estimate. This is called leakage. Another mistake is testing on the same examples you used to fit the model. A model might memorize them rather than learn something reusable. Keep separate examples for evaluation. If you predict a category, inspect false positives and false negatives as well as overall accuracy. If you predict a quantity, compare the size of the errors against a sensible baseline. So remember these three ideas: learn from known outcomes, test on genuinely unfamiliar examples, and check whether the predictions actually help the decision.",
+      "src": "audio/artificial-intelligence-004-01.mp3"
+    }
+  ]
+}

@@ -1,0 +1,338 @@
+{
+  "title": "Probability",
+  "subtitle": "Data Science • Quantifying uncertainty and reasoning from events, evidence and assumptions",
+  "objectives": [
+    "Define outcomes, sample spaces and events and distinguish theoretical from empirical probabilities.",
+    "Apply complement, union, conditional probability and independence rules.",
+    "Interpret contingency tables and calculate reverse conditional probabilities.",
+    "Explain expected value, variation and limitations of probability models."
+  ],
+  "sections": [
+    {
+      "heading": "A mathematical language for uncertainty",
+      "paragraphs": [
+        "Data science frequently asks questions whose answers are not known before observation. Will a component pass a quality inspection? How many visitors will arrive during an hour? Which category will a randomly selected survey response belong to? Probability provides a numerical language for expressing uncertainty about specified events. A probability of zero represents impossibility within the model, and one represents certainty within the model; values between them quantify intermediate uncertainty. In continuous models, an individual exact outcome can have probability zero without being excluded from the possible values. Thus interpret probability statements in the context of the model.",
+        "A random experiment is a procedure with an uncertain outcome, such as drawing one item from a well mixed box. The sample space is the set of possible outcomes. An event is a subset of that space. Suppose a box contains six distinct cards labeled A through F and one is selected uniformly at random. The sample space contains six outcomes. The event that the selected letter is A or B contains two outcomes. Since the six outcomes are assumed equally likely, the event probability is two divided by six, or one third. Equal likelihood is an assumption that must be justified; a damaged or poorly mixed box might not support it.",
+        "Theoretical probabilities arise from assumptions about the mechanism or a mathematical model. Empirical probabilities are estimated from observed frequencies. If a workshop inspects 200 components and 18 fail, the observed failure proportion is 18 divided by 200, or 0.09. It is useful evidence about the population represented by those components, but it is not proof that the failure probability of every future component is exactly 0.09. Changes in supplier, equipment or inspection criteria may change the relevant probability. Sampling variation also produces different proportions in repeated samples even when the underlying process is stable.",
+        "A probability model specifies how mass is assigned to outcomes. In a discrete sample space, nonnegative probabilities for all possible outcomes sum to one. An outcome's probability can differ from another's. For example, in a shipment being classified by packaging type, recorded proportions of 0.6 cardboard, 0.3 reusable plastic and 0.1 other could define a teaching model for one randomly selected shipment. The outcome categories must be mutually exclusive and collectively exhaustive for these probabilities to represent the entire model. If a parcel can belong simultaneously to cardboard and reusable plastic classifications, the categories need a different definition."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Concept",
+            "Example",
+            "Interpretation"
+          ],
+          "rows": [
+            [
+              "Outcome",
+              "Draw card C",
+              "One possible result"
+            ],
+            [
+              "Sample space",
+              "Six distinct labeled cards",
+              "All modeled possibilities"
+            ],
+            [
+              "Event",
+              "Draw A or B",
+              "Set of outcomes of interest"
+            ],
+            [
+              "Empirical probability",
+              "18 failures among 200",
+              "Observed frequency estimate"
+            ],
+            [
+              "Complement",
+              "Not drawing A or B",
+              "All remaining outcomes"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Combining events",
+      "paragraphs": [
+        "Let A denote an event. Its complement, written in words as not A, contains all outcomes not in A. The complement rule says that P(not A) equals one minus P(A). If the probability of a delayed shipment is 0.15, the probability of no delay is 0.85, assuming those states completely partition the specified sample space. This rule is particularly helpful for calculating probabilities involving at least one occurrence. It may be easier to calculate the probability of none and subtract from one.",
+        "The union of events A and B includes outcomes belonging to either event, including outcomes belonging to both. The intersection includes only outcomes belonging to both. For a finite example, suppose a batch of 100 items contains 28 with a surface mark, 19 with a size discrepancy and 7 with both. The union contains 28 plus 19 minus 7, which equals 40 items. Without subtracting the overlap, the seven items with both conditions would be counted twice. The probability that a uniformly selected item has at least one of the two flags is 0.40. The probability that neither flag applies is 0.60.",
+        "Mutually exclusive events have empty intersection. For one card drawn from a deck, the events draw A and draw B are mutually exclusive. Their union probability is the sum of their individual probabilities. Events can overlap without being identical; in the shipment example, the two inspection flags overlap. Independence has a different meaning. Independent events do not change each other's probabilities, whereas mutually exclusive events cannot both happen. Two mutually exclusive events with strictly positive probabilities are not independent, because observing one excludes the other."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Event in 100-item batch",
+            "Count",
+            "Probability"
+          ],
+          "rows": [
+            [
+              "Surface mark",
+              "28",
+              "0.28"
+            ],
+            [
+              "Size discrepancy",
+              "19",
+              "0.19"
+            ],
+            [
+              "Both flags",
+              "7",
+              "0.07"
+            ],
+            [
+              "At least one flag",
+              "40",
+              "0.40"
+            ],
+            [
+              "Neither flag",
+              "60",
+              "0.60"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Conditional probability and independence",
+      "paragraphs": [
+        "Conditional probability asks how likely an event is within a restricted group. The expression P(A given B) is the intersection probability P(A and B) divided by P(B), provided P(B) is positive. In the batch, seven of the nineteen items with a size discrepancy also have a surface mark. Therefore the conditional probability of a mark given a size discrepancy is 7/19, approximately 0.368. The unconditional probability of a mark is 0.28. The difference suggests that in this observed batch the flags are not independent. It does not by itself explain why the flags occur together.",
+        "The reverse conditional probability is different. The probability of a size discrepancy given a surface mark is 7/28, or 0.25. Both conditional probabilities share the same intersection count of seven, but the denominator changes with the condition. Whenever you read given, identify which group becomes the new sample space. This habit prevents one of the most common interpretation errors in applied statistics. The probability of an event given an impossible conditioning event is not defined by this ratio because division by zero is not permitted.",
+        "Events A and B are independent in a probability model if P(A and B) equals P(A) multiplied by P(B). When P(B) is positive, independence means P(A given B) equals P(A). Suppose a fair coin is tossed twice, with independent tosses. The probability of heads on both tosses is one half times one half, or one quarter. The probability of at least one head is one minus the probability of tails twice, giving three quarters. This reasoning depends on the stated independence assumption, not simply on having two events.",
+        "Sampling without replacement changes the conditional probabilities. A bag contains three green and two blue tokens. Draw two tokens uniformly without replacement. The probability of two green tokens is 3/5 times 2/4, or 3/10. After a green token is removed, two green tokens remain among four. If the first token is replaced and the bag thoroughly remixed before the second draw, the probability becomes 3/5 times 3/5, or 9/25. A model must reflect the actual sampling procedure. Multiplying unconditional probabilities for every pair of events would ignore the dependence introduced by the changing contents."
+      ]
+    },
+    {
+      "heading": "Reading a contingency table",
+      "paragraphs": [
+        "Consider a fictional manufacturer where an inspection rule flags some products for a second measurement. After careful review, a true issue is confirmed for 50 of 1,000 products. The flag occurs for 40 of those 50. Among the 950 products without an issue, 95 are flagged. Assume the reviewed labels are accurate for this exercise. The table partitions the observations clearly.",
+        "The probability of a flag given a true issue is 40 divided by 50, or 80 percent. However, the probability of a true issue given a flag is 40 divided by 135, approximately 29.6 percent. These probabilities answer different operational questions. If a worker sees a flag, it is the second probability that describes the fraction of flagged products confirmed as having issues in this dataset. The flag is not proof. Most flagged products do not have a confirmed issue under these assumptions because products without issues are much more numerous.",
+        "The law of total probability can reconstruct the overall probability of a flag by separating the two disjoint review categories. The probability is 0.05 times 0.80 plus 0.95 times 0.10, giving 0.135. Bayes' rule relates the reverse conditional to the original conditional and the marginal probabilities. The issue probability given a flag equals the flag probability given an issue times the issue probability, divided by the overall flag probability. Substitution yields 0.80 times 0.05 divided by 0.135, which agrees with 40/135. Writing the table first is often easier than memorizing the formula without context.",
+        "A change in the underlying issue prevalence could change the probability of an issue given a flag even if the conditional flag rates stay constant. For example, if the issue rate increases to 20 percent while the assumed flag rates remain 80 percent for issues and 10 percent for no issues, the overall flag probability is 0.16 plus 0.08 or 0.24. The new issue probability given a flag is 0.16/0.24, or two thirds. This is an illustrative calculation under changed assumptions, not a forecast about a real factory."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Review outcome",
+            "Flagged",
+            "Not flagged",
+            "Total"
+          ],
+          "rows": [
+            [
+              "Confirmed issue",
+              "40",
+              "10",
+              "50"
+            ],
+            [
+              "No confirmed issue",
+              "95",
+              "855",
+              "950"
+            ],
+            [
+              "Total",
+              "135",
+              "865",
+              "1,000"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Random variables and expected value",
+      "paragraphs": [
+        "A random variable assigns a number to each outcome. Suppose a small warehouse estimates that tomorrow it will receive zero special orders with probability 0.2, one with probability 0.5 and two with probability 0.3. The variable X is the number of special orders. Its expected value is the probability-weighted average, zero times 0.2 plus one times 0.5 plus two times 0.3, or 1.1 orders. No individual day can have exactly 1.1 orders in this model. Expected value describes a long-run average under repeated comparable conditions or a mathematical center of the distribution.",
+        "Variation matters even when expected values are identical. Consider two delivery processes, one always taking 30 minutes, another taking 10 minutes with probability one half and 50 with probability one half. Both have an expected time of 30 minutes. The first has no variation under the model. The second has deviations of minus twenty and plus twenty from the mean. The variance is the expected squared deviation: half times four hundred plus half times four hundred equals four hundred square minutes. Its standard deviation is the square root, twenty minutes. The standard deviation expresses variation in the original units.",
+        "For a data scientist, the choice of probability model should reflect the problem's measurement process. A distribution of order counts requires nonnegative integer values, whereas a time measurement may use a continuous representation. Do not assign a probability to an event outside the modeled sample space without revising the model. A model of visits per hour might fit a quiet weekday but not a special event. Estimate from suitable evidence, quantify uncertainty where appropriate, compare predictions with outcomes, and revisit assumptions when observed behavior differs."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Draw uniformly from five distinct cards; two are red. Probability of red?",
+          "answer": "2/5 = 0.4 because two of five equally likely outcomes qualify."
+        },
+        {
+          "question": "If P(A) is 0.28, find P(not A).",
+          "answer": "1 - 0.28 = 0.72."
+        },
+        {
+          "question": "P(A)=0.5, P(B)=0.3, P(both)=0.1. Find P(A or B).",
+          "answer": "0.5 + 0.3 - 0.1 = 0.7."
+        },
+        {
+          "question": "Among 80 items, 20 are flagged and 6 flagged items have a defect. Find P(defect given flag).",
+          "answer": "6/20 = 0.3."
+        },
+        {
+          "question": "Of 10 defective items, 6 are flagged. Find P(flag given defect).",
+          "answer": "6/10 = 0.6, not the reverse probability."
+        },
+        {
+          "question": "Two independent events have probabilities 0.4 and 0.5. Probability of both?",
+          "answer": "0.4 times 0.5 = 0.2."
+        },
+        {
+          "question": "Two fair independent coin tosses: probability of no heads?",
+          "answer": "1/2 times 1/2 = 1/4."
+        },
+        {
+          "question": "Bag contains four red and two yellow tokens. Draw two red without replacement.",
+          "answer": "4/6 times 3/5 = 12/30 = 0.4."
+        },
+        {
+          "question": "In the same bag, draw two reds with replacement.",
+          "answer": "(4/6) squared = 4/9, approximately 0.444."
+        },
+        {
+          "question": "X equals zero with probability 0.25 and four otherwise. Expected value?",
+          "answer": "0 times 0.25 + 4 times 0.75 = 3."
+        },
+        {
+          "question": "Two processes have equal means. Must they have equal standard deviations?",
+          "answer": "No; their distributions may differ in spread."
+        },
+        {
+          "question": "A sample indicates 11 failures in 100 units. Is the future probability necessarily 11 percent?",
+          "answer": "No. It is an observed proportion; sampling variation and changed conditions may matter."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What is an event?",
+      "options": [
+        "A set of outcomes",
+        "A mandatory success",
+        "An undefined opinion",
+        "The number of observations only"
+      ],
+      "correct": 0,
+      "explanation": "An event comprises outcomes satisfying a condition."
+    },
+    {
+      "question": "What is the complement of probability 0.65?",
+      "options": [
+        "0.65",
+        "0.35",
+        "1.65",
+        "0.15"
+      ],
+      "correct": 1,
+      "explanation": "Complement probabilities sum to one."
+    },
+    {
+      "question": "Why subtract the intersection when computing a union?",
+      "options": [
+        "To remove every occurrence",
+        "To exclude all outcomes",
+        "To avoid double counting overlapping outcomes",
+        "To enforce independence"
+      ],
+      "correct": 2,
+      "explanation": "Both events include the shared outcomes."
+    },
+    {
+      "question": "Conditional probability P(A given B) uses which denominator?",
+      "options": [
+        "P(A) always",
+        "One regardless",
+        "P(A and B)",
+        "P(B) when positive"
+      ],
+      "correct": 3,
+      "explanation": "The condition restricts the sample space to B."
+    },
+    {
+      "question": "Which indicates independence?",
+      "options": [
+        "P(A and B)=P(A) times P(B)",
+        "Both events always exclude one another",
+        "Their probabilities are identical",
+        "Both occur once"
+      ],
+      "correct": 0,
+      "explanation": "The multiplication identity defines independence."
+    },
+    {
+      "question": "Two green tokens drawn without replacement from three green and two blue: probability?",
+      "options": [
+        "9/25",
+        "3/10",
+        "3/5",
+        "1/5"
+      ],
+      "correct": 1,
+      "explanation": "Multiply 3/5 by 2/4."
+    },
+    {
+      "question": "In the inspection table, how many total flagged products?",
+      "options": [
+        "50",
+        "40",
+        "135",
+        "950"
+      ],
+      "correct": 2,
+      "explanation": "Add 40 confirmed issues and 95 no-issue flags."
+    },
+    {
+      "question": "What is the issue probability given a flag in that table?",
+      "options": [
+        "80 percent",
+        "5 percent",
+        "95 percent",
+        "About 29.6 percent"
+      ],
+      "correct": 3,
+      "explanation": "Divide the 40 flagged issue cases by 135 flags."
+    },
+    {
+      "question": "What does expected value describe?",
+      "options": [
+        "Probability-weighted mean",
+        "Always the next actual observation",
+        "Maximum possible value",
+        "Standard deviation"
+      ],
+      "correct": 0,
+      "explanation": "Expected value weights possible values by their probabilities."
+    },
+    {
+      "question": "What may change empirical probability estimates over time?",
+      "options": [
+        "Only rounding",
+        "Sampling variation and changes in process",
+        "The definition of addition",
+        "Nothing ever"
+      ],
+      "correct": 1,
+      "explanation": "Estimates depend on the observed sample and modeled process."
+    }
+  ],
+  "summary": [
+    "Probability describes uncertainty under defined assumptions.",
+    "Complement and union rules account for all relevant outcomes without double counting.",
+    "Conditional probabilities depend on the specified denominator; independence is not mutual exclusion.",
+    "Expected value and spread describe different features of a distribution."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Probability",
+      "lang": "en-US",
+      "transcript": "Think of a box with ten cards. Three cards are blue and seven are white. If you mix them fairly and draw one, the chance of blue is three out of ten. But probability questions become interesting when we learn something new about the outcome. Imagine a batch of products where twenty are flagged by a screening rule and six of those flagged products really have an issue. If I tell you a product was flagged, what group should you use to calculate the chance of an issue? Pause for a moment. You should use the twenty flagged products, not the total batch. Six divided by twenty is thirty percent. Now suppose there were ten real issues altogether. Would the probability of a flag given an issue also be thirty percent? No. It is six out of ten, or sixty percent. Notice the numerator is the same but the denominator changes. That little word given is telling you which group you are inside. Another mistake is multiplying two probabilities without checking independence. Drawing a card and keeping it out of the box changes what is available on the second draw. Always describe your assumptions before calculating. Probability does not promise the next outcome, but it gives you an organized way to reason about uncertainty and compare evidence.",
+      "src": "audio/data-science-004-01.mp3"
+    }
+  ]
+}

@@ -1,0 +1,352 @@
+{
+  "title": "JavaScript",
+  "subtitle": "Web Development • Writing reliable browser behavior with variables, functions, collections, events and the document model",
+  "objectives": [
+    "Distinguish JavaScript from HTML and CSS and explain how scripts interact with a page.",
+    "Use values, variables, conditions, loops and functions to implement basic behavior.",
+    "Work with arrays, objects and browser events while keeping data and display separate.",
+    "Test input handling, visible feedback, accessibility and common coding errors."
+  ],
+  "sections": [
+    {
+      "heading": "The language of page behavior",
+      "paragraphs": [
+        "HTML gives a web page its content and structure, CSS controls presentation, and JavaScript is a programming language that can implement interactive behavior. Consider a shopping list on a page. HTML can describe the heading, input field, add button and list container. CSS can improve spacing and contrast. JavaScript can read a newly entered item, update the list and let the user remove an item without navigating to another page. The three technologies work together but have distinct responsibilities. A heading remains meaningful even when no script runs, while JavaScript can progressively enhance the page.",
+        "JavaScript can run in a browser or in other environments. This chapter focuses on ordinary browser scripts, where the document object model provides a structured representation of the page. The document object model, often abbreviated DOM, is an interface through which scripts can inspect and manipulate elements. JavaScript itself is not the DOM. A language feature such as a function can be used outside a browser; a browser interface such as document.querySelector is specific to environments that provide a document. Separating those ideas helps you write logic that can be tested without needing a complete visible page.",
+        "To attach a script to a simple HTML page, a developer can use a script element referencing a local JavaScript file and include the defer attribute on a classic external script so that parsing of the document continues and the script executes after parsing. The exact mechanism depends on the kind of script and how it is loaded. In introductory projects, choose a clear, consistent arrangement. If a script searches for an input before the element exists in the DOM, it may receive null instead of the intended element. Ensure initialization runs when the required elements are available.",
+        "The browser developer console is useful when learning. It can display messages written by console.log and report errors. A message such as a reference error about an unknown name suggests examining the spelling, declaration and scope of that name. Avoid using console output as the only feedback for the learner or customer using the page. Most visitors do not watch developer tools. A validation problem should also have a clear visible message near the relevant input or in a suitable status element."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Technology or interface",
+            "Main responsibility",
+            "Shopping list example"
+          ],
+          "rows": [
+            [
+              "HTML",
+              "Content and structure",
+              "Input with label and button"
+            ],
+            [
+              "CSS",
+              "Styling and layout",
+              "Readable spacing and focus indicator"
+            ],
+            [
+              "JavaScript",
+              "Computation and behavior",
+              "Add item after validating text"
+            ],
+            [
+              "DOM",
+              "Access to document elements",
+              "Append a new list item"
+            ],
+            [
+              "Browser event",
+              "Notification of interaction",
+              "Click or form submission"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Values and decisions",
+      "paragraphs": [
+        "A variable is a named binding to a value. Declare a binding using let when you intend to assign a different value later, such as let count = 0; then count = count + 1; increases it by one. Declare a binding using const when you do not intend to reassign that binding. A constant binding is not the same thing as an immutable object: const items = []; allows items.push(\"pencils\") because the array itself is mutable, although assigning a completely different array to items is not allowed. Choose names that communicate meaning, such as itemCount rather than a single arbitrary letter.",
+        "Strings represent text, numbers represent ordinary numerical values, and booleans represent true or false. JavaScript also has null and undefined, which express distinct kinds of missing or absent values. Reading the value of a typical text input gives a string even when the characters represent a quantity. Suppose a user enters 12 and the code computes input.value + 3. Because the input value is a string, the result can be the string \"123\" rather than the number 15. Convert explicitly when a numeric operation is intended, then verify the result.",
+        "Number(\"12\") gives the number 12, but Number(\"\") gives zero. That conversion is not necessarily desirable when the field is required. First trim the text using its trim method and reject an empty result. Then convert using Number and check Number.isFinite on the result. For a quantity that must be a positive integer, also check Number.isInteger and whether the number is greater than zero. Deciding what inputs are allowed is part of the specification, not a side effect of conversion.",
+        "Conditions let the program choose actions. An if branch executes when its condition evaluates as truthy; an else branch can provide an alternative. Prefer explicit comparisons when validating data. The strict equality operator === compares without the type coercion of loose equality. For example, 5 === \"5\" is false because one value is a number and the other is a string. The operator = assigns a value, so it must not be confused with an equality comparison. Combine requirements using the logical AND operator when both must hold, or the logical OR operator when at least one is sufficient."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Expression",
+            "Result",
+            "Reason"
+          ],
+          "rows": [
+            [
+              "\"7\" + 2",
+              "String \"72\"",
+              "Addition with a string can concatenate"
+            ],
+            [
+              "Number(\"7\") + 2",
+              "Number 9",
+              "Explicit conversion enables numeric addition"
+            ],
+            [
+              "4 === \"4\"",
+              "false",
+              "Strict equality distinguishes types"
+            ],
+            [
+              "Number.isInteger(3.5)",
+              "false",
+              "The number is not an integer"
+            ],
+            [
+              "\"  pen  \".trim()",
+              "String \"pen\"",
+              "Leading and trailing whitespace removed"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Functions and reusable operations",
+      "paragraphs": [
+        "A function defines a named or otherwise identifiable operation that can be called with inputs and may return an output. For example, function totalPrice(quantity, price) { return quantity * price; } multiplies two supplied numbers. Calling totalPrice(3, 5) returns 15. A return statement ends the function call and supplies the result. Merely logging the number inside the function is not the same as returning it to the caller. A function with no explicit return of a value normally returns undefined.",
+        "A useful design puts calculation in a function that does not directly manipulate page elements. Suppose a small stationery shop calculates the total for a quantity and a unit price. A function can accept already validated numbers and return the multiplication result. Another function can take input text, validate it and produce a data object or an error. A third function can display the result in the page. This separation lets you test the calculation without a browser event and reuse the same calculation in multiple contexts. It also avoids duplicating the formula across several button handlers.",
+        "Scope determines where bindings are available. A let or const binding declared inside a block is normally accessible only within that block and its nested scopes; a function's parameters and local bindings are accessible within the function. For example, a temporary variable representing a discount inside a function should not be assumed available in unrelated code after the call. If you need to use a computed value outside the function, return it and store that returned value in the calling code. Avoid unnecessary global variables because unrelated functions might alter them or use them in unexpected ways."
+      ]
+    },
+    {
+      "heading": "Arrays, objects and iteration",
+      "paragraphs": [
+        "Arrays hold ordered collections. An array declared as const colors = [\"red\", \"green\", \"blue\"]; has length three, and colors[0] is \"red\". Reading index three returns undefined because the indexes for this dense three-element array are zero through two. You can append an item with push. A for loop can iterate using an index from zero while the index is less than the array length. A for of loop can iterate directly over values. Use an index when the position matters and a value-based loop when only the item itself is needed.",
+        "Objects group related properties. A shopping list entry might be represented by an object with id, name and quantity properties. The identifier distinguishes entries with the same name. A function can read entry.name and entry.quantity to construct a readable display. Storing the entries in an array of objects keeps the application data separate from the visible list. When the display is updated, the rendering function can create a corresponding list element for each entry. The array remains the source of truth for the shopping list rather than trying to reconstruct state from formatted text on the screen.",
+        "Imagine an array containing three objects representing notebooks with quantity two, pens with quantity five and folders with quantity three. Initialize totalQuantity to zero. For each entry, add its quantity to totalQuantity. After the first entry the total is two, after pens it is seven, after folders it is ten. A common loop error is to reset the accumulator inside the loop, causing it to contain only the final value. Another error is using an inclusive condition ending at array.length, which attempts to access one position past the last element. Trace the variable at each iteration and include empty and single-entry arrays in testing."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Loop stage",
+            "Current quantity",
+            "Total before",
+            "Total after"
+          ],
+          "rows": [
+            [
+              "Initial",
+              "None",
+              "None",
+              "0"
+            ],
+            [
+              "Notebooks",
+              "2",
+              "0",
+              "2"
+            ],
+            [
+              "Pens",
+              "5",
+              "2",
+              "7"
+            ],
+            [
+              "Folders",
+              "3",
+              "7",
+              "10"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Browser interaction and safe rendering",
+      "paragraphs": [
+        "Consider a small reading list form. Give the title input a label and an identifier, provide a submit button and add a list element for the results. JavaScript can select the form with document.querySelector using its CSS selector, then register a submit listener using addEventListener. Handle submission on the form rather than only listening for a button click, because pressing Enter may also submit a form. In a page whose list is managed entirely on the client, the handler may call event.preventDefault to prevent the default form navigation. This choice should be intentional; other forms may need normal server submission.",
+        "Inside the handler, read the input value and trim the text. If empty, show a clear message requesting a title and return without changing the list. For valid input, create an object with an appropriate unique identifier and title, append it to the array, then render the list. Clear the input after success if useful and return focus to a sensible location. The visible status can state that the item was added or that no title was entered. Make the status meaningful to users who cannot perceive a color change alone.",
+        "When inserting arbitrary user text, create a DOM element with document.createElement and assign the text through textContent. Then append the element to the appropriate list. Do not treat typing into a text field as permission to interpret the text as markup. Using innerHTML with untrusted input can produce unintended HTML and security risks. The textContent approach displays the text as text. If an application genuinely requires formatted user content, it needs a suitable sanitization design, not a simple substitution of raw input into HTML.",
+        "Each removal button should be associated with the identifier for its item. Removing by title is ambiguous if two items have the same title. A handler can find the specific entry by identifier, remove it from the array and re-render the display. If you replace the whole list on every update, listeners attached to discarded nodes disappear with them; attach appropriate listeners to new buttons or use a deliberately designed delegated listener. Ensure keyboard users can activate the buttons normally by using real button elements and retaining visible focus styles."
+      ]
+    },
+    {
+      "heading": "Testing and reliability",
+      "paragraphs": [
+        "A browser page runs on a user's device, and data in JavaScript memory normally disappears when the page reloads unless some persistence mechanism is implemented. Local storage can retain certain non-sensitive data in the browser under its applicable origin, but the ability to use it and its contents are not guaranteed across devices or settings. A local reading list can demonstrate persistence as a later extension. Do not promise secure account storage merely because the page has JavaScript. Client-side checks guide the interface but cannot replace authorization or appropriate server validation where a server handles protected resources.",
+        "Test the reading list by entering valid text, submitting whitespace, submitting two items with identical titles, removing the second one, trying punctuation that resembles markup, and using only the keyboard. Confirm that the data and visible list agree after each action. A page may work when there are three entries but fail when it is empty because code assumes the first entry always exists. Check the console for errors, inspect relevant values, and fix the earliest invalid assumption. A useful debugging technique is to reproduce one small failure, observe the input and state before the error, then verify that the correction also works on normal cases.",
+        "A robust first project does not require a large framework. Clear functions, explicit conversion, simple data structures and accessible DOM operations can implement useful behavior. Build one small feature at a time, define what success looks like, and run tests before introducing the next feature. This builds a foundation for more advanced JavaScript without confusing the language with any particular library or application architecture."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Declare a count that will change and initialize it to zero.",
+          "answer": "Use let count = 0; then assign new values as needed."
+        },
+        {
+          "question": "What does Number(\"8\") + 4 return?",
+          "answer": "Number 12, because conversion produces a numeric operand."
+        },
+        {
+          "question": "What does \"8\" + 4 return?",
+          "answer": "String \"84\", because a string operand leads to concatenation here."
+        },
+        {
+          "question": "Reject a quantity consisting entirely of whitespace.",
+          "answer": "Trim the string and test whether the result is empty before converting."
+        },
+        {
+          "question": "Why check Number.isFinite after converting a numeric input?",
+          "answer": "It rejects NaN and positive or negative infinity."
+        },
+        {
+          "question": "Calculate totalPrice(4, 7) for the multiplication function described.",
+          "answer": "28."
+        },
+        {
+          "question": "What is the final valid index in an array of length six?",
+          "answer": "Five, since indexing starts at zero."
+        },
+        {
+          "question": "Sum quantities 2, 5, 3 in a loop. What must be initialized before the loop?",
+          "answer": "Initialize total to zero once, then add each value, producing ten."
+        },
+        {
+          "question": "Why give list entries unique identifiers?",
+          "answer": "To distinguish separate records even if they share a display name."
+        },
+        {
+          "question": "Which event is appropriate for handling a form submitted by Enter or a button?",
+          "answer": "The form's submit event."
+        },
+        {
+          "question": "How should a learner display arbitrary user text in a newly created DOM element?",
+          "answer": "Assign textContent rather than interpreting raw text through innerHTML."
+        },
+        {
+          "question": "Can a client-side quantity check enforce protected server access?",
+          "answer": "No. Server-side authorization and validation are needed for protected operations."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "Which technology defines the structural content of a page?",
+      "options": [
+        "HTML",
+        "JavaScript loops",
+        "Console logging",
+        "Numeric conversion"
+      ],
+      "correct": 0,
+      "explanation": "HTML describes document structure."
+    },
+    {
+      "question": "Which declaration allows reassignment?",
+      "options": [
+        "const",
+        "let",
+        "return",
+        "boolean literal"
+      ],
+      "correct": 1,
+      "explanation": "A let binding can be assigned a different value."
+    },
+    {
+      "question": "What is Number(\"6\") + 4?",
+      "options": [
+        "\"64\"",
+        "24",
+        "10",
+        "undefined"
+      ],
+      "correct": 2,
+      "explanation": "Both operands are numbers after conversion."
+    },
+    {
+      "question": "Which operator compares without coercion?",
+      "options": [
+        "=",
+        "+",
+        "+=",
+        "==="
+      ],
+      "correct": 3,
+      "explanation": "Strict equality avoids loose equality coercion."
+    },
+    {
+      "question": "What does return do inside a function?",
+      "options": [
+        "Ends the call and supplies a result",
+        "Always displays a message",
+        "Creates a CSS rule",
+        "Repeats the function"
+      ],
+      "correct": 0,
+      "explanation": "Return passes a value to the caller."
+    },
+    {
+      "question": "What is the index of the first array element?",
+      "options": [
+        "1",
+        "0",
+        "-1",
+        "Array length"
+      ],
+      "correct": 1,
+      "explanation": "JavaScript array indexing is zero based."
+    },
+    {
+      "question": "Why separate calculation from DOM rendering?",
+      "options": [
+        "To eliminate tests",
+        "To create hidden content",
+        "To test and reuse calculation independently",
+        "To prevent functions returning values"
+      ],
+      "correct": 2,
+      "explanation": "Separation reduces coupling between computation and presentation."
+    },
+    {
+      "question": "Which is suitable for displaying a user's arbitrary plain text?",
+      "options": [
+        "eval",
+        "innerHTML with raw input",
+        "Script element source",
+        "textContent"
+      ],
+      "correct": 3,
+      "explanation": "Text content is treated as text rather than markup."
+    },
+    {
+      "question": "Which event handles normal form submission?",
+      "options": [
+        "submit",
+        "resize",
+        "scroll",
+        "mousemove"
+      ],
+      "correct": 0,
+      "explanation": "Submit covers standard form submission interactions."
+    },
+    {
+      "question": "What should happen after an invalid empty title?",
+      "options": [
+        "Add an empty record",
+        "Show feedback and leave state unchanged",
+        "Erase the entire list",
+        "Invent a title"
+      ],
+      "correct": 1,
+      "explanation": "Invalid data should not enter the collection."
+    }
+  ],
+  "summary": [
+    "JavaScript provides behavior while HTML structures content and CSS styles it.",
+    "Explicit conversion, meaningful bindings and clear functions make calculations predictable.",
+    "Arrays and objects represent state; DOM operations display that state.",
+    "Test empty input, duplicates, unexpected text and keyboard access; do not rely on client-side checks for security."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — JavaScript",
+      "lang": "en-US",
+      "transcript": "Imagine you have a form asking how many notebooks someone wants. The user types four, and each notebook costs three dollars. You want JavaScript to show twelve dollars. But be careful: the input field gives you text. If you add a number to that text, JavaScript might join characters instead of adding quantities. Let's try a little example. If the string seven is followed by plus two, what do you think happens? Pause and decide. The result can be the string seventy two, not nine. Convert the text to a number first, and check that the conversion produced a valid quantity. Then give the calculation its own small function. The function accepts a quantity and a unit price, multiplies them, and returns the answer. A separate function displays that answer on the page. Why separate them? You can test the calculation even when there is no button to click. Now think about a reading list. Keep the titles in an array, and use a rendering function to create list elements. When displaying text typed by a user, set text content instead of interpreting it as HTML. If the user enters only spaces, show a useful message and do not change the list. Remember: read and validate inputs, update your data, then display the result. That sequence is a foundation for reliable interactive pages.",
+      "src": "audio/web-development-004-01.mp3"
+    }
+  ]
+}

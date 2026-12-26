@@ -1,0 +1,368 @@
+{
+  "title": "Algorithms",
+  "subtitle": "Computer Science • Designing, tracing and evaluating precise computational procedures",
+  "objectives": [
+    "Express an algorithm using inputs, outputs, steps and termination conditions.",
+    "Trace sequence, selection and repetition with representative examples.",
+    "Compare linear search, binary search and insertion sort using their assumptions and costs.",
+    "Explain correctness, edge cases and time and space complexity."
+  ],
+  "sections": [
+    {
+      "heading": "A procedure that can be carried out",
+      "paragraphs": [
+        "An algorithm is a precisely specified procedure for solving a problem or accomplishing a computational task. For an ordinary problem with finite input, we usually require the procedure to terminate and produce the specified result on every valid input. An algorithm is not tied to a particular programming language. We can express the same search procedure in pseudocode, a flowchart, Python or JavaScript. Implementations differ in syntax, representation and practical constraints, while the algorithm describes the essential steps. A poorly specified task cannot be repaired by writing code faster.",
+        "Consider finding the highest temperature in a finite list of observations. A useful specification states the input: a nonempty list of numeric measurements in the same unit. The output is the greatest value in that list. One algorithm stores the first value as the current maximum, then examines each later value, replacing the stored maximum if the new value is greater. When all values have been examined, return the current maximum. If the list is empty, the specification must say what happens: reject the input, return a special result, or use another agreed convention. Returning zero would be inappropriate for a list of negative temperatures and could be misleading for an empty list.",
+        "An algorithm's steps must be unambiguous enough for the intended execution environment. The instruction choose a good number is insufficient unless good is precisely defined. The instruction choose the smallest integer in the current list is much clearer, although that choice itself may require a subprocedure. Pseudocode permits us to describe the algorithm before choosing implementation details. Use meaningful names and state whether indexes begin at zero or one. For this chapter, arrays have zero-based indexes: the first item is at index zero and the last item of a list of length n is at index n minus one."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Specification element",
+            "Example for maximum",
+            "Why needed"
+          ],
+          "rows": [
+            [
+              "Input",
+              "Nonempty list of numeric values",
+              "Defines valid cases"
+            ],
+            [
+              "Output",
+              "Greatest value in the list",
+              "Defines success"
+            ],
+            [
+              "Preconditions",
+              "Values are comparable in the same unit",
+              "Avoids inconsistent comparisons"
+            ],
+            [
+              "Termination",
+              "Stop after examining final element",
+              "Prevents endless repetition"
+            ],
+            [
+              "Empty input behavior",
+              "Report no maximum",
+              "Avoids invented numeric result"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "The building blocks of an algorithm",
+      "paragraphs": [
+        "Sequence specifies that operations happen in an established order. To calculate a mean from a nonempty list, first sum the values, then divide the sum by the number of values. Reversing operations without changing the procedure would not produce the intended result. Selection chooses among alternatives based on a condition. The maximum procedure uses selection to decide whether to replace its stored value. Repetition applies a sequence of operations to successive items or until a condition becomes false. A loop's progress should be explicit; otherwise the procedure may repeat without ever reaching its stopping condition.",
+        "State refers to stored information at a given point during execution: variables, indexes, accumulator values and structures. A trace table records how key state variables change step by step. Suppose our list is 7, 2, 11, 6. The initial current maximum is 7. The first later value is 2 and the stored value remains 7. The next value is 11, so replace the stored maximum with 11. The last value is 6 and the maximum remains 11. At termination, every item has been examined and the result is 11. Trace tables help learners see the actual behavior of an algorithm rather than rely on an impression from reading it.",
+        "A useful way to reason about loops is to state an invariant, a fact that remains true at an appropriate point in each iteration. For the maximum procedure, after processing an item, the current maximum is the greatest value among all items processed so far. Initially the first item is trivially the greatest in a list containing only itself. If the next item exceeds the stored maximum, replacing it preserves the statement; otherwise keeping the old value preserves it. When the loop has processed every item, the invariant establishes that the stored value is the maximum of the full list. This reasoning is stronger than testing a few favorable cases.",
+        "Termination is a separate concern. For the same loop, the unprocessed portion becomes smaller by one on every iteration. Since it begins with a finite number of items and cannot remain positive forever if it decreases by one, the loop terminates. A procedure that maintains a useful invariant yet never reaches its return statement is not a successful terminating solution for this task. When defining a while loop, identify what changes the condition and verify that this change occurs even on branches where no interesting result is found."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Index",
+            "Current input",
+            "Maximum before comparison",
+            "Maximum after comparison"
+          ],
+          "rows": [
+            [
+              "0",
+              "7",
+              "Not initialized",
+              "7"
+            ],
+            [
+              "1",
+              "2",
+              "7",
+              "7"
+            ],
+            [
+              "2",
+              "11",
+              "7",
+              "11"
+            ],
+            [
+              "3",
+              "6",
+              "11",
+              "11"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Searching for an item",
+      "paragraphs": [
+        "Linear search examines each list entry in order until it finds the requested value or reaches the end. For an array A and target t, begin at index zero. If A at the current index equals t, return that index. Otherwise advance to the next index. If the index reaches the length of A, terminate with a designated not-found result. For example, in the list 13, 8, 21, 5, searching for 21 compares 13, then 8, then 21 and returns index 2. It works on unsorted lists and can return the first occurrence if it visits from left to right.",
+        "The best case occurs when the first item matches, requiring one comparison for a nonempty list. In the worst case, searching for an absent target examines each of n entries. This is linear growth in the number of input items. If the list has five hundred entries, the worst case is five hundred comparisons. With one thousand entries, the worst case doubles. The algorithm stores only a small number of variables beyond the input array, so its auxiliary space is constant. It does not need another array proportional to the number of elements.",
+        "Binary search takes advantage of sorted input. Suppose the array is sorted in ascending order. Keep a lower and upper index delimiting the inclusive range of possible positions. Set lower to zero and upper to n minus one. While lower is no greater than upper, choose the midpoint by rounding down the average of these indexes. Compare the target with the midpoint item. If equal, return the midpoint. If the target is smaller, discard the midpoint and everything above it by setting upper to midpoint minus one. If the target is greater, set lower to midpoint plus one. When lower exceeds upper, the target is absent.",
+        "Trace a binary search for 19 in the sorted array 3, 7, 11, 15, 19, 23, 27. The initial interval is indexes zero through six; midpoint three contains 15. Since 19 exceeds 15, the remaining interval is four through six. Midpoint five contains 23. Since 19 is smaller than 23, the remaining interval is four through four. Midpoint four contains 19 and the result is four. The range shrinks on each unsuccessful comparison. If duplicates exist, returning a match does not necessarily return the first occurrence. A modified algorithm is required if that behavior is part of the specification.",
+        "Binary search does not work correctly when the input order violates its assumption. In a list 10, 30, 5, a search for 5 may discard the right side after inspecting 30. Sorting an unsorted list solely to perform one search can require more work than linear search. If many searches are planned, sorting once or using a suitable indexed structure may be worthwhile. Algorithms must be compared in the context of the full task, including preparation and maintenance of their inputs."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Search method",
+            "Input requirement",
+            "Worst-case comparisons grow as",
+            "Additional typical storage"
+          ],
+          "rows": [
+            [
+              "Linear search",
+              "Comparable entries, any order",
+              "n",
+              "Constant"
+            ],
+            [
+              "Iterative binary search",
+              "Sorted comparable entries with index access",
+              "Logarithm of n",
+              "Constant"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Sorting and insertion",
+      "paragraphs": [
+        "Insertion sort builds a sorted prefix one item at a time. Imagine organizing a small hand of numbered cards. The first card forms a sorted prefix of length one. Take the next card and move larger cards in the prefix one position to the right until the new card can be inserted at its proper place. Repeat for every remaining card. In an array implementation, save the item being inserted in a temporary variable before shifting elements so that the original value is not lost. Stop scanning to the left when the beginning is reached or when the preceding value is no greater than the saved item.",
+        "For input 8, 3, 6, 2, the first sorted prefix is 8. Insert 3 before 8 to obtain 3, 8, 6, 2. Insert 6 between 3 and 8 to obtain 3, 6, 8, 2. Finally insert 2 at the beginning to obtain 2, 3, 6, 8. An invariant states that the prefix is sorted and contains exactly the originally processed items, counting duplicates. The remaining suffix has not yet been incorporated. At completion the prefix includes the entire array.",
+        "In the worst case, reverse ordered distinct values require the largest possible number of shifts: one for inserting the second item, two for the third, continuing to n minus one for the final item. Their sum is n times n minus one divided by two. Work therefore grows quadratically. On an already sorted array, insertion sort needs no shifts with the procedure described and only checks neighboring values, so its best case grows linearly. The typical implementation uses constant auxiliary space because it rearranges the existing array. It can also preserve the relative order of equal items if it shifts only values strictly greater than the saved item."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Pass",
+            "Saved item",
+            "Array after insertion",
+            "Sorted prefix length"
+          ],
+          "rows": [
+            [
+              "Initial",
+              "None",
+              "8, 3, 6, 2",
+              "1"
+            ],
+            [
+              "First",
+              "3",
+              "3, 8, 6, 2",
+              "2"
+            ],
+            [
+              "Second",
+              "6",
+              "3, 6, 8, 2",
+              "3"
+            ],
+            [
+              "Third",
+              "2",
+              "2, 3, 6, 8",
+              "4"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Complexity and evaluation",
+      "paragraphs": [
+        "Asymptotic notation describes how an algorithm's resource needs grow as the input size increases. Big O expresses an upper bound on growth, ignoring constant factors and lower-order terms in the usual asymptotic definition. A worst-case linear search has a tight linear growth bound, commonly described as O(n), and also has a matching lower bound on its worst-case work. An iterative binary search has logarithmic worst-case growth because each step cuts the remaining candidate range roughly in half. Insertion sort has quadratic worst-case growth. These expressions are not precise predictions of elapsed seconds. Hardware, memory access patterns, interpreter overhead and representation affect actual time.",
+        "Space complexity includes the memory required by a procedure; auxiliary space specifically describes extra storage beyond the input. A search that uses a counter and a midpoint variable can use constant auxiliary space. A procedure that creates a second list with one transformed item per input item needs auxiliary storage growing linearly if that output is counted as extra storage. Be clear about whether output storage is included in your analysis. Recursive implementations may use stack space even when no explicit array is created.",
+        "A sound evaluation starts with the specification, then reasons about correctness and tests difficult cases. For searches, test empty lists, single entries, absent elements, repeated elements and first or last matches. For sorting, check already sorted and reverse order, duplicate keys, negative values and a single item. Verify not only that the output is ordered but also that it preserves the original collection of items. For example, a program returning 1, 1, 1 for every three-element input produces a sorted output but not a correct sort. When timing an implementation, use representative data sizes, consistent measurement conditions and multiple repetitions where useful. Testing offers evidence; it is not an exhaustive proof for arbitrary inputs."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Define the input and output for counting even integers in an array.",
+          "answer": "Input is a finite list of integers; output is the number divisible by two, zero for an empty list."
+        },
+        {
+          "question": "Trace maximum for -9, -4, -7.",
+          "answer": "Initialize -9, update to -4, keep -4; answer -4."
+        },
+        {
+          "question": "Why is zero a poor starting maximum for entirely negative inputs?",
+          "answer": "Zero is greater than all the listed values but is not an item in the list."
+        },
+        {
+          "question": "Linear search for 18 in 4, 9, 18, 22: return index and comparisons.",
+          "answer": "Index 2 and three comparisons."
+        },
+        {
+          "question": "Linear search of six entries for an absent target: worst case?",
+          "answer": "Six comparisons, then the not-found result."
+        },
+        {
+          "question": "Binary search for 12 in 2, 6, 12, 20, 25.",
+          "answer": "Midpoint index 2 contains 12, so return 2 after one comparison."
+        },
+        {
+          "question": "Binary search for 7 in 2, 6, 12, 20, 25.",
+          "answer": "Midpoint 12 discards right side; compare 2 then 6, interval becomes empty. Not found."
+        },
+        {
+          "question": "Insert 4 into sorted prefix 2, 6, 9.",
+          "answer": "Shift 9 and 6 right, then place 4 after 2: 2, 4, 6, 9."
+        },
+        {
+          "question": "Worst-case insertion sort of five distinct items: how many shifts?",
+          "answer": "1+2+3+4 = 10 shifts."
+        },
+        {
+          "question": "State the invariant for linear search before examining index i.",
+          "answer": "All previously examined positions before i contain no match."
+        },
+        {
+          "question": "Why might sorting before a single search be wasteful?",
+          "answer": "The preparation may require more work than directly scanning the unsorted list."
+        },
+        {
+          "question": "A sort returns the right length and ascending order but loses a duplicate. Is it correct?",
+          "answer": "No. It must also preserve the multiplicity of every original value."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "Which describes a valid algorithm specification?",
+      "options": [
+        "Defined input and expected output",
+        "Vague request to improve things",
+        "Unbounded guessing",
+        "A language name alone"
+      ],
+      "correct": 0,
+      "explanation": "A specification establishes valid inputs and the required result."
+    },
+    {
+      "question": "Which operation is selection?",
+      "options": [
+        "Initialize index",
+        "Choose a branch using a condition",
+        "Add every number",
+        "Return result unconditionally"
+      ],
+      "correct": 1,
+      "explanation": "Selection chooses an action based on a condition."
+    },
+    {
+      "question": "What does an invariant express?",
+      "options": [
+        "A random guess",
+        "Total runtime in seconds",
+        "A fact maintained at a defined loop point",
+        "The file extension"
+      ],
+      "correct": 2,
+      "explanation": "Invariants support correctness reasoning."
+    },
+    {
+      "question": "What must standard binary search assume?",
+      "options": [
+        "No negative values",
+        "Exactly eight items",
+        "A random list",
+        "Sorted comparable input"
+      ],
+      "correct": 3,
+      "explanation": "Ordered data allows the elimination of a whole range."
+    },
+    {
+      "question": "Search for last item in a five-item unsorted list by linear search. How many comparisons?",
+      "options": [
+        "Five",
+        "One",
+        "Zero",
+        "Ten"
+      ],
+      "correct": 0,
+      "explanation": "All five entries are visited."
+    },
+    {
+      "question": "Which is the worst-case growth of iterative binary search?",
+      "options": [
+        "Quadratic",
+        "Logarithmic",
+        "Exponential",
+        "Always constant"
+      ],
+      "correct": 1,
+      "explanation": "The candidate range roughly halves each step."
+    },
+    {
+      "question": "Insertion sort builds what?",
+      "options": [
+        "A random suffix",
+        "A new unrelated list",
+        "A sorted prefix",
+        "An empty array"
+      ],
+      "correct": 2,
+      "explanation": "Each insertion extends the established sorted prefix."
+    },
+    {
+      "question": "What should an algorithm do on valid finite input?",
+      "options": [
+        "Repeat forever",
+        "Ignore result",
+        "Change specification",
+        "Terminate with specified result"
+      ],
+      "correct": 3,
+      "explanation": "Correct terminating procedures produce the required output."
+    },
+    {
+      "question": "Which distinguishes auxiliary space from input size?",
+      "options": [
+        "It measures extra storage needed by the procedure",
+        "It always equals seconds",
+        "It counts only comments",
+        "It is the number of input items"
+      ],
+      "correct": 0,
+      "explanation": "Auxiliary space excludes the original input."
+    },
+    {
+      "question": "Which test reveals a faulty sort that drops duplicates?",
+      "options": [
+        "Only distinct ascending values",
+        "Values containing repeated keys",
+        "Only empty input",
+        "Checking time alone"
+      ],
+      "correct": 1,
+      "explanation": "Repeated keys reveal failure to preserve multiplicity."
+    }
+  ],
+  "summary": [
+    "Algorithms specify precise steps, valid input, expected output and termination.",
+    "Traces expose state changes and invariants support general correctness.",
+    "Linear search works without sorting; binary search relies on ordered input.",
+    "Complexity compares growth of resource needs while tests check concrete behavior."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Algorithms",
+      "lang": "en-US",
+      "transcript": "Let me give you a practical puzzle. You have a row of numbered cards: seven, two, eleven and six. How could a computer find the largest one without knowing the answer in advance? It could remember the first number, seven, and inspect each remaining card. Two is smaller, so keep seven. Eleven is larger, so replace seven with eleven. Six is smaller, so eleven stays. That is an algorithm: a clear procedure with a stopping point and a result. Now think about a list containing only negative numbers. What would happen if you started your maximum at zero? Pause and work it out. Zero would stay even though it is not in the list. Instead start with the first actual item, and handle an empty list separately. This is why defining the input matters. Next, imagine searching a sorted shelf. If the middle item is too small, you can discard everything to its left. That is binary search. But if the shelf is unsorted, this shortcut is invalid. Don't choose an algorithm simply because its complexity sounds better. Check its assumptions. Trace a small example, explain why each loop makes progress, and try an awkward case. The goal is a procedure that produces the correct result, not merely one that looks impressive when you run it once.",
+      "src": "audio/computer-science-004-01.mp3"
+    }
+  ]
+}
