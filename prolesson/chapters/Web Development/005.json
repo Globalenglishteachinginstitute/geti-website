@@ -1,0 +1,372 @@
+{
+  "title": "DOM and Events",
+  "subtitle": "Web Development • Connecting document structure, user interaction and JavaScript behavior",
+  "objectives": [
+    "Explain the document object model as a tree of objects representing a web document.",
+    "Select, inspect, create and update elements using appropriate DOM APIs.",
+    "Register event listeners and distinguish event target, current target, propagation and default behavior.",
+    "Implement a small accessible interactive interface with predictable state and safe text insertion."
+  ],
+  "sections": [
+    {
+      "heading": "Reading the document as a tree",
+      "paragraphs": [
+        "The document object model, usually called the DOM, is a programming interface that represents a document as a tree of nodes. A web browser parses HTML and creates objects representing the document, its elements and text. JavaScript can use those objects to inspect and modify the current document. The original HTML file is not the same thing as the live DOM: scripts can create new elements, users can change the values of form controls and the browser's parser can supply certain missing structural elements. Changes to the live DOM do not automatically rewrite the file stored on a server. When a page is reloaded, its content is created again from the received resources and any application state that is intentionally restored.",
+        "A node is a general kind of object in the tree. An element is one type of node representing a markup element, such as a paragraph, button or heading. Text nodes contain textual content inside elements, and the document itself is a node. For example, an HTML list element can contain list item elements, each of which contains text or other elements. A parent is the immediate containing node; children are the immediate nodes it contains. Descendants include children and deeper nodes. Sibling elements share the same parent. These relationships are useful when selecting or updating related interface components. If a button is inside a list item, the button's parent might be that list item, and the list item might be a descendant of the list.",
+        "Consider markup consisting of an unordered list with id tasks, a list item containing a span and a button, and a second list item containing another span and button. Rather than using a numerical index that may become inaccurate when new items are added, a developer can select the relevant list and find the item associated with a particular event. This separation between structure and interaction makes the behavior more maintainable. In an accessible interface, native elements should be chosen for their intended meaning. A button is designed to perform an action and provides established activation behavior, including keyboard use. A generic container with an added click handler is not equivalent to a button unless its missing semantics and interaction requirements are appropriately implemented."
+      ]
+    },
+    {
+      "heading": "Selecting and inspecting elements",
+      "paragraphs": [
+        "Selection methods return references to objects in the current DOM. The method document.getElementById('status') returns the element with that identifier, or null if no match exists. In well-formed application markup, identifiers are unique. The method document.querySelector('.task') returns the first element matching the CSS selector, or null. The method document.querySelectorAll('.task') returns a static NodeList of matching elements. A static result does not automatically add later matches when new elements are inserted; run the selection again if you need a new snapshot. Other DOM collections may be live, so do not assume that all selection methods behave in the same way.",
+        "The selector must be valid for the selection API. A missing match is not necessarily an error in the selector; the element may not exist yet, or its class or identifier may differ from the one expected. Read the error and inspect the actual DOM before making arbitrary changes. A common mistake is writing document.getElementById('#status'), treating the argument like a CSS selector. The method expects the identifier without the hash prefix. Alternatively, document.querySelector('#status') uses CSS selector syntax and does include that prefix.",
+        "Timing matters. JavaScript that runs before the relevant markup has been parsed may receive null even if the element appears later in the HTML. One ordinary approach for an external classic script that should run after parsing is to use the defer attribute. Another approach is to place a suitable script after the elements it uses. A DOMContentLoaded listener can support initialization after parsing when registered at the appropriate time, but code loaded after that event should not assume that registering the listener will cause it to fire again. Check the loading arrangement and avoid duplicating initialization accidentally. For a component that may not appear on every page, test whether the selection returned a reference before registering behavior."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "API or property",
+            "Example",
+            "Result or purpose"
+          ],
+          "rows": [
+            [
+              "getElementById",
+              "document.getElementById('message')",
+              "Element with the given ID or null"
+            ],
+            [
+              "querySelector",
+              "document.querySelector('.notice')",
+              "First matching element or null"
+            ],
+            [
+              "querySelectorAll",
+              "document.querySelectorAll('li.task')",
+              "Static NodeList of matching elements"
+            ],
+            [
+              "closest",
+              "button.closest('li')",
+              "The element itself or nearest matching ancestor, or null"
+            ],
+            [
+              "parentElement",
+              "item.parentElement",
+              "Parent element, or null when no parent element applies"
+            ],
+            [
+              "children",
+              "list.children",
+              "Collection of child elements, excluding text nodes"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Updating visible content safely",
+      "paragraphs": [
+        "A developer can change an element's textual content through textContent. For example, after selecting a paragraph named status, the statement status.textContent = 'Three items selected' replaces its child content with the specified text. It does not interpret the string as markup. The method is useful for displaying names, search terms or messages that should remain plain text, although it is not a complete security solution for every possible application context. Setting textContent on a container removes its previous child nodes, so avoid applying it to a parent when the intention is to keep existing controls.",
+        "HTML parsing APIs such as innerHTML interpret strings as markup. They can create a security risk if untrusted content is inserted without appropriate controls. Do not concatenate an arbitrary user-provided string into HTML. When constructing ordinary interface content, prefer DOM creation methods and textContent for plain text. For example, const item = document.createElement('li'); item.textContent = 'Review the itinerary'; list.append(item); creates a new list item and inserts it at the end of the selected list. The append operation can move a node that already exists in the document instead of copying it automatically. To remove an element from its parent, element.remove() can be used when appropriate. Removing a node from the document does not necessarily release every reference to it; other code may still retain references.",
+        "The DOM exposes properties and attributes. Some properties reflect corresponding content attributes, but the relationship depends on the specific property. For example, the current value property of an input can change when a user types even if the value attribute present in the original markup remains unchanged. An HTML element's class list provides a structured means of changing class tokens without rebuilding the entire attribute string. An application should keep meaningful data and visual state synchronized. A checked radio option or disabled button is more than a color effect; use the native state when appropriate so the interaction is communicated to assistive technology."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Desired update",
+            "Appropriate DOM technique",
+            "Practical consideration"
+          ],
+          "rows": [
+            [
+              "Display a plain message",
+              "status.textContent = message",
+              "Does not parse the string as HTML"
+            ],
+            [
+              "Create a new list item",
+              "document.createElement('li')",
+              "Set its content and append it to the intended parent"
+            ],
+            [
+              "Apply a visual state",
+              "element.classList.add('selected')",
+              "Use a stylesheet and accessible state where needed"
+            ],
+            [
+              "Remove a visual state",
+              "element.classList.remove('selected')",
+              "Do not rely solely on color to convey meaning"
+            ],
+            [
+              "Read an input field",
+              "input.value",
+              "Current form control value usually differs from its initial markup attribute after editing"
+            ],
+            [
+              "Disable an ordinary button",
+              "button.disabled = true",
+              "Explain disabled states appropriately and avoid unnecessary barriers"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Registering listeners",
+      "paragraphs": [
+        "Events represent notifications, such as a button activation, typed input, form submission or another change delivered by the browser. A listener is a function registered to run when an event of interest is dispatched to an appropriate target. Suppose a page contains a button with id increase and a paragraph with id total. A basic example begins with const button = document.getElementById('increase'); const total = document.getElementById('total'); let count = 0; after ensuring the elements exist. Next register button.addEventListener('click', () => { count += 1; total.textContent = String(count); });. The arrow function is passed as a reference to executable behavior that runs later. Writing a function call instead of passing the function itself can run the function immediately and pass its return value rather than register the intended listener.",
+        "The event object provides contextual information. When a function receives event as a parameter, event.type identifies the type of event. event.target identifies its originating target as exposed in that listener's context, while event.currentTarget identifies the object on which the currently executing listener is registered. In a straightforward document example, a user may click a span inside a button. A listener registered on the button can see the span as the target and the button as the currentTarget. If the behavior logically belongs to the button, the currentTarget is often the stable reference. Some more complex browser features such as shadow DOM can affect target representation, so do not assume every event exposes the deepest original internal element.",
+        "An event listener can be removed using removeEventListener with the relevant event type, the same function reference and the matching capture setting. Creating a new arrow function with identical text usually does not create the same function object. If behavior will be attached and removed during a component's lifecycle, save the callback reference or use an appropriate registration and cleanup mechanism. Registering fresh listeners repeatedly during an interface render may cause unwanted repeated behavior. Keep initialization and cleanup deliberate, and verify how many times state changes in response to one action."
+      ]
+    },
+    {
+      "heading": "Propagation and default actions",
+      "paragraphs": [
+        "Many events, including ordinary click events, propagate through the document tree. In a simple nested element example, capturing listeners on ancestors can observe the event on its way toward the target. Listeners on the target run at the target phase, and events that bubble can then reach ancestor listeners during the bubbling phase. Not every event bubbles, and listener options influence when handlers run. This behavior supports event delegation, which attaches a listener to a suitable container and identifies the relevant descendant when an event arrives.",
+        "A form submission often has a default behavior such as navigation to submit data. For a demonstration form that only updates a local list, an event listener may call event.preventDefault() when handling the submit event, provided the event is cancelable and the listener is not passive. This should not be used reflexively to suppress legitimate browser behavior. A real application must retain a suitable submission flow, validation and any required server-side handling. Calling stopPropagation() is different; it prevents the event from proceeding further along its propagation path, but does not generally cancel default behavior. Avoid using propagation-stopping methods simply to conceal poor listener design.",
+        "Event delegation is useful when items can be added or removed. Suppose a list contains several buttons with class remove-task. A listener on the list can inspect a click, guard that event.target is an Element, find const button = event.target.closest('button.remove-task'); and verify button exists and list.contains(button) before proceeding. Find the associated row with button.closest('li') and check that it belongs to the intended list structure. Then remove the row only if that is the defined action. Delegation does not automatically establish authorization for operations involving remote data. If a task is stored by a backend, the server must verify the request according to its own security rules. Hiding or disabling a button in the DOM is not a security boundary."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Concept",
+            "What it means in a typical nested click",
+            "Common mistake"
+          ],
+          "rows": [
+            [
+              "event.target",
+              "Originating target exposed to the listener",
+              "Assuming it is always the element with the listener"
+            ],
+            [
+              "event.currentTarget",
+              "Object whose listener is currently executing",
+              "Confusing it with the deepest clicked element"
+            ],
+            [
+              "Capturing",
+              "Ancestor listener runs during the route toward the target",
+              "Assuming every listener uses capture by default"
+            ],
+            [
+              "Bubbling",
+              "A bubbling event travels from target toward ancestors",
+              "Assuming every event bubbles"
+            ],
+            [
+              "preventDefault",
+              "Requests cancellation of an event's cancelable default action",
+              "Assuming it also stops propagation"
+            ],
+            [
+              "stopPropagation",
+              "Stops further propagation through the event path",
+              "Assuming it cancels default behavior or all other listeners on the same target"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Worked example: a local reading list",
+      "paragraphs": [
+        "Create a form with an associated label for a text input whose id is book, a submit button, an unordered list whose id is books and a readable status paragraph. Use unique identifiers and native controls. Choose an external deferred script or another suitable initialization approach. Obtain references to the form, input, list and status. Keep this demonstration local; it does not contact any server or save private information. Register a submit listener rather than only a click listener on the submit button, since submission can occur through other ordinary interactions such as pressing Enter in an appropriate input.",
+        "The essential behavior can be expressed as: form.addEventListener('submit', event => { event.preventDefault(); const name = input.value.trim(); if (!name) { status.textContent = 'Enter a title.'; return; } const row = document.createElement('li'); row.textContent = name; list.append(row); status.textContent = 'Title added.'; input.value = ''; });. This example checks for empty text after trimming whitespace, constructs an element and displays the title as plain text rather than HTML. For a production interface, ensure the status information is accessible, for instance through an appropriate status region when dynamic feedback needs to be announced. Use visible labels, preserve focus predictably and clearly communicate whether information is saved. Do not add a misleading message that claims a durable save when the demonstration only changes the current DOM.",
+        "Test the example with a normal title, an empty input, a title containing only spaces and a title containing angle brackets. The last should display as literal text. Repeated submissions should create one item per valid submission rather than duplicate rows from repeated initialization. Refreshing the page should restore its initial state unless persistent storage has been deliberately implemented. Test keyboard interaction as well as pointer activation. Inspect the console for errors, check the document structure and confirm behavior matches the visible instructions. A selection failure, missing label or unexpected default navigation is a concrete cue for investigation."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Describe the difference between original HTML and the live DOM.",
+          "answer": "HTML is source markup, while the DOM is the browser's current object tree, which can change through interaction or scripts."
+        },
+        {
+          "question": "Select the element with identifier summary.",
+          "answer": "document.getElementById('summary') or document.querySelector('#summary') returns the matching element or null."
+        },
+        {
+          "question": "What does document.querySelectorAll('.card') return?",
+          "answer": "A static NodeList of matching elements at selection time."
+        },
+        {
+          "question": "Why might a valid element selection return null before the page has finished parsing?",
+          "answer": "The relevant HTML may not yet have been parsed; use an appropriate script loading or initialization arrangement."
+        },
+        {
+          "question": "Correct document.getElementById('#menu').",
+          "answer": "document.getElementById('menu'); the method expects an identifier, not a CSS selector."
+        },
+        {
+          "question": "Add an ordinary list item with safe plain text to an existing list reference.",
+          "answer": "const row = document.createElement('li'); row.textContent = 'Read chapter five'; list.append(row);"
+        },
+        {
+          "question": "A user enters text containing angle brackets into a reading title. Why is textContent suitable?",
+          "answer": "It displays the supplied string as text without parsing it as HTML markup."
+        },
+        {
+          "question": "What is the difference between a form control's value property and its initial markup value?",
+          "answer": "The property represents current input state and can change through interaction while the markup attribute may retain its initial value."
+        },
+        {
+          "question": "Register an event listener that gives a status message on a button activation.",
+          "answer": "button.addEventListener('click', () => { status.textContent = 'Activated'; }); assuming the two references exist."
+        },
+        {
+          "question": "In a button listener, a nested span is clicked. Which property gives the object whose listener is running?",
+          "answer": "event.currentTarget identifies the button with the listener."
+        },
+        {
+          "question": "Explain why preventDefault alone does not prevent an ancestor listener from running.",
+          "answer": "Canceling default behavior and controlling propagation are distinct operations."
+        },
+        {
+          "question": "How can a developer remove a previously registered named callback?",
+          "answer": "Use removeEventListener with the matching event type, same callback reference and matching capture setting."
+        },
+        {
+          "question": "Why should a local list demonstration not claim a permanent save?",
+          "answer": "DOM changes alone do not persist after reload or update remote storage."
+        },
+        {
+          "question": "Name two interaction tests for the reading list example.",
+          "answer": "Submit through a native keyboard action and test an empty or whitespace-only title; also verify a literal text title and no duplicate rows."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What is the DOM?",
+      "options": [
+        "A live programming representation of a document as a tree",
+        "A server's immutable source file only",
+        "A type of database password",
+        "A CSS color property"
+      ],
+      "correct": 0,
+      "explanation": "It represents the document in a tree accessible through browser APIs."
+    },
+    {
+      "question": "Which method selects the first matching CSS selector?",
+      "options": [
+        "createElement",
+        "querySelector",
+        "append",
+        "remove"
+      ],
+      "correct": 1,
+      "explanation": "querySelector returns the first match or null."
+    },
+    {
+      "question": "Which call uses correct ID selection syntax?",
+      "options": [
+        "getElementById('.status')",
+        "getElementById('#status')",
+        "getElementById('status')",
+        "getElementById('div status')"
+      ],
+      "correct": 2,
+      "explanation": "The ID method takes the plain identifier."
+    },
+    {
+      "question": "Which property is appropriate for displaying untrusted plain text as text?",
+      "options": [
+        "innerHTML with concatenation",
+        "outerHTML with concatenation",
+        "style",
+        "textContent"
+      ],
+      "correct": 3,
+      "explanation": "textContent sets textual content rather than parsing HTML."
+    },
+    {
+      "question": "What does querySelectorAll return?",
+      "options": [
+        "A static NodeList",
+        "The first matching element only",
+        "A live HTMLCollection in all cases",
+        "A text file"
+      ],
+      "correct": 0,
+      "explanation": "Later matches are not automatically added to its selection snapshot."
+    },
+    {
+      "question": "What does addEventListener do?",
+      "options": [
+        "Calls every handler immediately",
+        "Registers a listener for a particular event type",
+        "Saves a document permanently",
+        "Removes all DOM nodes"
+      ],
+      "correct": 1,
+      "explanation": "A registered callback runs when the relevant event is dispatched."
+    },
+    {
+      "question": "In a listener registered on a container, what identifies that container?",
+      "options": [
+        "event.type",
+        "input.value",
+        "event.currentTarget",
+        "event.defaultPrevented"
+      ],
+      "correct": 2,
+      "explanation": "currentTarget is the object executing the listener."
+    },
+    {
+      "question": "Which API can cancel a cancelable form event's default behavior?",
+      "options": [
+        "stopPropagation alone",
+        "classList.add",
+        "createElement",
+        "preventDefault"
+      ],
+      "correct": 3,
+      "explanation": "Default cancellation is different from stopping propagation."
+    },
+    {
+      "question": "What is an advantage of event delegation?",
+      "options": [
+        "A container listener can handle suitable events from changing child items",
+        "Every event automatically bubbles",
+        "It removes the need for selectors",
+        "It guarantees server authorization"
+      ],
+      "correct": 0,
+      "explanation": "Delegation uses propagation and target inspection for related descendants."
+    },
+    {
+      "question": "Which is important when testing accessible interaction?",
+      "options": [
+        "Only mouse clicks",
+        "Native control semantics, keyboard use and meaningful feedback",
+        "Hiding status messages",
+        "Using a plain container for every action"
+      ],
+      "correct": 1,
+      "explanation": "Appropriate controls and feedback support diverse input and access needs."
+    }
+  ],
+  "summary": [
+    "The live DOM represents document nodes, relationships and current interface state.",
+    "Select elements deliberately, verify references and use safe plain text updates where appropriate.",
+    "Register listeners at the proper time and distinguish event target, current target, propagation and default behavior.",
+    "Build accessible, predictable behavior; test meaningful input cases and do not treat DOM changes as security or persistence."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — DOM and events",
+      "lang": "en-US",
+      "transcript": "Picture a web page with a button and a paragraph that shows a count. The browser has turned the HTML into a tree of objects called the DOM. JavaScript can find the button, find the paragraph and connect them. Let's walk through that connection. First select the button by its identifier. Then create a variable called count and set it to zero. Register a click listener on the button. Inside the listener, increase count by one and update the paragraph's text content. Why do we put the update inside the listener? Because we want it to happen when the user activates the button, not immediately during setup. Here's a question. Suppose the button contains a smaller span with its label, and the user clicks the span. Which property of the event reliably refers to the button on which our listener is registered? Pause for a moment. It is current target. The event target could be the span. Let's look at another common mistake. Someone types a title with angle brackets into a form, and we want to show that exact title in a list. We should create an element and set text content rather than treat the typed value as HTML markup. And remember that changing the paragraph or inserting a list item changes the live document, not necessarily a saved file. So select the right element, register your listener after the relevant markup exists, change state deliberately, update visible content and test with both keyboard and pointer. That is how the DOM becomes an interactive interface.",
+      "src": "audio/web-development-005-01.mp3"
+    }
+  ]
+}
