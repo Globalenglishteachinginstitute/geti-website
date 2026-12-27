@@ -26245,9 +26245,8 @@ html.geti-robot-chat-open,html.geti-robot-chat-open body{overflow:hidden!importa
 #getiRobotVoiceBar button{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #b7c8db;border-radius:10px;padding:9px 12px;min-height:42px;background:#fff;color:#073d83;font:600 13px Arial,sans-serif;cursor:pointer}
 #getiRobotVoiceBar button[aria-pressed="true"]{border-color:#073d83;color:#073d83;box-shadow:inset 0 0 0 1px #073d83}
 #getiRobotVoiceBar button:disabled{opacity:.45;cursor:default}
-#getiRobotVoiceStatus{font:12px/1.35 Arial,sans-serif;color:#58677c;min-height:16px;overflow-wrap:anywhere}
-#getiRobotVoiceHelp{font:11px/1.35 Arial,sans-serif;color:#58677c}
-#getiRobotVoiceHelp[hidden]{display:none!important}
+#getiRobotVoiceStatus{font:12px/1.35 Arial,sans-serif;color:#58677c;overflow-wrap:anywhere}
+#getiRobotVoiceStatus:empty{display:none!important}
 @media(max-width:520px){#getiRobotVoiceBar{padding:6px 12px}#getiRobotVoiceBar button{padding:8px 10px;min-height:40px;font-size:12px}}
 #getiRobotInput{flex:1;min-width:0;border:1px solid #a6bad6;border-radius:10px;padding:12px;font:16px Arial,sans-serif}
 #getiRobotForm button{border:0;border-radius:9px;background:#073d83;color:#fff;padding:0 14px;font-weight:bold;cursor:pointer}
@@ -26260,13 +26259,12 @@ html.geti-robot-chat-open,html.geti-robot-chat-open body{overflow:hidden!importa
 <div id="getiRobotMessages" role="log" aria-live="polite" aria-relevant="additions"></div>
 <div class="geti-robot-quick" aria-label="Suggested questions"><button type="button" data-geti-question="Explain English tenses with examples.">Learn English</button><button type="button" data-geti-question="Help me solve a maths problem step by step.">Mathematics</button><button type="button" data-geti-question="Explain artificial intelligence in simple words.">Technology</button><button type="button" data-geti-question="What courses and exams does GETI offer?">GETI Programs</button></div>
 <div id="getiRobotVoiceBar" aria-label="English voice practice">
+ <div id="getiRobotVoiceStatus" role="status" aria-live="polite"></div>
  <div class="geti-voice-controls">
   <button id="getiRobotVoiceMode" type="button" aria-pressed="false">Voice Practice</button>
-  <button id="getiRobotMic" type="button" aria-pressed="false" aria-label="Start microphone">🎙 Speak</button>
+  <button id="getiRobotMic" type="button" aria-pressed="false" aria-label="Start microphone" title="Uses your browser’s speech recognition. Review the transcript before sending.">🎙 Speak</button>
   <button id="getiRobotListen" type="button" aria-pressed="false" disabled>🔊 Listen</button>
  </div>
- <div id="getiRobotVoiceStatus" role="status" aria-live="polite"></div>
- <div id="getiRobotVoiceHelp" hidden>Practice in English. Voice recognition uses your browser's speech service; review the transcript before sending. Feedback is based on text, not pronunciation scores.</div>
 </div>
 <form id="getiRobotForm"><input id="getiRobotInput" type="text" maxlength="1500" placeholder="Ask anything: English, science, business, life..." aria-label="Your question" required autocomplete="off"><button type="submit">Send</button></form>
 <div class="geti-robot-disclaimer">Powered by Gemini AI. Ask about any topic. AI answers may be inaccurate; check important information. Never share passwords or confirmation codes.</div>
@@ -26302,7 +26300,7 @@ const publicKey='sb_publishable_4TupKAcHcAcvnJC9NxdhAg_fbxwEy_8';
 const history=[];
 const quickButtons=Array.from(panel.querySelectorAll('[data-geti-question]'));
 let sending=false;
-const voiceToggle=document.getElementById('getiRobotVoiceMode'),mic=document.getElementById('getiRobotMic'),listen=document.getElementById('getiRobotListen'),voiceStatus=document.getElementById('getiRobotVoiceStatus'),voiceHelp=document.getElementById('getiRobotVoiceHelp');
+const voiceToggle=document.getElementById('getiRobotVoiceMode'),mic=document.getElementById('getiRobotMic'),listen=document.getElementById('getiRobotListen'),voiceStatus=document.getElementById('getiRobotVoiceStatus');
 const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
 const speech=window.speechSynthesis;
 let voiceMode=false,recognizer=null,recording=false,voiceSpeaking=false,lastAnswer='',currentUtterance=null;
@@ -26311,7 +26309,6 @@ function statusVoice(message){voiceStatus.textContent=message||'';}
 function syncVoice(){
  voiceToggle.setAttribute('aria-pressed',String(voiceMode));
  voiceToggle.textContent=voiceMode?'Voice Practice: ON':'Voice Practice';
- voiceHelp.hidden=!voiceMode;
  mic.disabled=!Recognition||sending||voiceSpeaking;
  mic.setAttribute('aria-pressed',String(recording));
  mic.setAttribute('aria-label',recording?'Stop microphone':'Start microphone');
@@ -26335,14 +26332,14 @@ function readAnswer(message){
  const selected=voices.find(v=>v.lang==='en-US')||voices.find(v=>/^en\b/i.test(v.lang));
  if(selected)spoken.voice=selected;
  currentUtterance=spoken;voiceSpeaking=true;syncVoice();
- spoken.onend=()=>{if(currentUtterance!==spoken)return;currentUtterance=null;voiceSpeaking=false;syncVoice();if(voiceMode)statusVoice('Your turn. Tap Speak to continue.');};
+ spoken.onend=()=>{if(currentUtterance!==spoken)return;currentUtterance=null;voiceSpeaking=false;syncVoice();if(voiceMode)statusVoice('');};
  spoken.onerror=()=>{if(currentUtterance!==spoken)return;currentUtterance=null;voiceSpeaking=false;syncVoice();statusVoice('Audio unavailable. Tap Listen to try again.');};
  try{speech.speak(spoken);}catch{currentUtterance=null;voiceSpeaking=false;syncVoice();statusVoice('Audio playback is unavailable in this browser.');}
 }
 function setVoiceMode(active){
  voiceMode=active;input.maxLength=active?1250:1500;
  if(!active){stopRecognition(true);stopSpeech();statusVoice('');}
- else statusVoice(Recognition?'Tap Speak and allow microphone access.':'Voice input unavailable in this browser. You can type your answer, then use Listen.');
+ else statusVoice(Recognition?'':'Voice input unavailable in this browser. You can type your answer, then use Listen.');
  syncVoice();
 }
 function stopRecognition(abort=false){
