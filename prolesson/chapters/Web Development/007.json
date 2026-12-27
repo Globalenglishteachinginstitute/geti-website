@@ -1,0 +1,372 @@
+{
+  "title": "Web APIs",
+  "subtitle": "Web Development — requesting data, using browser capabilities and building reliable interfaces",
+  "objectives": [
+    "Distinguish browser APIs from HTTP interfaces provided by remote services.",
+    "Describe requests, responses, methods, status codes, headers and JSON data.",
+    "Use the Fetch API with appropriate asynchronous error handling and input validation.",
+    "Explain origins, access controls, privacy, request cancellation, testing and user-visible states."
+  ],
+  "sections": [
+    {
+      "heading": "Interfaces between independent components",
+      "paragraphs": [
+        "An application programming interface, or API, establishes the operations and data that one component makes available to another. A web developer uses many APIs without explicitly thinking about them. For example, selecting an element from a document through document.querySelector uses a browser interface. Listening for a button event uses an event interface. Requesting information from a server through fetch uses a networking interface. A remote service might provide an HTTP interface through which clients obtain a library catalogue, submit a reservation or request the status of an order. In each case, developers need to understand the contract: what inputs are accepted, what result can be expected and what happens when a request cannot be fulfilled.",
+        "Browser APIs and remote service APIs are related but not identical. The browser supplies capabilities such as document manipulation, navigation, storage and network requests. A remote service is implemented on a server or another network-accessible system and exposes particular endpoints. A browser API such as fetch may send requests to that service. The server decides which resources and operations it offers; the browser enforces relevant restrictions on how a page can access network responses. The developer cannot assume that the existence of a browser function authorizes access to every remote resource.",
+        "An API contract can be documented by a service provider in prose, machine-readable specifications or examples. It should describe the method, endpoint path, authorized access, request body, parameters, possible response formats, status codes, and limitations. Clients should rely on documented behavior rather than undocumented implementation details. A field exposed by one version of a service may be renamed or have different constraints in another. Check the relevant documentation, keep the integration isolated enough to update it, and test changes before deploying them."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Interface",
+            "Provided by",
+            "Example operation",
+            "Common concern"
+          ],
+          "rows": [
+            [
+              "DOM",
+              "Browser",
+              "Find and update a visible result element",
+              "Treat untrusted text as text"
+            ],
+            [
+              "Event handling",
+              "Browser",
+              "Respond to a user clicking a button",
+              "Avoid duplicate requests"
+            ],
+            [
+              "Fetch",
+              "Browser or compatible runtime",
+              "Obtain an HTTP response",
+              "Handle HTTP and network errors"
+            ],
+            [
+              "Service endpoint",
+              "Remote application",
+              "Return a list of available books",
+              "Verify authorization and response format"
+            ],
+            [
+              "Storage",
+              "Browser",
+              "Store a non-sensitive preference",
+              "Consider privacy, origin and persistence"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "HTTP requests and responses",
+      "paragraphs": [
+        "HTTP is a protocol for communicating requests and responses. A request generally specifies a method, target and headers, with a body where appropriate. A response supplies a status code, headers and often a body. Suppose a learning application requests a fictional catalogue at the same-origin path /api/books. A successful response could have status 200, a Content-Type indicating JSON, and a body such as {\"books\":[{\"id\":12,\"title\":\"Ocean Sketches\",\"available\":true}]}. The property names, data types and structure in this example are invented; a real service must document its own contract.",
+        "The GET method is used to retrieve a representation of a resource and should not be used to request changes to server state. POST is commonly used to submit information or request processing, including creation depending on the service. PUT commonly replaces a target representation with the supplied content according to the contract, PATCH applies a partial modification according to its format, and DELETE requests removal of the target resource's association. Actual supported methods and meanings depend on the particular endpoint and HTTP semantics. Never assume a request is permitted simply because a client can form it.",
+        "An HTTP status code is a structured signal about the response. Success codes generally occupy the 200 range; redirects, client-related errors and server-related errors are represented by other ranges. A successful status does not prove that every field of the response is suitable for the application. A 404 may indicate that a resource was not found or that a server chooses not to reveal it; treat it according to the service contract. A 401 indicates a need for valid authentication credentials under HTTP semantics, and 403 indicates that the server understood but refuses the request. A 429 may indicate rate limiting; check documented retry behavior, including any Retry-After information the service provides.",
+        "Headers provide information about a request or response. The Accept header can express the response media types the client prefers. Content-Type describes the media type of a message body, such as application/json. These do not guarantee that received content is valid JSON or has the expected structure. JSON is a textual data format representing objects, arrays, strings, numbers, booleans and null; it is not itself executable JavaScript code. Parse JSON using appropriate parsing functions rather than evaluating untrusted text as code."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Method or status",
+            "Typical meaning",
+            "Client implication"
+          ],
+          "rows": [
+            [
+              "GET",
+              "Obtain resource representation",
+              "Do not intentionally use it to request state changes"
+            ],
+            [
+              "POST",
+              "Submit data for processing",
+              "Avoid accidental duplicate submissions"
+            ],
+            [
+              "200",
+              "Successful response",
+              "Parse expected body and validate data"
+            ],
+            [
+              "204",
+              "Successful response without content",
+              "Do not automatically parse a JSON body"
+            ],
+            [
+              "404",
+              "Target resource not found or not disclosed",
+              "Show a suitable unavailable state"
+            ],
+            [
+              "429",
+              "Request rate too high",
+              "Respect service limits and relevant retry guidance"
+            ],
+            [
+              "500",
+              "Server encountered a problem",
+              "Explain temporary failure without exposing internals"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Asynchronous requests with fetch",
+      "paragraphs": [
+        "A network request may take time because of network conditions, processing or resource availability. JavaScript's Fetch API returns a promise for a Response. An asynchronous function can use await to pause its own execution until a promise settles, allowing the rest of the application to continue processing through the event loop. In browser applications this makes it possible to display a waiting state instead of freezing the user's interaction.",
+        "One frequent beginner error is expecting fetch to reject every unsuccessful HTTP status. A response with status 404 or 500 may still fulfill the fetch promise because the server responded. Check response.ok or the status according to the contract, then handle the body as appropriate. A rejected promise may occur because of a network failure, a browser restriction or cancellation, among other reasons. A successful HTTP response may subsequently fail during JSON parsing, or parsed data may be missing expected properties. Treat these as distinct conditions where helpful.",
+        "Consider a fictional endpoint that always returns a JSON object containing an items array on a successful response. An original example function is: async function loadItems(request = fetch) { const response = await request('/api/items', {headers: {Accept: 'application/json'}}); if (!response.ok) throw new Error('Request failed'); const data = await response.json(); if (!data || !Array.isArray(data.items)) throw new Error('Invalid data'); return data.items; }. This code accepts a request function, which makes it easy to substitute controlled responses during testing. It checks the status before parsing and validates the main collection. A production client should also check field types and constraints for each item if those values are used.",
+        "The caller can use try and catch: try { const items = await loadItems(); showItems(items); } catch (error) { showMessage('Unable to load the items. Please try again.'); }. Here showItems and showMessage refer to application-defined display functions; they are not browser built-ins. An implementation could set textContent on a known message element. When inserting names or descriptions from a service, use text-oriented DOM operations rather than constructing HTML from untrusted strings. A response containing unexpected markup should not acquire permission to execute simply because it came from an API.",
+        "When making a request to update a resource, the client may use a body with JSON.stringify and set Content-Type to application/json if the service expects that format. For example, a documented creation endpoint might accept fetch('/api/reservations', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({slotId: 42})}). The server must validate the reservation and user authorization; the client cannot establish ownership or availability merely by submitting a slot number. A production application must handle confirmation and duplicate requests according to the endpoint's contract. This example is illustrative rather than a live service."
+      ]
+    },
+    {
+      "heading": "Origins, privacy and access limits",
+      "paragraphs": [
+        "An origin is generally defined through the combination of scheme, host and port. Browser security rules limit certain cross-origin interactions. Cross-Origin Resource Sharing, or CORS, is an HTTP-based mechanism through which a server can indicate that browsers may permit access to certain cross-origin responses. It is not a replacement for authentication or authorization. A server should check what a caller is allowed to do regardless of whether CORS permits a browser to read the response. Conversely, configuring a client request does not grant access if the service has not allowed it.",
+        "A JavaScript file delivered to users is not suitable for storing private server credentials. Anything sent to a browser may be visible to the person using it. A documented public identifier may be intended for client use, but privileged secrets must be protected according to an appropriate server-side arrangement. Do not put personal data or credential values into debugging output, public source code or unnecessary query strings. In real projects, follow the organization's data handling and authorization requirements and applicable law.",
+        "Some browser APIs use powerful device or location capabilities. Availability and permission behavior depend on the particular API, browsing context and browser. Do not assume every device supports the same functions or that users will grant permission. Explain why a capability is needed, request it only through suitable user-controlled interactions and offer a reasonable alternative when practical. For example, a location-based event application could allow users to enter a city manually instead of requiring location access. Respect a denied permission and do not repeatedly pressure the person or attempt to bypass it."
+      ]
+    },
+    {
+      "heading": "User-visible states and reliable testing",
+      "paragraphs": [
+        "A reliable interface distinguishes waiting, successful data, empty data and failure. If an API returns an empty collection, displaying \"No items available\" is more accurate than indicating a broken connection. If the request fails, show a useful error state and provide an appropriate retry option. Prevent accidental duplicate submissions while a write request is in progress. If an application repeats a write after uncertain network failure, the original request may already have been processed. Use an endpoint's documented duplicate-handling or idempotency arrangements instead of assuming that repeating a request is harmless.",
+        "Consider a search input where users type several characters quickly. Earlier requests may complete after newer requests, causing an outdated result to replace the current search. A client can cancel requests using an AbortController where supported by the API, or keep a request identifier and disregard results that no longer correspond to current input. For fetch, pass the controller's signal to the operation and call abort when appropriate. Cancellation on the client does not guarantee that a server has reversed or stopped a write that it already received. Treat cancellation and service state separately.",
+        "Test with controlled responses before connecting to a live service. A fake request function can return objects with ok and json properties sufficient for a narrowly scoped unit test of the example function. Test status failure, malformed data and empty success. Test network rejection and cancellation behavior separately. Verify actual integration in an authorized environment using documented service behavior. Record what has been tested and avoid claiming that a unit test proves live networking, browser permission handling or production security."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "State",
+            "Example evidence",
+            "Appropriate display behavior"
+          ],
+          "rows": [
+            [
+              "Loading",
+              "Current request pending",
+              "Show clear waiting status"
+            ],
+            [
+              "Success",
+              "Valid nonempty collection",
+              "Render validated data as text and structured elements"
+            ],
+            [
+              "Empty",
+              "Valid empty collection",
+              "Explain no matching items"
+            ],
+            [
+              "Error",
+              "Request rejected or unacceptable response",
+              "Offer understandable failure message and suitable retry"
+            ],
+            [
+              "Stale",
+              "Response belongs to an older search",
+              "Ignore outdated result"
+            ],
+            [
+              "Canceled",
+              "User cancels or leaves relevant view",
+              "Stop waiting state without falsely reporting completion"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Identify the browser API and remote service in fetch('/api/catalogue').",
+          "answer": "Fetch is the browser networking API; the catalogue endpoint is a service interface whose contract is defined by the server."
+        },
+        {
+          "question": "Why check response.ok before calling response.json?",
+          "answer": "An HTTP error can fulfill the fetch promise, and its body may not have the expected success structure."
+        },
+        {
+          "question": "A service returns status 204. Should the client always parse JSON?",
+          "answer": "No. Status 204 indicates no response content; follow the endpoint contract."
+        },
+        {
+          "question": "Identify the media type used for JSON.",
+          "answer": "application/json is the usual HTTP Content-Type for JSON data."
+        },
+        {
+          "question": "A successful response has {\"items\":null}. What should the example loadItems do?",
+          "answer": "Reject with an invalid data error because null is not an array."
+        },
+        {
+          "question": "Why not place a privileged service credential inside client-side JavaScript?",
+          "answer": "Users can inspect delivered browser code; privileged credentials need appropriate protected server-side handling."
+        },
+        {
+          "question": "A user denies a browser location request. Propose an alternative.",
+          "answer": "Respect the denial, explain the relevant feature and allow manual location input if appropriate."
+        },
+        {
+          "question": "A later search result arrives first. What should the client do when the older response finally returns?",
+          "answer": "Ignore it if it no longer matches the current query, or use a suitable cancellation strategy."
+        },
+        {
+          "question": "Why is repeating a POST after a network failure potentially problematic?",
+          "answer": "The server may already have processed the first request; use documented duplicate-handling and confirmation arrangements."
+        },
+        {
+          "question": "A service returns a valid empty array. What message is suitable?",
+          "answer": "Display a clear empty state such as No matching items, not a network failure."
+        },
+        {
+          "question": "A response contains markup in a book title. How should it be displayed?",
+          "answer": "Treat it as untrusted text and render using a text-oriented operation such as textContent."
+        },
+        {
+          "question": "What does a CORS configuration not replace?",
+          "answer": "Authentication, authorization and other server-side access controls."
+        },
+        {
+          "question": "Design a fake response for valid empty data.",
+          "answer": "A controlled request function can return {ok:true, json:async()=>({items:[]})} for this specific unit test."
+        },
+        {
+          "question": "How does a controlled test differ from live integration?",
+          "answer": "A controlled test verifies known client logic under simulated inputs; live integration additionally tests actual service behavior, networking and environment."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "Which is a browser API?",
+      "options": [
+        "document.querySelector",
+        "A fictional service invoice",
+        "A printed catalogue",
+        "A server's private database table"
+      ],
+      "correct": 0,
+      "explanation": "document.querySelector is a DOM interface exposed by the browser."
+    },
+    {
+      "question": "What does the server API contract describe?",
+      "options": [
+        "A user's private preferences",
+        "Supported operations, inputs and responses",
+        "The color of every browser",
+        "All hidden implementation details"
+      ],
+      "correct": 1,
+      "explanation": "A contract describes how authorized clients interact with a service."
+    },
+    {
+      "question": "Which method is intended for retrieval?",
+      "options": [
+        "DELETE",
+        "PATCH",
+        "GET",
+        "POST only"
+      ],
+      "correct": 2,
+      "explanation": "GET requests a representation."
+    },
+    {
+      "question": "A fetch response has status 404. What is true?",
+      "options": [
+        "The promise must reject",
+        "The browser guarantees JSON",
+        "The resource has been created",
+        "Fetch may fulfill with an error status"
+      ],
+      "correct": 3,
+      "explanation": "Check the Response status or ok property."
+    },
+    {
+      "question": "Why validate parsed JSON?",
+      "options": [
+        "It may not match the expected structure",
+        "Parsing guarantees every field",
+        "JSON is always executable code",
+        "Validation replaces all authorization"
+      ],
+      "correct": 0,
+      "explanation": "Valid JSON can contain unsuitable values."
+    },
+    {
+      "question": "Which property is true for a 2xx Fetch Response?",
+      "options": [
+        "response.secret",
+        "response.ok",
+        "response.failed",
+        "response.originKey"
+      ],
+      "correct": 1,
+      "explanation": "Response.ok indicates status in the 200–299 range."
+    },
+    {
+      "question": "Which is appropriate for privileged secrets?",
+      "options": [
+        "Public HTML",
+        "Visible console messages",
+        "Suitable protected server-side handling",
+        "A public query string"
+      ],
+      "correct": 2,
+      "explanation": "Client-delivered code is not a protected secret store."
+    },
+    {
+      "question": "What is CORS?",
+      "options": [
+        "A universal server password",
+        "A JSON compression format",
+        "A code editor",
+        "A mechanism affecting browser cross-origin access"
+      ],
+      "correct": 3,
+      "explanation": "It does not replace application authorization."
+    },
+    {
+      "question": "A request returns valid data with no matches. What state is appropriate?",
+      "options": [
+        "Empty",
+        "Invalid credential",
+        "Always offline",
+        "Corrupted"
+      ],
+      "correct": 0,
+      "explanation": "Empty success is different from failure."
+    },
+    {
+      "question": "What does an injected fake request enable?",
+      "options": [
+        "Guaranteed live service availability",
+        "Controlled unit testing of client logic",
+        "Permission bypass",
+        "Automatic server deployment"
+      ],
+      "correct": 1,
+      "explanation": "Controlled responses make specific logic testable without live requests."
+    }
+  ],
+  "summary": [
+    "Web development uses both browser APIs and remote HTTP interfaces governed by documented contracts.",
+    "Handle asynchronous responses, validate data and distinguish HTTP status failures from other failures.",
+    "Protect user information, respect origin and authorization boundaries, and test loading, empty, error and stale states."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Web APIs",
+      "lang": "en-US",
+      "transcript": "Imagine you build a page that displays books from a catalogue. Your page asks the server for information. The server replies with a status code and, if appropriate, a body containing data. Your JavaScript uses fetch to make the request.\nNow a common mistake: a learner writes await fetch and assumes that if the promise fulfills, everything is fine. But suppose the server returns a four hundred four response. It has responded, so fetch may still fulfill. What should your code do next? Pause and think.\nCheck the response status or the ok property before treating the body as successful data. Then parse the expected format and check its structure. If we expect a list called items, we should confirm it is actually an array. A valid piece of JSON is not necessarily the data our app needs.\nThink about the user interface as well. While waiting, tell the user the request is loading. If a valid list is empty, say there are no matching items. If the request fails, provide useful feedback rather than displaying an empty page that looks successful.\nAnd remember the difference between a browser capability and permission to use a remote service. A function can send a request, but the server still decides whether the operation is authorized. Never place privileged secrets in public JavaScript.\nFinally, test one successful response, an empty list, an unacceptable status and unexpected data with controlled examples before testing the actual service. Reliable web development means paying attention to what happens when something does not work, not just the happy path.",
+      "src": "audio/web-development-007-01.mp3"
+    }
+  ]
+}
