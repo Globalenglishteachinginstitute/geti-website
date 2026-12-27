@@ -1,0 +1,322 @@
+{
+  "title": "Networking",
+  "subtitle": "How computers exchange information through layered protocols and interconnected networks",
+  "objectives": [
+    "Explain how local links, switches, routers and application protocols cooperate to deliver data.",
+    "Distinguish physical addresses, logical addresses, ports, domain names and network prefixes.",
+    "Calculate simple subnet boundaries and transfer times while distinguishing bandwidth from latency.",
+    "Diagnose common connectivity faults through a systematic sequence of authorized checks."
+  ],
+  "sections": [
+    {
+      "heading": "Networks and shared communication",
+      "paragraphs": [
+        "A computer network is a collection of connected devices that exchange data using agreed rules. A laptop requesting a document from a local server, a printer receiving a page and a phone joining a video meeting all depend on networking. The machines do not need to use the same operating system or hardware because they can interpret common protocols. A protocol defines aspects of message format, timing, addressing and behavior when communication fails. It is not simply the cable or radio signal that carries the message.",
+        "A local area network links nearby devices under a relatively common administration, for example the equipment within a school building. A wide area network links more geographically separated networks, often through communication providers. The Internet is an interconnected network of networks rather than a single central computer. An organization may also operate private networks that are not directly accessible from the public Internet.",
+        "A network connection may be wired or wireless. Ethernet commonly connects devices using physical links; Wi-Fi provides wireless local connectivity through radio communication. Wireless access does not itself guarantee Internet access. A phone can have a strong connection to an access point even when the access point has lost its upstream network connection. Conversely, an Internet connection may be working while a particular application server is unavailable. Good diagnosis distinguishes these different layers.",
+        "Many applications follow a client-server model. A client initiates a request, and a server provides a service. A browser is a client when it requests a page; a web server responds with data. Devices may perform both roles in different interactions. Peer-to-peer communication is another pattern in which participants can exchange resources more directly. These architectural choices influence where data is stored, how failures affect availability and how authorization must be enforced."
+      ]
+    },
+    {
+      "heading": "Following a message through the layers",
+      "paragraphs": [
+        "Digital information is represented by bits. A communication system converts those bits into electrical, optical or radio signals. Rather than sending a long document as one enormous indivisible message, networks commonly break information into smaller units and attach control information. This permits multiple conversations to share links and allows failures to be handled at suitable levels.",
+        "Layering divides responsibility. Imagine a browser sending a request to a remote service. The application chooses a particular protocol and produces a message. A transport protocol may provide reliable ordered delivery or a lighter datagram service. The network layer provides logical addressing and forwarding between networks. The link layer handles transfer across a particular local connection. At the destination, the receiver interprets the information in the reverse direction. Intermediate forwarding equipment usually does not need to understand the complete application request.",
+        "Encapsulation means passing data down the layers with the relevant control information added. For example, a transport segment becomes part of an IP packet. That packet can be carried inside an Ethernet frame on one link. A router receives the frame, examines the IP destination and sends the packet towards its next hop inside a suitable new link-layer frame. Link-layer addresses can change at routed hops even while the packet continues towards the same logical destination, subject to mechanisms such as network address translation.",
+        "The conceptual model helps explain why one successful test does not guarantee that all higher services are working. Receiving a response from a remote machine indicates some connectivity, but does not establish that an authenticated web application is working. A valid user credential does not help if the device cannot reach the service. Troubleshooting should establish what each successful test actually proves."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Layer in a simplified Internet model",
+            "Main responsibility",
+            "Example"
+          ],
+          "rows": [
+            [
+              "Application",
+              "Meaning and format of service messages",
+              "HTTP request for a page"
+            ],
+            [
+              "Transport",
+              "Process-to-process transfer",
+              "TCP or UDP using port numbers"
+            ],
+            [
+              "Internet",
+              "Logical addressing and forwarding",
+              "IPv4 or IPv6 packet"
+            ],
+            [
+              "Link",
+              "Movement across a local link",
+              "Ethernet frame or Wi-Fi frame"
+            ],
+            [
+              "Physical transmission",
+              "Representation of bits as signals",
+              "Copper electrical signal, fiber light or radio wave"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Equipment, addresses and forwarding",
+      "paragraphs": [
+        "A switch commonly connects Ethernet devices within a local network. It learns which local hardware addresses are reachable through its ports by observing frames and then forwards known unicast traffic towards the relevant port. Unknown destination traffic may need to be flooded within the relevant local network segment. A router connects IP networks and selects a next hop according to its forwarding information. A wireless access point allows wireless devices to participate in a local network. Home equipment often combines these distinct functions in one enclosure.",
+        "An IP address identifies an interface at the network layer. IPv4 addresses consist of thirty-two bits, usually written as four decimal octets, for instance 192.168.10.24. Each octet represents eight bits, so its value must be between zero and 255. IPv6 uses 128-bit addresses written in hexadecimal groups with conventions for shortening zeros. An Ethernet MAC address identifies a link-layer interface for local delivery. Neither kind of address should be treated as permanent proof of a person's identity.",
+        "A host with a configured IP address and prefix can determine which destinations are on its local network. When a destination is outside that network, the host normally sends the packet towards an appropriate next hop, often its default gateway. On an IPv4 Ethernet network, Address Resolution Protocol can resolve a local IPv4 destination or local next hop to a link-layer address. IPv6 has a different neighbor discovery mechanism. The host does not need to know the remote server's Ethernet address to communicate across routers.",
+        "Consider a laptop with address 192.168.10.24 and a server at 192.168.10.55, both using a prefix length of twenty-four and attached to the same local IP network. Their first twenty-four bits match, so delivery can take place locally. If the server instead has address 192.168.20.55 on a separate network, the laptop sends the packet towards its configured gateway, assuming appropriate routing exists. The router must have a route towards the destination network. Subsequent routers repeat forwarding decisions until the destination is reached or delivery fails."
+      ]
+    },
+    {
+      "heading": "Subnets and host configuration",
+      "paragraphs": [
+        "A prefix length tells us how many leading address bits identify the network. In IPv4 a slash twenty-four prefix uses twenty-four network bits and eight remaining bits. Thus it contains 256 possible addresses. In a conventional broadcast subnet, the all-zero host part represents the network and the all-one host part represents the broadcast address, leaving 254 conventional host addresses. Some special prefix lengths have different usage rules, so do not apply this subtraction blindly to every possible network.",
+        "A slash twenty-six prefix leaves six host bits, giving 64 addresses per subnet and ordinarily 62 host addresses in this conventional example. To split 192.168.10.0/24 into four equal slash twenty-six networks, count in groups of 64 in the last octet. The first network starts at zero and ends at 63. The second begins at 64 and ends at 127. The third begins at 128 and ends at 191. The fourth begins at 192 and ends at 255.",
+        "Dynamic Host Configuration Protocol, usually called DHCP, can supply network configuration such as an address, prefix, default gateway and DNS server addresses. A fixed address may be configured manually or assigned through a reservation, depending on the environment. Administrators must coordinate assignments so two devices do not use the same address on the same network. A configuration successfully obtained from DHCP does not prove that the assigned DNS service or gateway is operational.",
+        "Network Address Translation is often used at the boundary between a private IPv4 network and another network, such as the public Internet. A common form translates internal address and port combinations to external ones and maintains information to return responses to the correct internal connection. Translation is not the same as encryption and should not be treated as a complete security policy. A firewall applies rules about permitted traffic, and an application still needs appropriate identity and access controls."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Example prefix",
+            "Conventional host range",
+            "Broadcast address"
+          ],
+          "rows": [
+            [
+              "192.168.10.0/26",
+              "192.168.10.1 to 192.168.10.62",
+              "192.168.10.63"
+            ],
+            [
+              "192.168.10.64/26",
+              "192.168.10.65 to 192.168.10.126",
+              "192.168.10.127"
+            ],
+            [
+              "192.168.10.128/26",
+              "192.168.10.129 to 192.168.10.190",
+              "192.168.10.191"
+            ],
+            [
+              "192.168.10.192/26",
+              "192.168.10.193 to 192.168.10.254",
+              "192.168.10.255"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Transport, naming and application protocols",
+      "paragraphs": [
+        "Port numbers help transport protocols distinguish communicating applications on a host. For instance, a service may listen on one port while another service listens on a different one. A connection can be distinguished using endpoint addresses, transport protocol and port numbers. Port numbers are not physical sockets for cables. They are logical identifiers carried in transport information. A well-known service port also does not guarantee that the software listening there is trustworthy.",
+        "TCP provides an ordered reliable byte stream through mechanisms including acknowledgement, retransmission and flow control. It does not place application message boundaries in the stream automatically. The application must determine where its own messages begin and end. UDP sends datagrams without TCP's built-in stream reliability and ordering. Applications using UDP may implement their own recovery, timing or ordering mechanisms when needed. Neither protocol is universally superior; suitability depends on what a service needs.",
+        "The Domain Name System, called DNS, translates human-readable names into information used by applications, commonly IP addresses. DNS supports multiple record types and may return more than one address. Caches can improve efficiency but can also retain earlier information until expiration. A name lookup succeeding does not guarantee that an application server at the returned address will accept a connection.",
+        "HTTP defines request and response semantics for web resources. HTTPS uses HTTP over a secured communication channel, ordinarily TLS. TLS helps protect confidentiality and integrity in transit and supports authentication of a server through certificate validation. It does not guarantee that the service's claims are honest or that its stored information is secure. The user and application must still respect access permissions and handle data responsibly."
+      ]
+    },
+    {
+      "heading": "Performance and reliability",
+      "paragraphs": [
+        "Bandwidth is a link's capacity to carry information per unit of time. Throughput is the amount actually transferred per unit of time; useful application throughput may be lower than the link capacity because of protocol overhead, contention, retransmissions and other limits. Latency is delay. A high-bandwidth connection can still feel slow if every small action requires several exchanges across a long-delay path. Jitter is variation in delay, important for real-time voice or video. Packet loss occurs when some packets fail to reach their destination.",
+        "Suppose a file contains 20 megabytes, where one megabyte means one million bytes. Each byte contains eight bits, so the file represents 160 megabits. At a sustained useful transfer rate of 40 megabits per second the ideal transfer time is four seconds. This calculation assumes the stated useful throughput remains stable and excludes preparation and application delays. If the advertised link is 40 megabits per second but useful throughput is only 20 megabits per second, the transfer needs at least eight seconds at that sustained rate.",
+        "For another example, a service response requires a request followed by a response and each round trip takes 80 milliseconds. Five strictly sequential exchanges require about 400 milliseconds of network round-trip time alone. Sending more bits per second does not eliminate that delay. Reusing a connection or designing fewer required sequential exchanges can make a service feel faster. Actual performance should be measured under representative conditions rather than inferred solely from equipment specifications."
+      ]
+    },
+    {
+      "heading": "Systematic diagnosis and responsible operation",
+      "paragraphs": [
+        "Start by establishing the scope. Ask whether the issue affects one device, one application, one building or several networks. Identify what last worked, what changed and whether a known service interruption has been reported. Work within authorization: do not inspect another person's stored traffic, change shared equipment or bypass access controls simply to test a theory.",
+        "Check the local link, then examine address configuration, the expected prefix and gateway. Test supported local resources, then approved remote connectivity, then name resolution and the actual application. A failed test is evidence of an obstacle, not always a complete diagnosis. Some networks intentionally restrict diagnostic traffic, so a host may serve web requests without responding to a particular connectivity probe. An error message, a known-good comparison device and relevant authorized logs may provide better evidence.",
+        "Imagine three laptops can access a shared local printer, but none can load the organization's external portal. The working printer suggests local communication is possible, not that every local link is perfect. Check whether other authorized remote services work. If they do, the portal or its name resolution may be the problem. If all external services fail across devices, investigate common gateway, upstream or organizational service issues through the responsible support process. Do not restart production hardware without authorization.",
+        "Design for manageable failures. Keep accurate configuration records, use appropriate network segmentation and restrict management interfaces to authorized users. Apply supported updates through approved procedures, maintain backups of configuration and document recovery steps. A redundant link can improve availability only if it does not share a single hidden failure point or introduce an unplanned forwarding problem. Test recovery in a controlled environment before relying on it in production."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Classify a laptop, switch, router and access point by their usual roles.",
+          "answer": "The laptop is an endpoint, the switch forwards local Ethernet frames, the router forwards IP packets between networks, and the access point connects wireless devices to a local network."
+        },
+        {
+          "question": "Explain why a strong Wi-Fi signal is insufficient evidence of Internet access.",
+          "answer": "It indicates local wireless conditions, while routing, upstream connectivity, naming and application service can fail independently."
+        },
+        {
+          "question": "A host uses 192.168.10.24/24. Is 192.168.10.55 local by prefix?",
+          "answer": "Yes. Both addresses have the first twenty-four bits in common; successful delivery also requires a working local link."
+        },
+        {
+          "question": "Is 192.168.20.55 local to that same host and prefix?",
+          "answer": "No. It differs within the first twenty-four bits, so the host needs a route through an appropriate next hop."
+        },
+        {
+          "question": "Determine the network containing 192.168.10.100/26.",
+          "answer": "It belongs to 192.168.10.64/26 because 100 lies between 64 and 127 inclusive."
+        },
+        {
+          "question": "How many conventional usable host addresses are in a slash twenty-six example?",
+          "answer": "Six host bits give 64 addresses, minus network and broadcast addresses, leaving 62 conventional usable addresses."
+        },
+        {
+          "question": "Distinguish DNS and DHCP.",
+          "answer": "DNS supplies information associated with names; DHCP can provide address and network configuration to hosts."
+        },
+        {
+          "question": "A file is 30 decimal megabytes and the useful throughput is 60 megabits per second. Find ideal transmission time.",
+          "answer": "Thirty times eight is 240 megabits. Dividing by 60 gives four seconds, excluding additional delays."
+        },
+        {
+          "question": "Six sequential network round trips each require 50 milliseconds. Find the total round-trip delay.",
+          "answer": "Six times 50 equals 300 milliseconds, before processing and transmission overhead."
+        },
+        {
+          "question": "Explain why TCP does not automatically tell an application where one message ends.",
+          "answer": "TCP supplies an ordered stream of bytes. The application must use its own message framing or protocol semantics."
+        },
+        {
+          "question": "One device can reach a service using an approved numeric address but not its name. What hypothesis merits testing?",
+          "answer": "Name resolution or the name-based service configuration could be failing; verify DNS and the intended application, rather than assuming either is definitely at fault."
+        },
+        {
+          "question": "A whole department reports a connection fault. What is a responsible first response?",
+          "answer": "Establish the affected services and devices, record the symptoms, test approved known resources and escalate the common failure through authorized support."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "Which device primarily forwards traffic between IP networks?",
+      "options": [
+        "Keyboard",
+        "Router",
+        "Monitor",
+        "Local print queue"
+      ],
+      "correct": 1,
+      "explanation": "A router uses IP forwarding information to select next hops."
+    },
+    {
+      "question": "What does a strong wireless connection establish by itself?",
+      "options": [
+        "The remote server is functioning.",
+        "The user is authenticated.",
+        "All websites are reachable.",
+        "The local wireless link has favorable signal conditions."
+      ],
+      "correct": 3,
+      "explanation": "Upstream and application failures remain possible."
+    },
+    {
+      "question": "Which prefix contains address 192.168.10.190/26?",
+      "options": [
+        "192.168.10.128/26",
+        "192.168.10.64/26",
+        "192.168.10.192/26",
+        "192.168.10.0/26"
+      ],
+      "correct": 0,
+      "explanation": "Its last octet falls in the interval 128 through 191."
+    },
+    {
+      "question": "How many addresses are in an IPv4 slash twenty-six subnet?",
+      "options": [
+        "26",
+        "32",
+        "64",
+        "254"
+      ],
+      "correct": 2,
+      "explanation": "Thirty-two minus twenty-six leaves six host bits, so two raised to six is 64."
+    },
+    {
+      "question": "Which service commonly supplies a host's gateway configuration automatically?",
+      "options": [
+        "HTTP",
+        "DHCP",
+        "TLS",
+        "TCP"
+      ],
+      "correct": 1,
+      "explanation": "DHCP can supply the default gateway with other network parameters."
+    },
+    {
+      "question": "What identifies transport-level communicating applications?",
+      "options": [
+        "Cable color",
+        "Monitor resolution",
+        "Keyboard layout",
+        "Port numbers"
+      ],
+      "correct": 3,
+      "explanation": "Transport ports distinguish communication endpoints associated with processes."
+    },
+    {
+      "question": "Which statement about TCP is correct?",
+      "options": [
+        "It provides an ordered reliable byte stream.",
+        "It encrypts all data automatically.",
+        "It replaces IP addresses.",
+        "It defines all application message boundaries."
+      ],
+      "correct": 0,
+      "explanation": "TCP handles reliable stream delivery, not application framing or automatic encryption."
+    },
+    {
+      "question": "What is the ideal transfer time for 80 megabits at 20 megabits per second?",
+      "options": [
+        "0.25 seconds",
+        "20 seconds",
+        "4 seconds",
+        "100 seconds"
+      ],
+      "correct": 2,
+      "explanation": "Divide information quantity by the sustained transfer rate."
+    },
+    {
+      "question": "What does jitter describe?",
+      "options": [
+        "A permanently assigned network address",
+        "Variation in delay",
+        "The number of Ethernet ports",
+        "The size of a domain name"
+      ],
+      "correct": 1,
+      "explanation": "Different arrival delays can affect time-sensitive applications."
+    },
+    {
+      "question": "Which action is an appropriate way to begin investigating a network issue?",
+      "options": [
+        "Disable all firewalls.",
+        "Access unrelated private traffic.",
+        "Restart all shared hardware immediately.",
+        "Establish scope and check authorized resources."
+      ],
+      "correct": 3,
+      "explanation": "Controlled troubleshooting identifies evidence while limiting disruption and respecting permission."
+    }
+  ],
+  "summary": [
+    "Networks use layered protocols to carry information over local links and between logical networks.",
+    "Prefixes determine local addressing boundaries, while routing, names and transport ports support service access.",
+    "Throughput, latency, jitter and loss describe distinct aspects of performance.",
+    "Investigate the scope of connectivity faults and use authorized tests before changing shared systems."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Networking",
+      "lang": "en-US",
+      "transcript": "Let's follow a message from your laptop to a school server. First, your browser knows the name of the service. The naming system can help find its network address. Now your laptop needs to decide whether that address belongs to its own local network. Imagine your address ends in twenty-four and the server address ends in fifty-five, with the same first three numbers and a slash twenty-four prefix. Those addresses belong to the same network. The laptop can use the local link to reach the server. If the server belongs to another network, the laptop instead needs a route, normally through a gateway. The router decides where to send the packet next.\nNow think about a common mistake. Your wireless indicator shows a strong signal, but a web page won't open. Does that prove the server is broken? Pause for a moment. No. The wireless link might be fine while the gateway, naming service, upstream connection or actual web application has a problem. Test one part at a time, using resources you are permitted to check.\nHere's another little calculation. A file contains ten megabytes. We need to multiply by eight because the transfer rate is measured in bits. That gives eighty megabits. At twenty megabits per second of useful throughput, we need four seconds, ideally. The speed of the link and the delay of an individual exchange are not the same thing.\nRemember today's three ideas: local links carry frames, routers forward packets between networks, and applications rely on suitable transport and service protocols. When something fails, identify which part of that journey still works before changing any configuration.",
+      "src": "audio/computer-science-008-01.mp3"
+    }
+  ]
+}
