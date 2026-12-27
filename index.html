@@ -12415,10 +12415,7 @@ function showFinalResult(timeExpired){
 
         '</div>'+
 
-        '<div class="geti-passed-admin-contact">'+
-        '<p>If you need assistance after passing the examination, please contact the GETI administrator.</p>'+
-        '<a href="mailto:admin@getienglish.com?subject=GETI%20Passed%20Examination%20Support" class="geti-passed-admin-btn">admin@getienglish.com</a>'+
-        '</div>'+
+        getiFinalCertificateActionSlot()+
 
         '<h3>Subject Results</h3>'+
 
@@ -17369,14 +17366,24 @@ function getiMountCertificateApplication(card,raw,user){
 };
 }
 
+function getiFinalCertificateActionSlot(){
+    return '<section class="geti-final-certificate-action" data-geti-final-certificate-slot><button type="button" class="btn btn-gold" disabled aria-busy="true">TAKE MY CERTIFICATE</button></section>';
+}
 function getiMountFinalDocuments(panel,record){
     if(!panel||String(record.status||'').trim().toUpperCase()!=='PASSED')return;
+    const candidate=String(record.candidate_id||record.id||'').trim();
+    if(!candidate)return;
     const old=panel.querySelector('.geti-final-document-center');
-    const candidate=String(record.candidate_id||record.id||'');
     if(old&&old.dataset.getiCandidate===candidate)return;
     if(old)old.remove();
-    const card=document.createElement('section');card.className='geti-final-document-center';card.dataset.getiCandidate=candidate;
-    panel.append(card);
+    // Use the existing yellow action location; never append a second certificate button
+    // when a final result already has a certificate action slot.
+    const slots=Array.from(panel.querySelectorAll('[data-geti-final-certificate-slot]'));
+    const card=slots.shift()||document.createElement('section');
+    slots.forEach(el=>el.remove());
+    card.classList.add('geti-final-document-center');
+    card.dataset.getiCandidate=candidate;
+    if(!card.isConnected)panel.append(card);
     getiMountCertificateApplication(card,record,{email:record.email});
 }
 
@@ -18743,7 +18750,7 @@ function showGeti30ActualResult(){
         ? "The two correction retries are complete. Restart the full exam from question one with the same registration and Candidate ID."
         : "You have not reached the required "+passMark+"%. Retry only the incorrect or unanswered questions. Your correct answers and registration are retained (retry "+Number(geti30State.failureCount||1)+"/2).";
     const action=status==="PASSED"
-        ? '<div class="geti-final-certificate-action"><a href="mailto:admin@getienglish.com?subject=GETI%20Passed%20Examination%20Support" class="btn btn-gold geti-result-cert-btn">admin@getienglish.com</a></div>'
+        ? getiFinalCertificateActionSlot()
         : '<div class="geti-final-certificate-action"><button class="btn btn-gold geti-result-cert-btn" onclick="restartGetiExamRegistration()">'+(failedThird?"RESTART FULL EXAM":"RETRY INCORRECT QUESTIONS ("+Number(geti30State.failureCount||1)+"/2)")+'</button></div>';
     const finalDisplayStatus=status;
     const syncNote='<div class="geti-sync-note">Synchronizing the examination result with GETI. TAKE MY CERTIFICATE appears after server confirmation.</div>';
@@ -21688,7 +21695,7 @@ function getiResetSpecialRetry(state,items){
       '<div class="final-score">'+percentage+'%</div><h2 class="'+(status==="PASSED"?"pass":"fail")+'">'+status+'</h2>'+
       '<div class="'+(status==="PASSED"?"exam-message":"exam-fail-message")+'">'+(status==="PASSED"?"Congratulations! You reached the required overall passing score of "+P_PASS+"%. Select TAKE MY CERTIFICATE after your examination result is confirmed.":"Your final result did not reach the required passing score of "+P_PASS+"%. "+(pState.failureCount>=3?"Restart the complete examination with the same registration.":"Only incorrect and unanswered questions will be repeated (retry "+pState.failureCount+"/2)."))+'</div>'+
       '<h3>Subject Results</h3>'+subjectHtml+wrongHtml+
-      (status==="PASSED"?'<a class="btn btn-gold" href="'+mail+'">admin@getienglish.com</a>':'<button class="btn btn-gold" onclick="getiRetryProficiencyExam()">'+(pState.failureCount>=3?"RESTART FULL EXAM":"RETRY INCORRECT QUESTIONS ("+pState.failureCount+"/2)")+'</button>')+
+      (status==="PASSED"?getiFinalCertificateActionSlot():'<button class="btn btn-gold" onclick="getiRetryProficiencyExam()">'+(pState.failureCount>=3?"RESTART FULL EXAM":"RETRY INCORRECT QUESTIONS ("+pState.failureCount+"/2)")+'</button>')+
       '</div>';
     if(typeof window.saveGetiResultToSupabase==="function"){pState.resultSync=Promise.resolve(window.saveGetiResultToSupabase(record));await pState.resultSync;}
     if(status==='PASSED')window.GETI_specialExam.certificate(pPanel(),record,'English Proficiency Exam',false);
@@ -22092,7 +22099,7 @@ function getiResetSpecialRetry(state,items){
       '</div>'+
       '<h3>Subject Results</h3>'+subjectHtml+
       wrongHtml+
-      (status==="PASSED"?'<a class="btn btn-gold" href="'+mail+'">admin@getienglish.com</a>':'<button class="btn btn-gold" onclick="getiRetryExpertExam()">'+(state.failureCount>=3?"RESTART FULL EXAM":"RETRY INCORRECT QUESTIONS ("+state.failureCount+"/2)")+'</button>')+
+      (status==="PASSED"?getiFinalCertificateActionSlot():'<button class="btn btn-gold" onclick="getiRetryExpertExam()">'+(state.failureCount>=3?"RESTART FULL EXAM":"RETRY INCORRECT QUESTIONS ("+state.failureCount+"/2)")+'</button>')+
       '</div>';
     if(typeof window.saveGetiResultToSupabase==="function"){state.resultSync=Promise.resolve(window.saveGetiResultToSupabase(record));await state.resultSync;}
     if(status==='PASSED')window.GETI_specialExam.certificate(panel(),record,'Expert Exam',false);
