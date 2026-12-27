@@ -13273,7 +13273,8 @@ function getiPassedExamKey(title,hours){
  return t+'|'+h;
 }
 function getiAllowsTwentyHourRetake(title,hours){
- return false; // All passed examinations are permanently locked, including 20 hours.
+ const explicit=String(hours??'').trim().match(/^(\d{1,4})(?:\s*[- ]?\s*(?:hours?|hrs?|h))?$/i);
+ return getiPassedExamKey(title,hours).endsWith('|20')&&(!explicit||Number(explicit[1])===0||Number(explicit[1])===20);
 }
 function getiPassedRecordMatches(r,exam,title,hours){
  if(String(r.status||'').trim().toUpperCase()!=='PASSED')return false;
