@@ -26301,7 +26301,6 @@ html.geti-robot-chat-open,html.geti-robot-chat-open body{overflow:hidden!importa
 #getiRobotVoiceVisual .geti-voice-wave span:nth-child(4){height:104px;--geti-wave-delay:-.55s}
 #getiRobotVoiceVisual .geti-voice-name{font:700 18px Arial,sans-serif;color:#073d83;letter-spacing:.02em}
 #getiRobotPanel[data-voice-state="listening"] .geti-voice-wave span{background:#159586;animation:getiVoicePulse 1.15s ease-in-out infinite alternate}
-#getiRobotPanel[data-voice-state="thinking"] .geti-voice-wave span{background:#d0a336;animation:getiVoicePulse 1.6s ease-in-out infinite alternate}
 #getiRobotPanel[data-voice-state="speaking"] .geti-voice-wave span{background:#2467aa;animation:getiVoicePulse .62s ease-in-out infinite alternate}
 #getiRobotPanel[data-voice-state="paused"] .geti-voice-wave span{background:#9cb4cd;transform:scaleY(.55)}
 @keyframes getiVoicePulse{0%{transform:scaleY(.45)}75%{transform:scaleY(1.08)}100%{transform:scaleY(.7)}}
@@ -26378,7 +26377,7 @@ function syncVoice(){
  listen.disabled=!speech||!lastAnswer||recording||(sending&&!voiceSpeaking);
  listen.setAttribute('aria-pressed',String(voiceSpeaking));listen.textContent=voiceSpeaking?'⏹ Stop audio':'🔊 Replay';
  if(sendButton)sendButton.disabled=sending||recording;quickButtons.forEach(btn=>btn.disabled=sending||recording);
- panel.dataset.voiceState=voiceMode?(recording?'listening':voiceSpeaking?'speaking':sending&&sessionActive?'thinking':sessionActive?'ready':'paused'):'paused';
+ panel.dataset.voiceState=voiceMode?(recording?'listening':voiceSpeaking?'speaking':sessionActive?'ready':'paused'):'paused';
 }
 function clearAutoMic(){if(autoMicTimer!==null){clearTimeout(autoMicTimer);autoMicTimer=null;}}
 function scheduleMic(delay=350){
@@ -26422,7 +26421,7 @@ function beginVoiceSession(){
  if(!voiceMode)setVoiceMode(true);
  if(!Recognition||!speech||!window.SpeechSynthesisUtterance){pauseVoiceSession('Live voice is unavailable in this browser. End Voice Practice to use text chat.');return;}
  sessionActive=true;micNetworkFailures=0;rapidEmptyEnds=0;syncVoice();
- if(sending){statusVoice('GETI is thinking…');return;}
+ if(sending){statusVoice('');return;}
  if(voiceSpeaking){statusVoice('GETI is speaking…');return;}
  startRecognition();
 }
@@ -26476,7 +26475,7 @@ function startRecognition(){
    if(rapidEmptyEnds>5){pauseVoiceSession('Microphone service could not stay connected. Tap Resume to retry.');return;}
    statusVoice('Listening…');scheduleMic(rapidEmptyEnds?Math.min(2500,500*rapidEmptyEnds):500);return;
   }
-  micNetworkFailures=0;rapidEmptyEnds=0;statusVoice('GETI is thinking…');
+  micNetworkFailures=0;rapidEmptyEnds=0;statusVoice('');
   ask(spoken,true);
  };
  try{instance.start();}catch{recognizer=null;recording=false;input.readOnly=false;pauseVoiceSession('Could not start the microphone. Tap Resume to try again.');}
@@ -26549,20 +26548,35 @@ async function ask(message,autoVoice=false){
  const requestMessage=practicing?('English conversation practice. Respond in English: gently correct grammar or vocabulary based on the learner’s transcript (no audio pronunciation scoring), then ask one short follow-up question. Keep it concise and natural. Learner: '+value.slice(0,1250)):value;
  stopSpeech();
  sending=true;const sendBtn=form.querySelector('button[type="submit"]');if(sendBtn)sendBtn.disabled=true;quickButtons.forEach(btn=>btn.disabled=true);syncVoice();
- bubble(value,'user');const placeholder=bubble('Thinking…','bot');
+ bubble(value,'user');let reply=null,answer='';
  try{
   const control=new AbortController();const timer=setTimeout(()=>control.abort(),90000);
-  let response;
-  try{response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','apikey':publicKey},body:JSON.stringify({message:requestMessage,history:history.slice(-8).map(item=>({role:item.role,content:item.content.slice(0,750)}))}),signal:control.signal});}
-  finally{clearTimeout(timer);}
-  let data;try{data=await response.json();}catch{throw new Error('The AI server returned an invalid response.');}
-  if(!response.ok)throw new Error(data.error||'Unable to answer right now.');
-  const answer=String(data.answer||'').trim();if(!answer)throw new Error('GETI Assistant did not return a reply.');
-  renderRobotAnswer(placeholder,answer);
+  let data={};
+  function paint(text){
+   if(!text.trim())return;
+   if(!reply)reply=bubble(text,'bot');
+   else renderRobotAnswer(reply,text);
+   log.scrollTop=log.scrollHeight;
+  }
+  try{
+   const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','apikey':publicKey},body:JSON.stringify({message:requestMessage,stream:true,history:history.slice(-8).map(item=>({role:item.role,content:item.content.slice(0,750)}))}),signal:control.signal});
+   if(!response.ok){try{data=await response.json();}catch{}throw new Error(data.error||'Unable to answer right now.');}
+   if(response.body&&(response.headers.get('content-type')||'').includes('application/x-ndjson')){
+    const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='',done=false;
+    function consume(line){if(!line.trim())return;const part=JSON.parse(line);if(part.error)throw Error(part.error);if(typeof part.delta==='string'){answer+=part.delta;paint(answer);}if(part.done){done=true;data.mode=part.mode;}}
+    try{while(true){const chunk=await reader.read();if(chunk.done)break;buffer+=decoder.decode(chunk.value,{stream:true});const lines=buffer.split('\n');buffer=lines.pop()||'';for(const line of lines)consume(line);}buffer+=decoder.decode();if(buffer.trim())consume(buffer);if(!done)throw Error('The AI connection was interrupted. Please try again.');}
+    finally{try{await reader.cancel();}catch{}try{reader.releaseLock();}catch{}}
+   }else{
+    try{data=await response.json();}catch{throw new Error('The AI server returned an invalid response.');}
+    answer=String(data.answer||'');
+   }
+  }finally{clearTimeout(timer);}
+  answer=answer.trim();if(!answer)throw new Error('GETI Assistant did not return a reply.');
+  paint(answer);
   if(data.mode==='setup-required'){if(autoVoice&&requestVoiceRun===voiceRunId)pauseVoiceSession('Voice assistant is not configured.');return;}
   lastAnswer=answer;syncVoice();if(practicing&&voiceMode&&sessionActive&&requestVoiceRun===voiceRunId&&!panel.hidden)readAnswer(answer);
   history.push({role:'user',content:value},{role:'assistant',content:answer});if(history.length>24)history.splice(0,history.length-24);
- }catch(error){renderRobotAnswer(placeholder,error.name==='AbortError'?'GETI Assistant timed out. Please try again.':(error.message||'Unable to connect to GETI Assistant right now.'));if(!input.value)input.value=value;if(autoVoice&&requestVoiceRun===voiceRunId&&voiceMode&&sessionActive&&!panel.hidden)readAnswer('The connection failed briefly. Please say that again.');}
+ }catch(error){bubble(error.name==='AbortError'?'GETI Assistant timed out. Please try again.':(error.message||'Unable to connect to GETI Assistant right now.'),'bot');if(!answer&&!input.value)input.value=value;if(autoVoice&&requestVoiceRun===voiceRunId&&voiceMode&&sessionActive&&!panel.hidden)readAnswer('The connection failed briefly. Please say that again.');}
  finally{sending=false;if(sendBtn)sendBtn.disabled=false;quickButtons.forEach(btn=>btn.disabled=false);syncVoice();log.scrollTop=log.scrollHeight;if(!panel.hidden&&!voiceMode)input.focus();else if(voiceMode&&sessionActive&&!voiceSpeaking)scheduleMic();}
 }
 form.addEventListener('submit',e=>{e.preventDefault();if(sending||recording)return;const value=input.value;input.value='';ask(value);});
