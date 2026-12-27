@@ -1,0 +1,359 @@
+{
+  "title": "Cloud Computing",
+  "subtitle": "Information Technology — cloud architectures, service models, operations and responsible resource management",
+  "objectives": [
+    "Distinguish cloud computing from traditional hosted infrastructure using observable characteristics.",
+    "Select service and deployment models according to workload requirements and operational responsibilities.",
+    "Design a simple reliable, secure and cost-aware cloud architecture.",
+    "Interpret basic capacity, availability and billing estimates while recognizing their assumptions."
+  ],
+  "sections": [
+    {
+      "heading": "Understanding the cloud model",
+      "paragraphs": [
+        "Imagine a small design company that needs a file sharing application. Traditionally it might purchase a physical server, install it in its office, configure storage, arrange backups and maintain the machine for several years. It has to decide how much capacity to buy before it knows future demand. Another approach is to obtain suitable computing and storage capabilities through a service interface, increase or decrease capacity when demand changes and pay according to the service agreement. The resources still run on physical equipment somewhere; cloud computing changes the way that equipment is organized, allocated and operated. It does not abolish the need for networks, electricity, physical security or maintenance.",
+        "The National Institute of Standards and Technology describes cloud computing through five characteristics. Self-service means an authorized customer can request and release resources through automated interfaces. Network access makes capabilities available through suitable network connections and client devices. Pooling allows a provider to distribute underlying capacity among consumers, subject to isolation and allocation controls. Elasticity describes the ability to expand and contract capacity relatively quickly. Measurement makes resource consumption observable and supports reporting, control and often billing. A remote server rented for a year with a fixed configuration may be hosted infrastructure without offering many of these cloud capabilities. Conversely, a company can operate a private cloud on its own premises if it provides the relevant service characteristics.",
+        "An application that receives fifty requests each minute during ordinary working hours and five thousand during an annual event presents a capacity planning problem. Buying permanent capacity for the event could leave equipment idle for most of the year. An elastic service might expand during the event and shrink afterward. But scaling is not instant or unlimited. New instances take time to initialize, service quotas may constrain growth and databases may become a bottleneck. A demand forecast, a load test and a plan for exceptional conditions are still necessary."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Characteristic",
+            "Practical evidence",
+            "Question for evaluation"
+          ],
+          "rows": [
+            [
+              "Self-service",
+              "Authorized engineer requests a test environment through an interface",
+              "Can requests be approved and tracked automatically?"
+            ],
+            [
+              "Network access",
+              "Staff reach a service from supported clients through authorized connections",
+              "What happens when the connection fails?"
+            ],
+            [
+              "Resource pooling",
+              "Multiple workloads use capacity allocated from a managed pool",
+              "How are workloads isolated?"
+            ],
+            [
+              "Elasticity",
+              "Extra application workers are started when a queue grows",
+              "How quickly can the workload scale down safely?"
+            ],
+            [
+              "Measured service",
+              "Storage volume and processing hours appear in usage reports",
+              "Can spending be assigned to a team?"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Service models and shared responsibilities",
+      "paragraphs": [
+        "Infrastructure as a service provides building blocks such as virtual machines, networks and storage devices. A virtual machine behaves like a computer with its own operating system, although the underlying physical host may serve several virtual machines. The supplier manages the relevant physical and virtualization layers and the customer generally manages the guest operating system, applications, permissions and data. This model suits workloads needing operating system customization or software that expects server-level control. It demands more operating effort than more abstract services.",
+        "Platform as a service supplies a managed environment in which customers deploy applications or components without operating every underlying layer. A web developer can submit application code and configure its runtime resources rather than install an entire server stack. Platform restrictions may affect supported languages, connection limits or execution durations. Managed databases and message systems similarly move infrastructure tasks to a provider while leaving important decisions about data, configuration and access with the customer.",
+        "Software as a service provides an application for users. A team might subscribe to a collaboration application instead of deploying its own mail or document servers. Customers still manage user accounts, sharing permissions, appropriate data collection and retention settings. They must evaluate export facilities, accessibility and business continuity even when the provider manages the application itself. The boundary of responsibility depends on the purchased service and contract, not simply the marketing category.",
+        "Comparing models requires attention to total effort. A virtual machine may cost little to rent but need frequent patching, monitoring and recovery preparation. A managed platform with a higher monthly charge may reduce routine operational work. A software subscription may be efficient for standard business functions but inadequate when the organization requires a distinctive feature. The best choice depends on the need rather than a belief that one model is inherently more advanced."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Model",
+            "Customer commonly manages",
+            "Provider commonly manages",
+            "Example workload"
+          ],
+          "rows": [
+            [
+              "Infrastructure service",
+              "Guest operating system, installed software, network rules and data",
+              "Physical host and virtualization",
+              "Specialized legacy application"
+            ],
+            [
+              "Platform service",
+              "Application code, settings, data and user access",
+              "Managed runtime and infrastructure",
+              "New web booking service"
+            ],
+            [
+              "Software service",
+              "User identities, content and permitted sharing",
+              "Application and underlying platform",
+              "Shared calendar application"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Deployment and architecture",
+      "paragraphs": [
+        "A public cloud offers services to customers through infrastructure operated for multiple consumers. The term public does not mean that customer documents are automatically visible to everyone. A private cloud serves one organization exclusively and may be operated internally or by another organization. A community cloud serves organizations with shared concerns or requirements. A hybrid cloud connects separate cloud environments in a way that permits appropriate portability or integration. Simply subscribing to two unrelated services does not by itself create an integrated hybrid environment. A multi-cloud strategy uses services from more than one provider, sometimes with little direct integration.",
+        "Consider a fictional reservation application for community sports classes. The browser sends a request to a public-facing endpoint. A load balancer directs requests to healthy application instances. The application checks authenticated access, reads or changes reservation records in a database and returns a result. The database should not be made publicly reachable merely because users access the application online. A separate object storage service could hold class images, with carefully configured access. Logs and monitoring record performance and significant application events, without unnecessarily recording sensitive information.",
+        "Stateless application instances do not rely on a particular worker retaining a user's entire session in local memory. Storing necessary shared state in a suitable external system can help when requests move between instances. In contrast, a database holds durable records requiring consistency and recovery planning. When a user reserves the last available seat, two concurrent requests must not both succeed merely because they reached different workers. Transaction controls and correct application logic remain necessary. Cloud elasticity cannot correct an incorrect booking algorithm.",
+        "Containers package application components and dependencies for a compatible runtime. They commonly share an underlying operating system kernel rather than each containing a full independent guest operating system. A container orchestration system can schedule and replace workloads across suitable hosts, but introduces networking, storage and operational considerations. A function service can run code in response to events without customers managing individual servers. Functions may experience initialization delays and execution constraints. An always-running process with unusual runtime requirements may be better suited to a different service."
+      ]
+    },
+    {
+      "heading": "Availability, backup and disaster recovery",
+      "paragraphs": [
+        "Availability describes how reliably a service can be accessed when needed. Suppose a fictional application has a target of ninety-nine point nine percent availability measured over thirty days. Thirty days contain forty-three thousand two hundred minutes; the remaining one tenth of one percent corresponds to forty-three point two minutes. This simplified allowance assumes a time-based measure and does not predict when failures will occur. Actual service agreements may measure requests instead of time or exclude specified events. A supplier agreement also cannot by itself guarantee that an entire application will meet its own availability target.",
+        "An availability zone is typically an independently arranged infrastructure location within a wider region, though precise definitions vary by supplier. Running redundant application workers across failure domains can limit the effect of one location failing. If all workers depend on the same unavailable database, the system can still stop. Engineers must examine shared dependencies, including identity systems, network paths and external payment or messaging services. Redundancy also requires correct switching behavior when failure occurs.",
+        "Backups protect against certain forms of data loss; replication keeps copies available in different places but may also replicate erroneous changes. An accidental deletion can spread to a replica. A separate recoverable backup with useful retention and appropriate permissions may help recover earlier records. Testing restoration is crucial. A backup that appears successful but cannot be restored in the available time is not sufficient evidence of recovery capability.",
+        "Recovery point objective describes the acceptable amount of data loss expressed as elapsed time. A target of fifteen minutes implies that losing more than fifteen minutes of recent changes would exceed the objective. Recovery time objective describes the target period for restoring the required service. A target of two hours does not automatically follow from the backup interval. Recovery procedures, equipment, dependencies and staff readiness all matter. Document which business functions must be restored first, and test recovery without risking production data."
+      ]
+    },
+    {
+      "heading": "Security and governance",
+      "paragraphs": [
+        "Cloud systems use identities to decide which operations are permitted. Authentication verifies an identity; authorization determines what that identity is allowed to do. A developer who needs to view deployment logs does not automatically need permission to delete databases. Assign permissions to roles based on actual tasks, review them when duties change and avoid sharing privileged accounts. Use appropriate strong authentication, manage service credentials securely, and keep secret values out of source repositories and ordinary logs. Different workloads should use narrowly scoped identities rather than one powerful credential for every operation.",
+        "Network controls reduce unnecessary exposure but are not a complete security strategy. A database may accept connections only from approved application components while still requiring authentication and appropriate data permissions. Encryption in transit protects data exchanged over suitable secure channels; encryption at rest protects stored data under specified conditions. Both depend on correct configuration and key management. Authorized applications can still mishandle information after decrypting it. Classify data, limit collection, determine retention needs and verify applicable organizational and legal requirements before moving sensitive workloads.",
+        "Audit records should support investigation, change accountability and detection of unexpected behavior. Monitor failed access attempts, changes to privileged roles, unusual resource creation and unexpected consumption, using procedures established by the organization. Logs themselves can contain sensitive information, so restrict access and avoid gathering unnecessary personal data. Use a test environment with fabricated inputs when learning. Do not experiment with somebody else's systems or expose a production environment to test a configuration."
+      ]
+    },
+    {
+      "heading": "Cost estimation and measurement",
+      "paragraphs": [
+        "Cloud spending often varies with computing time, stored volume, network transfer, requests and ancillary services. To estimate a simple worker service, suppose four workers run continuously for ten hours each at a fictional rate of zero point zero six currency units per worker hour. That component costs forty hours multiplied by zero point zero six, or two point four units. If forty gigabyte units of outgoing transfer cost zero point one each, the transfer component is four units. Together they cost six point four units before other charges. A separate database, logs, storage and support can add costs. Actual rates, rounding and eligible free allowances depend on the service agreement.",
+        "Tag or label resources according to project, environment and owner so spending can be investigated. Budget notifications are useful, but a notification may not stop the underlying service. Establish approval rules, quotas and safe removal procedures. A forgotten test environment can continue accumulating costs; deleting it carelessly can lose important data. An engineer should distinguish temporary resources from durable data before automating cleanup.",
+        "Track metrics relevant to users and infrastructure. A service can have low average processor utilization while a small number of requests experience severe delays. Examine measures of latency distribution, error frequency and throughput alongside utilization. A high percentile latency highlights slow requests that an average can conceal. When changing capacity, compare similar workloads and observe results over sufficient time. Do not infer causation solely because two metrics changed together."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Usage component",
+            "Assumed usage",
+            "Fictional rate",
+            "Estimated cost"
+          ],
+          "rows": [
+            [
+              "Worker processing",
+              "40 worker hours",
+              "0.06 per hour",
+              "2.40"
+            ],
+            [
+              "Outgoing transfer",
+              "40 units",
+              "0.10 per unit",
+              "4.00"
+            ],
+            [
+              "Storage",
+              "20 unit months",
+              "0.20 per unit month",
+              "4.00"
+            ],
+            [
+              "Request operations",
+              "100 groups of requests",
+              "0.01 per group",
+              "1.00"
+            ],
+            [
+              "Total modeled costs",
+              "Combined listed components",
+              "No additional charges included",
+              "11.40"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "An engineer manually emails a hosting supplier for every capacity change. Which cloud characteristic is weak, and what evidence would improve it?",
+          "answer": "Self-service is weak. An authorized interface through which approved users provision and release resources without individual supplier intervention would demonstrate stronger self-service."
+        },
+        {
+          "question": "A library wants a standard staff scheduling application without maintaining its software. Which model should be evaluated first and what still remains the library's responsibility?",
+          "answer": "Software as a service is a reasonable first candidate. The library must manage identities, permissions, data, exports and suitability for its working practices."
+        },
+        {
+          "question": "A laboratory needs to install a custom operating system extension. Explain a possible model.",
+          "answer": "Infrastructure as a service may permit greater guest operating system control, subject to platform compatibility. The laboratory must plan maintenance, upgrades and protection of the guest."
+        },
+        {
+          "question": "Two application instances accept bookings for the final seat simultaneously. Why is adding instances not the solution?",
+          "answer": "The application must coordinate shared reservation state with suitable transaction or concurrency controls. Additional capacity cannot ensure that an invalid double reservation is prevented."
+        },
+        {
+          "question": "Explain why a private database can support a public-facing application.",
+          "answer": "The public endpoint accepts authorized application requests. The private database accepts appropriate connections from application components and does not need unrestricted internet access."
+        },
+        {
+          "question": "A replica receives an accidental deletion. What separate capability may support recovery?",
+          "answer": "A recoverable backup or other suitable versioned recovery mechanism can preserve the earlier state. Restoration and permissions must be tested beforehand."
+        },
+        {
+          "question": "Calculate the simplified unavailability allowance for 99.5 percent availability over twenty days.",
+          "answer": "Twenty days equal 28,800 minutes. The remaining 0.5 percent is 144 minutes, under the stated time-based assumption."
+        },
+        {
+          "question": "A recovery point objective is thirty minutes and the recovery time objective is three hours. Distinguish them.",
+          "answer": "The first limits acceptable loss of recent data by time; the second states the target period for restoring the required service."
+        },
+        {
+          "question": "A researcher needs to read logs but should not edit roles. Propose access.",
+          "answer": "Assign a narrowly scoped role permitting required log reading without role modification or unrelated administrative rights."
+        },
+        {
+          "question": "A service uses three workers for eight hours at 0.08 each per hour. Calculate that component.",
+          "answer": "There are 24 worker hours. Multiplying by 0.08 gives 1.92 currency units, excluding other resources."
+        },
+        {
+          "question": "A monthly budget alert arrives after unusually heavy usage. Why might the bill still increase?",
+          "answer": "An alert normally informs people or triggers a configured response; it does not necessarily disable billable resources. Authorized investigation and policy-based controls are needed."
+        },
+        {
+          "question": "A test service holds the only copy of important sample data. What should happen before deletion?",
+          "answer": "Identify ownership and retention requirements, preserve necessary data through an approved recovery mechanism, and verify that removal is authorized."
+        },
+        {
+          "question": "Why investigate latency percentiles rather than only average latency?",
+          "answer": "A percentile can expose slower experiences affecting a portion of requests even when the average appears acceptable. Compare workload and error rates too."
+        },
+        {
+          "question": "Design a basic recovery test for a small booking system.",
+          "answer": "Restore an approved backup into an isolated environment with controlled access, verify record consistency and application behavior, measure recovery duration, document findings and remove temporary resources safely."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "Which cloud characteristic concerns expanding and shrinking capacity?",
+      "options": [
+        "Authentication",
+        "Elasticity",
+        "Encryption",
+        "Version control"
+      ],
+      "correct": 1,
+      "explanation": "Elasticity describes adjustment of resource capacity as needs change."
+    },
+    {
+      "question": "Who typically patches the guest operating system in infrastructure as a service?",
+      "options": [
+        "The application customer",
+        "Every end user",
+        "The domain registrar",
+        "No one"
+      ],
+      "correct": 0,
+      "explanation": "Guest maintenance ordinarily remains a customer's duty unless a separate managed arrangement changes it."
+    },
+    {
+      "question": "Which example represents software as a service?",
+      "options": [
+        "A blank virtual disk",
+        "A private network address",
+        "A ready-to-use collaboration application",
+        "A physical machine purchase"
+      ],
+      "correct": 2,
+      "explanation": "The provider operates an application for customer use."
+    },
+    {
+      "question": "Which design reduces unnecessary database exposure?",
+      "options": [
+        "Publish administrator credentials",
+        "Allow all incoming traffic",
+        "Disable authorization",
+        "Restrict database connectivity to approved components and authenticate access"
+      ],
+      "correct": 3,
+      "explanation": "Network restrictions and authenticated access complement one another."
+    },
+    {
+      "question": "A replica automatically copies deletions. Which capability provides a distinct recovery option?",
+      "options": [
+        "A recoverable earlier backup",
+        "More browser tabs",
+        "A bigger screen",
+        "A public endpoint"
+      ],
+      "correct": 0,
+      "explanation": "Recoverable earlier data can help when replication has copied an erroneous change."
+    },
+    {
+      "question": "What does a two-hour recovery time objective describe?",
+      "options": [
+        "Storage price",
+        "Target restoration time",
+        "Number of users",
+        "Length of a secret key"
+      ],
+      "correct": 1,
+      "explanation": "This objective concerns the time to restore required operation."
+    },
+    {
+      "question": "Two workers each operate for five hours at 0.12 per hour. What is the modeled compute cost?",
+      "options": [
+        "0.12",
+        "0.60",
+        "1.20",
+        "12.00"
+      ],
+      "correct": 2,
+      "explanation": "Ten worker hours multiplied by 0.12 equals 1.20."
+    },
+    {
+      "question": "What is the primary meaning of authentication?",
+      "options": [
+        "Compressing files",
+        "Estimating demand",
+        "Selecting a backup location",
+        "Verifying an identity"
+      ],
+      "correct": 3,
+      "explanation": "Authentication verifies identity; authorization determines permitted actions."
+    },
+    {
+      "question": "Which observation may reveal slow requests hidden by averages?",
+      "options": [
+        "A high percentile latency",
+        "A project label alone",
+        "The alphabetic order of logs",
+        "The name of a virtual disk"
+      ],
+      "correct": 0,
+      "explanation": "A latency percentile helps characterize the distribution of user experience."
+    },
+    {
+      "question": "Why test restoration in a controlled environment?",
+      "options": [
+        "To remove all data immediately",
+        "To confirm recovery works without unnecessarily risking production",
+        "To eliminate access controls",
+        "To guarantee no future failure"
+      ],
+      "correct": 1,
+      "explanation": "A controlled restoration tests actual recoverability while limiting operational impact."
+    }
+  ],
+  "summary": [
+    "Cloud computing changes how resources are requested, pooled, measured and scaled; physical infrastructure and service constraints remain.",
+    "Service models allocate responsibilities differently, and architecture must address shared state, dependencies, authorization and recovery.",
+    "Cost and reliability estimates depend on explicit assumptions; monitor actual workloads, verify recovery and manage access throughout the service lifecycle."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Cloud Computing",
+      "lang": "en-US",
+      "transcript": "Imagine that you run a small online registration service. On Monday morning, only twenty people use it. On Friday afternoon, two thousand people arrive. Would you buy enough computers for Friday and leave them idle throughout the rest of the week? Perhaps not. Cloud computing gives us another option. We can request resources when we need them, then release them when demand falls. But let's think carefully about what changes.\nSuppose we choose two application workers. Each one runs for six hours. That makes twelve worker hours. If a worker hour costs ten cents, the compute part of our bill is one dollar and twenty cents. Notice that I said the compute part. Storage, data transfer and other services may appear separately. Never mistake one resource estimate for the whole bill.\nNow picture the database. Where should the registration records go? Should each worker keep its own independent list of the remaining seats? Pause and think about what could happen when two people request the last seat.\nThe answer is that both independent lists might show one seat remaining. We need a suitable shared record and correct controls for concurrent booking. More workers will not fix incorrect application logic.\nOne more question: if a provider runs the platform, can we forget about permissions? No. We still decide who may see and change our records. The provider and the customer have different responsibilities depending on the service.\nSo remember three ideas. Cloud resources can be flexible, usage can be measured, and responsibilities must be understood. Build for the actual demand, test recovery, and examine the costs and access rules before relying on the service.",
+      "src": "audio/information-technology-007-01.mp3"
+    }
+  ]
+}
