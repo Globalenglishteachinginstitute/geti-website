@@ -1,0 +1,352 @@
+{
+  "title": "Vulnerability Management",
+  "subtitle": "Cybersecurity — identifying, prioritizing, remediating and verifying weaknesses in authorized systems",
+  "objectives": [
+    "Explain the difference between a weakness, vulnerability finding, exposure and remediation.",
+    "Establish an authorized asset inventory and use reliable sources to assess findings.",
+    "Prioritize work based on technical severity, organizational context and practical treatment.",
+    "Track remediation, exceptions, verification and progress with clear accountability."
+  ],
+  "sections": [
+    {
+      "heading": "A continuous defensive process",
+      "paragraphs": [
+        "Vulnerability management is a continuing defensive activity concerned with discovering and addressing weaknesses that could harm an organization's information systems. A vulnerability is a weakness that may be exploitable under relevant conditions. A finding is a recorded observation that requires interpretation; a finding may correspond to a genuine vulnerability, a false positive, an incomplete observation or an outstanding verification task. A patch is a change supplied to correct a problem or improve software. Installing patches is important, but vulnerability management also includes inventory, prioritization, configuration improvements, replacement of unsupported components, risk treatment and verification.",
+        "Imagine a fictional learning center with a small set of internal computers, managed laptops, a scheduling application and shared file storage. The center must support lessons every day, so it cannot simply stop all systems whenever a finding appears. At the same time, waiting indefinitely to address confirmed weaknesses can leave the organization exposed. A structured approach helps the center decide which work is urgent, who owns each action, what evidence will establish completion and how services can be maintained safely while changes are performed.",
+        "The activity is performed within explicitly authorized scopes. Do not test systems merely because they are visible on a network or accessible from the internet. Permission should establish the systems, approved methods, timing and contacts, particularly where testing could affect availability. This lesson uses only fictional inventory data and conceptual workflows, not attack instructions or scans of real targets. For actual work, follow the organization's rules, approved tooling, vendor guidance and appropriate change and incident procedures.",
+        "A useful management record links a reported weakness to a specific asset, owner, evidence, applicable version or configuration, assessment date, risk context and proposed treatment. It should distinguish confirmed observations from assumptions. If a scanner reports an installed package version, for instance, the organization still needs to determine whether the finding applies to the actual supported build and configuration. A vendor may have issued a correction that is represented differently across supported releases. Do not close or dismiss a finding solely on the basis of an unfamiliar version string."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Term",
+            "Illustrative meaning",
+            "Management consequence"
+          ],
+          "rows": [
+            [
+              "Asset",
+              "A managed scheduling computer",
+              "Identify ownership and service dependency"
+            ],
+            [
+              "Vulnerability",
+              "A confirmed weakness in supported software",
+              "Determine applicable treatment"
+            ],
+            [
+              "Finding",
+              "A tool or reviewer reports a potential weakness",
+              "Validate evidence and applicability"
+            ],
+            [
+              "Mitigation",
+              "A control reduces exposure or consequence",
+              "Review residual risk and limitations"
+            ],
+            [
+              "Remediation",
+              "The underlying weakness is addressed",
+              "Verify the result before closure"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Inventory and discovery",
+      "paragraphs": [
+        "An asset inventory is the foundation for meaningful coverage. Identify the responsible team and relevant service, broad system type, lifecycle status and appropriate technical information needed to determine applicable advisories. Record when the inventory was last verified. A laptop that is not connected to the network during an inventory update might still be in active use; an unused test system might contain information requiring protection. Do not treat the absence of a recent assessment as proof of safety. Track unknown or unreachable assets for appropriate follow-up.",
+        "Discovery can use authorized inventories, endpoint management records, vendor advisory notices, configuration reviews and approved vulnerability assessment services. Compare known installed products and versions against applicable advisories. For higher-risk or sensitive environments, coordinate collection with service owners so that assessment does not interrupt essential work. The sources are complementary: an advisory can explain a known weakness, an inventory can indicate that a relevant product is present, and local assessment can help determine whether the affected conditions exist.",
+        "CVE identifiers are useful standardized references for publicly catalogued vulnerabilities. An identifier helps teams correlate advisories and records, but it is not in itself a severity score or a guarantee that a particular installation is affected. Some weaknesses in local configuration or custom code may lack a public CVE. Likewise, more than one asset can be affected by the same publicly identified issue. Track findings in a way that represents each affected asset or carefully documented group, while retaining the shared reference when appropriate.",
+        "For a small educational case, suppose an organization manages twenty assets. Eighteen have current approved assessment evidence, and two were unavailable during the scheduled review. The coverage proportion is eighteen divided by twenty, or ninety percent. This says nothing about the security of the two unavailable assets. The next action is to identify their responsible owners, determine why assessment was unavailable, and arrange a safe reviewed follow-up. Coverage is a useful process measure, not a measure of how many systems are secure."
+      ]
+    },
+    {
+      "heading": "Prioritization and context",
+      "paragraphs": [
+        "Technical severity provides one important input. The Common Vulnerability Scoring System, or CVSS, provides standardized descriptions and scores for vulnerability characteristics. Its numerical score is not equivalent to the organization's comprehensive risk estimate. Factors such as actual deployment, data sensitivity, service dependencies, existing controls and evidence of exploitation can influence priorities. The FIRST CVSS specification describes several metric groups that convey different characteristics and contexts. When using scores, record which version and metric information are being consulted, rather than treating every number as inherently comparable.",
+        "Known exploitation evidence can help prioritize defensive work. CISA maintains a catalog of vulnerabilities known to have been exploited, intended as a useful input for prioritization. The fact that a finding appears in a catalog is not proof that the organization's own systems have been exploited. Conversely, absence from the catalog is not proof that a weakness is harmless. Evaluate reliable current advisories, applicability and the organization's exposure. Catalog contents change; this lesson does not assert that any particular real product or vulnerability is currently listed.",
+        "A high technical severity on a system that has been isolated under an approved control may require prompt evaluation and eventual treatment, but the exact response can differ from an applicable weakness on a critical service for which there is credible exploitation evidence and no effective mitigation. Do not use a low score as an automatic reason to ignore a weakness. In particular, several dependencies or operational constraints may change consequences. Document why a priority was chosen, what evidence supports it and when it should be reconsidered."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Fictional finding",
+            "Context",
+            "Example management decision"
+          ],
+          "rows": [
+            [
+              "A",
+              "Applicable weakness on an important service with credible exploitation evidence",
+              "Escalate to authorized urgent remediation planning"
+            ],
+            [
+              "B",
+              "Confirmed weakness on a restricted internal training computer",
+              "Schedule prioritized correction and verify restrictions"
+            ],
+            [
+              "C",
+              "Advisory appears relevant but installed build is unclear",
+              "Collect vendor and inventory evidence before deciding applicability"
+            ],
+            [
+              "D",
+              "Unsupported component with no suitable vendor correction",
+              "Plan approved replacement or other treatment with service owner"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Treatment, testing and exceptions",
+      "paragraphs": [
+        "Treatment means selecting an action appropriate to the verified weakness and operational conditions. A supported update may correct the weakness. A configuration change may remove an unnecessary feature, or replacing an unsupported component may remove dependence on a product that no longer receives appropriate fixes. A compensating control may reduce exposure while a permanent correction is being planned. Treatment is not always the same as installing the latest available update, because dependencies, support conditions and testing requirements need attention.",
+        "Plan the change with service owners. Identify the affected service, approved correction source, version or configuration intended to address the finding, validation criteria, maintenance timing and responsible personnel. Prepare suitable recovery arrangements, including checking the relevant backup or restoration procedure before an important change. Test representative functionality in an authorized environment when feasible. Record dependencies that may make a change more complex and communicate realistic service interruption expectations. For urgent risks, use the organization's approved emergency change process rather than treating urgency as permission to bypass governance entirely.",
+        "Suppose a fictional classroom application has a vendor update that addresses a confirmed weakness. The team obtains the update through an approved source and checks the applicable advisory. A test environment indicates that the scheduling and attendance features operate correctly after installation, but an export function fails. The finding should not simply remain open without action. The technical owner should assess whether another supported correction is available, whether the export failure can be resolved, and whether an approved temporary mitigation is needed while testing continues. The decision may involve both the service owner and security personnel.",
+        "An exception records a temporary or approved departure from the standard remediation plan. It should identify the unresolved finding, owner, reason, compensating controls where applicable, residual risk, approval route and review or expiration date. A manager's informal statement that a patch is inconvenient is not a measured risk decision. Equally, an exception does not magically eliminate the vulnerability. Continue monitoring the applicable conditions and reassess if the circumstances change, especially if new reliable exploitation evidence emerges or existing controls no longer operate."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Treatment status",
+            "Minimum evidence",
+            "Next action"
+          ],
+          "rows": [
+            [
+              "Under review",
+              "Finding recorded but applicability uncertain",
+              "Confirm affected asset and conditions"
+            ],
+            [
+              "Planned",
+              "Applicable weakness and approved change owner",
+              "Schedule and prepare treatment"
+            ],
+            [
+              "Mitigated",
+              "Temporary control applied and checked",
+              "Review residual risk and permanent treatment"
+            ],
+            [
+              "Exception approved",
+              "Documented decision and review deadline",
+              "Reassess at or before the deadline"
+            ],
+            [
+              "Verified closed",
+              "Correction confirmed and relevant checks passed",
+              "Retain necessary evidence and monitor recurrence"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Verification, metrics and continuous improvement",
+      "paragraphs": [
+        "Verification is a crucial distinction between an update action and a resolved finding. A deployment system might report that a job was sent to twelve computers, yet several computers may have been offline or failed installation. Look for evidence that the intended correction was applied and is effective for the actual affected assets. Depending on the finding and approved procedures, relevant evidence could include installed version or configuration records, approved reassessment results and successful service checks. Record scope and date. If assessment results conflict with installation records, investigate rather than assuming the more favorable result is correct.",
+        "Consider twelve confirmed fictional findings that were open at the beginning of a reporting period. Seven are verified corrected by the end, two have temporary mitigations, one is under an approved exception and two remain scheduled for remediation. If no new findings have been included in this cohort, seven divided by twelve gives a verified closure proportion of approximately fifty-eight point three percent. The mitigated and exception findings remain unresolved under this definition; they should not be counted as verified closed. The other five records have different next actions and need separate tracking.",
+        "A separate timeliness measure might count confirmed findings whose remediation due dates occurred within the period. If ten such findings were due and eight were verified closed by their respective due dates, the on-time closure rate is eighty percent. This denominator differs from the twelve opening findings, so it should not be compared directly as if it were the same population. Define metrics consistently, track overdue critical work and record unknown coverage. Otherwise, removing difficult assets or approving many exceptions could make the dashboard look better without reducing underlying risk.",
+        "Vulnerability management and incident response are connected but different. A confirmed weakness does not by itself establish that unauthorized activity occurred. If reliable evidence suggests an actual incident, notify the appropriate response team and follow established procedures for assessment, containment and evidence preservation. Do not perform unapproved investigation or discard relevant records to make a management report easier. Conversely, waiting for evidence of an incident before correcting known weaknesses defeats the preventive purpose of the process.",
+        "Review the system regularly. Examine recurring findings, unresolved ownership, repeated update failures and assets with incomplete inventory evidence. A pattern may suggest a process problem, such as unsupported equipment persisting because no team owns replacement planning. Improving the process can mean clarifying ownership, coordinating maintenance timing, strengthening recovery testing or simplifying supported configurations. The aim is sustained reduction of exposure and harm rather than a single impressive number at the end of a reporting week. Restrict access to detailed findings and protect operational records, since vulnerability information may itself be sensitive.",
+        "An inventory gap is frequently a responsibility gap as well. Imagine a shared teaching computer appears in the list but neither the classroom coordinator nor the technology team believes it is their responsibility to arrange maintenance. The first improvement is to establish an accountable owner and an operational contact rather than repeatedly sending identical notifications to both groups. Document the agreed responsibility and follow up on the next scheduled maintenance. If the system is no longer needed, arrange authorized retirement and appropriate data handling. Removing its entry from the spreadsheet while the computer remains in use would make reported coverage less reliable.",
+        "Consider a small change verification plan for a fictional managed application. Before the authorized maintenance, capture the relevant version and the result of a simple approved functional check. After the supported update, verify that its actual version corresponds to the vendor's corrected release and repeat the same functional check. Record whether the result meets the intended treatment criteria. If a required activity fails, follow the agreed recovery or escalation procedure rather than improvising further changes. This structure makes it possible to determine whether the process addressed both security and availability requirements.",
+        "Reporting can help service owners make choices when presented clearly. Instead of listing only a total number of open findings, separate those awaiting applicability review, those awaiting a planned correction, those under temporary treatment and those overdue without an approved exception. Identify which service decisions are needed and by when. Avoid unnecessarily distributing detailed technical records outside the authorized audience. A useful management summary explains the state of the work and its implications without exposing sensitive system details to readers who do not need them."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Distinguish a finding from a confirmed vulnerability.",
+          "answer": "A finding is a recorded observation that needs interpretation; a confirmed vulnerability is an applicable weakness supported by evidence."
+        },
+        {
+          "question": "What information helps determine whether a vendor advisory applies?",
+          "answer": "The relevant installed product, supported build or version, configuration and advisory conditions."
+        },
+        {
+          "question": "Eighteen of twenty assets have current assessment evidence. Calculate coverage.",
+          "answer": "18 divided by 20 equals 90 percent; the other two require follow-up."
+        },
+        {
+          "question": "Why is a CVE identifier not sufficient to determine risk?",
+          "answer": "It references a vulnerability, while applicability, severity, exposure and organizational impact require additional assessment."
+        },
+        {
+          "question": "Which should receive closer urgent review: a critical exposed service with reliable exploitation evidence or an uncertain finding without applicability evidence?",
+          "answer": "The critical applicable issue warrants prompt authorized urgent planning, while the uncertain finding needs validation."
+        },
+        {
+          "question": "What must happen before testing a real system?",
+          "answer": "Obtain explicit authorization covering the systems, method, timing and relevant contacts."
+        },
+        {
+          "question": "Give an example of temporary mitigation's limitation.",
+          "answer": "A control may reduce exposure while the underlying software weakness remains and requires permanent treatment."
+        },
+        {
+          "question": "What does an exception review date accomplish?",
+          "answer": "It creates a defined point for reassessing approval, controls and residual risk rather than allowing indefinite delay."
+        },
+        {
+          "question": "A deployment reports a job was sent to ten devices, but three were offline. Can all findings be closed?",
+          "answer": "No. Verify the actual correction and relevant service checks for each affected device or documented group."
+        },
+        {
+          "question": "Seven of twelve opening findings are verified closed. Calculate the closure proportion.",
+          "answer": "Seven divided by twelve is approximately 58.3 percent."
+        },
+        {
+          "question": "Eight of ten findings due during the reporting period meet their verified closure deadlines. Calculate on-time closure.",
+          "answer": "Eight divided by ten equals 80 percent."
+        },
+        {
+          "question": "Why distinguish the two preceding measures?",
+          "answer": "They use different denominators and answer different management questions."
+        },
+        {
+          "question": "What should be done if credible evidence suggests an actual incident?",
+          "answer": "Escalate through the authorized incident response procedure and preserve relevant evidence according to that process."
+        },
+        {
+          "question": "Explain why a backup file alone does not establish recoverability.",
+          "answer": "The relevant restoration procedure must be tested under approved conditions to confirm that the data and service can be recovered."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "Which activity is central to vulnerability management?",
+      "options": [
+        "Creating unauthorized tests",
+        "Identifying and addressing weaknesses through a continuing process",
+        "Hiding overdue findings",
+        "Replacing all service owners"
+      ],
+      "correct": 1,
+      "explanation": "The process combines discovery, prioritization, treatment and verification."
+    },
+    {
+      "question": "What is a finding?",
+      "options": [
+        "Proof every asset is compromised",
+        "A guaranteed patch",
+        "A recorded observation requiring interpretation",
+        "A password"
+      ],
+      "correct": 2,
+      "explanation": "Findings need evidence and applicability review."
+    },
+    {
+      "question": "What is needed before assessment of a real system?",
+      "options": [
+        "Public visibility",
+        "A random target list",
+        "A high score",
+        "Explicit authorization for scope and methods"
+      ],
+      "correct": 3,
+      "explanation": "Authorized boundaries protect systems and services."
+    },
+    {
+      "question": "What does a CVE identifier provide?",
+      "options": [
+        "A reference to a catalogued vulnerability",
+        "Proof of local compromise",
+        "A mandatory severity score",
+        "A guarantee of patch success"
+      ],
+      "correct": 0,
+      "explanation": "It helps correlate records but is not a proof of applicability or exploitation."
+    },
+    {
+      "question": "What should accompany a technical severity score?",
+      "options": [
+        "Only the product logo",
+        "Context such as exposure, criticality and controls",
+        "No other information",
+        "An assumed incident date"
+      ],
+      "correct": 1,
+      "explanation": "Risk depends on the actual environment as well as severity."
+    },
+    {
+      "question": "Eighteen of twenty assets were assessed. What is coverage?",
+      "options": [
+        "18 percent",
+        "80 percent",
+        "90 percent",
+        "100 percent"
+      ],
+      "correct": 2,
+      "explanation": "Eighteen divided by twenty is 0.9."
+    },
+    {
+      "question": "What is a temporary exception?",
+      "options": [
+        "Permanent deletion of the weakness",
+        "A completed patch",
+        "A fabricated finding",
+        "Documented approved departure with review conditions"
+      ],
+      "correct": 3,
+      "explanation": "Exceptions retain accountable treatment of unresolved risk."
+    },
+    {
+      "question": "What supports verified closure?",
+      "options": [
+        "Evidence that the correction is effective on the affected asset",
+        "A deployment request alone",
+        "A manager's hope",
+        "Absence of a recent scan"
+      ],
+      "correct": 0,
+      "explanation": "Actual correction and appropriate checks establish closure."
+    },
+    {
+      "question": "Why keep mitigated findings distinct from verified closed findings?",
+      "options": [
+        "They are always harmless",
+        "An underlying weakness may remain",
+        "They cannot be recorded",
+        "They are always incidents"
+      ],
+      "correct": 1,
+      "explanation": "Mitigation may only reduce the exposure or impact."
+    },
+    {
+      "question": "What should a team do with credible evidence of an incident?",
+      "options": [
+        "Delete the case",
+        "Run unapproved investigations",
+        "Follow the authorized incident response process",
+        "Treat it only as a routine patch"
+      ],
+      "correct": 2,
+      "explanation": "Incidents require established response and evidence handling."
+    }
+  ],
+  "summary": [
+    "Vulnerability management begins with authorized scope, reliable asset information and applicable findings.",
+    "Prioritize based on evidence, technical severity, exposure, operational context and consequences.",
+    "Plan treatments with service owners, test changes and document exceptions and review dates.",
+    "Verify actual corrections, measure defined populations, and escalate suspected incidents through approved processes."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Vulnerability Management",
+      "lang": "en-US",
+      "transcript": "Hello! Suppose your organization has twenty managed computers, and the latest authorized assessment covers only eighteen. Can you say ninety percent of the computers are secure? Think about it for a moment. No. Ninety percent is the assessment coverage, not the security result. This distinction is important because vulnerability management depends on accurate evidence. First, maintain an inventory so you know which systems exist and who owns them. Next, compare relevant information with reliable vendor advisories and other approved assessment results. A reported finding is not automatically an applicable weakness. Confirm the relevant conditions. Then prioritize the work. A technical severity score is useful, but consider whether the service is essential, whether there is credible exploitation evidence and which controls already operate. Imagine the team schedules a supported update on twelve computers. The deployment system reports that the job was sent, but three devices were offline. Should we close all twelve findings? No. We need evidence that the correction was actually applied and that appropriate service checks have passed. If a permanent fix must wait, document the reason, temporary control, approval and review date. Remember that a mitigation is not necessarily a permanent correction. And if there is credible evidence of an incident, use the authorized response procedure. To recap, know your assets, validate the evidence, prioritize responsibly, coordinate the treatment and verify the outcome. The goal is to reduce real risk, not merely to make an attractive dashboard.",
+      "src": "audio/cybersecurity-007-01.mp3"
+    }
+  ]
+}

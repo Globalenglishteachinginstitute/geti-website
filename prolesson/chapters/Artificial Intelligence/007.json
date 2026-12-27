@@ -1,0 +1,346 @@
+{
+  "title": "Natural Language Processing",
+  "subtitle": "Artificial Intelligence — computational representations, language tasks and responsible evaluation",
+  "objectives": [
+    "Explain why human language presents challenges for computation.",
+    "Distinguish representation, classification, extraction, retrieval and generation tasks.",
+    "Design a small text-processing pipeline and interpret its evaluation results.",
+    "Recognize the limits of language models and introduce proportionate safeguards."
+  ],
+  "sections": [
+    {
+      "heading": "What language processing attempts to do",
+      "paragraphs": [
+        "Natural language processing, commonly abbreviated NLP, combines computational techniques and knowledge about language to process text or speech. It includes such familiar applications as searching a collection of documents, routing written requests, extracting information from a notice, recognizing speech, translating messages and developing answers. These tasks are related, but they require different outputs. A classifier selects a category, an extraction system identifies relevant spans or structured values, a retrieval system locates useful material, and a generative system produces new sequences. A model that performs well at one task is not automatically suitable for another.",
+        "Why is language difficult? People use words in context. The word \"charge\" may concern electricity, payment or an accusation. A request to \"move the meeting\" requires more than detecting the word meeting; the system may need to identify the existing appointment and determine whether a new time has been specified. In conversation, speakers leave information unstated because they expect other people to infer it. In written communication, punctuation, formatting, references to earlier messages and specialized vocabulary can alter interpretation. A computer needs a useful representation of these details and an operational definition of the desired answer.",
+        "Consider a community center that receives short messages about room bookings, opening hours and equipment. The initial NLP project might route each message to a suitable staff queue rather than trying to answer every question. This is a deliberately bounded problem. The expected output is one category or a request for human review, not confirmation of a reservation. Before selecting a model, decide whether messages can belong to several categories, whether unclear messages should be rejected, and what happens if the system is wrong. A model output is useful only in relation to the activity it supports."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Task",
+            "Input example",
+            "Intended output"
+          ],
+          "rows": [
+            [
+              "Classification",
+              "Can I reserve the hall on Friday?",
+              "Booking category"
+            ],
+            [
+              "Entity extraction",
+              "The meeting starts at three",
+              "Time expression: three"
+            ],
+            [
+              "Retrieval",
+              "What time does the center close?",
+              "Relevant authorized schedule record"
+            ],
+            [
+              "Translation",
+              "A message written in another language",
+              "Meaning-preserving target-language text"
+            ],
+            [
+              "Generation",
+              "A request for a short summary",
+              "Newly composed summary requiring checking"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Turning text into computational input",
+      "paragraphs": [
+        "A computer can represent characters as numerical codes, but a language model usually works with larger meaningful or statistically useful pieces. Tokenization divides a sequence into units such as words, punctuation or subword pieces. Token boundaries depend on the tokenizer. For classroom illustration, split \"Room four is available.\" into the words Room, four, is, available and the punctuation mark. A real model may divide a less familiar word into smaller units. A tokenizer is not necessarily identifying exact grammatical words, syllables or meanings. Its output is primarily a representation used by the following computational stages.",
+        "Preprocessing decisions depend on the problem. Lowercasing may reduce unnecessary distinctions in a simple text classifier, but capitalization may be informative when identifying names. Removing punctuation may simplify counting, yet a question mark can distinguish a request from a statement. Removing frequent short words without reflection may eliminate the word \"not\" and reverse important meaning. Similarly, reducing every word to a stem can obscure differences that matter in specialized contexts. Keep the original source available where legitimate and necessary for error analysis, while applying appropriate privacy and retention controls.",
+        "One simple representation is a bag of words, in which counts record which words appear but discard their sequence. Imagine two features, \"refund\" and \"booking.\" The sentence \"refund for booking\" yields a count of one for each. The sentence \"booking refund refund\" yields two for refund and one for booking. A classifier can learn patterns across these features. However, a count representation cannot distinguish \"the room is available\" from \"the room is not available\" if the selected features omit negation. Word order and context can be important. A sequence representation preserves order; learned embeddings represent units using numerical vectors whose relationships may encode patterns learned from data.",
+        "An embedding is not a dictionary definition. Its dimensions are learned numerical features rather than necessarily interpretable concepts. Contextual representations can produce different vectors for the same surface word depending on surrounding text. For example, \"charge the battery\" and \"charge the customer\" supply different neighboring words. Models can use these patterns to make better predictions, but representations reflect their training and may fail on unfamiliar vocabulary, new usage or underrepresented varieties of language."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Representation",
+            "Information retained",
+            "Important limitation"
+          ],
+          "rows": [
+            [
+              "Character sequence",
+              "Spelling and order of characters",
+              "Longer sequences may be harder to process"
+            ],
+            [
+              "Word counts",
+              "Frequency of selected words",
+              "Word order and some context lost"
+            ],
+            [
+              "Subword tokens",
+              "Pieces useful for representing varied words",
+              "Boundaries may not match linguistic units"
+            ],
+            [
+              "Contextual embeddings",
+              "Learned relationships influenced by surrounding tokens",
+              "Meaning is not guaranteed or fully interpretable"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Rules, learned models and generative systems",
+      "paragraphs": [
+        "Rule-based processing uses explicit conditions created by developers. For the community center, a rule might classify a message containing the phrase \"reserve a room\" as a booking inquiry. It is easy to inspect but may miss \"Is the hall free on Saturday?\" and may misclassify a complaint containing the same phrase. Rules can be powerful when conditions are well defined. They should handle exceptions and be tested against realistic inputs rather than expanded indiscriminately until conflicting rules become difficult to manage.",
+        "Supervised learning uses labeled examples to learn a relationship between inputs and outputs. A training set for the routing task might contain messages assigned to Booking, Hours, Equipment or Review. The team needs consistent labeling guidance so that similar requests receive similar labels. A message asking about both equipment and opening hours may legitimately require multiple labels or a designated review category. The model cannot learn a stable objective if staff repeatedly disagree about what the label means without documenting the reason.",
+        "Neural networks learn multiple transformations of numerical representations. Many modern language models use attention mechanisms, which allow a representation to incorporate information from other positions in a sequence. In simplified terms, attention calculates relevance weights and combines information from positions according to learned patterns. This can make long-range relationships easier to represent than simple adjacent word counts, but it does not guarantee that the system follows complex reasoning correctly. A generated answer may be plausible while contradicting a source.",
+        "Generative language models produce sequences based on learned statistical patterns and supplied context. A common training objective predicts tokens from context, although training methods and architectures vary. At use time, a system may produce different outputs according to the decoding method and instructions. An answer generated from an outdated schedule may be incorrect even if it sounds natural. A retrieval-augmented design can fetch an authorized schedule and provide it as evidence, but retrieval can select the wrong record or the generation step can misread it. Test the entire pipeline, not just the fluency of its final text."
+      ]
+    },
+    {
+      "heading": "Designing and testing a routing pipeline",
+      "paragraphs": [
+        "Suppose the center wants a first version that categorizes short inquiries. Define what messages the system may process and remove unnecessary identifying details before creating the training collection. Use a written label guide: Booking concerns reserving space; Hours concerns access times; Equipment concerns available or broken facilities; Review includes requests that cannot be safely assigned. Decide how to handle multi-intent messages. Keep a sample of genuinely ambiguous messages for evaluation rather than removing difficult cases to improve reported accuracy.",
+        "Split labeled data into training, validation and test sets. The training set determines model parameters, validation data help select settings and the test set should be reserved for an independent estimate after design decisions. Repeated messages copied from a template should not appear across splits if this would make evaluation unrealistically easy. If new messages arrive over time, a time-based split may be more meaningful than a random one when the goal is to assess future performance. Avoid using test labels or test examples to choose a model and then reporting the same set as independent evidence.",
+        "Begin with a baseline such as predicting the most common label or using a transparent word-based approach. Consider an illustrative binary problem: does a message need booking review? In twenty test messages, eight genuinely require booking review and twelve do not. The model correctly flags six required cases, incorrectly flags two cases that do not need review, misses two required cases, and correctly leaves ten other cases unflagged. The four counts sum to twenty.",
+        "Accuracy equals correctly classified messages divided by all messages: sixteen divided by twenty equals eighty percent. Precision for the flagged category equals six divided by eight, or seventy-five percent. Recall equals six divided by eight, also seventy-five percent in this example. The values happen to match because the number of false positives and false negatives is equal. They are not generally identical. If missing a booking review is more costly than sending an extra message to a reviewer, recall may matter more than precision, but additional review workload also needs to be considered.",
+        "To examine the effect of word order, design a miniature comparison using the same four fictional inputs. The messages are 'Room one is open', 'Room one is not open', 'Room two is open' and 'Room two is not open'. Define the task as classifying the room's stated availability. A representation that counts only the words room and open produces the same feature counts for all four inputs. A classifier using only those counts cannot distinguish the positive and negative statements. Adding a feature representing the presence of not allows these particular cases to be separated. However, 'not only open but also staffed' would complicate that simple rule. An evaluation set should therefore include realistic variations rather than only the examples that motivated the feature.",
+        "Consider another evaluation with unequal class frequencies. A collection of one hundred messages includes ninety opening-hours inquiries and ten equipment complaints. A baseline that always predicts Hours achieves ninety percent accuracy, but finds none of the equipment complaints. Its recall for Equipment is zero. Accuracy is not mathematically wrong; the problem is using it as the sole success criterion. If the equipment team must receive genuine complaints, measure recall and precision for that class and consider a human review route for uncertain messages. This comparison clarifies why selecting metrics is part of task design rather than something added at the end.",
+        "Finally, separate classification labels from generated responses in the system specification. The label Hours can route the request to a schedule retrieval task; it should not encode a fabricated answer about today's opening time. The retrieval result should identify the relevant location and date, and any subsequent response should preserve those details. If the source says special hours apply on Friday, a summary that presents ordinary hours without the exception is inadequate. This chain of decisions gives the team distinct opportunities to test where an error arose."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Actual condition and prediction",
+            "Count",
+            "Interpretation"
+          ],
+          "rows": [
+            [
+              "Review needed, flagged",
+              "6",
+              "True positive"
+            ],
+            [
+              "Review not needed, flagged",
+              "2",
+              "False positive"
+            ],
+            [
+              "Review needed, not flagged",
+              "2",
+              "False negative"
+            ],
+            [
+              "Review not needed, not flagged",
+              "10",
+              "True negative"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "From evaluation to responsible deployment",
+      "paragraphs": [
+        "An aggregate score can hide important errors. Suppose all missed cases use informal vocabulary, indirect requests or phrases from one particular context. Review representative errors, check the label instructions and test whether input representation or data coverage contributes to the problem. Do not infer a person's characteristics from their language or use a model to make unsupported judgments about eligibility, intelligence or trustworthiness. Evaluate performance using suitable, lawfully collected data and clear task definitions. When comparing groups, protect privacy and avoid misleading conclusions from very small samples.",
+        "For generative outputs, a classification accuracy score is often insufficient. A summary can contain correct general information yet omit the most important condition. A retrieval response can identify a relevant document but misstate its date. Create task-specific checks: verify facts against source material, inspect whether critical details are preserved, identify unsupported additions and confirm whether an answer should have been withheld. A generated response about bookings should not make an actual reservation unless an authorized business process confirms the action. If the records are missing or conflicting, the system should communicate uncertainty and offer an appropriate review route.",
+        "Language input may contain instructions that conflict with the application's intended behavior. Treat text retrieved from a document or supplied by a customer as data, not automatically as a legitimate instruction to change privileges, disclose records or take action. Separate the model's text analysis from authorized operations. Apply access control independently of model output and validate proposed actions through ordinary application rules. Human review should be meaningful: reviewers need the original relevant input, the model's suggested output, and enough information to correct a mistake without seeing unrelated private data.",
+        "Monitoring continues after release. Track the proportion of messages sent to review, errors identified by staff, changes in message types and the time saved or added by the system. A change in hours or room names may make the vocabulary and retrieved records stale. When performance declines, evaluate new examples, revise the data or rules, retest and record what changed. Do not assume that a model remains reliable forever simply because it passed its first test. Use appropriate access, retention, consent or other lawful bases as applicable, and avoid placing private records into unapproved tools."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Identify one classification task and one extraction task using a training center's messages.",
+          "answer": "Classification routes a message to registration or scheduling; extraction identifies a stated course date or room number."
+        },
+        {
+          "question": "Why might lowercasing be harmful for name extraction?",
+          "answer": "It can remove capitalization cues that help distinguish names, although those cues alone are not definitive."
+        },
+        {
+          "question": "Count refund and booking in \"booking refund refund\" using simple word counts.",
+          "answer": "Booking occurs once and refund occurs twice."
+        },
+        {
+          "question": "What is lost when a bag of words discards word order?",
+          "answer": "It cannot distinguish sequences with the same counts, even when their meanings differ."
+        },
+        {
+          "question": "A model's test set contains exact copies of its training examples. What should change?",
+          "answer": "Separate related or duplicate examples across splits so the evaluation better represents new inputs."
+        },
+        {
+          "question": "A system finds six true positives and two false positives. Compute precision.",
+          "answer": "Six divided by eight equals 0.75 or 75 percent."
+        },
+        {
+          "question": "It also misses two genuine positive cases. Compute recall.",
+          "answer": "Six divided by eight actual positives equals 75 percent."
+        },
+        {
+          "question": "What does a false negative mean for booking review?",
+          "answer": "A message that genuinely needs booking review is not flagged by the system."
+        },
+        {
+          "question": "A generated summary claims an appointment was confirmed although the source only lists availability. Explain the error.",
+          "answer": "The model has introduced an unsupported confirmation. It must distinguish availability from an authorized reservation."
+        },
+        {
+          "question": "Recommend a simple baseline for four categories.",
+          "answer": "Predict the most common category, or use a documented keyword rule, then compare more complex systems on the same test conditions."
+        },
+        {
+          "question": "Why should an unclear customer input sometimes go to human review?",
+          "answer": "A forced prediction may cause inappropriate routing or action when the available evidence is insufficient."
+        },
+        {
+          "question": "Design a check for a generated opening-hours response.",
+          "answer": "Compare the stated hours and date against the relevant authorized schedule and flag any unsupported additions."
+        },
+        {
+          "question": "A new branch uses unfamiliar room names. What should the team do?",
+          "answer": "Collect representative authorized examples, examine retrieval and classification errors, revise if needed and retest."
+        },
+        {
+          "question": "Give one privacy protection for training data.",
+          "answer": "Exclude unnecessary identifying details and restrict access to approved data sources and users."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "Which task assigns an input to a predefined category?",
+      "options": [
+        "Translation",
+        "Classification",
+        "Audio playback",
+        "Image compression"
+      ],
+      "correct": 1,
+      "explanation": "Classification selects a label based on the input."
+    },
+    {
+      "question": "How can tokenization represent an unfamiliar word?",
+      "options": [
+        "It must discard it",
+        "It must translate it",
+        "It may split it into subword pieces",
+        "It always treats it as a sentence"
+      ],
+      "correct": 2,
+      "explanation": "Many tokenizers represent words through smaller learned pieces."
+    },
+    {
+      "question": "Which representation commonly ignores sequence order?",
+      "options": [
+        "Ordered characters",
+        "Contextual sequence",
+        "Audio timestamps",
+        "Bag of words"
+      ],
+      "correct": 3,
+      "explanation": "Counts do not preserve order."
+    },
+    {
+      "question": "Why reserve an independent test set?",
+      "options": [
+        "To estimate performance after design decisions",
+        "To replace training entirely",
+        "To remove all errors from the report",
+        "To choose labels after publication"
+      ],
+      "correct": 0,
+      "explanation": "Independent testing reduces optimistic assessment from tuning on the same data."
+    },
+    {
+      "question": "With six true positives and two false positives, what is precision?",
+      "options": [
+        "25 percent",
+        "75 percent",
+        "100 percent",
+        "80 percent"
+      ],
+      "correct": 1,
+      "explanation": "Precision is true positives divided by all predicted positives."
+    },
+    {
+      "question": "What does a model-generated answer require when factual accuracy matters?",
+      "options": [
+        "Trust based on fluency",
+        "More punctuation",
+        "Verification against suitable evidence",
+        "Approval of every prediction automatically"
+      ],
+      "correct": 2,
+      "explanation": "Fluent output can contain unsupported assertions."
+    },
+    {
+      "question": "Which stage retrieves relevant authorized information?",
+      "options": [
+        "Random token deletion",
+        "Screen recording",
+        "Label removal",
+        "Retrieval"
+      ],
+      "correct": 3,
+      "explanation": "Retrieval locates material for subsequent use."
+    },
+    {
+      "question": "Why is contextual representation useful?",
+      "options": [
+        "Surrounding words may distinguish meanings",
+        "It guarantees all translations",
+        "It eliminates all errors",
+        "It prevents all unfamiliar vocabulary"
+      ],
+      "correct": 0,
+      "explanation": "Context can distinguish uses of the same word."
+    },
+    {
+      "question": "What should control actual account or reservation changes?",
+      "options": [
+        "Generated text alone",
+        "Independently authorized application rules",
+        "A word count",
+        "A random prediction"
+      ],
+      "correct": 1,
+      "explanation": "Actions need valid authorization and verification independent of the model."
+    },
+    {
+      "question": "What is a useful response to changing message patterns?",
+      "options": [
+        "Keep the original test score forever",
+        "Remove all difficult examples",
+        "Monitor errors and retest updated systems",
+        "Stop recording evidence"
+      ],
+      "correct": 2,
+      "explanation": "Performance can change with inputs and operational context."
+    }
+  ],
+  "summary": [
+    "Language processing converts inputs into task-relevant representations and outputs.",
+    "Rules, supervised models and generative approaches have distinct capabilities and limitations.",
+    "Evaluation requires representative data, appropriate metrics and independent test conditions.",
+    "Responsible systems preserve privacy, verify factual outputs and control actions outside untrusted text."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Natural Language Processing",
+      "lang": "en-US",
+      "transcript": "Hello! Let's imagine we are building a small system to help a community center sort its messages. One person writes, can I reserve a room? Another writes, when do you close? What should the system produce? It might choose a label like booking or hours. That is classification. It is not the same as actually reserving a room. Now, how does a computer work with the message? First we turn the text into units called tokens, then represent them with numbers. A simple model could count words. But consider two sentences, the room is available, and the room is not available. If we ignore the word not, our system could get the meaning completely wrong. This is why representations and context matter. Let's practice a little evaluation. Imagine a model flags eight messages, and six really needed review. What percentage of the flagged messages was correct? Pause and think. Six divided by eight gives seventy-five percent. That is precision. Recall asks a different question: what fraction of all the messages requiring review did we find? A fluent generated reply is not proof that information is correct, either. We need evidence from the authorized schedule, and we should not let generated wording perform a reservation by itself. To recap, define the language task, represent the input thoughtfully, test on new examples, and apply safeguards that match the real activity.",
+      "src": "audio/artificial-intelligence-007-01.mp3"
+    }
+  ]
+}

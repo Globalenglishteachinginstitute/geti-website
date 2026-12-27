@@ -1,0 +1,351 @@
+{
+  "title": "Databases",
+  "subtitle": "Computer Science — structured information, relational design, queries and reliable updates",
+  "objectives": [
+    "Explain the role of database management systems and distinguish data, schema and queries.",
+    "Design relational tables using primary keys, foreign keys and suitable constraints.",
+    "Interpret basic SQL queries and reason about joins, aggregates and transactions.",
+    "Describe suitable access controls, backup and recovery considerations."
+  ],
+  "sections": [
+    {
+      "heading": "Data and the database management system",
+      "paragraphs": [
+        "A database is an organized collection of data intended to support retrieval, modification and other operations. A database management system, or DBMS, is software that provides mechanisms for defining, storing, querying and managing the data. A collection of text files or spreadsheets may be adequate for a small isolated task, but it becomes difficult to coordinate repeated information, simultaneous updates and consistent rules as the system grows. A DBMS can centralize the representation and enforce constraints, although its effectiveness depends on design, configuration and maintenance.",
+        "Imagine a community workshop center. It offers courses, accepts bookings and records attendance. If staff store all facts in one large sheet, each booking might repeat the course title, room name and instructor. A later change to a title requires changing many rows, and inconsistent spelling could make it appear that several courses exist. If staff maintain separate copies of the sheet, they may not know which version is authoritative. A database can model courses and bookings separately, with a stable reference connecting the records. This does not remove the need for sound operating procedures, but it reduces unnecessary duplication and makes relationships explicit.",
+        "Distinguish the database schema from the current data. The schema defines tables, columns, types, constraints and relationships. A row represents one recorded instance, such as one booking; a column describes a property, such as booking date. The actual collection of rows changes while the schema may remain stable. A query asks for a subset, transformation or aggregate of those records. An application interface may present a friendly calendar, but its visible design is not itself the database schema.",
+        "Several database models exist. Relational databases represent data in relations commonly implemented as tables and use operations that combine or filter rows. Document-oriented databases commonly store records in structured documents with nested fields. Key-value systems manage values associated with keys. Graph databases emphasize relationships among entities. These models are not interchangeable in all respects. Choose according to the data structure, queries, consistency requirements, operational environment and maintenance resources rather than assuming one product solves every task."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Concept",
+            "Workshop example",
+            "Purpose"
+          ],
+          "rows": [
+            [
+              "Schema",
+              "Definition of Courses and Bookings",
+              "Describes structure and rules"
+            ],
+            [
+              "Row",
+              "One booking for course C1",
+              "Represents an instance"
+            ],
+            [
+              "Column",
+              "booking_status",
+              "Records a particular property"
+            ],
+            [
+              "Query",
+              "List confirmed bookings for C1",
+              "Retrieves or modifies selected data"
+            ],
+            [
+              "DBMS",
+              "Software managing the tables",
+              "Handles data operations and constraints"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Relational modeling and integrity",
+      "paragraphs": [
+        "A primary key identifies a row uniquely within its table and cannot be null. In a fictional course table, use a stable course_id rather than assuming each title is unique. A foreign key references a key in another table, such as the course_id in a booking referring to a course. The reference allows the DBMS to enforce referential integrity. If a booking requires an existing course, inserting a booking with an unknown course identifier should fail under an appropriate foreign key constraint.",
+        "A learner can enroll in several courses, and a course can contain several learners. This is a many-to-many relationship. Model it using an intermediate table such as Enrollments with learner_id and course_id. The enrollment table may also hold facts about that relationship, such as status or enrollment date. If the business rule permits only one enrollment for each learner in a course, enforce uniqueness on the pair. If records must distinguish repeated enrollment attempts or different sessions, the schema needs another suitable identifier or relationship. Do not enforce a rule merely because it makes a simple example easier.",
+        "Normalization is a design approach that reduces undesirable redundancy and dependencies. In a single table where each course title is repeated for every enrolled learner, updating the title creates an update anomaly: some rows may retain the old name. Deleting the last enrollment might inadvertently remove the only information about the course. Splitting courses and enrollments into separate tables reduces these problems. In a normalized pattern, a fact about the course belongs in the course table, while a fact about a learner's participation belongs in the enrollment table. There may be reasons to introduce deliberate redundancy for performance, but those decisions require a consistent update strategy and evidence of need.",
+        "Constraints express permitted data. A NOT NULL constraint prevents absence where a value is required; a UNIQUE constraint can prevent duplicate values or combinations; a CHECK constraint can enforce a condition such as a nonnegative capacity. A foreign key maintains relationships. Choose data types carefully: dates should be represented using suitable date or time types when available rather than arbitrary text, and numerical quantities should use relevant precision. A value such as \"unknown\" does not always mean zero. Avoid confusing missing values, not applicable conditions and measured zero.",
+        "Consider whether a session should have its own identity instead of being represented only by the course identifier. A course might run on Monday and again on Thursday. If a booking references only the course, the organization cannot establish which occurrence the learner intends to attend. A Sessions table can distinguish the two scheduled occurrences while both refer to the same course. If the intended business rule is that a learner may attend each occurrence once, then the enrollment relationship should reference sessions rather than courses, with uniqueness on learner and session. The right design follows the meaning of a booking rather than the convenience of whichever table already exists.",
+        "Missing values require explicit thought. Suppose the attendance result is recorded as attended, absent or not yet recorded. Treating an unrecorded result as absent would misrepresent a learner who has not yet been assessed. A report can count recorded absences separately from missing results. SQL uses a special null marker to represent missing or unknown information; comparing null through ordinary equality does not generally behave like comparing two known values. A query testing for missing results can use IS NULL. Design the schema and application together so that users know what each stored state means."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Table",
+            "Key",
+            "Selected columns"
+          ],
+          "rows": [
+            [
+              "Courses",
+              "course_id",
+              "title, capacity"
+            ],
+            [
+              "Learners",
+              "learner_id",
+              "display_name"
+            ],
+            [
+              "Enrollments",
+              "enrollment_id",
+              "learner_id, course_id, status"
+            ],
+            [
+              "Sessions",
+              "session_id",
+              "course_id, starts_at"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Reading data with SQL",
+      "paragraphs": [
+        "SQL is a language used by many relational DBMSs, with variations across products. The following examples use basic syntax compatible with common relational systems. Suppose Courses contains C1, Writing Skills, capacity twelve; C2, Presentation Skills, capacity eight; and C3, Data Basics, capacity ten. Enrollments contains four records: E1 for learner L1 in C1 confirmed, E2 for L2 in C1 confirmed, E3 for L2 in C2 pending, and E4 for L3 in C2 confirmed. All identifiers and records are fictional.",
+        "The query SELECT title, capacity FROM Courses WHERE capacity >= 10; returns Writing Skills and Data Basics with their capacities. SELECT identifies output columns, FROM identifies the data source, and WHERE filters rows using a condition. Without an ORDER BY clause, do not rely on a particular output order. For a stable alphabetical list, add ORDER BY title; if titles may repeat, a second ordering column can resolve ties.",
+        "A join combines rows through a matching condition. SELECT Courses.title, Enrollments.status FROM Courses JOIN Enrollments ON Courses.course_id = Enrollments.course_id; produces one row per matching enrollment in this example. It does not return a single row per course because C1 and C2 each have two enrollments. C3 has no matching enrollment and is excluded by this inner join. A left join preserves every row from the left-hand table, supplying null values for fields from the unmatched right-hand side.",
+        "An aggregation summarizes multiple rows. SELECT course_id, COUNT(*) FROM Enrollments WHERE status = 'confirmed' GROUP BY course_id; counts confirmed enrollments for courses with at least one matching row. It returns C1 with two and C2 with one. C3 is absent from this query rather than explicitly counted as zero. To include courses with no confirmed enrollments, use a left join with the confirmed condition in the join, followed by a count of a non-null enrollment identifier. A suitable query is SELECT Courses.course_id, COUNT(Enrollments.enrollment_id) FROM Courses LEFT JOIN Enrollments ON Courses.course_id = Enrollments.course_id AND Enrollments.status = 'confirmed' GROUP BY Courses.course_id; It returns C1 with two, C2 with one and C3 with zero. COUNT(*) on the left join would count the placeholder row for C3, yielding a misleading one."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Query operation",
+            "Example effect",
+            "Common mistake"
+          ],
+          "rows": [
+            [
+              "WHERE",
+              "Keep confirmed enrollments",
+              "Treating filter as a change to stored data"
+            ],
+            [
+              "INNER JOIN",
+              "Show matching course and enrollment rows",
+              "Assuming unmatched courses remain"
+            ],
+            [
+              "LEFT JOIN",
+              "Keep every course even without a match",
+              "Filtering out null results unintentionally"
+            ],
+            [
+              "GROUP BY",
+              "Calculate counts by course",
+              "Confusing number of groups with number of rows"
+            ],
+            [
+              "ORDER BY",
+              "Specify presentation order",
+              "Depending on incidental storage order"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Updating data, concurrency and transactions",
+      "paragraphs": [
+        "An INSERT creates a new row; an UPDATE changes selected rows; a DELETE removes selected rows. These operations may affect many records if conditions are not chosen carefully. In a local educational database with the fictional data above, UPDATE Enrollments SET status = 'confirmed' WHERE enrollment_id = 'E3'; changes only that enrollment if the identifier is unique. Without the WHERE condition, an update could change all enrollment statuses. Before performing an important update in an authorized environment, inspect the intended rows, use appropriate controls and confirm the outcome. Do not try sample modification queries against an unfamiliar production database.",
+        "A transaction groups operations into a unit that either completes according to the system's consistency rules or is rolled back on failure. Consider accepting a booking for a course with limited seats. The application must check availability and record the enrollment without allowing simultaneous requests to exceed the permitted capacity. A naive sequence of separate reads and writes may fail if two users observe the same remaining seat at the same time. Both might believe the seat is available and both insert a booking. A database design must address concurrency using suitable transactions, locking, isolation or constraints, depending on the DBMS and business rules.",
+        "The term ACID summarizes common transaction properties. Atomicity means the operations in a transaction are treated as an all-or-nothing unit. Consistency concerns preserving defined database rules through valid transactions. Isolation concerns the effects of concurrent transactions on one another, with different systems and isolation levels providing different guarantees. Durability means committed changes survive failures within the guarantees of the configured system. These properties are not a promise that every potentially incorrect business decision is prevented. If the capacity rule is not represented or implemented correctly, a valid database transaction can still produce an undesirable business outcome.",
+        "In PostgreSQL and various other systems, BEGIN starts an explicit transaction, COMMIT ends it successfully and ROLLBACK abandons changes that have not been committed. Imagine a local test in which a course identifier is invalid during a multi-step enrollment operation. The application should not leave an incomplete related record merely because the first operation succeeded. It should handle the error and roll back or otherwise resolve the transaction appropriately. Exact behavior differs across database products and settings; do not assume all statements have identical transaction behavior everywhere."
+      ]
+    },
+    {
+      "heading": "Indexes, security and recovery",
+      "paragraphs": [
+        "An index is an auxiliary structure that helps the DBMS locate data according to selected columns or expressions. It can improve suitable queries but consumes storage and usually adds work when records change. Indexing every column is not a sound general rule. Examine the actual workload: a large enrollment table may benefit from an index supporting queries by course_id, while rarely queried text may not deserve a dedicated index. Query planners decide how to execute requests based on available information; a full table scan may be faster for a tiny table. Measure the relevant query on representative data rather than inferring speed from the presence of an index.",
+        "Database security requires appropriate authorization and design. Application users should receive only the access necessary for their role. A reporting user who needs aggregate counts usually does not require permission to edit enrollments or view private contact details. Use independently enforced access control and parameterized queries or suitable safe database APIs for values supplied by users. Avoid constructing commands through untrusted string concatenation. Protect backups as well as live data; a copied database can expose the same sensitive records as the original.",
+        "A backup is useful only if it can support restoration when needed. Recovery planning includes identifying acceptable data loss, expected restoration time, backup frequency, retention rules and responsibility for testing. A small training center might create regular backups and periodically restore them into a separate authorized test environment, checking that the expected tables and records are usable. Merely seeing a backup file is insufficient proof of recoverability. Operational arrangements must also distinguish accidental deletion, infrastructure loss and other types of incident. Replication can improve availability, but it can replicate an incorrect deletion too; it is not a replacement for all backup needs.",
+        "Finally, data quality is more than technical validity. A record can satisfy every constraint yet contain an incorrect date or misclassified status. Require a clear interpretation of each field, establish who may correct records, and test reports against known scenarios. Keep audit information where necessary, but minimize unnecessary personal data and avoid retaining it indefinitely without a legitimate reason. A well-designed system makes the correct operation easier and incorrect operations easier to detect."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Why should course title not automatically be used as a primary key?",
+          "answer": "Different courses may share a title or a title may change; a stable unique identifier is preferable."
+        },
+        {
+          "question": "How can a booking be linked to an existing course?",
+          "answer": "Store course_id as a foreign key referencing the course table's key."
+        },
+        {
+          "question": "Describe one update anomaly in a repeated course title.",
+          "answer": "A title change must be applied to many enrollment rows, and missing one produces inconsistent data."
+        },
+        {
+          "question": "Which type of constraint could prevent capacity below zero?",
+          "answer": "A CHECK constraint using a condition such as capacity >= 0, together with an appropriate nullability rule."
+        },
+        {
+          "question": "Which two courses match capacity >= 10 in the example?",
+          "answer": "C1 Writing Skills with twelve and C3 Data Basics with ten."
+        },
+        {
+          "question": "How many matched rows does the inner join of Courses and Enrollments return?",
+          "answer": "Four, one for each example enrollment."
+        },
+        {
+          "question": "Which course has no matching enrollment?",
+          "answer": "C3 Data Basics."
+        },
+        {
+          "question": "Calculate confirmed enrollment counts for C1 and C2.",
+          "answer": "C1 has two confirmed enrollments and C2 has one."
+        },
+        {
+          "question": "Why is COUNT(enrollment_id) used rather than COUNT(*) for unmatched left-join rows?",
+          "answer": "The placeholder row has a null enrollment identifier, so counting that identifier yields zero instead of counting the placeholder itself."
+        },
+        {
+          "question": "What is risky about UPDATE Enrollments SET status = 'confirmed'; without a condition?",
+          "answer": "It can update every row, not just the intended enrollment."
+        },
+        {
+          "question": "Two users see one remaining seat simultaneously. What issue does this illustrate?",
+          "answer": "Concurrency; the reservation process needs suitable transaction and integrity controls."
+        },
+        {
+          "question": "What is the effect of rolling back an uncommitted transaction?",
+          "answer": "Its uncommitted transactional changes are abandoned, subject to the DBMS semantics."
+        },
+        {
+          "question": "Why might an index make some writes more expensive?",
+          "answer": "Insertions and updates may need to maintain the index structure as well as the table."
+        },
+        {
+          "question": "What is an appropriate test of database backup usefulness?",
+          "answer": "Restore it in an authorized separate environment and verify that required records and functions can be recovered."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What defines table structure and constraints?",
+      "options": [
+        "A screen color",
+        "Database schema",
+        "A report heading",
+        "A backup filename"
+      ],
+      "correct": 1,
+      "explanation": "The schema describes structure and integrity rules."
+    },
+    {
+      "question": "Which key identifies a row uniquely?",
+      "options": [
+        "An arbitrary title",
+        "A font choice",
+        "A primary key",
+        "A report label"
+      ],
+      "correct": 2,
+      "explanation": "A primary key uniquely identifies each row and disallows null."
+    },
+    {
+      "question": "What links a booking to a valid course?",
+      "options": [
+        "A duplicate title",
+        "A screenshot",
+        "A paragraph",
+        "A foreign key"
+      ],
+      "correct": 3,
+      "explanation": "Foreign keys support referential integrity."
+    },
+    {
+      "question": "Which clause filters rows in a SELECT query?",
+      "options": [
+        "WHERE",
+        "COMMIT",
+        "INSERT",
+        "BEGIN"
+      ],
+      "correct": 0,
+      "explanation": "WHERE selects rows matching a condition."
+    },
+    {
+      "question": "Which join preserves unmatched courses from the left table?",
+      "options": [
+        "INNER JOIN",
+        "LEFT JOIN",
+        "No join",
+        "Random selection"
+      ],
+      "correct": 1,
+      "explanation": "A left join includes left-side rows even without a match."
+    },
+    {
+      "question": "How many confirmed enrollments belong to C1?",
+      "options": [
+        "Zero",
+        "One",
+        "Two",
+        "Four"
+      ],
+      "correct": 2,
+      "explanation": "E1 and E2 have confirmed status for C1."
+    },
+    {
+      "question": "Which property concerns all-or-nothing transactions?",
+      "options": [
+        "Styling",
+        "Compression",
+        "Alphabetic ordering",
+        "Atomicity"
+      ],
+      "correct": 3,
+      "explanation": "Atomicity prevents partial transactional completion."
+    },
+    {
+      "question": "Why use parameterized queries?",
+      "options": [
+        "To separate supplied values from command structure",
+        "To remove all passwords",
+        "To avoid choosing data types",
+        "To guarantee full access"
+      ],
+      "correct": 0,
+      "explanation": "Parameter handling reduces the risk of untrusted input altering command syntax."
+    },
+    {
+      "question": "Which statement about an index is accurate?",
+      "options": [
+        "It always speeds all operations",
+        "It can help suitable reads but adds storage and maintenance cost",
+        "It replaces backups",
+        "It prevents all invalid data"
+      ],
+      "correct": 1,
+      "explanation": "Index usefulness depends on workload."
+    },
+    {
+      "question": "Why test a backup restoration?",
+      "options": [
+        "To delete production data",
+        "To change every schema",
+        "To verify recoverability rather than merely backup existence",
+        "To avoid access control"
+      ],
+      "correct": 2,
+      "explanation": "Restoration tests whether necessary data can actually be recovered."
+    }
+  ],
+  "summary": [
+    "Databases organize information through schemas, records and relationships.",
+    "Relational keys, normalization and constraints help maintain integrity.",
+    "SQL queries can filter, join and summarize data; transactional updates require care with concurrency.",
+    "Indexes, access control and tested recovery processes support reliable operations."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Databases",
+      "lang": "en-US",
+      "transcript": "Hello! Imagine you have a spreadsheet with fifty enrollment records, and each record repeats the title of the same course. If the course title changes, you have fifty places to check. That is a clue that your data design could be better. Instead, store the course once in a course table, with a unique course identifier. In the enrollment table, keep that identifier as a reference. Now you can connect the records through a join when you need a course title. Why is this helpful? Because each fact has a suitable home. Let's try an example. Course C one has two confirmed learners, course C two has one, and course C three has none. If you use an inner join, C three will not appear, because it has no matching enrollment. How could you keep C three in your report? Pause for a moment. Use a left join from the courses table. When counting enrollments, count the enrollment identifier rather than every result row, so the unmatched course gets zero. One more important idea is a transaction. Suppose two people request the very last available seat. Reading the number of spaces and inserting a record separately may create conflicting bookings. We need a suitable transaction and capacity control. A primary key alone cannot enforce every business rule. Remember, a database needs a good schema, correct queries, safe updates, appropriate access and tested recovery. Those pieces work together to make information reliable.",
+      "src": "audio/computer-science-007-01.mp3"
+    }
+  ]
+}
