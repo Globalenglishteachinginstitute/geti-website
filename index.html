@@ -26247,6 +26247,11 @@ html.geti-robot-chat-open,html.geti-robot-chat-open body{overflow:hidden!importa
 #getiRobotVoiceBar button:disabled{opacity:.45;cursor:default}
 #getiRobotVoiceStatus{font:12px/1.35 Arial,sans-serif;color:#58677c;overflow-wrap:anywhere}
 #getiRobotVoiceStatus:empty{display:none!important}
+#getiRobotPanel.geti-voice-only #getiRobotMessages,#getiRobotPanel.geti-voice-only .geti-robot-quick,#getiRobotPanel.geti-voice-only #getiRobotForm,#getiRobotPanel.geti-voice-only .geti-robot-disclaimer{display:none!important}
+#getiRobotPanel.geti-voice-only #getiRobotVoiceBar{flex:1;min-height:0;justify-content:center;align-items:center;border:0;gap:16px;padding:18px;background:transparent}
+#getiRobotPanel.geti-voice-only .geti-voice-controls{justify-content:center;gap:10px}
+#getiRobotPanel.geti-voice-only #getiRobotVoiceBar button{min-height:48px;padding:12px 16px}
+#getiRobotPanel.geti-voice-only #getiRobotVoiceStatus{text-align:center;max-width:360px}
 @media(max-width:520px){#getiRobotVoiceBar{padding:6px 12px}#getiRobotVoiceBar button{padding:8px 10px;min-height:40px;font-size:12px}}
 #getiRobotInput{flex:1;min-width:0;border:1px solid #a6bad6;border-radius:10px;padding:12px;font:16px Arial,sans-serif}
 #getiRobotForm button{border:0;border-radius:9px;background:#073d83;color:#fff;padding:0 14px;font-weight:bold;cursor:pointer}
@@ -26337,10 +26342,10 @@ function readAnswer(message){
  try{speech.speak(spoken);}catch{currentUtterance=null;voiceSpeaking=false;syncVoice();statusVoice('Audio playback is unavailable in this browser.');}
 }
 function setVoiceMode(active){
- voiceMode=active;input.maxLength=active?1250:1500;
+ voiceMode=active;input.maxLength=active?1250:1500;panel.classList.toggle('geti-voice-only',active);log.setAttribute('aria-hidden',String(active));log.setAttribute('aria-live',active?'off':'polite');
  if(!active){stopRecognition(true);stopSpeech();statusVoice('');}
- else statusVoice(Recognition?'':'Voice input unavailable in this browser. You can type your answer, then use Listen.');
- syncVoice();
+ else statusVoice(Recognition?'':'Voice input unavailable in this browser. Turn off Voice Practice to type.');
+ syncVoice();if(!active)log.scrollTop=log.scrollHeight;
 }
 function stopRecognition(abort=false){
  if(!recognizer)return;
@@ -26362,7 +26367,7 @@ function startRecognition(){
   if(recognizer!==instance)return;
   let interim='';finalText='';
   for(let i=0;i<event.results.length;i++){const word=event.results[i][0]?.transcript||'';if(event.results[i].isFinal)finalText+=' '+word;else interim+=' '+word;}
-  statusVoice(interim.trim()?'Hearing: '+interim.trim():(finalText.trim()?'Heard: '+finalText.trim():'Listening…'));
+  statusVoice('Listening…');
  };
  instance.onerror=event=>{
   if(recognizer!==instance)return;
