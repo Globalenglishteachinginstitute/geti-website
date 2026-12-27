@@ -37,11 +37,14 @@ function missingObject(error:any){
  const status=String(error?.statusCode??error?.status??"");
  return status==="404"||/^(?:not_found|no_such_key|object_not_found)$/i.test(String(error?.code??""))||/object not found|no such key|not found/i.test(String(error?.message??""));
 }
-async function exactDocument(r:any,official:any,type:string){
+function documentFolder(r:any,official:any){
+ const id=norm(official.id),owner=String(r.user_id??''),resultId=String(r.id??'');
+ if(!/^[a-f0-9-]{36}$/i.test(owner)||!/^\d+$/.test(resultId)||!/^GETI-CERT\d{5,12}$/.test(id))throw Error('Invalid issued document identity');
+ return 'official-pdf-v1/'+owner+'/'+resultId+'/'+id;
+}
+async function exactDocument(r:any,official:any,type:string,allowGenerate=true){
  if(!documentTypes(r).includes(type))throw Error("Document unavailable for this examination");
- const id=norm(official.id),owner=String(r.user_id??""),resultId=String(r.id??"");
- if(!/^[a-f0-9-]{36}$/i.test(owner)||!/^\d+$/.test(resultId)||!/^GETI-CERT\d{5,12}$/.test(id))throw Error("Invalid issued document identity");
- const path="official-pdf-v1/"+owner+"/"+resultId+"/"+id+"/"+type+".pdf";
+ const path=documentFolder(r,official)+"/"+type+".pdf";
  const bucket=sb.storage.from(issuedBucket);
  async function read(){
   const {data,error}=await bucket.download(path,{}, {cache:"no-store"});
@@ -52,6 +55,7 @@ async function exactDocument(r:any,official:any,type:string){
   return bytes;
  }
  const existing=await read();if(existing)return existing;
+ if(!allowGenerate)throw Error('Stored PDF unavailable');
  const generated=await makePdf(r,official,type);
  const uploaded=await bucket.upload(path,generated,{contentType:"application/pdf",cacheControl:"0",upsert:false});
  if(!uploaded.error)return generated;
@@ -111,37 +115,83 @@ function certificateEmail(r:any,official:any){
  return {htmlContent,textContent};
 }
 
+
+const MAX_PREP_FAILURES=12;
+const STALE_GENERATION_MS=180000;
+async function authorizedJob(req:Request){
+ const internal=Deno.env.get("GOOGLE_SHEETS_SHARED_SECRET")||"";
+ if(internal.length>=16&&req.headers.get("x-geti-internal")===internal)return true;
+ const token=req.headers.get("x-geti-job-key")||"";
+ if(token.length<32)return false;
+ const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token)))).map(x=>x.toString(16).padStart(2,"0")).join("");
+ const {data,error}=await sb.from("geti_daily_dispatch_auth").select("secret_sha256").eq("id",1).single();
+ return !error&&data?.secret_sha256===digest;
+}
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method==="POST"&&["certificate_pdf","document_pdf"].includes(new URL(req.url).searchParams.get("action")||""))return downloadOfficialCertificate(req);
  if(req.method!=="POST")return json({error:"Not allowed"},405);
- const secret=Deno.env.get("GOOGLE_SHEETS_SHARED_SECRET")||"";
- if(secret.length<16||req.headers.get("x-geti-internal")!==secret)return json({error:"Unauthorized"},401);
+ if(!await authorizedJob(req))return json({error:"Unauthorized"},401);
  let body:any;try{body=await req.json();}catch{return json({error:"Invalid request"},400);}
  const candidate=clean(body.candidate_id);if(!candidate||candidate.length>120)return json({error:"Invalid candidate"},400);
  let job:any=null,providerStarted=false;
+ async function save(status:string,extra:Record<string,unknown>={}){
+  if(!job)return;
+  const {data,error}=await sb.from(tab).update({status,updated_at:new Date().toISOString(),...extra}).eq("id",job.id).eq("status",job.status).eq("attempts",job.attempts).eq("updated_at",job.updated_at).is("sent_at",null).select("id,status,attempts,updated_at").maybeSingle();
+  if(error||!data)throw Error("Notification state changed");job=data;
+ }
  try{
   const {data:r,error}=await sb.from("exam_results").select("id,user_id,candidate_id,name,email,nationality,country,program,exam_hours,percentage,status,certificate_id,subjects,created_at").eq("candidate_id",candidate).eq("status","PASSED").maybeSingle();
   if(error)throw error;if(!r?.user_id||!r.email||!r.name||!Number.isFinite(Number(r.percentage)))return json({status:"NOT_ELIGIBLE"});
   const {data:app,error:ae}=await sb.from("geti_certificate_applications").select("id,status").eq("exam_result_id",r.id).eq("user_id",r.user_id).maybeSingle();if(ae)throw ae;
   if(!app||!["SUBMITTED","APPROVED"].includes(app.status))return json({status:"APPLICATION_REQUIRED"});
-  const existing=await sb.from(tab).select("id,status,attempts,sent_at,updated_at").eq("candidate_id",candidate).eq("notification_type",kind).maybeSingle();
-  if(existing.error)throw existing.error;if(existing.data?.sent_at||existing.data?.status==="SENT")return json({status:"ALREADY_SENT"});
-  if(existing.data?.status==="SENDING")return json({status:"SENDING"});
-  const official=await verify(r);if(!official)return json({status:"ISSUANCE_PENDING"});
-  const apiKey=Deno.env.get("BREVO_API_KEY")||Deno.env.get("SENDINBLUE_API_KEY");if(!apiKey)throw Error("Mail provider configuration missing");
+  const existing=await sb.from(tab).select("id,status,attempts,sent_at,updated_at,error").eq("candidate_id",candidate).eq("notification_type",kind).maybeSingle();
+  if(existing.error)throw existing.error;
+  const prev=existing.data;
+  if(prev?.sent_at||prev?.status==="SENT")return json({status:"ALREADY_SENT"});
+  // Never automatically retry an ambiguous provider outcome.
+  if(prev?.status==="SENDING")return json({status:"SENDING"});
+  if(prev?.status==="FAILED")return json({status:"FAILED_NEEDS_REVIEW"});
+  if(prev?.status==="GENERATING"&&Date.now()-Date.parse(prev.updated_at)<STALE_GENERATION_MS)return json({status:"GENERATING"});
+  if(prev&&Number(prev.attempts||0)>=MAX_PREP_FAILURES)return json({status:"RETRY_LIMIT"});
   const subject="GETI Official Documents - PASSED - "+r.program;
   const stamp=new Date().toISOString();
-  const payload={candidate_id:candidate,email:r.email,recipient_name:r.name,program:r.program,percentage:r.percentage,notification_type:kind,sender_email:sender,subject,status:"SENDING",attempts:(existing.data?.attempts||0)+1,updated_at:stamp};
-  const claim=existing.data?await sb.from(tab).update(payload).eq("id",existing.data.id).eq("status",existing.data.status).select("id").maybeSingle():await sb.from(tab).insert(payload).select("id").maybeSingle();
-  if(claim.error){if(claim.error.code==="23505")return json({status:"SENDING"});throw claim.error;}if(!claim.data)return json({status:"SENDING"});job=claim.data;
-  const id=official.id;
-  const attachment=[];for(const type of documentTypes(r)){const label=documentLabels[type as keyof typeof documentLabels];attachment.push({name:"GETI-"+label+"-"+id+".pdf",content:base64(await exactDocument(r,official,type))});}
+  const payload={candidate_id:candidate,email:r.email,recipient_name:r.name,program:r.program,percentage:r.percentage,notification_type:kind,sender_email:sender,subject,status:"GENERATING",attempts:Number(prev?.attempts||0)+1,updated_at:stamp,error:null};
+  const claim=prev?await sb.from(tab).update(payload).eq("id",prev.id).eq("status",prev.status).eq("attempts",prev.attempts).eq("updated_at",prev.updated_at).is("sent_at",null).select("id,status,attempts,updated_at").maybeSingle():await sb.from(tab).insert(payload).select("id,status,attempts,updated_at").maybeSingle();
+  if(claim.error){if(claim.error.code==="23505")return json({status:"GENERATING"});throw claim.error;}if(!claim.data)return json({status:"GENERATING"});job=claim.data;
+  const official=await verify(r);
+  if(!official){await save("PREPARING",{error:"Official issuance pending"});return json({status:"ISSUANCE_PENDING"});}
+  const id=official.id,types=documentTypes(r);
+  const {data:stored,error:storageError}=await sb.storage.from(issuedBucket).list(documentFolder(r,official),{limit:100});
+  if(storageError)throw storageError;
+  const available=new Set((stored||[]).map(x=>x.name));
+  const missing=types.find(type=>!available.has(type+".pdf"));
+  // Exactly one heavy renderer per invocation. A durable object is the checkpoint.
+  if(missing){
+   await exactDocument(r,official,missing);
+   await save("PREPARING",{attempts:0,error:null});
+   return json({status:"PREPARING",completed:missing,remaining:types.filter(t=>t!==missing&&!available.has(t+".pdf")).length});
+  }
+  const apiKey=Deno.env.get("BREVO_API_KEY")||Deno.env.get("SENDINBLUE_API_KEY");if(!apiKey)throw Error("Mail provider configuration missing");
+  // This invocation only reads already-issued files. No PDF renderer here.
+  const attachment=[];
+  for(const type of types){const label=documentLabels[type as keyof typeof documentLabels];attachment.push({name:"GETI-"+label+"-"+id+".pdf",content:base64(await exactDocument(r,official,type,false))});}
   const {htmlContent,textContent}=certificateEmail(r,official);
+  const requestBody=JSON.stringify({headers:{idempotencyKey:job.id},sender:{name:"Global English Teaching Institute (GETI)",email:sender},to:[{email:r.email,name:r.name}],subject,htmlContent,textContent,attachment});
+  // Commit the irreversible send boundary before contacting the provider.
+  await save("SENDING",{provider:"brevo",error:"Provider outcome not yet confirmed"});
   providerStarted=true;
-  const res=await fetch("https://api.brevo.com/v3/smtp/email",{method:"POST",headers:{"api-key":apiKey,"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({sender:{name:"Global English Teaching Institute (GETI)",email:sender},to:[{email:r.email,name:r.name}],subject,htmlContent,textContent,attachment}),signal:AbortSignal.timeout(30000)});
-  if(!res.ok){await sb.from(tab).update({status:"FAILED",error:"Mail provider HTTP "+res.status,updated_at:new Date().toISOString()}).eq("id",job.id);return json({status:"FAILED"},502);}
-  const logged=await sb.from(tab).update({status:"SENT",provider:"brevo",sent_at:new Date().toISOString(),error:null,updated_at:new Date().toISOString()}).eq("id",job.id);if(logged.error)throw logged.error;
+  const res=await fetch("https://api.brevo.com/v3/smtp/email",{method:"POST",headers:{"api-key":apiKey,"Content-Type":"application/json","Accept":"application/json"},body:requestBody,signal:AbortSignal.timeout(30000)});
+  if(!res.ok){
+   if(res.status===429){await save("PREPARING",{error:"Mail provider rate limited"});return json({status:"RETRY",reason:"RATE_LIMIT"},429);}
+   if(res.status>=400&&res.status<500){await save("FAILED",{error:"Mail provider HTTP "+res.status});return json({status:"FAILED"},502);}
+   await save("SENDING",{error:"Provider outcome unconfirmed; HTTP "+res.status});return json({status:"SENDING"},502);
+  }
+  await save("SENT",{provider:"brevo",sent_at:new Date().toISOString(),error:null});
   return json({status:"SENT"});
- }catch(e){console.error("GETI document delivery failed",e instanceof Error?e.name:"database error");if(job)await sb.from(tab).update({status:providerStarted?"SENDING":"FAILED",error:providerStarted?"Provider outcome unconfirmed; check Brevo before retrying":"Document generation failed",updated_at:new Date().toISOString()}).eq("id",job.id);return json({status:"FAILED"},503);}
+ }catch(e){
+  console.error("GETI document delivery failed",e instanceof Error?e.name:"database error");
+  if(job)try{await save(providerStarted?"SENDING":"PREPARING",{error:providerStarted?"Provider outcome unconfirmed; check Brevo before retrying":"Document preparation failed; will retry"});}catch{}
+  return json({status:"FAILED"},503);
+ }
 });
