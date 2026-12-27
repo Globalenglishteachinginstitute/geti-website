@@ -1,0 +1,79 @@
+import {createClient} from "https://esm.sh/@supabase/supabase-js@2.95.0";
+const sb=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
+const bucket="geti-certificate-share-proof", table="geti_certificate_applications";
+const origins=new Set(["https://getienglish.com","https://www.getienglish.com"]);
+const purposes=new Set(["Employment","Further Studies","Professional Development","Personal Use","Other"]);
+const platforms=new Set(["Facebook","LinkedIn","Instagram","WhatsApp","TikTok","X","Other"]);
+const clean=(v:unknown,n:number)=>String(v??"").trim().slice(0,n);
+const resultFields="id,user_id,candidate_id,name,email,nationality,country,program,exam_hours,percentage,status,certificate_id,created_at";
+function fileMime(b:Uint8Array){if(b.length>=8&&[137,80,78,71,13,10,26,10].every((v,i)=>b[i]===v))return "image/png";if(b.length>=3&&b[0]===255&&b[1]===216&&b[2]===255)return "image/jpeg";if(b.length>=12&&String.fromCharCode(...b.slice(0,4))==="RIFF"&&String.fromCharCode(...b.slice(8,12))==="WEBP")return "image/webp";return "";}
+function publicApp(a:any){return a?{id:a.id,status:a.status,purpose:a.purpose,platform:a.platform,post_url:a.post_url,has_screenshot:!!a.screenshot_path,review_note:a.review_note,created_at:a.created_at,updated_at:a.updated_at}:null;}
+Deno.serve(async(req:Request)=>{
+ const origin=req.headers.get("origin")||"";
+ const headers={"Access-Control-Allow-Origin":origins.has(origin)?origin:"https://getienglish.com","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Cache-Control":"no-store","Vary":"Origin"};
+ const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...headers,"Content-Type":"application/json"}});
+ if(req.method==="OPTIONS")return new Response(null,{status:origins.has(origin)?204:403,headers});
+ if(req.method!=="POST"||!origins.has(origin))return json({error:"Request not allowed."},403);
+ const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"").trim();
+ if(!token)return json({error:"Sign in to GETI first."},401);
+ const {data:auth,error:authError}=await sb.auth.getUser(token);
+ const user=auth?.user;
+ if(authError||!user?.email||!user.email_confirmed_at)return json({error:"A verified GETI account is required."},401);
+ const admin=user.email.toLowerCase()==="admin@getienglish.com";
+ if(Number(req.headers.get("content-length")||0)>12*1024*1024)return json({error:"Request too large."},413);
+ let body:any,form:FormData|null=null;
+ try{if((req.headers.get("content-type")||"").includes("multipart/form-data")){form=await req.formData();body=Object.fromEntries(form.entries());}else body=await req.json();}catch{return json({error:"Invalid request."},400);}
+ const action=clean(body?.action,40);
+ try{
+  if(action.startsWith("admin_")){
+   if(!admin)return json({error:"Administrator access required."},403);
+   if(action==="admin_list"){
+    const {data,error}=await sb.from(table).select("id,status,purpose,platform,post_url,screenshot_path,review_note,created_at,updated_at,exam_results("+resultFields+")").order("created_at",{ascending:false}).limit(200);
+    if(error)throw error;return json({applications:(data||[]).map((a:any)=>({...publicApp(a),result:a.exam_results}))});
+   }
+   const id=clean(body.id,60);
+   const {data:a,error}=await sb.from(table).select("*").eq("id",id).maybeSingle();
+   if(error)throw error;if(!a)return json({error:"Application not found."},404);
+   if(action==="admin_screenshot"){
+    if(!a.screenshot_path)return json({error:"No screenshot."},404);
+    const {data:url,error}=await sb.storage.from(bucket).createSignedUrl(a.screenshot_path,60);
+    if(error)throw error;return json({url:url.signedUrl});
+   }
+   if(action==="admin_review"){
+    const status=clean(body.status,40),note=clean(body.note,500);
+    if(!["APPROVED","CORRECTION_REQUESTED"].includes(status)||status==="CORRECTION_REQUESTED"&&!note)return json({error:"Provide a valid review and correction note."},400);
+    const {error:err}=await sb.from(table).update({status,review_note:note||null,reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",id);if(err)throw err;
+    // Application review never issues, modifies, or validates a certificate or score.
+    return json({success:true});
+   }
+   return json({error:"Unknown administrator action."},400);
+  }
+  if(!["status","submit"].includes(action))return json({error:"Unknown action."},400);
+  const candidate=clean(body.candidate_id,120);
+  if(!candidate)return json({error:"Candidate ID is required."},400);
+  const {data:result,error:resultError}=await sb.from("exam_results").select(resultFields).eq("user_id",user.id).eq("candidate_id",candidate).eq("status","PASSED").order("created_at",{ascending:false}).limit(1).maybeSingle();
+  if(resultError)throw resultError;if(!result)return json({error:"A confirmed PASSED result belonging to your account is required."},404);
+  const {data:existing,error:existingError}=await sb.from(table).select("*").eq("exam_result_id",result.id).eq("user_id",user.id).maybeSingle();
+  if(existingError)throw existingError;
+  if(action==="status")return json({result,application:publicApp(existing)});
+  if(existing&&existing.status!=="CORRECTION_REQUESTED")return json({result,application:publicApp(existing)});
+  const purpose=clean(body.purpose,100),platform=clean(body.platform,40),post=clean(body.post_url,2000);
+  if(body.confirmed!=="true"&&body.confirmed!==true||!purposes.has(purpose)||platform&&!platforms.has(platform))return json({error:"Confirm your information and select a valid purpose."},400);
+  if(post){try{if(!["https:","http:"].includes(new URL(post).protocol))throw Error();}catch{return json({error:"Enter a valid public post link."},400);}}
+  let newPath:string|null=null;
+  const file=form?.get("screenshot");
+  if(file instanceof File&&file.size>0){
+   if(file.size>10*1024*1024)return json({error:"Screenshot must be no larger than 10 MB."},400);
+   const bytes=new Uint8Array(await file.arrayBuffer()),mime=fileMime(bytes);
+   if(!mime||mime!==file.type)return json({error:"Use a valid JPG, PNG or WEBP screenshot."},400);
+   newPath=user.id+"/"+result.id+"/"+crypto.randomUUID()+"."+({"image/png":"png","image/webp":"webp","image/jpeg":"jpg"} as Record<string,string>)[mime];
+   const {error}=await sb.storage.from(bucket).upload(newPath,bytes,{contentType:mime,upsert:false});if(error)throw error;
+  }
+  const data={exam_result_id:result.id,user_id:user.id,purpose,platform:platform||null,post_url:post||null,screenshot_path:newPath||existing?.screenshot_path||null,status:"SUBMITTED",review_note:null,reviewed_at:null,updated_at:new Date().toISOString()};
+  const query=existing?sb.from(table).update(data).eq("id",existing.id).eq("status","CORRECTION_REQUESTED").eq("user_id",user.id):sb.from(table).insert(data);
+  const {data:saved,error:saveError}=await query.select("*").maybeSingle();
+  if(saveError||!saved){if(newPath)await sb.storage.from(bucket).remove([newPath]);const {data:current}=await sb.from(table).select("*").eq("exam_result_id",result.id).eq("user_id",user.id).maybeSingle();if(current)return json({result,application:publicApp(current)});throw saveError||Error("Unable to save application");}
+  if(newPath&&existing?.screenshot_path&&existing.screenshot_path!==newPath)await sb.storage.from(bucket).remove([existing.screenshot_path]);
+  return json({result,application:publicApp(saved)});
+ }catch(err){console.error("GETI certificate application failure",err?.code||err?.name||"unknown");return json({error:"Certificate application service temporarily unavailable. Please retry."},503);}
+});

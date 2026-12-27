@@ -1914,6 +1914,8 @@ module.exports = QRCode;
       if(record.email&&String(record.status||'').match(/^(PASSED|FAILED)$/i)&&typeof window.saveGetiResultToSupabase==='function')window.saveGetiResultToSupabase(record);
       return;
     }
+    // Passed exam documents are rendered only inside the submitted certificate application document host.
+    if(String(record.status||'').trim().toUpperCase()==='PASSED'&&['examPanel','geti30ExamPanel'].includes(panelId))return;
     // Inform only confirmed Malagasy candidates; never change the payment or issuance flow.
     const resultBox=panel.classList.contains('geti-my-result-documents')?null:panel.querySelector(':scope > .result-box');
     if(resultBox){

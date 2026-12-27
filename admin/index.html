@@ -539,6 +539,7 @@ html,body{overflow-x:hidden}
   </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.95.0"></script>
 <script>
 const PROJECT="syawyulrelrhjprnxdyn";
 const BASE="https://"+PROJECT+".supabase.co/functions/v1/";
@@ -561,6 +562,7 @@ const pages=[
   ["students","STUDENTS","03"],
   ["results","EXAM RESULTS","04"],
   ["academicrecords","ACADEMIC RECORDS","DOC"],
+  ["certificateapplications","CERTIFICATE APPLICATIONS","APP"],
   ["certificates","CERTIFICATE QUEUE","05"],
   ["pdfcerts","PDF CERTIFICATES","PDF"],
   ["sendcert","SEND CERTIFICATE","06"],
@@ -638,10 +640,52 @@ function renderNav(){
     '<button data-id="'+id+'" onclick="openPage(\''+id+'\')"><span class="icon">'+icon+'</span>'+label+'</button>'
   ).join("");
 }
+
+let getiApplicationAdminClient=null,getiApplicationAdminSession=null;
+async function getiApplicationAdminApi(action,extra={}){
+ if(!getiApplicationAdminSession?.access_token)throw Error('Sign in with the verified GETI administrator account.');
+ const r=await fetch(BASE+'geti-certificate-application',{method:'POST',headers:{'Content-Type':'application/json','apikey':APIKEY,'Authorization':'Bearer '+getiApplicationAdminSession.access_token},body:JSON.stringify({action,...extra}),cache:'no-store'});
+ const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Application service unavailable.');return d;
+}
+function certificateApplications(){
+ content(pageHead('Certificate Applications','Review applications without changing scores or issuing certificates.')+'<div id="getiApplicationAdminPanel"></div>');
+ const panel=document.getElementById('getiApplicationAdminPanel');
+ if(getiApplicationAdminSession){getiLoadCertificateApplications();return;}
+ panel.innerHTML='<div class="notice">For privacy, sign in with the verified GETI administrator email account to access student screenshot submissions.</div><form id="getiApplicationAdminLogin"><label>Administrator email<input type="email" value="admin@getienglish.com" readonly></label><label>Account password<input id="getiApplicationAdminPassword" type="password" autocomplete="current-password" required></label><button type="submit">SIGN IN</button><p role="status" id="getiApplicationAdminStatus"></p></form>';
+ panel.querySelector('form').onsubmit=async e=>{e.preventDefault();const btn=e.currentTarget.querySelector('button');btn.disabled=true;const status=panel.querySelector('[role=status]');status.textContent='Signing in…';try{
+  if(!window.supabase)throw Error('Secure login library is unavailable.');
+  if(!getiApplicationAdminClient)getiApplicationAdminClient=window.supabase.createClient('https://'+PROJECT+'.supabase.co',APIKEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'geti-certificate-application-admin'}});
+  const {data,error}=await getiApplicationAdminClient.auth.signInWithPassword({email:'admin@getienglish.com',password:panel.querySelector('input[type=password]').value});
+  if(error||!data.session)throw Error(error?.message||'Unable to sign in.');
+  getiApplicationAdminSession=data.session;await getiLoadCertificateApplications();
+ }catch(err){status.textContent=err.message;}finally{btn.disabled=false;}};
+}
+async function getiLoadCertificateApplications(){
+ const panel=document.getElementById('getiApplicationAdminPanel');if(!panel)return;
+ panel.innerHTML='<p>Loading certificate applications…</p>';
+ try{
+  const data=await getiApplicationAdminApi('admin_list');if(!panel.isConnected)return;
+  panel.innerHTML='<div style="display:flex;gap:10px;margin:12px 0"><button data-app-refresh type="button">REFRESH</button><button data-app-logout type="button">SIGN OUT OF APPLICATIONS</button></div><p>Application approval is separate from certificate issuance and payment approval.</p><div data-app-list></div>';
+  panel.querySelector('[data-app-refresh]').onclick=getiLoadCertificateApplications;panel.querySelector('[data-app-logout]').onclick=async()=>{try{await getiApplicationAdminClient?.auth.signOut();}catch{}getiApplicationAdminSession=null;certificateApplications();};
+  const list=panel.querySelector('[data-app-list]');
+  if(!data.applications.length){list.textContent='No certificate applications yet.';return;}
+  data.applications.forEach(a=>{
+   const r=a.result||{},box=document.createElement('section');box.style.cssText='padding:16px;margin:10px 0;background:#fff;border:1px solid #d7e1ec;border-radius:10px;';
+   box.innerHTML='<h3>'+esc(r.name||'Candidate')+'</h3><p>'+esc(r.email||'')+' · '+esc(r.candidate_id||'')+'</p><p>'+esc(r.program||'')+' · '+esc(String(r.percentage??'—'))+'% · '+esc(r.nationality||'')+'</p><p>Status: <strong>'+esc(a.status)+'</strong> · Purpose: '+esc(a.purpose||'')+'</p><p>Certificate record: '+esc(r.certificate_id||'Pending official issuance')+'</p><p>Social media: '+esc(a.platform||'Not shared')+'</p>'+(a.post_url?'<p>Post URL: '+esc(a.post_url)+'</p>':'')+(a.review_note?'<p>Review note: '+esc(a.review_note)+'</p>':'')+'<div style="display:flex;flex-wrap:wrap;gap:8px">'+(a.has_screenshot?'<button type="button" data-app-proof>VIEW SCREENSHOT</button>':'')+'<button type="button" data-app-approve>APPROVE APPLICATION</button><button type="button" data-app-correct>REQUEST CORRECTION</button></div><p data-app-note role="status"></p>';
+   const notice=box.querySelector('[data-app-note]');const proof=box.querySelector('[data-app-proof]');
+   if(proof)proof.onclick=async()=>{proof.disabled=true;try{const x=await getiApplicationAdminApi('admin_screenshot',{id:a.id});const img=document.createElement('img');img.alt='Student social media screenshot';img.src=x.url;img.style.cssText='max-width:100%;max-height:500px;display:block;margin-top:10px;';box.querySelector('img')?.remove();box.append(img);notice.textContent='Private preview (temporary link).';}catch(e){notice.textContent=e.message;}finally{proof.disabled=false;}};
+   async function review(status,note){try{await getiApplicationAdminApi('admin_review',{id:a.id,status,note});await getiLoadCertificateApplications();}catch(e){notice.textContent=e.message;}}
+   box.querySelector('[data-app-approve]').onclick=()=>{if(confirm('Approve this application? This does not issue a certificate.'))review('APPROVED','');};
+   box.querySelector('[data-app-correct]').onclick=()=>{const note=prompt('Tell the candidate what to correct:');if(note?.trim())review('CORRECTION_REQUESTED',note.trim());};
+   list.append(box);
+  });
+ }catch(err){panel.innerHTML='<p role="alert">'+esc(err.message)+'</p><button type="button" data-app-retry>TRY AGAIN</button>';panel.querySelector('button').onclick=()=>{getiApplicationAdminSession=null;certificateApplications();};}
+}
+
 function openPage(id){
   academicCloseDocuments();
   setActive(id);
-  const f={overview, messages, students, results, academicrecords:academicRecords, certificates, pdfcerts:pdfCertificates, sendcert:sendCertificate, sheetstudents:sheetStudents, registrations, analytics, malagasyapproval:malagasyApproval, blocks, publish:publishPage, trash, datamanagement:dataManagement}[id];
+  const f={overview, messages, students, results, academicrecords:academicRecords, certificateapplications:certificateApplications, certificates, pdfcerts:pdfCertificates, sendcert:sendCertificate, sheetstudents:sheetStudents, registrations, analytics, malagasyapproval:malagasyApproval, blocks, publish:publishPage, trash, datamanagement:dataManagement}[id];
   if(f)f();
 }
 
