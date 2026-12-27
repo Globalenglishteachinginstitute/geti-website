@@ -1682,7 +1682,7 @@ Deno.serve(async (req) => {
       certificate_issue_error:
         certificateIssueError,
       exam_locked_after_pass:
-        status === "PASSED",
+        status === "PASSED" && !allowsTwentyHourRetake(registration.exam_name,registration.exam_hours),
       email_blocked_after_exam: false,
       email_notification: emailNotification,
       google_sheets_sync: googleSheetsSync
