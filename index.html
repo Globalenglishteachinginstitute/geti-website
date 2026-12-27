@@ -10744,7 +10744,7 @@ window.printVerifiedCertificate=function(){return false;};
 
   if(window.GETI_SB&&GETI_SB.auth&&typeof GETI_SB.auth.onAuthStateChange==='function'){
     GETI_SB.auth.onAuthStateChange(function(event,session){
-      if(event==='PASSWORD_RECOVERY')showRecoveryForm();
+      if(event==='PASSWORD_RECOVERY'&&!window.getiOtpRecoveryOpening)showRecoveryForm();
       if(event==='SIGNED_IN'&&session&&session.user&&session.user.email_confirmed_at){
         var createStatus=el('getiFirstCreateStatus');
         if(createStatus&&/verification email/i.test(createStatus.textContent||''))createStatus.innerHTML='<div class="geti-email-verified-banner">Email verified successfully. Your GETI account is ready.</div>';
@@ -22844,7 +22844,7 @@ function getiResetSpecialRetry(state,items){
   function buildForgotPane(){
     var pane=el('getiFirstForgotPane');if(!pane)return;
     pane.innerHTML=''
-      +'<div class="geti-first-forgot-heading"><h3>Reset Password</h3><p>Enter your email address. GETI will send a confirmation code, just like account registration.</p></div>'
+      +'<div class="geti-first-forgot-heading"><h3>Recover your account</h3><p>Enter your email address. GETI will send a secure confirmation code so you can sign in without your password.</p></div>'
       +'<div class="geti-simple-forgot-box">'
       +'<div id="getiSimpleForgotEmailStep" class="geti-first-auth-form geti-first-create-form geti-simple-forgot-email-form">'
       +'<label class="geti-first-field full"><span>Email Address</span><input id="getiSimpleForgotEmail" type="email" autocomplete="email" placeholder="Enter your GETI account email"></label>'
@@ -22854,10 +22854,10 @@ function getiResetSpecialRetry(state,items){
       +'<div class="geti-signup-progress" aria-hidden="true"><span class="done">✓</span><i></i><span class="active">2</span></div>'
       +'<div class="geti-signup-code-icon" aria-hidden="true">✉</div>'
       +'<h3>Confirm your email</h3>'
-      +'<p id="getiSimpleForgotCodeText">We sent a confirmation code to your email (6 or 8 digits). Enter it below to verify your account and reset your password.</p>'
+      +'<p id="getiSimpleForgotCodeText">We sent a confirmation code to your email (6 or 8 digits). Enter it and continue to sign in securely to your Student Area.</p>'
       +'<div class="geti-signup-email-box"><span>Email</span><strong id="getiSimpleForgotEmailDisplay">—</strong></div>'
       +'<label class="geti-signup-code-field" for="getiSimpleForgotCode"><span>Confirmation code</span>'
-      +'<input id="getiSimpleForgotCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{6,8}" placeholder="Enter 6- or 8-digit code" ></label>'
+      +'<input id="getiSimpleForgotCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{6,8}" placeholder="Enter 6- or 8-digit code" onkeydown="if(event.key===&quot;Enter&quot;){event.preventDefault();getiSimpleForgotVerifyCode();}"></label>'
       +'<button id="getiSimpleForgotVerifyBtn" class="geti-first-primary-auth full geti-signup-continue" type="button" onclick="getiSimpleForgotVerifyCode()">CONTINUE</button>'
       +'<p class="geti-signup-help">Enter the newest recovery code within 15 minutes. If you have not received it, select RESEND CODE.</p>'
       +'<div class="geti-signup-code-actions"><button type="button" onclick="getiSimpleForgotChangeEmail()">CHANGE EMAIL</button><button type="button" id="getiSimpleForgotResendBtn" onclick="getiSimpleForgotSendCode(true)" aria-describedby="getiSimpleForgotResendWait">RESEND CODE</button></div>'
@@ -22882,7 +22882,8 @@ function getiResetSpecialRetry(state,items){
   }
   window.getiSimpleForgotChangeEmail=function(){
     if(forgotSendBusy||forgotVerifyBusy)return;
-    recoveryVerifiedEmail='';
+    recoveryVerifiedEmail='';forgotVerifiedRecovery=null;
+    var verifyBtn=el('getiSimpleForgotVerifyBtn');if(verifyBtn)verifyBtn.textContent='CONTINUE';
     var a=el('getiSimpleForgotEmailStep'),b=el('getiSimpleForgotCodeStep'),c=el('getiSimpleForgotPasswordStep'),status=el('getiFirstResetStatus');
     if(a)a.hidden=false;if(b)b.hidden=true;if(c)c.hidden=true;
     if(status)status.innerHTML='';
@@ -22898,53 +22899,85 @@ function getiResetSpecialRetry(state,items){
     if(!validEmail(email)){if(status)status.innerHTML='<span class="bad">Enter a valid email address.</span>';return}
      forgotSendBusy=true;if(btn)btn.disabled=true;if(resendBtn)resendBtn.disabled=true;if(status)status.innerHTML='<span class="ok">Sending confirmation code...</span>';
     try{
-      recoveryVerifiedEmail='';
+      recoveryVerifiedEmail='';forgotVerifiedRecovery=null;
+      var verifyBtn=el('getiSimpleForgotVerifyBtn');if(verifyBtn)verifyBtn.textContent='CONTINUE';
       await accountApi({action:'send_password_reset_code',email:email});forgotDeadline=Date.now()+900000;syncForgotResend();
       try{sessionStorage.setItem('GETI_RESET_EMAIL',email);sessionStorage.removeItem('GETI_RESET_TICKET')}catch(e){}
       var a=el('getiSimpleForgotEmailStep'),b=el('getiSimpleForgotCodeStep'),c=el('getiSimpleForgotPasswordStep'),d=el('getiSimpleForgotEmailDisplay'),code=el('getiSimpleForgotCode');
-      if(a)a.hidden=true;if(b)b.hidden=false;if(c)c.hidden=true;if(d)d.textContent=email;if(code){code.value='';setTimeout(function(){code.focus()},80)}
+      if(a)a.hidden=true;if(b)b.hidden=false;if(c)c.hidden=true;if(d)d.textContent=email;if(code){code.value='';code.disabled=false;setTimeout(function(){code.focus()},80)}
       if(status)status.innerHTML='<span class="ok">✓ Confirmation code sent. Check your Inbox or Spam/Junk, then enter the newest 6- or 8-digit code below.</span>';
     }catch(e){if(status)status.innerHTML='<span class="bad">'+esc(e.message||'Unable to send reset code.')+'</span>'}
     finally{forgotSendBusy=false;if(btn)btn.disabled=false;syncForgotResend()}
   };
   var forgotVerifyBusy=false;
   var recoveryVerifiedEmail='';
+  var forgotVerifiedRecovery=null;
+  // The verified recovery OTP creates a genuine Supabase Auth session.
+  // Validate the current session and user on the server before entering the protected area.
+  window.getiOpenOtpRecoveryArea=async function(recovery){
+    var sb=window.GETI_SB, current=await getiReadSession(), session=current?.data?.session;
+    if(current?.error||!session?.access_token||session.user?.id!==recovery.id||
+       String(session.user.email||'').trim().toLowerCase()!==recovery.email)
+      throw new Error('Your secure session is unavailable. Retry or request a new code.');
+    var verified=await sb.auth.getUser(session.access_token),user=verified?.data?.user;
+    if(verified?.error||!user?.email_confirmed_at||user.id!==recovery.id||
+       String(user.email||'').trim().toLowerCase()!==recovery.email)
+      throw new Error('Your authenticated account could not be confirmed. Retry or request a new code.');
+    var active=await getiReadSession();
+    if(active?.error||active?.data?.session?.user?.id!==recovery.id)
+      throw new Error('Your session changed. Please request a new code.');
+    if(typeof window.getiOpenSecondArea!=='function'||await window.getiOpenSecondArea()===false)
+      throw new Error('Your code was verified, but the Student Area could not open. Please retry.');
+    try{
+      ['GETI_RESET_TICKET','GETI_RESET_EMAIL','GETI_RECOVERY_EMAIL','GETI_RECOVERY_DEADLINE'].forEach(function(k){sessionStorage.removeItem(k)});
+    }catch(e){}
+  };
   window.getiSimpleForgotVerifyCode=async function(){
     if(forgotVerifyBusy||forgotSendBusy)return;
-    var email=forgotEmail(),code=String((el('getiSimpleForgotCode')||{}).value||'').replace(/\s+/g,'').trim(),status=el('getiFirstResetStatus'),btn=el('getiSimpleForgotVerifyBtn');
-    if(Date.now()>=forgotDeadline){if(status)status.textContent='Code expired. Request a new confirmation code.';return;}
-    if(!/^(?:\d{6}|\d{8})$/.test(code)){if(status)status.innerHTML='<span class="bad">Enter the complete 6- or 8-digit confirmation code.</span>';return}
+    var email=forgotEmail(),input=el('getiSimpleForgotCode'),code=String(input?.value||'').replace(/\s+/g,'').trim(),status=el('getiFirstResetStatus'),btn=el('getiSimpleForgotVerifyBtn');
     if(!validEmail(email)){if(status)status.innerHTML='<span class="bad">Please enter a valid email address.</span>';return}
+    if(!forgotVerifiedRecovery||forgotVerifiedRecovery.email!==email){
+      forgotVerifiedRecovery=null;
+      if(Date.now()>=forgotDeadline){if(status)status.textContent='Code expired. Request a new confirmation code.';return;}
+      if(!/^(?:\d{6}|\d{8})$/.test(code)){if(status)status.innerHTML='<span class="bad">Enter the complete 6- or 8-digit confirmation code.</span>';return}
+    }
     var sb=window.GETI_SB;
-    if(!sb||!sb.auth||typeof sb.auth.verifyOtp!=='function'){
+    if(!sb?.auth||typeof sb.auth.verifyOtp!=='function'){
       if(status)status.innerHTML='<span class="bad">Secure password recovery service is unavailable. Please reload the page.</span>';return;
     }
     forgotVerifyBusy=true;
     if(btn){btn.disabled=true;btn.textContent='CONFIRMING...'}
+    if(input)input.disabled=true;
     if(status)status.innerHTML='<span class="ok">Confirming your code securely...</span>';
     try{
-      // Supabase Auth itself verifies the recovery OTP and creates a recovery session.
-      // Do not call geti-account.verify_password_reset_code: its database ticket insertion
-      // can return HTTP 401 after a valid OTP, consuming the one-time code.
-      var result=await sb.auth.verifyOtp({email:email,token:code,type:'recovery'});
-      if(result&&result.error)throw result.error;
-      if(!result||!result.data||!result.data.session||!result.data.session.access_token)
-        throw new Error('Recovery session was not received. Request a new confirmation code.');
-      recoveryVerifiedEmail=email;
-      try{sessionStorage.setItem('GETI_RESET_EMAIL',email);sessionStorage.removeItem('GETI_RESET_TICKET')}catch(e){}
-      var b=el('getiSimpleForgotCodeStep'),c=el('getiSimpleForgotPasswordStep');
-      if(b)b.hidden=true;
-      if(c)c.hidden=false;
-      if(status)status.innerHTML='<span class="ok">✓ Code verified. Choose your new password.</span>';
-      var codeInput=el('getiSimpleForgotCode');if(codeInput)codeInput.value='';
-      initPasswordToggles();
-      var np=el('getiSimpleForgotNewPassword');if(np)setTimeout(function(){np.focus()},80);
-    }catch(e){
+      if(!forgotVerifiedRecovery){
+        window.getiOtpRecoveryOpening=true;
+        var result=await sb.auth.verifyOtp({email:email,token:code,type:'recovery'});
+        if(result?.error)throw result.error;
+        var session=result?.data?.session;
+        if(!session?.access_token||!session.user?.id||String(session.user.email||'').trim().toLowerCase()!==email)
+          throw new Error('Recovery session was not received. Request a new confirmation code.');
+        forgotVerifiedRecovery={id:session.user.id,email:email};
+        forgotDeadline=0;
+        if(input)input.value='';
+      }
+      if(status)status.innerHTML='<span class="ok">✓ Code verified. Opening your GETI Student Area...</span>';
+      await window.getiOpenOtpRecoveryArea(forgotVerifiedRecovery);
+      forgotVerifiedRecovery=null;
       recoveryVerifiedEmail='';
-      var m=String(e&&e.message||'Unable to verify your recovery code.');
-      if(/expired|invalid|token|otp|already used/i.test(m))m='The code is invalid, expired or already used. Select RESEND CODE and enter the newest code.';
+      var a=el('getiSimpleForgotEmailStep'),b=el('getiSimpleForgotCodeStep'),c=el('getiSimpleForgotPasswordStep');
+      if(a)a.hidden=false;if(b)b.hidden=true;if(c)c.hidden=true;
+      if(status)status.innerHTML='<span class="ok">✓ Signed in successfully.</span>';
+    }catch(e){
+      var m=String(e?.message||'Unable to verify your recovery code.');
+      if(!forgotVerifiedRecovery&&/expired|invalid|token|otp|already used/i.test(m))m='The code is invalid, expired or already used. Select RESEND CODE and enter the newest code.';
       if(status)status.innerHTML='<span class="bad">'+esc(m)+'</span>';
-    }finally{forgotVerifyBusy=false;if(btn){btn.disabled=false;btn.textContent='CONTINUE'}syncForgotResend();}
+    }finally{
+      window.getiOtpRecoveryOpening=false;forgotVerifyBusy=false;
+      if(btn){btn.disabled=false;btn.textContent=forgotVerifiedRecovery?'RETRY OPEN STUDENT AREA':'CONTINUE'}
+      if(input)input.disabled=!!forgotVerifiedRecovery;
+      syncForgotResend();
+    }
   };
   var forgotSaveBusy=false;
   window.getiSimpleForgotSavePassword=async function(){
@@ -27073,14 +27106,16 @@ body.geti-inside-portal-open #geti30ExamPanel .registration-form{max-width:100%!
     statusMessage(status,'<span class="ok">Verifying your recovery code...</span>');
     try{
       if(Date.now()>=Number(sessionStorage.getItem('GETI_RECOVERY_DEADLINE')||0))throw new Error('Code expired. Request a new confirmation code.');
+      window.getiOtpRecoveryOpening=true;
       var result=await GETI_SB.auth.verifyOtp({email:email,token:token,type:'recovery'});
-      if(result&&result.error)throw result.error;
-      if(!result||!result.data||!result.data.session)throw new Error('The recovery code could not be verified. Request a new code and try again.');
-      statusMessage(status,'<div class="ok">Code verified. Create your new password below.</div>'+
-        '<label class="geti-first-field full" style="display:block;margin-top:12px"><span>New Password</span><input id="getiRecoveryNewPassword" type="password" autocomplete="new-password" minlength="6" maxlength="12" placeholder="6 to 12 characters"></label>'+
-        '<label class="geti-first-field full" style="display:block;margin-top:10px"><span>Confirm New Password</span><input id="getiRecoveryConfirmPassword" type="password" autocomplete="new-password" minlength="6" maxlength="12" placeholder="Repeat your new password"></label>'+
-        '<button type="button" class="geti-first-primary-auth full" style="margin-top:10px" onclick="getiCompletePasswordRecovery()">UPDATE PASSWORD</button>');
-    }catch(err){statusMessage(status,'<span class="bad">'+safeText(err&&err.message||'Invalid or expired recovery code.')+'</span>');}
+      if(result?.error)throw result.error;
+      var session=result?.data?.session;
+      if(!session?.access_token||!session.user?.id||String(session.user.email||'').trim().toLowerCase()!==email.trim().toLowerCase())
+        throw new Error('The recovery code could not be verified. Request a new code and try again.');
+      statusMessage(status,'<span class="ok">Code verified. Opening your Student Area...</span>');
+      await window.getiOpenOtpRecoveryArea({id:session.user.id,email:email.trim().toLowerCase()});
+      statusMessage(status,'<span class="ok">Signed in successfully.</span>');
+    }catch(err){statusMessage(status,'<span class="bad">'+safeText(err&&err.message||'Invalid or expired recovery code.')+'</span>');}finally{window.getiOtpRecoveryOpening=false;}
   };
   window.getiCompletePasswordRecovery=async function(){
     var pw=byId('getiRecoveryNewPassword'),confirm=byId('getiRecoveryConfirmPassword'),status=byId('getiFirstResetStatus');
