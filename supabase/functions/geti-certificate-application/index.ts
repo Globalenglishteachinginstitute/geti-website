@@ -8,6 +8,14 @@ const clean=(v:unknown,n:number)=>String(v??"").trim().slice(0,n);
 const resultFields="id,user_id,candidate_id,name,email,nationality,country,program,exam_hours,percentage,status,certificate_id,created_at";
 function fileMime(b:Uint8Array){if(b.length>=8&&[137,80,78,71,13,10,26,10].every((v,i)=>b[i]===v))return "image/png";if(b.length>=3&&b[0]===255&&b[1]===216&&b[2]===255)return "image/jpeg";if(b.length>=12&&String.fromCharCode(...b.slice(0,4))==="RIFF"&&String.fromCharCode(...b.slice(8,12))==="WEBP")return "image/webp";return "";}
 function publicApp(a:any){return a?{id:a.id,status:a.status,purpose:a.purpose,platform:a.platform,post_url:a.post_url,has_screenshot:!!a.screenshot_path,review_note:a.review_note,created_at:a.created_at,updated_at:a.updated_at}:null;}
+
+function queueDocumentEmail(candidateId:string){
+ const secret=Deno.env.get("GOOGLE_SHEETS_SHARED_SECRET")||"",url=Deno.env.get("SUPABASE_URL")||"",key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
+ if(secret.length<16||!url||!key||!candidateId)return;
+ const task=fetch(url+"/functions/v1/geti-certificate-documents-mail",{method:"POST",headers:{"Content-Type":"application/json","apikey":key,"Authorization":"Bearer "+key,"x-geti-internal":secret},body:JSON.stringify({candidate_id:candidateId})}).then(async r=>{await r.text();if(!r.ok)console.warn("GETI documents delivery not confirmed",r.status);}).catch(()=>console.warn("GETI documents delivery connection failed"));
+ const runtime=(globalThis as any).EdgeRuntime;if(runtime?.waitUntil)runtime.waitUntil(task);
+}
+
 Deno.serve(async(req:Request)=>{
  const origin=req.headers.get("origin")||"";
  const headers={"Access-Control-Allow-Origin":origins.has(origin)?origin:"https://getienglish.com","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Cache-Control":"no-store","Vary":"Origin"};
@@ -43,6 +51,7 @@ Deno.serve(async(req:Request)=>{
     const status=clean(body.status,40),note=clean(body.note,500);
     if(!["APPROVED","CORRECTION_REQUESTED"].includes(status)||status==="CORRECTION_REQUESTED"&&!note)return json({error:"Provide a valid review and correction note."},400);
     const {error:err}=await sb.from(table).update({status,review_note:note||null,reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",id);if(err)throw err;
+    if(status==="APPROVED"){const {data:exam}=await sb.from("exam_results").select("candidate_id").eq("id",a.exam_result_id).maybeSingle();if(exam?.candidate_id)queueDocumentEmail(exam.candidate_id);}
     // Application review never issues, modifies, or validates a certificate or score.
     return json({success:true});
    }
@@ -66,6 +75,7 @@ Deno.serve(async(req:Request)=>{
   if(existingError)throw existingError;
   if(existing&&existing.status!=="CORRECTION_REQUESTED"){
    await sb.from(drafts).delete().eq("user_id",user.id).eq("exam_result_id",result.id);
+   queueDocumentEmail(candidate);
    return json({result,application:publicApp(existing),draft:null});
   }
   const {data:prior,error:de}=await sb.from(drafts).select("*").eq("user_id",user.id).maybeSingle();if(de)throw de;
@@ -101,6 +111,7 @@ Deno.serve(async(req:Request)=>{
   if(saveError||!saved){if(newPath)await sb.storage.from(bucket).remove([newPath]);const {data:current}=await sb.from(table).select("*").eq("exam_result_id",result.id).eq("user_id",user.id).maybeSingle();if(current)return json({result,application:publicApp(current)});throw saveError||Error("Unable to save application");}
   if(newPath&&existing?.screenshot_path&&existing.screenshot_path!==newPath)await sb.storage.from(bucket).remove([existing.screenshot_path]);
   await sb.from(drafts).delete().eq("user_id",user.id).eq("exam_result_id",result.id);
+  queueDocumentEmail(candidate);
   return json({result,application:publicApp(saved)});
  }catch(err){console.error("GETI certificate application failure",err?.code||err?.name||"unknown");return json({error:"Certificate application service temporarily unavailable. Please retry."},503);}
 });
