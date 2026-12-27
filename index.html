@@ -17019,6 +17019,7 @@ function renderMyResults(results,user){
         const card=cards[index];if(!card)return;
         if(String(raw.status||'').trim().toUpperCase()==='PASSED'){const application=document.createElement('section');card.append(application);getiMountCertificateApplication(application,raw,user);}else getiMountDocumentCenter(card,raw,user);
     });
+    setTimeout(()=>window.getiResumeCertificateApplication?.(),0);
 }
 
 let getiDocumentHostSequence=0;
@@ -17186,9 +17187,10 @@ function getiMountCertificateApplication(card,raw,user){
  if(!card||String(raw.status||'').toUpperCase()!=='PASSED')return;
  const candidate=String(raw.candidate_id||raw.id||'').trim();
  if(!candidate)return;
- card.classList.add('geti-certificate-application');
+ card.classList.add('geti-certificate-application');card.dataset.caCandidate=candidate;
  card.innerHTML='<div class="geti-ca-intro"><button class="btn btn-gold" type="button" data-ca-start>TAKE MY CERTIFICATE</button><p data-ca-note role="status"></p></div>';
- const note=()=>card.querySelector('[data-ca-note]');
+ let view=card,dialog=null,draft={},queue=Promise.resolve(),localKey='';
+ const note=()=>view.querySelector('[data-ca-note]');
  const say=t=>{const n=note();if(n)n.textContent=t;};
  const endpoint=GETI_SUPABASE_URL+'/functions/v1/geti-certificate-application';
  let canonical=null,application=null;
@@ -17198,11 +17200,30 @@ function getiMountCertificateApplication(card,raw,user){
   const isForm=payload instanceof FormData;
   const headers={'apikey':GETI_SUPABASE_KEY,'Authorization':'Bearer '+session.access_token};
   if(!isForm)headers['Content-Type']='application/json';
-  const r=await fetch(endpoint,{method:'POST',headers,body:isForm?payload:JSON.stringify(payload),cache:'no-store',signal:AbortSignal.timeout?.(45000)});
+  const r=await fetch(endpoint,{method:'POST',headers,body:isForm?payload:JSON.stringify(payload),cache:'no-store',keepalive:!isForm,signal:AbortSignal.timeout?.(45000)});
   const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Certificate application is temporarily unavailable.');
   return d;
  }
+ function remember(){try{if(localKey)localStorage.setItem(localKey,JSON.stringify(draft));}catch{}}
+ function save(changes){
+  draft={...draft,...changes,updated_at:new Date().toISOString()};remember();
+  const payload={...draft,action:'save_draft',candidate_id:candidate};
+  queue=queue.catch(()=>{}).then(()=>api(payload));queue.catch(()=>say('Draft saved on this device. Reconnect to sync.'));return queue;
+ }
+ function closeWizard(){if(dialog){dialog.close();dialog.remove();dialog=null;}view=card;}
+ function showWizard(){
+  if(dialog)return;
+  dialog=document.createElement('dialog');dialog.className='geti-certificate-application geti-ca-resume-dialog';dialog.setAttribute('aria-label','Certificate application');
+  dialog.addEventListener('cancel',e=>{e.preventDefault();say('Complete the application or choose Save & Leave.');});
+  document.body.append(dialog);view=dialog;dialog.showModal();
+ }
+ function addLeave(){
+  const button=document.createElement('button');button.type='button';button.className='btn';button.textContent='SAVE & LEAVE';button.style.marginTop='12px';
+  button.onclick=async()=>{button.disabled=true;try{await save({});window.getiCaResumeDeferred=true;closeWizard();card.querySelector('[data-ca-start]').textContent='CONTINUE CERTIFICATE APPLICATION';say('Draft saved. It will reopen when you return.');}catch(e){button.disabled=false;say('Saved on this device. Please reconnect to save online before leaving.');}};
+  view.append(button);
+ }
  function openDocuments(){
+  try{if(localKey)localStorage.removeItem(localKey);}catch{} closeWizard();window.getiCaResumeDeferred=false;
   const result={...raw,...canonical,id:canonical.candidate_id,candidate_id:canonical.candidate_id,exam_result_id:canonical.id,program:canonical.program,hours:canonical.exam_hours,serverConfirmed:true};
   card.classList.remove('geti-certificate-application');card.replaceChildren();getiMountDocumentCenter(card,result,user);
  }
@@ -17212,27 +17233,34 @@ function getiMountCertificateApplication(card,raw,user){
    card.innerHTML='<div class="geti-ca-intro"><h3>Certificate Application</h3><p><strong>Application status:</strong> '+(application.status==='APPROVED'?'APPROVED':'SUBMITTED')+'</p><p>Official documents remain subject to GETI certificate verification and any applicable administrative approval.</p><button class="btn btn-gold" type="button" data-ca-docs>VIEW OFFICIAL DOCUMENTS</button><p data-ca-note role="status"></p></div>';
    card.querySelector('[data-ca-docs]').onclick=openDocuments;return;
   }
-  const r=canonical;const fields=[['Full Name',r.name],['Email Address',r.email],['Country of Residence',r.country],['Nationality',r.nationality],['Examination',r.program],['Training Hours',r.exam_hours||'Not recorded']];
-  card.innerHTML='<div class="geti-ca-intro"><h3>Certificate Application</h3>'+(application?.status==='CORRECTION_REQUESTED'?'<p class="geti-ca-warning">Correction requested: '+esc(application.review_note||'Please check your application.')+'</p>':'')+'<form data-ca-form><div class="geti-ca-grid">'+fields.map(([k,val])=>'<label>'+k+'<input readonly value="'+esc(String(val||''))+'"></label>').join('')+'<label>Purpose of Certificate<select name="purpose" required><option value="">Select purpose</option>'+['Employment','Further Studies','Professional Development','Personal Use','Other'].map(v=>'<option'+(application?.purpose===v?' selected':'')+'>'+v+'</option>').join('')+'</select></label></div><label class="geti-ca-check"><input type="checkbox" name="confirmed" required> I confirm my certificate information is accurate.</label><button class="btn btn-gold" type="submit">CONTINUE</button></form><p data-ca-note role="status"></p></div>';
-  card.querySelector('form').onsubmit=e=>{e.preventDefault();const f=e.currentTarget; if(!f.reportValidity())return;shareView(f.elements.purpose.value);};
+  showWizard();const r=canonical;const fields=[['Full Name',r.name],['Email Address',r.email],['Country of Residence',r.country],['Nationality',r.nationality],['Examination',r.program],['Training Hours',r.exam_hours||'Not recorded']];
+  view.innerHTML='<div class="geti-ca-intro"><h3>Certificate Application</h3>'+(application?.status==='CORRECTION_REQUESTED'?'<p class="geti-ca-warning">Correction requested: '+esc(application.review_note||'Please check your application.')+'</p>':'')+'<form data-ca-form><div class="geti-ca-grid">'+fields.map(([k,val])=>'<label>'+k+'<input readonly value="'+esc(String(val||''))+'"></label>').join('')+'<label>Purpose of Certificate<select name="purpose" required><option value="">Select purpose</option>'+['Employment','Further Studies','Professional Development','Personal Use','Other'].map(v=>'<option'+(String(draft.purpose||application?.purpose||'')===v?' selected':'')+'>'+v+'</option>').join('')+'</select></label></div><label class="geti-ca-check"><input type="checkbox" name="confirmed" required> I confirm my certificate information is accurate.</label><button class="btn btn-gold" type="submit">CONTINUE</button></form><p data-ca-note role="status"></p></div>';
+  const form=view.querySelector('form');form.elements.confirmed.checked=!!draft.confirmed;
+  form.onchange=()=>{save({stage:'details',purpose:form.elements.purpose.value,confirmed:form.elements.confirmed.checked});};
+  form.onsubmit=e=>{e.preventDefault();const f=e.currentTarget;if(!f.reportValidity())return;save({stage:'share',purpose:f.elements.purpose.value,confirmed:true});shareView(f.elements.purpose.value);};
+  addLeave();
  }
  function shareView(purpose){
   const post='I am proud to announce that I have successfully passed my '+canonical.program+' examination at the Global English Teaching Institute (GETI).\n\nThis achievement represents an important milestone in my professional development.\n\nDiscover GETI programmes and examinations at https://getienglish.com\n\n#GETI #ProfessionalDevelopment #Achievement';
   const site=encodeURIComponent('https://getienglish.com');
-  card.innerHTML='<div class="geti-ca-intro"><h3>Share Your Achievement</h3><p>Optional: celebrate your result and upload a screenshot if you choose to publish a post. Do not include private information.</p><textarea readonly data-ca-post rows="6">'+esc(post)+'</textarea><div class="geti-ca-actions"><button type="button" data-ca-copy>COPY POST</button><a target="_blank" rel="noopener noreferrer" href="https://www.facebook.com/sharer/sharer.php?u='+site+'">Facebook</a><a target="_blank" rel="noopener noreferrer" href="https://www.linkedin.com/sharing/share-offsite/?url='+site+'">LinkedIn</a><a target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent(post)+'">WhatsApp</a></div><form data-ca-share><div class="geti-ca-grid"><label>Social Media Platform (optional)<select name="platform"><option value="">Select platform</option>'+['Facebook','LinkedIn','Instagram','WhatsApp','TikTok','X','Other'].map(v=>'<option'+(application?.platform===v?' selected':'')+'>'+v+'</option>').join('')+'</select></label><label>Post URL (optional)<input name="post_url" type="url" placeholder="https://…" value="'+esc(application?.post_url||'')+'"></label></div><label class="geti-ca-upload">Upload Screenshot (optional)<input type="file" name="screenshot" accept="image/jpeg,image/png,image/webp"><small>JPG, PNG or WEBP · Maximum 10 MB'+(application?.has_screenshot?' · Previous screenshot retained if no replacement selected':'')+'</small></label><div class="geti-ca-actions"><button type="button" data-ca-back>BACK</button><button class="btn btn-gold" type="submit">SUBMIT CERTIFICATE APPLICATION</button></div></form><p data-ca-note role="status"></p></div>';
-  card.querySelector('[data-ca-back]').onclick=startView;
-  card.querySelector('[data-ca-copy]').onclick=async()=>{try{await navigator.clipboard.writeText(post);say('Post copied.');}catch{const t=card.querySelector('[data-ca-post]');t.focus();t.select();say('Select and copy the post.');}};
-  card.querySelector('form').onsubmit=async e=>{
+  view.innerHTML='<div class="geti-ca-intro"><h3>Share Your Achievement</h3><p>Optional: celebrate your result and upload a screenshot if you choose to publish a post. Do not include private information.</p><textarea readonly data-ca-post rows="6">'+esc(post)+'</textarea><div class="geti-ca-actions"><button type="button" data-ca-copy>COPY POST</button><a target="_blank" rel="noopener noreferrer" href="https://www.facebook.com/sharer/sharer.php?u='+site+'">Facebook</a><a target="_blank" rel="noopener noreferrer" href="https://www.linkedin.com/sharing/share-offsite/?url='+site+'">LinkedIn</a><a target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent(post)+'">WhatsApp</a></div><form data-ca-share><div class="geti-ca-grid"><label>Social Media Platform (optional)<select name="platform"><option value="">Select platform</option>'+['Facebook','LinkedIn','Instagram','WhatsApp','TikTok','X','Other'].map(v=>'<option'+(String(draft.platform||application?.platform||'')===v?' selected':'')+'>'+v+'</option>').join('')+'</select></label><label>Post URL (optional)<input name="post_url" type="url" placeholder="https://…" value="'+esc(draft.post_url??application?.post_url??'')+'"></label></div><label class="geti-ca-upload">Upload Screenshot (optional)<input type="file" name="screenshot" accept="image/jpeg,image/png,image/webp"><small>JPG, PNG or WEBP · Maximum 10 MB'+(application?.has_screenshot?' · Previous screenshot retained if no replacement selected':'')+'</small></label><div class="geti-ca-actions"><button type="button" data-ca-back>BACK</button><button class="btn btn-gold" type="submit">SUBMIT CERTIFICATE APPLICATION</button></div></form><p data-ca-note role="status"></p></div>';
+  const form=view.querySelector('form');
+  form.onchange=()=>save({stage:'share',purpose,confirmed:true,platform:form.elements.platform.value,post_url:form.elements.post_url.value});
+  form.elements.post_url.oninput=()=>{draft={...draft,post_url:form.elements.post_url.value,updated_at:new Date().toISOString()};remember();};
+  view.querySelector('[data-ca-back]').onclick=()=>{save({stage:'details'});startView();};
+  addLeave();
+  view.querySelector('[data-ca-copy]').onclick=async()=>{try{await navigator.clipboard.writeText(post);say('Post copied.');}catch{const t=view.querySelector('[data-ca-post]');t.focus();t.select();say('Select and copy the post.');}};
+  view.querySelector('form').onsubmit=async e=>{
    e.preventDefault();const f=e.currentTarget;if(!f.reportValidity())return;
    const file=f.elements.screenshot.files[0];
    if(file&&(file.size>10485760||!['image/jpeg','image/png','image/webp'].includes(file.type))){say('Choose a JPG, PNG or WEBP image of up to 10 MB.');return;}
    const b=f.querySelector('[type=submit]');b.disabled=true;say('Submitting application…');
-   try{const data=new FormData(f);data.set('action','submit');data.set('candidate_id',candidate);data.set('purpose',purpose);data.set('confirmed','true');const response=await api(data);canonical=response.result;application=response.application;if(!validApplication())throw Error('Application was not confirmed. Please retry.');openDocuments();}
+   try{await save({stage:'share',purpose,confirmed:true,platform:f.elements.platform.value,post_url:f.elements.post_url.value});const data=new FormData(f);data.set('action','submit');data.set('candidate_id',candidate);data.set('purpose',purpose);data.set('confirmed','true');const response=await api(data);canonical=response.result;application=response.application;if(!validApplication())throw Error('Application was not confirmed. Please retry.');openDocuments();}
    catch(err){say(err.message||'Unable to submit application.');}finally{b.disabled=false;}
   };
  }
  const button=card.querySelector('[data-ca-start]');
- button.onclick=async()=>{button.disabled=true;say('Checking your confirmed examination result…');try{const response=await api({action:'status',candidate_id:candidate});canonical=response.result;application=response.application;startView();}catch(err){say(err.message||'Unable to open application. Try again.');}finally{button.disabled=false;}};
+ button.onclick=async()=>{button.disabled=true;say('Checking your confirmed examination result…');try{const response=await api({action:'start',candidate_id:candidate});canonical=response.result;application=response.application;draft=response.draft||{};localKey='GETI_CA_DRAFT:'+canonical.user_id+':'+candidate; if(!validApplication()){try{const local=JSON.parse(localStorage.getItem(localKey)||'null');if(local&&Date.parse(local.updated_at)>Date.parse(draft.updated_at||0))draft={...draft,...local};}catch{}remember();showWizard();} if(!validApplication()&&draft.stage==='share'&&draft.confirmed&&draft.purpose)shareView(draft.purpose);else startView();}catch(err){say(err.message||'Unable to open application. Try again.');}finally{button.disabled=false;}};
 }
 
 function getiMountFinalDocuments(panel,record){
@@ -28607,6 +28635,28 @@ html body .geti-academic-transcript svg tspan { fill: #000000 !important; }
  };
  new MutationObserver(()=>{if(active&&!active.isConnected)active=null;}).observe(document.body,{childList:true,subtree:true});
 })();
+</script>
+<style>.geti-ca-resume-dialog{box-sizing:border-box;width:min(690px,calc(100% - 24px));max-height:92dvh;overflow:auto;overscroll-behavior:contain;border:1px solid #b8c2d5;border-radius:16px;padding:20px;background:#fff;color:#17213b;z-index:2147483647}.geti-ca-resume-dialog::backdrop{background:rgba(0,0,0,.55)}.geti-ca-resume-dialog .geti-ca-intro{padding:0}.geti-ca-resume-dialog button{max-width:100%}</style>
+<script>
+async function getiResumeCertificateApplication(){
+ if(window.getiCaResumeBusy||window.getiCaResumeDeferred||document.querySelector('.geti-ca-resume-dialog[open]'))return;
+ window.getiCaResumeBusy=true;
+ try{
+  const auth=await getiReadSession();const session=auth?.data?.session;
+  if(!session?.user?.email_confirmed_at||!session.access_token)return;
+  const r=await fetch(GETI_SUPABASE_URL+'/functions/v1/geti-certificate-application',{method:'POST',headers:{'Content-Type':'application/json','apikey':GETI_SUPABASE_KEY,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({action:'resume'}),cache:'no-store'});
+  if(!r.ok)return;const data=await r.json(),candidate=data.draft?.candidate_id;if(!candidate)return;
+  const find=()=>Array.from(document.querySelectorAll('.geti-certificate-application[data-ca-candidate]')).find(c=>c.dataset.caCandidate===candidate&&c.getClientRects().length&&c.querySelector('[data-ca-start]'));
+  let card=find();if(!card){await openMyResult();card=find();}
+  if(card&&!window.getiCaResumeDeferred&&!document.querySelector('.geti-ca-resume-dialog[open]'))card.querySelector('[data-ca-start]').click();
+ }catch{}finally{window.getiCaResumeBusy=false;}
+}
+GETI_SB.auth.onAuthStateChange((event,session)=>{
+ if(event==='SIGNED_OUT'){document.querySelector('.geti-ca-resume-dialog')?.remove();window.getiCaResumeDeferred=false;}
+ if((event==='SIGNED_IN'||event==='INITIAL_SESSION')&&session)setTimeout(getiResumeCertificateApplication,350);
+});
+document.addEventListener('DOMContentLoaded',()=>setTimeout(getiResumeCertificateApplication,500));
+window.addEventListener('pageshow',event=>{if(event.persisted){window.getiCaResumeDeferred=false;setTimeout(getiResumeCertificateApplication,150);}});
 </script>
 </body>
 </html>
