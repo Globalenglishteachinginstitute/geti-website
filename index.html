@@ -14812,7 +14812,7 @@ function showGeti30FinalResult(){
         '<h2 class="'+(status==="PASSED"?"pass":"fail")+'">'+status+'</h2>'+
         '<div class="'+(status==="PASSED"?"exam-message":"exam-fail-message")+'">'+
         (status==="PASSED"
-            ? "Congratulations! You reached the required overall passing score of "+policy.passMark+"%. Select TAKE MY CERTIFICATE after your examination result is confirmed."
+            ? "Congratulations! You reached the required overall passing score of "+policy.passMark+"%."
             : "To pass this examination, your combined result must be at least "+policy.passMark+"%.")+
         '</div>'+
         
@@ -18753,7 +18753,6 @@ function showGeti30ActualResult(){
         ? getiFinalCertificateActionSlot()
         : '<div class="geti-final-certificate-action"><button class="btn btn-gold geti-result-cert-btn" onclick="restartGetiExamRegistration()">'+(failedThird?"RESTART FULL EXAM":"RETRY INCORRECT QUESTIONS ("+Number(geti30State.failureCount||1)+"/2)")+'</button></div>';
     const finalDisplayStatus=status;
-    const syncNote='<div class="geti-sync-note">Synchronizing the examination result with GETI. TAKE MY CERTIFICATE appears after server confirmation.</div>';
 
     document.getElementById("geti30ExamPanel").innerHTML=
         '<div class="result-box">'+
@@ -18765,13 +18764,13 @@ function showGeti30ActualResult(){
         '<div class="final-score">'+percentage+'%</div>'+
         '<h2 class="'+(status==="PASSED"?"pass":"fail")+'">'+finalDisplayStatus+'</h2>'+
         '<div class="'+(status==="PASSED"?"exam-message":"exam-fail-message")+'">'+
-        (status==="PASSED" ? "Congratulations! You reached the required overall passing score of "+passMark+"%. Select TAKE MY CERTIFICATE after your examination result is confirmed."
+        (status==="PASSED" ? "Congratulations! You reached the required overall passing score of "+passMark+"%."
             : escapeHTML(failureText))+
         '</div>'+
 
         '<h3>Subject Results</h3>'+
         geti30PendingFinalRows+
-        syncNote+action+
+        action+
         '</div>';
 
     /* Manual scrolling only during examinations. */
@@ -21693,7 +21692,7 @@ function getiResetSpecialRetry(state,items){
     pPanel().innerHTML='<div class="result-box">'+
       '<h2>FINAL EXAMINATION RESULT</h2><p><strong>'+pEsc(record.name)+'</strong></p><p>Candidate ID: <strong>'+pEsc(record.id)+'</strong></p><p>Exam: <strong>English Proficiency Exam</strong></p><p>Level: <strong>'+record.level+'</strong></p>'+
       '<div class="final-score">'+percentage+'%</div><h2 class="'+(status==="PASSED"?"pass":"fail")+'">'+status+'</h2>'+
-      '<div class="'+(status==="PASSED"?"exam-message":"exam-fail-message")+'">'+(status==="PASSED"?"Congratulations! You reached the required overall passing score of "+P_PASS+"%. Select TAKE MY CERTIFICATE after your examination result is confirmed.":"Your final result did not reach the required passing score of "+P_PASS+"%. "+(pState.failureCount>=3?"Restart the complete examination with the same registration.":"Only incorrect and unanswered questions will be repeated (retry "+pState.failureCount+"/2)."))+'</div>'+
+      '<div class="'+(status==="PASSED"?"exam-message":"exam-fail-message")+'">'+(status==="PASSED"?"Congratulations! You reached the required overall passing score of "+P_PASS+"%.":"Your final result did not reach the required passing score of "+P_PASS+"%. "+(pState.failureCount>=3?"Restart the complete examination with the same registration.":"Only incorrect and unanswered questions will be repeated (retry "+pState.failureCount+"/2)."))+'</div>'+
       '<h3>Subject Results</h3>'+subjectHtml+wrongHtml+
       (status==="PASSED"?getiFinalCertificateActionSlot():'<button class="btn btn-gold" onclick="getiRetryProficiencyExam()">'+(pState.failureCount>=3?"RESTART FULL EXAM":"RETRY INCORRECT QUESTIONS ("+pState.failureCount+"/2)")+'</button>')+
       '</div>';
@@ -22094,7 +22093,7 @@ function getiResetSpecialRetry(state,items){
       '<h2 class="'+(status==="PASSED"?"pass":"fail")+'">'+status+'</h2>'+
       '<div class="'+(status==="PASSED"?"exam-message":"exam-fail-message")+'">'+
         (status==="PASSED"
-          ?"Congratulations! You reached the required overall passing score of "+PASS+"%. Select TAKE MY CERTIFICATE after your examination result is confirmed."
+          ?"Congratulations! You reached the required overall passing score of "+PASS+"%."
           :"Your final result did not reach the required passing score of "+PASS+"%. "+(state.failureCount>=3?"Restart the complete examination with the same registration.":"Only incorrect and unanswered questions will be repeated (retry "+state.failureCount+"/2)."))+
       '</div>'+
       '<h3>Subject Results</h3>'+subjectHtml+
@@ -22274,9 +22273,11 @@ function getiResetSpecialRetry(state,items){
                 if(!box||!box.textContent.includes(key))continue;
                 let node=box.querySelector('.geti-result-sync-status');
                 if(!node){node=document.createElement('div');node.className='geti-result-sync-status';node.setAttribute('role','status');box.append(node);}
-                node.textContent=message;
+                // Routine background synchronization must not be shown as result-page prose.
+                node.replaceChildren();
+                if(retry){const warning=document.createElement('p');warning.textContent='Unable to save the result. Please retry.';node.append(warning);}
                 const btn=document.createElement('button');btn.type='button';btn.textContent=retry?'RETRY RESULT SYNC':'VIEW MY RESULTS';if(!retry)btn.classList.add('geti-final-view-results');
-                btn.onclick=()=>retry?window.saveGetiResultToSupabase(record):window.openMyResult();node.append(document.createElement('br'),btn);
+                btn.onclick=()=>retry?window.saveGetiResultToSupabase(record):window.openMyResult();node.append(btn);
             }
         }
         const job=(async()=>{
@@ -22323,12 +22324,12 @@ function getiResetSpecialRetry(state,items){
                 }
                 if (confirmed.status==='PASSED' && confirmed.sheetVerifiedCertificate) {
                     updateIssuedCertificateUI(confirmed);
-                    showSync(confirmed.certificate_source==='SUPABASE_AUTO'?'Result saved. Select TAKE MY CERTIFICATE to access your official documents.':'Result saved. Your certificate is registered. Select TAKE MY CERTIFICATE.',false);
+                    showSync('',false);
                     try { if(typeof refreshGetiHolderCount==='function') void refreshGetiHolderCount(); } catch(e){}
                 } else if(confirmed.status==='PASSED' && window.getiIsMalagasyCandidate(confirmed)){
-                    showSync('Result saved. Your certificate is pending GETI Admin validation. Select TAKE MY CERTIFICATE to complete your application; official documents will be available after issuance.',false);
+                    showSync('',false);
                 } else {
-                    showSync('Result saved in My Results.',false);
+                    showSync('',false);
                 }
                 if(document.getElementById('myResultOverlay')?.classList.contains('show')){
                     try{await loadMyResults(await getiRegistrationSession(record.email));}catch(e){console.warn('GETI history refresh:',e);}
@@ -28260,10 +28261,10 @@ function read(){try{const a=JSON.parse(localStorage.getItem(store)||'[]');if(Arr
 function persist(){try{localStorage.setItem(store,JSON.stringify([...memory.values()]));}catch(e){console.warn('GETI pending result storage unavailable',e);}}
 function remember(r){read();const k=keyOf(r);if(!k||!emailOf(r)||!['PASSED','FAILED'].includes(String(r.status||'').toUpperCase())||!Array.isArray(r.subjects)||!r.subjects.length)return false;memory.set(k,JSON.parse(JSON.stringify(r)));persist();return true;}
 function clear(k){read();memory.delete(k);persist();}
-function notice(k,msg,retry=false){for(const id of ['examPanel','geti30ExamPanel']){const b=document.getElementById(id)?.querySelector('.result-box');if(!b||!b.textContent.includes(k))continue;let n=b.querySelector('.geti-result-sync-status');if(!n){n=document.createElement('div');n.className='geti-result-sync-status';n.setAttribute('role','status');b.append(n);}n.textContent=msg;if(retry){const btn=document.createElement('button');btn.type='button';btn.className='btn btn-gold';btn.textContent='RETRY RESULT SYNC';btn.onclick=()=>{const r=memory.get(k);if(r){btn.disabled=true;btn.textContent='RETRYING…';submit(r).finally(()=>{if(btn.isConnected){btn.disabled=false;btn.textContent='RETRY RESULT SYNC';}});}};n.append(document.createElement('br'),btn);}}}
+function notice(k,msg,retry=false){for(const id of ['examPanel','geti30ExamPanel']){const b=document.getElementById(id)?.querySelector('.result-box');if(!b||!b.textContent.includes(k))continue;let n=b.querySelector('.geti-result-sync-status');if(!retry){n?.remove();continue;}if(!n){n=document.createElement('div');n.className='geti-result-sync-status';n.setAttribute('role','status');b.append(n);}n.replaceChildren();const warning=document.createElement('p');warning.textContent='Unable to save the result. Please retry.';n.append(warning);const btn=document.createElement('button');btn.type='button';btn.className='btn btn-gold';btn.textContent='RETRY RESULT SYNC';btn.onclick=()=>{const r=memory.get(k);if(r){btn.disabled=true;btn.textContent='RETRYING…';submit(r).finally(()=>{if(btn.isConnected){btn.disabled=false;btn.textContent='RETRY RESULT SYNC';}});}};n.append(btn);}}
 let timer=null, delay=5000, draining=false;
 function schedule(){if(timer||!memory.size||!navigator.onLine)return;timer=setTimeout(()=>{timer=null;void drain();},delay);}
-async function submit(r){const k=keyOf(r);if(inflight.has(k))return inflight.get(k);const p=(async()=>{try{if(!navigator.onLine){notice(k,'Result queued. It will synchronize automatically when online.',true);return false;}await getiRegistrationSession(emailOf(r));notice(k,'Saving result automatically…');const response=await original.call(window,r);if(response&&response.success===true&&!response.error){const returned=String(response.result?.candidate_id||'');if(returned===k||response.already_passed===true){clear(k);delay=5000;return response;}}notice(k,'Result not yet confirmed. Automatic synchronization will retry.',true);return false;}catch(e){notice(k,'Result pending. Sign in to the same account and reconnect to synchronize automatically.',true);return false;}})().finally(()=>{inflight.delete(k);schedule();});inflight.set(k,p);return p;}
+async function submit(r){const k=keyOf(r);if(inflight.has(k))return inflight.get(k);const p=(async()=>{try{if(!navigator.onLine){notice(k,'Result queued. It will synchronize automatically when online.',true);return false;}await getiRegistrationSession(emailOf(r));notice(k,'');const response=await original.call(window,r);if(response&&response.success===true&&!response.error){const returned=String(response.result?.candidate_id||'');if(returned===k||response.already_passed===true){clear(k);delay=5000;return response;}}notice(k,'Result not yet confirmed. Automatic synchronization will retry.',true);return false;}catch(e){notice(k,'Result pending. Sign in to the same account and reconnect to synchronize automatically.',true);return false;}})().finally(()=>{inflight.delete(k);schedule();});inflight.set(k,p);return p;}
 window.saveGetiResultToSupabase=function(r){if(!remember(r))return Promise.resolve(false);return submit(r);};
 async function drain(){if(draining||!navigator.onLine)return;draining=true;try{read();const res=await GETI_SB.auth.getSession();const email=emailOf(res?.data?.session?.user);if(email){for(const r of [...memory.values()])if(emailOf(r)===email)await submit(r);}}catch(e){}finally{draining=false;delay=Math.min(delay*2,120000);schedule();}}
 function wake(){if(timer){clearTimeout(timer);timer=null;}delay=5000;void drain();}
