@@ -1,9 +1,7 @@
 
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2.112.4";
-import {PDFDocument,StandardFonts,rgb} from "npm:pdf-lib@1.17.1";
-import QRCode from "npm:qrcode@1.5.4";
-import {LEFT,RIGHT} from "./signatures.ts";
 import {makeOfficialCertificatePdf} from "./official-certificate.ts";
+import {makeAcademicTranscriptPdf,makeRecommendationPdf} from "./academic-documents.ts";
 const url=Deno.env.get("SUPABASE_URL")!,key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const sb=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
 const tab="exam_email_notifications",kind="CERTIFICATE_DOCUMENTS",sender="certificate@getienglish.com";
@@ -20,50 +18,13 @@ function family(v:unknown){
 }
 const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
 function base64(b:Uint8Array){let s="";for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(s);}
-function bytes(b:string){return Uint8Array.from(atob(b),c=>c.charCodeAt(0));}
-function formatDate(v:unknown){const d=new Date(String(v||""));return Number.isFinite(d.getTime())?d.toISOString().slice(0,10):"Not recorded";}
-const blue=rgb(.07,.18,.34),gold=rgb(.68,.48,.20),gray=rgb(.28,.33,.4),black=rgb(.08,.09,.11);
+// One trusted renderer per official document, reused by email and download.
+const documentLabels={certificate:"Certificate",transcript:"Academic-Transcript",recommendation:"Letter-of-Recommendation"};
 async function makePdf(r:any,official:any,type:string){
  if(type==="certificate")return makeOfficialCertificatePdf(r,official);
- const doc=await PDFDocument.create();const font=await doc.embedFont(StandardFonts.Helvetica),bold=await doc.embedFont(StandardFonts.HelveticaBold),serif=await doc.embedFont(StandardFonts.TimesRomanBold);
- const [left,right]=await Promise.all([doc.embedPng(bytes(LEFT)),doc.embedPng(bytes(RIGHT))]);
- const W=595.28,H=841.89,margin=48;let page:any,y=0;
- const id=String(official.id),link="https://getienglish.com/?verify="+encodeURIComponent(id);
- const title=type==="certificate"?"OFFICIAL CERTIFICATE":type==="transcript"?"ACADEMIC TRANSCRIPT":"LETTER OF RECOMMENDATION";
- function line(s:string,x:number,yy:number,size=11,f=font,color=black){page.drawText(s,{x,y:yy,size,font:f,color});}
- function centered(s:string,yy:number,size=12,f=bold,color=blue){while(size>7&&f.widthOfTextAtSize(s,size)>W-2*margin)size-=.5;line(s,(W-f.widthOfTextAtSize(s,size))/2,yy,size,f,color);}
- function rule(yy:number){page.drawLine({start:{x:margin,y:yy},end:{x:W-margin,y:yy},thickness:1,color:gold});}
- function newPage(){page=doc.addPage([W,H]);page.drawRectangle({x:21,y:21,width:W-42,height:H-42,borderWidth:1.2,borderColor:blue});page.drawRectangle({x:26,y:26,width:W-52,height:H-52,borderWidth:.5,borderColor:gold});centered("GLOBAL ENGLISH TEACHING INSTITUTE",H-65,17,bold);centered("Office of Academic Affairs and Certification",H-87,10,font,gray);rule(H-101);centered(title,H-137,22,serif);y=H-173;}
- function wrap(s:string,size=11,f=font,width=W-2*margin){const lines:string[]=[];let current="";for(const word of clean(s).split(" ")){const next=current?current+" "+word:word;if(current&&f.widthOfTextAtSize(next,size)>width){lines.push(current);current=word;}else current=next;if(f.widthOfTextAtSize(current,size)>width){throw Error("Document field exceeds page width");}}if(current)lines.push(current);return lines;}
- function para(s:string,size=11,f=font){const rows=wrap(s,size,f);for(const row of rows){if(y<180){finish(false);newPage();}line(row,margin,y,size,f);y-=size*1.5;}y-=12;}
- function field(label:string,value:unknown){para(label+": "+(clean(value)||"Not recorded"),11);}
- function finish(sign=true){
-  rule(115);
-  if(sign){for(const [im,x,n,role] of [[left,57,"Moushi Amzara","Academic Director"],[right,W-190,"White Amzhou","Head of Certification"]] as const){const dims=im.scaleToFit(120,43);page.drawImage(im,{x:x+(120-dims.width)/2,y:70,width:dims.width,height:dims.height});line(n,x,61,10,bold);line(role,x,47,9,font,gray);}}
-  const matrix=QRCode.create(link,{errorCorrectionLevel:"M"}).modules;const side=63,cell=side/(matrix.size+8),startX=(W-side)/2,startY=44;page.drawRectangle({x:startX,y:startY,width:side,height:side,color:rgb(1,1,1)});
-  for(let row=0;row<matrix.size;row++)for(let col=0;col<matrix.size;col++)if(matrix.get(row,col))page.drawRectangle({x:startX+(col+4)*cell,y:startY+(matrix.size-row+3)*cell,width:cell+.01,height:cell+.01,color:black});
-  centered("Verify: "+id,32,8,font,gray);
- }
- doc.setTitle(title+" - "+id);doc.setAuthor("Global English Teaching Institute");newPage();
- const program=clean(official.certificate||official.program||r.program),duration=hours(r.exam_hours)||hours(r.program)||hours(official.hours),score=Number(r.percentage);
- if(type==="certificate"){
-  centered("This is to certify that",y-20,15,font,gray);centered(clean(r.name),y-73,27,serif);centered("has successfully passed the GETI examination",y-108,13,font,gray);
-  let cy=y-155;for(const row of wrap(program,18,bold)){centered(row,cy,18,bold);cy-=27;}
-  centered("FINAL RESULT: PASSED  |  "+score+"%",cy-15,15,bold);y=cy-58;
-  field("Training hours",duration||"Not recorded");field("Candidate ID",r.candidate_id);field("Certificate ID",id);field("Issue date",formatDate(official.date_of_issue||official.date));field("Nationality",r.nationality||r.country);
- }else if(type==="transcript"){
-  field("Student",r.name);field("Examination",r.program);field("Training hours",duration||"Not recorded");field("Exam date",formatDate(r.created_at));field("Candidate / Certificate ID",r.candidate_id+" / "+id);field("Overall result","PASSED - "+score+"%");
-  const subjects=Array.isArray(r.subjects)?r.subjects:[];if(!subjects.length)para("No individual subject results recorded.");
-  for(const s of subjects){const raw=s?.percentage;const points=Number(s?.score),total=Number(s?.totalQuestions??s?.total??s?.questions);const p=raw!==null&&raw!==undefined&&raw!==""?Number(raw):Number.isFinite(points)&&total>0?100*points/total:NaN;para(clean(s?.subject||s?.name||"Subject")+"  |  "+(Number.isFinite(p)?Math.round(p)+"%":"Not recorded")+(s?.grade?"  |  "+clean(s.grade):""),10);}
- }else{
-  field("Date",formatDate(r.created_at));para("To Whom It May Concern:",12,bold);
-  para("On behalf of the Global English Teaching Institute (GETI), we are pleased to recommend "+clean(r.name)+" for academic and professional opportunities relevant to the competencies documented in the examination record.");
-  para("The candidate successfully passed the "+clean(r.program)+" examination"+(duration?" ("+duration+" training hours)":"")+" with a final score of "+score+"%.");
-  para("This academic achievement represents a foundation for continued learning and professional development. We recommend the candidate for appropriate educational, training and employment opportunities, alongside each institution's own admission or recruitment requirements.");
-  para("Candidate ID: "+r.candidate_id+" | Official Certificate ID: "+id);
-  para("For verification, please use the official certificate register at getienglish.com. We extend our best wishes to the candidate.");
- }
- finish();return doc.save();
+ if(type==="transcript")return makeAcademicTranscriptPdf(r,official);
+ if(type==="recommendation")return makeRecommendationPdf(r,official);
+ throw Error("Unknown document type");
 }
 async function verify(r:any){
  const id=norm(r.certificate_id);if(!/^GETI-CERT\d{5,12}$/.test(id))return null;
@@ -82,20 +43,21 @@ async function downloadOfficialCertificate(req:Request){
   const auth=req.headers.get("Authorization")||"";if(!auth.startsWith("Bearer "))return pdfJson({error:"Sign in required"},401);
   const {data:{user},error:authError}=await sb.auth.getUser(auth.slice(7));
   if(authError||!user?.id||!user.email_confirmed_at)return pdfJson({error:"Sign in required"},401);
-  const body=await req.json(),candidate=clean(body.candidate_id);
+  const body=await req.json(),candidate=clean(body.candidate_id),type=String(body.document_type||"certificate");
+  if(!Object.hasOwn(documentLabels,type))return pdfJson({error:"Invalid document type"},400);
   if(!candidate||candidate.length>120)return pdfJson({error:"Invalid candidate"},400);
   const {data:r,error}=await sb.from("exam_results").select("id,user_id,candidate_id,name,email,nationality,country,program,exam_hours,percentage,status,certificate_id,subjects,created_at").eq("candidate_id",candidate).eq("user_id",user.id).eq("status","PASSED").maybeSingle();
   if(error)throw error;if(!r)return pdfJson({error:"Certificate not available"},404);
   const {data:app,error:ae}=await sb.from("geti_certificate_applications").select("id,status").eq("exam_result_id",r.id).eq("user_id",user.id).maybeSingle();if(ae)throw ae;
   if(!app||!["SUBMITTED","APPROVED"].includes(app.status))return pdfJson({error:"Certificate application required"},403);
   const official=await verify(r);if(!official)return pdfJson({error:"Official certificate issuance pending"},409);
-  const pdf=await makeOfficialCertificatePdf(r,official);
-  return new Response(pdf,{headers:{...cors,"Content-Type":"application/pdf","Content-Disposition":'attachment; filename="GETI-Certificate-'+official.id+'.pdf"',"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
+  const pdf=await makePdf(r,official,type);
+  return new Response(pdf,{headers:{...cors,"Content-Type":"application/pdf","Content-Disposition":'attachment; filename="GETI-'+documentLabels[type as keyof typeof documentLabels]+'-'+official.id+'.pdf"',"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
  }catch(e){console.error("GETI official PDF download failed",e instanceof Error?e.name:"database error");return pdfJson({error:"Certificate temporarily unavailable. Please retry."},503);}
 }
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
- if(req.method==="POST"&&new URL(req.url).searchParams.get("action")==="certificate_pdf")return downloadOfficialCertificate(req);
+ if(req.method==="POST"&&["certificate_pdf","document_pdf"].includes(new URL(req.url).searchParams.get("action")||""))return downloadOfficialCertificate(req);
  if(req.method!=="POST")return json({error:"Not allowed"},405);
  const secret=Deno.env.get("GOOGLE_SHEETS_SHARED_SECRET")||"";
  if(secret.length<16||req.headers.get("x-geti-internal")!==secret)return json({error:"Unauthorized"},401);
