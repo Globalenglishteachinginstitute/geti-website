@@ -3,6 +3,7 @@ import {createClient} from "https://esm.sh/@supabase/supabase-js@2.112.4";
 import {PDFDocument,StandardFonts,rgb} from "npm:pdf-lib@1.17.1";
 import QRCode from "npm:qrcode@1.5.4";
 import {LEFT,RIGHT} from "./signatures.ts";
+import {makeOfficialCertificatePdf} from "./official-certificate.ts";
 const url=Deno.env.get("SUPABASE_URL")!,key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const sb=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
 const tab="exam_email_notifications",kind="CERTIFICATE_DOCUMENTS",sender="certificate@getienglish.com";
@@ -23,6 +24,7 @@ function bytes(b:string){return Uint8Array.from(atob(b),c=>c.charCodeAt(0));}
 function formatDate(v:unknown){const d=new Date(String(v||""));return Number.isFinite(d.getTime())?d.toISOString().slice(0,10):"Not recorded";}
 const blue=rgb(.07,.18,.34),gold=rgb(.68,.48,.20),gray=rgb(.28,.33,.4),black=rgb(.08,.09,.11);
 async function makePdf(r:any,official:any,type:string){
+ if(type==="certificate")return makeOfficialCertificatePdf(r,official);
  const doc=await PDFDocument.create();const font=await doc.embedFont(StandardFonts.Helvetica),bold=await doc.embedFont(StandardFonts.HelveticaBold),serif=await doc.embedFont(StandardFonts.TimesRomanBold);
  const [left,right]=await Promise.all([doc.embedPng(bytes(LEFT)),doc.embedPng(bytes(RIGHT))]);
  const W=595.28,H=841.89,margin=48;let page:any,y=0;
@@ -73,7 +75,27 @@ async function verify(r:any){
  const matches=body.results.filter((x:any)=>{const ds=[...new Set([x.hours,x.program,x.certificate].map(hours).filter(Boolean))];return norm(x.id)===id&&norm(x.name)===norm(r.name)&&!!nation(r.nationality||r.country)&&nation(x.nationality)===nation(r.nationality||r.country)&&!!f&&[x.program,x.certificate,x.type].some(v=>family(v)===f)&&ds.length<=1&&(!duration||!ds.length||ds[0]===duration);});
  return matches.length===1?matches[0]:null;
 }
+const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Max-Age":"600"};
+const pdfJson=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{...cors,"Content-Type":"application/json","Cache-Control":"no-store"}});
+async function downloadOfficialCertificate(req:Request){
+ try{
+  const auth=req.headers.get("Authorization")||"";if(!auth.startsWith("Bearer "))return pdfJson({error:"Sign in required"},401);
+  const {data:{user},error:authError}=await sb.auth.getUser(auth.slice(7));
+  if(authError||!user?.id||!user.email_confirmed_at)return pdfJson({error:"Sign in required"},401);
+  const body=await req.json(),candidate=clean(body.candidate_id);
+  if(!candidate||candidate.length>120)return pdfJson({error:"Invalid candidate"},400);
+  const {data:r,error}=await sb.from("exam_results").select("id,user_id,candidate_id,name,email,nationality,country,program,exam_hours,percentage,status,certificate_id,subjects,created_at").eq("candidate_id",candidate).eq("user_id",user.id).eq("status","PASSED").maybeSingle();
+  if(error)throw error;if(!r)return pdfJson({error:"Certificate not available"},404);
+  const {data:app,error:ae}=await sb.from("geti_certificate_applications").select("id,status").eq("exam_result_id",r.id).eq("user_id",user.id).maybeSingle();if(ae)throw ae;
+  if(!app||!["SUBMITTED","APPROVED"].includes(app.status))return pdfJson({error:"Certificate application required"},403);
+  const official=await verify(r);if(!official)return pdfJson({error:"Official certificate issuance pending"},409);
+  const pdf=await makeOfficialCertificatePdf(r,official);
+  return new Response(pdf,{headers:{...cors,"Content-Type":"application/pdf","Content-Disposition":'attachment; filename="GETI-Certificate-'+official.id+'.pdf"',"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
+ }catch(e){console.error("GETI official PDF download failed",e instanceof Error?e.name:"database error");return pdfJson({error:"Certificate temporarily unavailable. Please retry."},503);}
+}
 Deno.serve(async(req:Request)=>{
+ if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
+ if(req.method==="POST"&&new URL(req.url).searchParams.get("action")==="certificate_pdf")return downloadOfficialCertificate(req);
  if(req.method!=="POST")return json({error:"Not allowed"},405);
  const secret=Deno.env.get("GOOGLE_SHEETS_SHARED_SECRET")||"";
  if(secret.length<16||req.headers.get("x-geti-internal")!==secret)return json({error:"Unauthorized"},401);

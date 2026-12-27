@@ -17060,7 +17060,7 @@ function getiMountDocumentCenter(card,raw,user){
         const state=String(raw.status||'').trim().toUpperCase();
         if(state==='PENDING REVIEW'||state==='PENDING ACADEMIC REVIEW')return;
         const record=Object.assign({},raw,{exam_result_id:raw.exam_result_id||raw.id,id:candidate,candidate_id:candidate,name:getiNormalizePublicRecord(raw).name,nationality:getiNormalizePublicRecord(raw).nationality,program:getiNormalizePublicRecord(raw).program||'GETI Examination',hours:getiRecordedExamHours(raw),date:raw.date||raw.completed_at||raw.created_at,historyReadOnly:true,certificate_id:String(raw.certificate_id||raw.certificateId||'').trim().toUpperCase(),status:String(raw.status||'').trim().toUpperCase()});
-        const host=document.createElement('div');host.id='geti-my-result-documents-'+(++getiDocumentHostSequence);host.className='geti-my-result-documents';host.style.cssText='min-width:0;max-width:100%;';
+        const host=document.createElement('div');host.id='geti-my-result-documents-'+(++getiDocumentHostSequence);host.className='geti-my-result-documents';host.dataset.getiCertificateCandidate=candidate;host.style.cssText='min-width:0;max-width:100%;';
         let bar=card.querySelector('.geti-history-document-bar');
         if(!bar){bar=document.createElement('div');bar.className='geti-history-document-bar';bar.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid #c5d0df';card.append(bar);}
         const note=document.createElement('p');note.style.cssText='font-size:12px;color:#50637a;margin:8px 0';note.setAttribute('role','status');
@@ -28636,6 +28636,20 @@ html body .geti-academic-transcript svg tspan { fill: #000000 !important; }
 </style>
 <script id="geti-direct-document-pdf">
 (function(){
+ const officialPdfs=new WeakMap();
+ async function getCanonicalCertificate(host){
+  if(officialPdfs.has(host))return officialPdfs.get(host);
+  const pending=(async()=>{
+   const session=(await getiReadSession())?.data?.session;
+   if(!session?.access_token||!session.user?.email_confirmed_at)throw Error('Sign in to download your official certificate.');
+   const r=await fetch(GETI_SUPABASE_URL+'/functions/v1/geti-certificate-documents-mail?action=certificate_pdf',{method:'POST',headers:{'Content-Type':'application/json','apikey':GETI_SUPABASE_KEY,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({candidate_id:host.dataset.getiCertificateCandidate}),cache:'no-store',signal:AbortSignal.timeout(60000)});
+   if(!r.ok){const body=await r.json().catch(()=>({}));throw Error(body.error||'Official certificate PDF is not ready. Please retry.');}
+   if(!r.headers.get('Content-Type')?.includes('application/pdf'))throw Error('Official certificate PDF is unavailable.');
+   return r.blob();
+  })();officialPdfs.set(host,pending);
+  try{return await pending;}catch(e){officialPdfs.delete(host);throw e;}
+ }
+ function saveCanonical(blob){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='GETI-Official-Certificate.pdf';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
  const libs=new Map();
  function load(url,ready){if(ready())return Promise.resolve();if(!libs.has(url))libs.set(url,new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=url;s.onload=()=>ready()?resolve():reject(Error('PDF library unavailable'));s.onerror=()=>{s.remove();reject(Error('PDF library unavailable'));};document.head.append(s);}).catch(e=>{libs.delete(url);throw e}));return libs.get(url);}
  document.addEventListener('click',async function(e){
@@ -28643,6 +28657,11 @@ html body .geti-academic-transcript svg tspan { fill: #000000 !important; }
  const cert=b.hasAttribute('data-exam-download'),lor=b.hasAttribute('data-geti-lor-download');if(!cert&&!lor&&!/pdf|print|download/i.test(b.textContent+' '+b.title))return;
  e.preventDefault();e.stopImmediatePropagation();const label=b.textContent;b.disabled=true;b.textContent='Preparing PDF…';let frame;
  try{
+ if(cert){
+  const officialHost=b.closest('[data-geti-certificate-candidate]');
+  if(!officialHost)throw Error('Open your official certificate through My Result.');
+  saveCanonical(await getCanonicalCertificate(officialHost));return;
+ }
  await Promise.all([load('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',()=>!!window.html2canvas),load('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js',()=>!!window.jspdf?.jsPDF)]);
  const host=b.closest(cert?'.geti-exam-result-certificate':lor?'.geti-recommendation-service':'.geti-tr-preview')||b.closest('.geti-final-document-center,.geti-document-host')||b.parentElement.parentElement;
  let paper=host.querySelector(cert?'iframe':lor?'.geti-lor-professional,iframe':'.geti-academic-transcript');
