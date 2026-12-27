@@ -150,7 +150,7 @@ async function issueCertificate(candidateId: string): Promise<string | null> {
     return await tx`select candidate_id,name,email,nationality,country,phone,institution,program,percentage,status,subjects,exam_hours,certificate_id,created_at from public.exam_results where candidate_id=${candidateId} limit 1`;
   });
   const row = rows[0];
-  if (!row || String(row.status).toUpperCase() !== "PASSED" || Number(row.percentage) < 90) {
+  if (!row || String(row.status).toUpperCase() !== "PASSED" || Number(row.percentage) < examPassMark(row.program,row.exam_hours)) {
     throw new Error("Verified PASSED result required");
   }
   const existing = clean(row.certificate_id,80).toUpperCase();
@@ -207,7 +207,8 @@ async function issueCertificate(candidateId: string): Promise<string | null> {
     method: "POST",
     headers: {"Content-Type":"application/json"},
     body: JSON.stringify(payload),
-    redirect: "follow"
+    redirect: "follow",
+    signal:AbortSignal.timeout(15000)
   });
   const responseText = await response.text();
   let result: any;
@@ -279,6 +280,16 @@ async function ensurePassedCertificate(row: any) {
 }
 // ------------------- SCORE -------------------
 
+function examPassMark(title:unknown,hours:unknown){return ["expert","english proficiency"].includes(passedExamKey(title,hours).split("|")[0])?60:90;}
+function examSubjectRule(title:unknown,hours:unknown){
+ const kind=passedExamKey(title,hours).split("|")[0];
+ const special:Record<string,string[]>={"expert":["listening comprehension","pronunciation","grammar & usage","vocabulary","professional english"],"english proficiency":["listening comprehension","pronunciation","grammar & usage","reading comprehension","vocabulary & communication"]};
+ return {kind,expectedCount:kind==="a2"?1:special[kind]?5:10,special:special[kind]||null};
+}
+function validSpecialSubjects(subjects:any[],names:string[]){
+ const actual=subjects.map(s=>String(s?.subject||"").trim().toLowerCase());
+ return actual.length===names.length&&new Set(actual).size===names.length&&names.every(name=>actual.includes(name))&&subjects.every(s=>Number(s.totalQuestions??s.total??s.questions)===12&&Number.isInteger(Number(s.score))&&Number(s.score)>=0&&Number(s.score)<=12);
+}
 function computePercentageFromSubjects(subjects: any[], expectedCount = 10) {
   if (!Array.isArray(subjects) || subjects.length !== expectedCount) {
     return null;
@@ -1479,8 +1490,10 @@ Deno.serve(async (req) => {
        normalizeExam(registration.exam_name)!==normalizeExam(program))
       return json({error:"Candidate registration does not match this account and examination"},409);
     // Determine the subject count using the server-side registration, not a client flag.
-    const isA2 = normalizeExam(registration.exam_name) === "a2";
-    const expectedCount = isA2 ? 1 : 10;
+    const rule=examSubjectRule(registration.exam_name,registration.exam_hours);
+    const isA2 = rule.kind === "a2";
+    const expectedCount = rule.expectedCount;
+    if(rule.special&&!validSpecialSubjects(subjects,rule.special))return json({error:"The five registered subjects, each with 12 questions, are required for this examination"},400);
     if (isA2 && (String(subjects[0]?.subject||"").trim().toLowerCase() !== "english a2" ||
        Number(subjects[0]?.totalQuestions ?? subjects[0]?.total ?? subjects[0]?.questions) !== 2)) {
       return json({error:"A2 examination requires the complete registered two-question English A2 subject"},400);
@@ -1514,8 +1527,7 @@ Deno.serve(async (req) => {
     const profile = {id:user.id};
 
     // Expert and English Proficiency: B1 minimum (60%); other exams retain 90%.
-    const examKind = passedExamKey(registration.exam_name, registration.exam_hours).split("|")[0];
-    const passMark = ["expert", "english proficiency"].includes(examKind) ? 60 : 90;
+    const passMark = examPassMark(registration.exam_name,registration.exam_hours);
     const status =
       computedPercentage >= passMark
         ? "PASSED"
