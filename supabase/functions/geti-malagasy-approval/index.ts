@@ -29,7 +29,9 @@ Deno.serve(async req=>{
   if(error)return json({error:error.message},500);if(!row)return json({error:"Exam result not found"},404);
   const nationality=clean(row.nationality||row.country,100).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
   if(!/^(malagasy|malgache|madagascar|madagasikara)$/.test(nationality))return json({error:"Only Malagasy candidates can use this approval action"},403);
-  if(String(row.status||"").toUpperCase()!=="PASSED"||Number(row.percentage)<90)return json({error:"Only PASSED results with at least 90% qualify"},409);
+  const examKind=String(row.program||"").trim().toLowerCase().replace(/\s+exam(?:ination)?$/i,"");
+  const passMark=["expert","english proficiency"].includes(examKind)?60:90;
+  if(String(row.status||"").toUpperCase()!=="PASSED"||Number(row.percentage)<passMark)return json({error:"Only verified PASSED results meeting the examination pass mark qualify"},409);
   if(/^GETI-CERT\d+$/i.test(clean(row.certificate_id,80))){queueDocumentEmail(candidateId);return json({success:true,already_issued:true,certificate_id:row.certificate_id});}
   const subjects=Array.isArray(row.subjects)?row.subjects:[];
   const totals=subjects.reduce((a:any,x:any)=>{const score=Number(x?.score),total=Number(x?.totalQuestions??x?.total??x?.questions??15);if(Number.isFinite(score)&&Number.isFinite(total)&&total>0){a.score+=score;a.questions+=total;}return a;},{score:0,questions:0});
