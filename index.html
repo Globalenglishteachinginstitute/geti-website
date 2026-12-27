@@ -26276,16 +26276,24 @@ const history=[];
 const quickButtons=Array.from(panel.querySelectorAll('[data-geti-question]'));
 let sending=false;
 function addRobotInline(parent,raw){
- const source=String(raw||'').replace(/\\\*/g,'*');
- const tokens=/(\*\*([^*]+)\*\*)|(\[([^\]]+)\]\((https?:\/\/[^\s)]+)\))|(https?:\/\/[^\s<>]+)/g;
+ const source=String(raw||'').replace(/\\([*#])/g,'$1');
+ // Render Markdown as styled text, never show its formatting delimiters.
+ const tokens=/(\[([^\]]+)\]\((https?:\/\/[^\s)]+)\))|(https?:\/\/[^\s<>]+)|`([^`\n]+)`|(?<![\p{L}\p{N}*])(\*{1,3})(?=\S)([^*\n]+?)\6(?![\p{L}\p{N}*])/gu;
+ function plain(text){
+  // Remove orphan emphasis decorators, preserving standalone math operators.
+  return text.replace(/(^|[\s(])\*{1,3}(?=\p{L})/gu,'$1').replace(/(\p{L})\*{1,3}(?=$|[\s).,!?:;])/gu,'$1');
+ }
  let start=0,match;
  while((match=tokens.exec(source))!==null){
-  if(match.index>start)parent.appendChild(document.createTextNode(source.slice(start,match.index)));
-  if(match[2]){const strong=document.createElement('strong');strong.textContent=match[2];parent.appendChild(strong);}
-  else{const url=match[5]||match[6];try{const parsed=new URL(url);if(!['https:','http:'].includes(parsed.protocol))throw Error('Invalid URL');const a=document.createElement('a');a.href=parsed.href;a.target='_blank';a.rel='noopener noreferrer';a.textContent=match[4]||url;parent.appendChild(a);}catch{parent.appendChild(document.createTextNode(match[0]));}}
+  if(match.index>start)parent.appendChild(document.createTextNode(plain(source.slice(start,match.index))));
+  if(match[3]||match[4]){
+   const url=match[3]||match[4];
+   try{const parsed=new URL(url);if(!['https:','http:'].includes(parsed.protocol))throw Error('Invalid URL');const a=document.createElement('a');a.href=parsed.href;a.target='_blank';a.rel='noopener noreferrer';a.textContent=plain(match[2]||url);parent.appendChild(a);}catch{parent.appendChild(document.createTextNode(plain(match[0])));}
+  }else if(match[5]){const code=document.createElement('code');code.textContent=match[5];parent.appendChild(code);}
+  else if(match[6]){const node=document.createElement(match[6].length===1?'em':'strong');node.textContent=match[7].trim();if(match[6].length===3)node.style.fontStyle='italic';parent.appendChild(node);}
   start=tokens.lastIndex;
  }
- if(start<source.length)parent.appendChild(document.createTextNode(source.slice(start)));
+ if(start<source.length)parent.appendChild(document.createTextNode(plain(source.slice(start))));
 }
 function renderRobotAnswer(el,message){
  el.replaceChildren();el.classList.add('geti-robot-rich');
@@ -26301,8 +26309,10 @@ function renderRobotAnswer(el,message){
    const content=document.createElement('div');addRobotInline(content,bullet[1]);item.append(mark,content);list.appendChild(item);continue;
   }
   list=null;
-  const node=document.createElement(/^#{1,3}\s/.test(trimmed)?'h4':'p');
-  node.className='geti-robot-answer-line';addRobotInline(node,trimmed.replace(/^#{1,3}\s+/,''));el.appendChild(node);
+  if(/^(?:\*{3,}|#{1,6}|-{3,})$/.test(trimmed))continue;
+  const heading=trimmed.match(/^#{1,6}\s+(.+?)\s*#*$/);
+  const node=document.createElement(heading?'h4':'p');
+  node.className='geti-robot-answer-line';addRobotInline(node,heading?heading[1].trim():trimmed);el.appendChild(node);
  }
 }
 function bubble(message,who){const el=document.createElement('div');el.className='geti-robot-bubble '+who;if(who==='bot')renderRobotAnswer(el,message);else el.textContent=message;log.appendChild(el);log.scrollTop=log.scrollHeight;return el;}
