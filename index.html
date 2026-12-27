@@ -11476,39 +11476,6 @@ function getiExamBusyButton(button,label){
  return ()=>{if(button.isConnected){button.disabled=false;button.removeAttribute('aria-busy');button.textContent=old;}};
 }
 async function openExamRegistration(program){
-    const panelForCheck=document.getElementById('examPanel');
-    getiExamPanelFeedback(panelForCheck,'Checking your examination…');
-    try{const history=await getiGetPassedHistory(program,program,0);if(history.record){getiShowPassedHistory(history,program,program,0,'examPanel');return;}}catch(e){getiExamPanelFeedback(panelForCheck,e.message||e,()=>openExamRegistration(program));return;}
-
-
-    let session;try{session=await getiRegistrationSession();}catch(e){getiExamPanelFeedback(panelForCheck,e.message||e,()=>openExamRegistration(program));return;}
-    try{
-        const saved=JSON.parse(localStorage.getItem(classicCheckpointKey(program,session.user.id))||"null");
-        if(saved&&(saved.started||saved.retryReady)&&saved.student&&saved.bank&&saved.ownerId===session.user.id){
-            clearInterval(examState.timerInterval);
-            const bank=program==="TEFL"?TEFL_DATA:TESOL_DATA;
-            Object.keys(saved.bank).forEach(k=>{bank[k]=saved.bank[k];});
-            const {bank:ignored,...state}=saved;examState={...state,timerInterval:null,retryBusy:false};
-            examState.student.email=session.user.email;
-            document.getElementById("examPanel").classList.add("active");
-            if(examState.retryReady){document.getElementById("examPanel").innerHTML='<div class="result-box"><h2>CONTINUE YOUR EXAMINATION</h2><p>Your registration is saved.</p><button class="btn btn-gold" onclick="getiRetryClassicExam()">CONTINUE EXAM</button></div>';await getiRetryClassicExam();return;}
-            enableExamProtection();startExamTimer();showQuestion();return;
-        }
-    }catch(e){console.warn("Exam resume unavailable",e);}
-    examState={
-        ownerId:session.user.id,
-        program:program,
-        student:null,
-        subjectIndex:0,
-        questionIndex:0,
-        answers:[],
-        subjectScores:[],
-        started:false,
-        subjectOrder:[]
-    };
-
-    disableExamProtection();
-
     let panel=document.getElementById("examPanel");
 
     panel.classList.add("active");
@@ -11540,10 +11507,47 @@ async function openExamRegistration(program){
 
     '</div>';
 
-    panel.scrollIntoView({
-        behavior:"smooth"
-    });
 
+    const button=panel.querySelector('button[onclick="submitRegistration()"]');
+    const email=panel.querySelector('#regEmail'),cached=getiUsableSession();
+    if(email&&cached?.user?.email_confirmed_at)email.value=cached.user.email;
+    panel.scrollIntoView({behavior:"instant",block:"start"});
+    return getiExamImmediateCheck(panel,button,async()=>{
+    const history=await getiGetPassedHistory(program,program,0);
+    if(!button.isConnected)return false;
+    if(history.record){getiShowPassedHistory(history,program,program,0,'examPanel');return false;}
+    const session=await getiRegistrationSession();
+    if(!button.isConnected)return false;
+    if(email&&!email.value)email.value=session.user.email;
+    try{
+        const saved=JSON.parse(localStorage.getItem(classicCheckpointKey(program,session.user.id))||"null");
+        if(saved&&(saved.started||saved.retryReady)&&saved.student&&saved.bank&&saved.ownerId===session.user.id){
+            clearInterval(examState.timerInterval);
+            const bank=program==="TEFL"?TEFL_DATA:TESOL_DATA;
+            Object.keys(saved.bank).forEach(k=>{bank[k]=saved.bank[k];});
+            const {bank:ignored,...state}=saved;examState={...state,timerInterval:null,retryBusy:false};
+            examState.student.email=session.user.email;
+            document.getElementById("examPanel").classList.add("active");
+            if(examState.retryReady){document.getElementById("examPanel").innerHTML='<div class="result-box"><h2>CONTINUE YOUR EXAMINATION</h2><p>Your registration is saved.</p><button class="btn btn-gold" onclick="getiRetryClassicExam()">CONTINUE EXAM</button></div>';await getiRetryClassicExam();return false;}
+            enableExamProtection();startExamTimer();showQuestion();return false;
+        }
+    }catch(e){console.warn("Exam resume unavailable",e);}
+    examState={
+        ownerId:session.user.id,
+        program:program,
+        student:null,
+        subjectIndex:0,
+        questionIndex:0,
+        answers:[],
+        subjectScores:[],
+        started:false,
+        subjectOrder:[]
+    };
+
+
+    examState.verifiedAccountEmail=String(session.user.email||'').trim().toLowerCase();
+    disableExamProtection();return true;
+    });
 }
 
 /* =========================================================
@@ -11603,7 +11607,7 @@ async function submitRegistration(){
 
     const button=document.querySelector("#examPanel .registration-form button");if(button?.disabled)return;
     const restore=getiExamBusyButton(button,"CHECKING REGISTRATION…");
-    try{const history=await getiGetPassedHistory(examState.program,examState.program,0,email);if(history.record){getiShowPassedHistory(history,examState.program,examState.program,0,'examPanel');return;}}catch(e){restore();alert(e.message||e);return;}
+    try{if(examState.verifiedAccountEmail!==email.toLowerCase()){const history=await getiGetPassedHistory(examState.program,examState.program,0,email);if(history.record){getiShowPassedHistory(history,examState.program,examState.program,0,'examPanel');return;}}}catch(e){restore();alert(e.message||e);return;}
     if(button&&!button.isConnected)return;
     let records=getExamRecords();
 
@@ -12018,7 +12022,7 @@ function selectAnswer(answer){
         if(examState.subjectIndex===currentSubject && examState.questionIndex===currentQuestion){
             nextExamQuestion();
         }
-    },180);
+    },0);
 }
 
 /* =========================================================
@@ -13160,7 +13164,7 @@ function openGeneralExamHourSelector(examName){
         '<p class="exam-subtitle">Select the course hours. Higher hours mean more challenging questions, with advanced case analysis from 100 hours. Registration appears after your selection.</p>'+
         '<div class="tefl-course-grid">'+cards+'</div>';
 
-    panel.scrollIntoView({behavior:"smooth",block:"start"});
+    panel.scrollIntoView({behavior:"instant",block:"start"});
 }
 
 function selectGeneralExamHour(index){
@@ -13192,7 +13196,7 @@ function openLanguageCourseSelector(program,courses){
         '<p class="exam-subtitle">Select a '+escapeHTML(getiDisplayWording(program))+' course. Registration appears after your selection.</p>'+
         '<div class="tefl-course-grid">'+cards+'</div>';
 
-    panel.scrollIntoView({behavior:"smooth",block:"start"});
+    panel.scrollIntoView({behavior:"instant",block:"start"});
 }
 
 function selectGetiLanguageCourse(program,index){
@@ -13339,45 +13343,78 @@ function getiShowPassedHistory(history,exam,title,hours,panelId){
  p.scrollIntoView({behavior:'smooth',block:'start'});
 }
 
+function getiExamImmediateCheck(panel,button,check){
+ if(!panel||!button)return Promise.resolve(false);
+ const original=button.textContent;
+ const note=document.createElement('p');note.className='geti-sync-note';note.setAttribute('role','status');button.before(note);
+ let busy=false;
+ const run=async()=>{
+  if(busy||!button.isConnected)return false;
+  busy=true;button.disabled=true;button.setAttribute('aria-busy','true');note.textContent='Checking your GETI account…';
+  try{
+   const ready=await check();
+   if(ready&&button.isConnected){button.disabled=false;button.removeAttribute('aria-busy');button.textContent=original;note.remove();}
+   return ready;
+  }catch(e){
+   if(button.isConnected){note.textContent=String(e?.message||'Unable to verify your account.');const retry=document.createElement('button');retry.type='button';retry.className='btn btn-gold';retry.textContent='TRY AGAIN';retry.onclick=run;note.append(document.createElement('br'),retry);}
+   return false;
+  }finally{busy=false;}
+ };
+ return run();
+}
 async function openGeti30Registration(examName,course){
     const sequence=++getiPassedSelectionSequence;
-    const title=course?course.title:examName;
+    const selectedTitle=course?course.title:examName;
     const hours=course?course.hours:0;
-    const historyPanel=document.getElementById('geti30ExamPanel');
-    getiExamPanelFeedback(historyPanel,'Checking your examination…');
-    historyPanel.scrollIntoView({behavior:'smooth',block:'start'});
-    const selectedPolicy=getGetiExamPolicy(course ? course.hours : 0);
-    const selectedTitle=course ? course.title : examName;
-    let current;
-    try{current=await getiRegistrationSession();}catch(e){if(sequence===getiPassedSelectionSequence)getiExamPanelFeedback(historyPanel,e.message||e,()=>openGeti30Registration(examName,course));return;}
-    if(sequence!==getiPassedSelectionSequence)return;
-    let savedSession=loadGeti30Session(examName,selectedTitle);
-    if(savedSession && (savedSession.ownerId ? savedSession.ownerId!==current.user.id : String(savedSession.student.email||'').toLowerCase()!==String(current.user.email||'').toLowerCase())){
-        savedSession=null;
-    }
-    // Check authoritative history before opening or resuming the exact examination.
-    const historyTitle=savedSession?.examTitle||selectedTitle;
-    const historyHours=savedSession?.teflHours||hours||getGetiExamHoursFromTitle(historyTitle)||(examName==="A2 Exam"?20:0);
-    {
-        try{
-            const history=await getiGetPassedHistory(examName,historyTitle,historyHours,current.user.email);
-            if(sequence!==getiPassedSelectionSequence)return;
-            if(history.record){
-                getiShowPassedHistory(history,examName,historyTitle,historyHours,'geti30ExamPanel');
-                return;
-            }
-            if(savedSession&&history.retakeAllowed&&history.passedCandidateIds.includes(String(savedSession.student.id||savedSession.student.candidate_id||''))){
-                clearGeti30Session(examName,selectedTitle);
-                savedSession=null;
-            }
-        }catch(e){if(sequence===getiPassedSelectionSequence)getiExamPanelFeedback(historyPanel,e.message||e,()=>openGeti30Registration(examName,course));return;}
-    }
-    if(savedSession){
-        savedSession.ownerId=current.user.id;
-        savedSession.student.email=current.user.email;
-        await resumeGeti30Session(savedSession);
-        return;
-    }
+    const selectedPolicy=getGetiExamPolicy(hours);
+    const subjects=GETI_30_EXAM_SUBJECTS[examName] || [];
+    const panel=document.getElementById("geti30ExamPanel");
+    panel.classList.add("active");
+
+    const chips=subjects.map(function(s){
+        return '<span class="exam30-subject-chip">'+escapeHTML(s)+'</span>';
+    }).join("");
+
+    const selectedHours=course&&course.hours ? String(course.hours) : "";
+    const hourOptions=GETI_REGISTRATION_EXAM_HOURS.map(function(hours){
+        return '<option value="'+hours+'" '+(String(hours)===selectedHours?'selected':'')+'>'+hours+' Hours</option>';
+    }).join("");
+
+    panel.innerHTML=
+        '<h2 class="exam-title">'+escapeHTML(getiDisplayWording(selectedTitle))+'</h2>'+
+        '<p class="exam-subtitle">Register once to begin. Your progress is saved after every answer and subject. If you leave, choose this same examination again to continue. After a failed result, retry only incorrect or unanswered questions twice. If the third attempt fails, restart the full examination using the same registration. Exam duration: '+selectedPolicy.durationMinutes+' minutes.</p>'+
+        '<div style="text-align:center;margin-bottom:22px;">'+chips+'</div>'+
+        '<div class="registration-form geti-complete-registration-form">'+
+        '<div class="geti-reg-section-title">Personal Information</div>'+
+        '<label class="geti-reg-field"><span>Full Name *</span><input id="g30Name" type="text" autocomplete="name" placeholder="Full Name"></label>'+
+        '<label class="geti-reg-field"><span>Email Address *</span><input id="g30Email" type="email" autocomplete="email" placeholder="Email Address"></label>'+
+        '<label class="geti-reg-field"><span>Country of Residence *</span><input id="g30Country" type="text" autocomplete="country-name" placeholder="Country"></label>'+
+'<label class="geti-reg-field"><span>Nationality *</span><input id="g30Nationality" type="text" placeholder="Nationality"></label>'+
+'<label for="g30Hours" class="geti-reg-field geti-reg-hours"><span>Exam Hours *</span><select id="g30Hours" required aria-required="true">'+
+            '<option value="">Select the exam hours — required</option>'+hourOptions+
+        '</select></label>'+
+        '<label class="geti-reg-consent"><input id="g30Consent" type="checkbox"> <span>I confirm that the information provided is accurate and belongs to me. *</span></label>'+
+        '<button class="btn btn-gold" type="button" onclick="submitGeti30Registration()">REGISTER & START EXAM</button>'+
+        '</div>';
+
+    const accountEmail=panel.querySelector('#g30Email');
+    const startButton=panel.querySelector('button[onclick="submitGeti30Registration()"]');
+    const cached=getiUsableSession();
+    if(accountEmail&&cached?.user?.email_confirmed_at)accountEmail.value=cached.user.email;
+    panel.scrollIntoView({behavior:"instant",block:"start"});
+    return getiExamImmediateCheck(panel,startButton,async()=>{
+        const current=await getiRegistrationSession();
+        if(sequence!==getiPassedSelectionSequence||!startButton.isConnected)return false;
+        if(accountEmail&&!accountEmail.value)accountEmail.value=current.user.email;
+        let savedSession=loadGeti30Session(examName,selectedTitle);
+        if(savedSession&&(savedSession.ownerId?savedSession.ownerId!==current.user.id:String(savedSession.student.email||'').toLowerCase()!==String(current.user.email||'').toLowerCase()))savedSession=null;
+        const historyTitle=savedSession?.examTitle||selectedTitle;
+        const historyHours=savedSession?.teflHours||hours||getGetiExamHoursFromTitle(historyTitle)||(examName==="A2 Exam"?20:0);
+        const history=await getiGetPassedHistory(examName,historyTitle,historyHours,current.user.email);
+        if(sequence!==getiPassedSelectionSequence||!startButton.isConnected)return false;
+        if(history.record){getiShowPassedHistory(history,examName,historyTitle,historyHours,'geti30ExamPanel');return false;}
+        if(savedSession&&history.retakeAllowed&&history.passedCandidateIds.includes(String(savedSession.student.id||savedSession.student.candidate_id||''))){clearGeti30Session(examName,selectedTitle);savedSession=null;}
+        if(savedSession){savedSession.ownerId=current.user.id;savedSession.student.email=current.user.email;await resumeGeti30Session(savedSession);return false;}
     geti30State={
         exam:examName,
         ownerId:current.user.id,
@@ -13399,39 +13436,11 @@ async function openGeti30Registration(examName,course){
         retryQuestionIndexes:null
     };
 
-    const subjects=GETI_30_EXAM_SUBJECTS[examName] || [];
-    const panel=document.getElementById("geti30ExamPanel");
-    panel.classList.add("active");
 
-    const chips=subjects.map(function(s){
-        return '<span class="exam30-subject-chip">'+escapeHTML(s)+'</span>';
-    }).join("");
-
-    const selectedHours=course&&course.hours ? String(course.hours) : "";
-    const hourOptions=GETI_REGISTRATION_EXAM_HOURS.map(function(hours){
-        return '<option value="'+hours+'" '+(String(hours)===selectedHours?'selected':'')+'>'+hours+' Hours</option>';
-    }).join("");
-
-    panel.innerHTML=
-        '<h2 class="exam-title">'+escapeHTML(getiDisplayWording(geti30State.examTitle))+'</h2>'+
-        '<p class="exam-subtitle">Register once to begin. Your progress is saved after every answer and subject. If you leave, choose this same examination again to continue. After a failed result, retry only incorrect or unanswered questions twice. If the third attempt fails, restart the full examination using the same registration. Exam duration: '+selectedPolicy.durationMinutes+' minutes.</p>'+
-        '<div style="text-align:center;margin-bottom:22px;">'+chips+'</div>'+
-        '<div class="registration-form geti-complete-registration-form">'+
-        '<div class="geti-reg-section-title">Personal Information</div>'+
-        '<label class="geti-reg-field"><span>Full Name *</span><input id="g30Name" type="text" autocomplete="name" placeholder="Full Name"></label>'+
-        '<label class="geti-reg-field"><span>Email Address *</span><input id="g30Email" type="email" autocomplete="email" placeholder="Email Address"></label>'+
-        '<label class="geti-reg-field"><span>Country of Residence *</span><input id="g30Country" type="text" autocomplete="country-name" placeholder="Country"></label>'+
-'<label class="geti-reg-field"><span>Nationality *</span><input id="g30Nationality" type="text" placeholder="Nationality"></label>'+
-'<label for="g30Hours" class="geti-reg-field geti-reg-hours"><span>Exam Hours *</span><select id="g30Hours" required aria-required="true">'+
-            '<option value="">Select the exam hours — required</option>'+hourOptions+
-        '</select></label>'+
-        '<label class="geti-reg-consent"><input id="g30Consent" type="checkbox"> <span>I confirm that the information provided is accurate and belongs to me. *</span></label>'+
-        '<button class="btn btn-gold" type="button" onclick="submitGeti30Registration()">REGISTER & START EXAM</button>'+
-        '</div>';
-    const accountEmail=document.getElementById('g30Email');
-    if(accountEmail)accountEmail.value=current.user.email;
-
-    panel.scrollIntoView({behavior:"smooth",block:"start"});
+        geti30State.verifiedSelectionKey=getiPassedExamKey(selectedTitle,historyHours);
+        geti30State.verifiedAccountEmail=String(current.user.email).trim().toLowerCase();
+        return true;
+    });
 }
 
 function submitGeti30Registration(){
@@ -14457,7 +14466,7 @@ function selectGeti30Answer(answer){
         if(geti30State.subjectIndex===currentSubject && geti30State.questionIndex===currentQuestion){
             nextGeti30Question();
         }
-    },180);
+    },0);
 }
 
 function nextGeti30Question(){
@@ -17283,7 +17292,23 @@ function getiMountCertificateApplication(card,raw,user){
   };
  }
  const button=card.querySelector('[data-ca-start]');
- button.onclick=async()=>{button.disabled=true;say('Checking your confirmed examination result…');try{const response=await api({action:'start',candidate_id:candidate});canonical=response.result;application=response.application;draft=response.draft||{};localKey='GETI_CA_DRAFT:'+canonical.user_id+':'+candidate; if(!validApplication()){try{const local=JSON.parse(localStorage.getItem(localKey)||'null');if(local&&Date.parse(local.updated_at)>Date.parse(draft.updated_at||0))draft={...draft,...local};}catch{}remember();showWizard();} if(!validApplication()&&draft.stage==='share'&&draft.confirmed&&draft.purpose)shareView(draft.purpose);else startView();}catch(err){say(err.message||'Unable to open application. Try again.');}finally{button.disabled=false;}};
+ button.onclick=async()=>{
+ if(button.disabled)return;button.disabled=true;showWizard();
+ const activeDialog=dialog;
+ view.innerHTML='<div class="geti-ca-intro"><h3>Certificate Application</h3><p data-ca-note role="status">Checking your confirmed examination result…</p><button type="button" class="btn" data-ca-close>BACK</button></div>';
+ const leave=()=>{if(dialog===activeDialog){window.getiCaResumeDeferred=true;closeWizard();button.disabled=false;}};
+ view.querySelector('[data-ca-close]').onclick=leave;
+ try{
+   const response=await api({action:'start',candidate_id:candidate});if(dialog!==activeDialog||!activeDialog.isConnected)return;
+   canonical=response.result;application=response.application;draft=response.draft||{};localKey='GETI_CA_DRAFT:'+canonical.user_id+':'+candidate;
+   if(validApplication()){closeWizard();startView();return;}
+   try{const local=JSON.parse(localStorage.getItem(localKey)||'null');if(local&&Date.parse(local.updated_at)>Date.parse(draft.updated_at||0))draft={...draft,...local};}catch{}remember();
+   if(draft.stage==='share'&&draft.confirmed&&draft.purpose)shareView(draft.purpose);else startView();
+ }catch(err){
+   if(dialog!==activeDialog)return;say(err.message||'Unable to open application. Try again.');
+   const retry=document.createElement('button');retry.type='button';retry.className='btn btn-gold';retry.textContent='TRY AGAIN';retry.onclick=()=>{closeWizard();button.disabled=false;button.click();};view.append(retry);
+ }finally{if(!dialog||dialog===activeDialog)button.disabled=false;}
+};
 }
 
 function getiMountFinalDocuments(panel,record){
@@ -18348,11 +18373,11 @@ async function submitGeti30Registration(){
     try{
         const selectedExam=geti30State.exam,selectedTitle=geti30State.examTitle;
         const sequence=getiPassedSelectionSequence;
-        const history=await getiGetPassedHistory(selectedExam,selectedTitle,examHours,email);
-        if(sequence!==getiPassedSelectionSequence||geti30State.exam!==selectedExam||geti30State.examTitle!==selectedTitle)return;
-        if(history.record){
-            getiShowPassedHistory(history,selectedExam,selectedTitle,examHours,'geti30ExamPanel');
-            return;
+        const verified=geti30State.verifiedSelectionKey===getiPassedExamKey(selectedTitle,examHours)&&geti30State.verifiedAccountEmail===email;
+        if(!verified){
+            const history=await getiGetPassedHistory(selectedExam,selectedTitle,examHours,email);
+            if(sequence!==getiPassedSelectionSequence||geti30State.exam!==selectedExam||geti30State.examTitle!==selectedTitle)return;
+            if(history.record){getiShowPassedHistory(history,selectedExam,selectedTitle,examHours,'geti30ExamPanel');return;}
         }
         // register_exam rechecks admin block and the exact PASSED lock on the server.
         if(button)button.textContent="SAVING REGISTRATION...";
@@ -19905,7 +19930,7 @@ window.openGeneralExamHourSelector=function(exam){const c=cfg(exam);if(!c)return
 
 function translateRegistration(exam){const c=cfg(exam);if(!c)return;const p=document.getElementById("geti30ExamPanel");if(!p||!document.getElementById("g30Name"))return;const h=p.querySelector(".exam-title");if(h)h.textContent=nativeDisplayTitle(exam,geti30State.examTitle);const sub=p.querySelector(".exam-subtitle");if(sub)sub.textContent=c.ui.registerSub;const chips=p.querySelectorAll(".exam30-subject-chip");chips.forEach(function(x,i){x.textContent=c.subjects[i]||x.textContent;});const ids=["g30Name","g30Email","g30Nationality","g30Country","g30Phone","g30Institution"],vals=[c.ui.fullName,c.ui.email,c.ui.nationality,c.ui.country,c.ui.phone,c.ui.institution];ids.forEach(function(id,i){const el=document.getElementById(id);if(el)el.placeholder=vals[i];});const label=p.querySelector('label[for="g30Hours"]');if(label){const title=label.querySelector('span');if(title)title.textContent=c.ui.examHours+' *';}const sel=document.getElementById("g30Hours");if(sel&&sel.options[0])sel.options[0].textContent=c.ui.selectHours;const note=sel&&sel.nextElementSibling;if(note)note.textContent=c.ui.hoursNote;const btn=p.querySelector(".registration-form .btn");if(btn)btn.textContent=c.ui.register;}
 const originalRegistration=window.openGeti30Registration;
-window.openGeti30Registration=async function(exam,course){const result=await withNativeAlert(exam,function(){return originalRegistration(exam,course);});translateRegistration(exam);return result;};
+window.openGeti30Registration=async function(exam,course){const pending=withNativeAlert(exam,function(){return originalRegistration(exam,course);});const form=document.getElementById('g30Name');const result=await pending;if(form&&form===document.getElementById('g30Name'))translateRegistration(exam);return result;};
 
 function withNativeAlert(exam,fn){const c=cfg(exam);if(!c)return fn();const old=window.alert;window.alert=function(msg){const s=String(msg||"");if(/select an answer/i.test(s))return old(c.ui.selectAnswer);if(/complete Name, Email and Nationality/i.test(s))return old(c.code==="fr"?"Veuillez renseigner le nom, l’e-mail et la nationalité.":c.code==="es"?"Completa nombre, correo electrónico y nacionalidad.":c.code==="de"?"Bitte Name, E-Mail und Nationalität ausfüllen.":c.code==="ja"?"氏名、メールアドレス、国籍を入力してください。":c.code==="zh"?"请填写姓名、电子邮箱和国籍。":"이름, 이메일과 국적을 입력하세요.");if(/saved examination has been found/i.test(s))return old(c.code==="fr"?"Un examen enregistré a été trouvé. Vous reprendrez là où vous vous êtes arrêté(e).":c.code==="es"?"Se encontró un examen guardado. Continuarás desde el punto donde te detuviste.":c.code==="de"?"Eine gespeicherte Prüfung wurde gefunden. Du setzt an der letzten Stelle fort.":c.code==="ja"?"保存された試験が見つかりました。前回の続きから再開します。":c.code==="zh"?"已找到保存的考试，将从上次停止的位置继续。":"저장된 시험이 있습니다. 이전에 멈춘 위치부터 계속합니다.");return old(msg);};try{return fn();}finally{window.alert=old;}}
 const originalSubmitReg=window.submitGeti30Registration;
@@ -19976,11 +20001,11 @@ if(document.readyState!=="loading"){try{window.renderGetiExamButtons();}catch(e)
     window.renderGetiExamButtons=function(){
         const list=document.getElementById("geti30ExamList");
         if(!list || typeof GETI_30_EXAM_SUBJECTS==="undefined") return;
-        list.innerHTML="";
-
+        const programs=GETI_PUBLIC_ENGLISH_EXAMS.filter(function(examName){return !!GETI_30_EXAM_SUBJECTS[examName];});
+        const signature=programs.join('|');if(list.dataset.getiRenderedPrograms===signature&&list.children.length===programs.length)return;
+        list.replaceChildren();list.dataset.getiRenderedPrograms=signature;const fragment=document.createDocumentFragment();
         // A2 Exam removed from the public examination selection. Internal A2 logic preserved.
-
-        GETI_PUBLIC_ENGLISH_EXAMS.filter(function(examName){return !!GETI_30_EXAM_SUBJECTS[examName];}).forEach(function(examName){
+        programs.forEach(function(examName){
             const b=document.createElement("button");
             b.className="exam30-btn";
             b.textContent=""+displayExamName(examName);
@@ -20001,8 +20026,8 @@ if(document.readyState!=="loading"){try{window.renderGetiExamButtons();}catch(e)
                     openGeti30Registration(examName);
                 }
             };
-            list.appendChild(b);
-        });
+            fragment.appendChild(b);
+        });list.appendChild(fragment);
     };
 
     /* PROFESSIONAL LESSONS: show exactly the same programmes as TAKE AN EXAM. */
@@ -20479,8 +20504,8 @@ body.geti-inside-portal-open .lesson-subject-btn{min-height:78px!important;borde
     var e=exam(), l=lesson();
     if(e){
       var ep=document.getElementById('geti30ExamPanel');
-      e.classList.remove('geti-stage-list','geti-stage-detail');
-      e.classList.add(panelHasContent(ep)&&ep.classList.contains('active')?'geti-stage-detail':'geti-stage-list');
+      var detail=!!(ep&&panelHasContent(ep)&&ep.classList.contains('active'));
+      e.classList.toggle('geti-stage-list',!detail);e.classList.toggle('geti-stage-detail',detail);
     }
     if(l){
       var lp=document.getElementById('lessonPanel');
@@ -20664,7 +20689,8 @@ body.geti-inside-portal-open .lesson-subject-btn{min-height:78px!important;borde
     var feedback=initiatingControl&&initiatingControl.matches&&initiatingControl.matches('button,a,[role="button"]')?initiatingControl:null;
     if(feedback)feedback.setAttribute('aria-busy','true');
     try{
-      var session=await getVerifiedSession();
+      var cached=typeof getiUsableSession==='function'?getiUsableSession():null;
+      var session=cached?.user?.email_confirmed_at?cached:await getVerifiedSession();
       if(!session){
         if(sessionCheckTemporary){
           var status=loginStatus();
@@ -21451,13 +21477,6 @@ function getiResetSpecialRetry(state,items){
   /* Override only the Proficiency exam entry point. Certificate verification is untouched. */
   window.openEnglishAchievementSelector=async function(){
     const p=pPanel();if(!p)return;pStopAudio();p.classList.add("active");
-    p.innerHTML='<div class="result-box">Checking saved examination…</div>';
-    try{
-        const history=await getiGetPassedHistory("English Proficiency Exam","English Proficiency Exam",0);
-        if(history.record){getiShowPassedHistory(history,"English Proficiency Exam","English Proficiency Exam",0,p.id);return;}
-        const saved=await getiLoadSpecialRetry("English Proficiency Exam",P_ITEMS);
-        if(saved){pState=saved;if(saved.retryReady){p.innerHTML='<div class="result-box"><h2>CONTINUE YOUR EXAMINATION</h2><p>Your registration and answers are saved.</p><button class="btn btn-gold" onclick="getiRetryProficiencyExam()">CONTINUE EXAM</button></div>';await window.getiRetryProficiencyExam();}else pRender();return;}
-    }catch(e){p.innerHTML='<div class="result-box">'+pEsc(e.message||"Unable to check saved examination.")+' <button class="btn btn-gold" onclick="openEnglishAchievementSelector()">TRY AGAIN</button></div>';return;}
     p.innerHTML='<div class="result-box proficiency-exam-registration">'+
       '<h2 class="exam-title">ENGLISH PROFICIENCY EXAM</h2>'+
       '<p class="exam-subtitle">Five-subject proficiency assessment. 60 questions in total: 12 questions per subject.</p>'+
@@ -21470,7 +21489,22 @@ function getiResetSpecialRetry(state,items){
 '<label class="geti-reg-consent"><input id="pExamConsent" type="checkbox"> <span>I confirm that the information provided is accurate and belongs to me. *</span></label>'+
       '<button class="btn btn-gold" type="button" onclick="startProficiencyExam()">START PROFICIENCY EXAM</button>'+
       '</div></div>';
-    p.scrollIntoView({behavior:"smooth",block:"start"});
+
+    const button=p.querySelector('button[onclick="startProficiencyExam()"]');
+    const accountEmail=p.querySelector('#pExamEmail');
+    const cached=getiUsableSession();
+    if(accountEmail&&cached?.user?.email_confirmed_at)accountEmail.value=cached.user.email;
+    p.scrollIntoView({behavior:"instant",block:"start"});
+    return getiExamImmediateCheck(p,button,async()=>{
+        const history=await getiGetPassedHistory("English Proficiency Exam","English Proficiency Exam",0);
+        if(!button.isConnected)return false;
+        if(history.record){getiShowPassedHistory(history,"English Proficiency Exam","English Proficiency Exam",0,p.id);return false;}
+        if(accountEmail&&!accountEmail.value)accountEmail.value=history.user.email;
+        const saved=await getiLoadSpecialRetry("English Proficiency Exam",P_ITEMS);
+        if(!button.isConnected)return false;
+        if(saved){pState=saved;if(saved.retryReady){p.innerHTML='<div class="result-box"><h2>CONTINUE YOUR EXAMINATION</h2><p>Your registration and answers are saved.</p><button class="btn btn-gold" onclick="getiRetryProficiencyExam()">CONTINUE EXAM</button></div>';await window.getiRetryProficiencyExam();}else pRender();return false;}
+        button._getiVerifiedUser=history.user;return true;
+    });
   };
 
   window.startProficiencyExam=async function(){
@@ -21486,7 +21520,8 @@ function getiResetSpecialRetry(state,items){
     if(button?.disabled)return;
     const restore=getiExamBusyButton(button,'CHECKING REGISTRATION…');
     try{
-      const history=await getiGetPassedHistory("English Proficiency Exam","English Proficiency Exam",0,email);
+      const verifiedUser=button?._getiVerifiedUser;
+      const history=verifiedUser&&String(verifiedUser.email||'').trim().toLowerCase()===email?{user:verifiedUser}:await getiGetPassedHistory("English Proficiency Exam","English Proficiency Exam",0,email);
       if(history.record){getiShowPassedHistory(history,"English Proficiency Exam","English Proficiency Exam",0,pPanel().id);return;}
       if(button&&!button.isConnected)return;
       if(button)button.textContent='SAVING REGISTRATION…';
@@ -21756,16 +21791,7 @@ function getiResetSpecialRetry(state,items){
   }
 
   window.openExpertExamRegistration=async function(){
-    const p=panel(); if(!p) return;
-    stopAudio();
-    p.classList.add("active");
-    p.innerHTML='<div class="result-box">Checking saved examination…</div>';
-    try{
-        const history=await getiGetPassedHistory("Expert Exam","Expert Exam",0);
-        if(history.record){getiShowPassedHistory(history,"Expert Exam","Expert Exam",0,p.id);return;}
-        const saved=await getiLoadSpecialRetry("Expert Exam",EXPERT_ITEMS);
-        if(saved){state=saved;if(saved.retryReady){p.innerHTML='<div class="result-box"><h2>CONTINUE YOUR EXAMINATION</h2><p>Your registration and answers are saved.</p><button class="btn btn-gold" onclick="getiRetryExpertExam()">CONTINUE EXAM</button></div>';await window.getiRetryExpertExam();}else render();return;}
-    }catch(e){p.innerHTML='<div class="result-box">'+esc(e.message||"Unable to check saved examination.")+' <button class="btn btn-gold" onclick="openExpertExamRegistration()">TRY AGAIN</button></div>';return;}
+    const p=panel();if(!p)return;stopAudio();p.classList.add("active");
     p.innerHTML='<div class="result-box expert-exam-registration">'+
       '<h2 class="exam-title">EXPERT EXAM</h2>'+
       '<p class="exam-subtitle">Five-subject advanced English assessment. 60 questions in total: 12 questions per subject.</p>'+
@@ -21778,7 +21804,22 @@ function getiResetSpecialRetry(state,items){
 '<label class="geti-reg-consent"><input id="expertConsent" type="checkbox"> <span>I confirm that the information provided is accurate and belongs to me. *</span></label>'+
       '<button class="btn btn-gold" type="button" onclick="startExpertExam()">START EXPERT EXAM</button>'+
       '</div></div>';
-    p.scrollIntoView({behavior:"smooth",block:"start"});
+
+    const button=p.querySelector('button[onclick="startExpertExam()"]');
+    const accountEmail=p.querySelector('#expertEmail');
+    const cached=getiUsableSession();
+    if(accountEmail&&cached?.user?.email_confirmed_at)accountEmail.value=cached.user.email;
+    p.scrollIntoView({behavior:"instant",block:"start"});
+    return getiExamImmediateCheck(p,button,async()=>{
+        const history=await getiGetPassedHistory("Expert Exam","Expert Exam",0);
+        if(!button.isConnected)return false;
+        if(history.record){getiShowPassedHistory(history,"Expert Exam","Expert Exam",0,p.id);return false;}
+        if(accountEmail&&!accountEmail.value)accountEmail.value=history.user.email;
+        const saved=await getiLoadSpecialRetry("Expert Exam",EXPERT_ITEMS);
+        if(!button.isConnected)return false;
+        if(saved){state=saved;if(saved.retryReady){p.innerHTML='<div class="result-box"><h2>CONTINUE YOUR EXAMINATION</h2><p>Your registration and answers are saved.</p><button class="btn btn-gold" onclick="getiRetryExpertExam()">CONTINUE EXAM</button></div>';await window.getiRetryExpertExam();}else render();return false;}
+        button._getiVerifiedUser=history.user;return true;
+    });
   };
 
   window.startExpertExam=async function(){
@@ -21797,7 +21838,8 @@ function getiResetSpecialRetry(state,items){
     if(button?.disabled)return;
     const restore=getiExamBusyButton(button,'CHECKING REGISTRATION…');
     try{
-      const history=await getiGetPassedHistory("Expert Exam","Expert Exam",0,email);
+      const verifiedUser=button?._getiVerifiedUser;
+      const history=verifiedUser&&String(verifiedUser.email||'').trim().toLowerCase()===email?{user:verifiedUser}:await getiGetPassedHistory("Expert Exam","Expert Exam",0,email);
       if(history.record){getiShowPassedHistory(history,"Expert Exam","Expert Exam",0,panel().id);return;}
       if(button&&!button.isConnected)return;
       if(button)button.textContent='SAVING REGISTRATION…';
@@ -26904,12 +26946,12 @@ body.geti-inside-portal-open #geti30ExamPanel .registration-form{max-width:100%!
       wrap(name,function(exam){activateHours(typeof exam==='string'?exam:name.replace(/^open/,'').replace(/CourseSelector$/,'')+' Exam');});
     });
     wrap('selectEnglishTestTeachingExam',function(){ /* nested selector becomes the same Hours step */ });
-    var proficiencyPrev=window.openEnglishAchievementSelector;if(typeof proficiencyPrev==='function')window.openEnglishAchievementSelector=async function(){var r=await proficiencyPrev.apply(this,arguments);if(document.getElementById('pExamName'))activateRegistration('English Proficiency Exam','120');return r;};
-    var historyOpen=window.openGeti30Registration; if(typeof historyOpen==='function')window.openGeti30Registration=async function(exam,course){var r=await historyOpen.apply(this,arguments);if(document.getElementById('g30Name'))activateRegistration(exam,course&&course.hours);return r;};
+    var proficiencyPrev=window.openEnglishAchievementSelector;if(typeof proficiencyPrev==='function')window.openEnglishAchievementSelector=function(){var r=proficiencyPrev.apply(this,arguments);if(document.getElementById('pExamName'))activateRegistration('English Proficiency Exam','120');return r;};
+    var historyOpen=window.openGeti30Registration; if(typeof historyOpen==='function')window.openGeti30Registration=function(exam,course){var r=historyOpen.apply(this,arguments);if(document.getElementById('g30Name'))activateRegistration(exam,course&&course.hours);return r;};
     // Special advanced exam: preserve its existing registration and 60-question engine.
     var expertPrev=window.openExpertExamRegistration;
-    if(typeof expertPrev==='function')window.openExpertExamRegistration=async function(){
-      var r=await expertPrev.apply(this,arguments);if(document.getElementById('expertName'))activateRegistration('Expert Exam',selectedHours);return r;
+    if(typeof expertPrev==='function')window.openExpertExamRegistration=function(){
+      var r=expertPrev.apply(this,arguments);if(document.getElementById('expertName'))activateRegistration('Expert Exam',selectedHours);return r;
     };
     var prevEnter=window.enterGetiPortal;
     if(typeof prevEnter==='function')window.enterGetiPortal=function(mode){
