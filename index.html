@@ -26262,7 +26262,7 @@ html.geti-robot-chat-open,html.geti-robot-chat-open body{overflow:hidden!importa
  <div id="getiRobotVoiceStatus" role="status" aria-live="polite"></div>
  <div class="geti-voice-controls">
   <button id="getiRobotVoiceMode" type="button" aria-pressed="false">Voice Practice</button>
-  <button id="getiRobotMic" type="button" aria-pressed="false" aria-label="Start microphone" title="Uses your browser’s speech recognition. Review the transcript before sending.">🎙 Speak</button>
+  <button id="getiRobotMic" type="button" aria-pressed="false" aria-label="Start microphone" title="Uses your browser’s speech recognition. Your spoken message is sent automatically when you finish speaking.">🎙 Speak</button>
   <button id="getiRobotListen" type="button" aria-pressed="false" disabled>🔊 Listen</button>
  </div>
 </div>
@@ -26352,7 +26352,7 @@ function startRecognition(){
  if(!Recognition||sending||recognizer||panel.hidden)return;
  if(!voiceMode)setVoiceMode(true);
  stopSpeech();
- const prefix=input.value.trim();let finalText='';let recognitionError=false;
+ const originalDraft=input.value;let finalText='';let recognitionError=false;
  let instance;
  try{instance=new Recognition();}catch{statusVoice('Microphone is unavailable in this browser.');return;}
  recognizer=instance;recording=true;input.readOnly=true;instance.lang='en-US';instance.continuous=false;instance.interimResults=true;instance.maxAlternatives=1;
@@ -26362,8 +26362,7 @@ function startRecognition(){
   if(recognizer!==instance)return;
   let interim='';finalText='';
   for(let i=0;i<event.results.length;i++){const word=event.results[i][0]?.transcript||'';if(event.results[i].isFinal)finalText+=' '+word;else interim+=' '+word;}
-  if(finalText.trim())input.value=[prefix,finalText.trim()].filter(Boolean).join(' ').slice(0,1500);
-  statusVoice(interim.trim()?'Hearing: '+interim.trim():'Review your words, then tap Send.');
+  statusVoice(interim.trim()?'Hearing: '+interim.trim():(finalText.trim()?'Heard: '+finalText.trim():'Listening…'));
  };
  instance.onerror=event=>{
   if(recognizer!==instance)return;
@@ -26371,7 +26370,20 @@ function startRecognition(){
   const errors={'not-allowed':'Microphone permission denied. Allow access in browser settings or type instead.','service-not-allowed':'Speech recognition is unavailable. Try typing instead.','no-speech':'No speech detected. Tap Speak and try again.','audio-capture':'No microphone detected. Check your device.','network':'Speech recognition connection failed. Try again.'};
   statusVoice(errors[event.error]||'Voice input did not complete. Please try again.');
  };
- instance.onend=()=>{if(recognizer!==instance)return;recognizer=null;recording=false;input.readOnly=false;syncVoice();if(!recognitionError)statusVoice(finalText.trim()?'Review your words, then tap Send.':'No words captured. Try again.');};
+ instance.onend=()=>{
+  if(recognizer!==instance)return;
+  recognizer=null;recording=false;input.readOnly=false;syncVoice();
+  const spoken=finalText.trim();
+  if(recognitionError||!spoken||!voiceMode||panel.hidden){
+   input.value=originalDraft||spoken;
+   if(!recognitionError&&!spoken&&!panel.hidden)statusVoice('No words captured. Try again.');
+   return;
+  }
+  // Send only the captured final utterance, never an unrelated typed draft.
+  input.value=originalDraft;
+  statusVoice('Sending voice message…');
+  ask(spoken,true);
+ };
  try{instance.start();}catch{recognizer=null;recording=false;input.readOnly=false;syncVoice();statusVoice('Could not start the microphone. Try again.');}
 }
 voiceToggle.addEventListener('click',()=>{
@@ -26436,7 +26448,7 @@ function hideChat(){stopRecognition(true);stopSpeech();if(panel.open&&typeof pan
 trigger.addEventListener('click',()=>panel.hidden?openChat():hideChat());close.addEventListener('click',hideChat);
 panel.addEventListener('cancel',e=>{e.preventDefault();hideChat();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){e.preventDefault();hideChat();}});
-async function ask(message){
+async function ask(message,autoVoice=false){
  const value=String(message||'').trim();if(!value||sending||recording)return;
  const practicing=voiceMode;
  if(practicing&&value.length>1250){input.value=value;statusVoice('Please shorten your practice message to 1,250 characters before sending.');return;}
@@ -26453,10 +26465,10 @@ async function ask(message){
   if(!response.ok)throw new Error(data.error||'Unable to answer right now.');
   const answer=String(data.answer||'').trim();if(!answer)throw new Error('GETI Assistant did not return a reply.');
   renderRobotAnswer(placeholder,answer);
-  if(data.mode==='setup-required')return;
-  lastAnswer=answer;syncVoice();if(practicing&&voiceMode&&!panel.hidden)readAnswer(answer);
+  if(data.mode==='setup-required'){if(autoVoice)statusVoice('Voice assistant is not configured.');return;}
+  if(autoVoice)statusVoice('');lastAnswer=answer;syncVoice();if(practicing&&voiceMode&&!panel.hidden)readAnswer(answer);
   history.push({role:'user',content:value},{role:'assistant',content:answer});if(history.length>24)history.splice(0,history.length-24);
- }catch(error){renderRobotAnswer(placeholder,error.name==='AbortError'?'GETI Assistant timed out. Please try again.':(error.message||'Unable to connect to GETI Assistant right now.'));if(!input.value)input.value=value;}
+ }catch(error){renderRobotAnswer(placeholder,error.name==='AbortError'?'GETI Assistant timed out. Please try again.':(error.message||'Unable to connect to GETI Assistant right now.'));if(!input.value)input.value=value;if(autoVoice)statusVoice('Voice message failed. Tap Speak to try again.');}
  finally{sending=false;if(sendBtn)sendBtn.disabled=false;quickButtons.forEach(btn=>btn.disabled=false);syncVoice();log.scrollTop=log.scrollHeight;if(!panel.hidden&&!voiceMode)input.focus();}
 }
 form.addEventListener('submit',e=>{e.preventDefault();if(sending||recording)return;const value=input.value;input.value='';ask(value);});
