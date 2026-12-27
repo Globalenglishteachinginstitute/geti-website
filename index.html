@@ -26307,7 +26307,7 @@ let sending=false;
 const voiceToggle=document.getElementById('getiRobotVoiceMode'),mic=document.getElementById('getiRobotMic'),listen=document.getElementById('getiRobotListen'),voiceStatus=document.getElementById('getiRobotVoiceStatus');
 const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
 const speech=window.speechSynthesis;
-let voiceMode=false,sessionActive=false,voiceRunId=0,autoMicTimer=null,recognizer=null,recording=false,voiceSpeaking=false,lastAnswer='',currentUtterance=null;
+let voiceMode=false,sessionActive=false,voiceRunId=0,autoMicTimer=null,recognizer=null,recording=false,voiceSpeaking=false,lastAnswer='',currentUtterance=null,micNetworkFailures=0,rapidEmptyEnds=0;
 const sendButton=form.querySelector('button[type="submit"]');
 function statusVoice(message){voiceStatus.textContent=message||'';}
 function syncVoice(){
@@ -26323,11 +26323,11 @@ function syncVoice(){
  panel.dataset.voiceState=voiceMode?(recording?'listening':voiceSpeaking?'speaking':sending&&sessionActive?'thinking':sessionActive?'ready':'paused'):'paused';
 }
 function clearAutoMic(){if(autoMicTimer!==null){clearTimeout(autoMicTimer);autoMicTimer=null;}}
-function scheduleMic(){
+function scheduleMic(delay=350){
  clearAutoMic();
  if(!voiceMode||!sessionActive||panel.hidden||document.hidden||recording||voiceSpeaking||sending)return;
  const run=voiceRunId;
- autoMicTimer=setTimeout(()=>{autoMicTimer=null;if(run===voiceRunId&&voiceMode&&sessionActive&&!panel.hidden&&!document.hidden&&!recording&&!voiceSpeaking&&!sending)startRecognition();},450);
+ autoMicTimer=setTimeout(()=>{autoMicTimer=null;if(run===voiceRunId&&voiceMode&&sessionActive&&!panel.hidden&&!document.hidden&&!recording&&!voiceSpeaking&&!sending)startRecognition();},delay);
 }
 function stopSpeech(){
  const activeUtterance=currentUtterance;currentUtterance=null;voiceSpeaking=false;
@@ -26359,15 +26359,14 @@ function setVoiceMode(active){
  else statusVoice('');
  syncVoice();if(!active)log.scrollTop=log.scrollHeight;
 }
-function beginVoiceSession(greet=false){
+function beginVoiceSession(){
  if(panel.hidden)return;
  if(!voiceMode)setVoiceMode(true);
  if(!Recognition||!speech||!window.SpeechSynthesisUtterance){pauseVoiceSession('Live voice is unavailable in this browser. End Voice Practice to use text chat.');return;}
- sessionActive=true;syncVoice();
+ sessionActive=true;micNetworkFailures=0;rapidEmptyEnds=0;syncVoice();
  if(sending){statusVoice('GETI is thinking…');return;}
  if(voiceSpeaking){statusVoice('GETI is speaking…');return;}
- if(greet&&!lastAnswer){const greeting='Hello! Let’s practice English together. Tell me about yourself.';bubble(greeting,'bot');lastAnswer=greeting;readAnswer(greeting);}
- else startRecognition();
+ startRecognition();
 }
 function stopRecognition(abort=false){
  if(!recognizer)return;
@@ -26378,7 +26377,7 @@ function stopRecognition(abort=false){
 function startRecognition(){
  if(!Recognition||!voiceMode||!sessionActive||sending||recognizer||voiceSpeaking||panel.hidden||document.hidden)return;
  clearAutoMic();
- const originalDraft=input.value;let finalText='';let recognitionError=false;
+ const originalDraft=input.value;let finalText='';const startedAt=Date.now();
  let instance;
  try{instance=new Recognition();}catch{pauseVoiceSession('Microphone unavailable. Tap Resume to try again.');return;}
  recognizer=instance;recording=true;input.readOnly=true;instance.lang='en-US';instance.continuous=false;instance.interimResults=true;instance.maxAlternatives=1;
@@ -26391,27 +26390,41 @@ function startRecognition(){
  };
  instance.onerror=event=>{
   if(recognizer!==instance)return;
-  recognitionError=true;
-  const errors={'not-allowed':'Microphone permission denied. Allow access, then tap Resume.','service-not-allowed':'Speech recognition is unavailable. Try another supported browser.','no-speech':'No speech detected. Tap Resume to continue.','audio-capture':'No microphone detected. Check your device.','network':'Speech recognition connection failed. Tap Resume to try again.'};
-  const message=errors[event.error]||'Voice input did not complete. Tap Resume to try again.';
-  pauseVoiceSession(message);
+  const code=event.error||'unknown';
+  // Silence is normal in a call; rearm the mic instead of asking the learner to tap.
+  if(code==='no-speech'||code==='aborted'){
+   recognizer=null;recording=false;input.readOnly=false;try{instance.abort();}catch{}
+   micNetworkFailures=0;
+   rapidEmptyEnds=Date.now()-startedAt<700?rapidEmptyEnds+1:0;
+   if(rapidEmptyEnds>5){pauseVoiceSession('Microphone service could not stay connected. Tap Resume to retry.');return;}
+   syncVoice();statusVoice('Listening…');scheduleMic(rapidEmptyEnds?Math.min(2500,500*rapidEmptyEnds):500);return;
+  }
+  if(code==='network'&&++micNetworkFailures<=3){
+   recognizer=null;recording=false;input.readOnly=false;try{instance.abort();}catch{}
+   syncVoice();statusVoice('Reconnecting microphone…');scheduleMic(900*Math.pow(2,micNetworkFailures-1));return;
+  }
+  const errors={'not-allowed':'Microphone permission denied. Allow access, then tap Resume.','service-not-allowed':'Speech recognition is unavailable. Try another supported browser.','audio-capture':'No microphone detected. Check your device.','network':'Speech recognition connection failed. Tap Resume to try again.'};
+  pauseVoiceSession(errors[code]||'Voice input could not continue. Tap Resume to retry.');
  };
  instance.onend=()=>{
   if(recognizer!==instance)return;
   recognizer=null;recording=false;input.readOnly=false;syncVoice();
   const spoken=finalText.trim();
-  if(recognitionError||!spoken||!voiceMode||!sessionActive||panel.hidden||document.hidden){
-   input.value=originalDraft;
-   if(voiceMode&&sessionActive)pauseVoiceSession('No words captured. Tap Resume to continue.');
-   return;
+  input.value=originalDraft;
+  if(!voiceMode||!sessionActive||panel.hidden||document.hidden)return;
+  if(!spoken){
+   // Browser speech sessions may end after silence. Keep the same call alive.
+   rapidEmptyEnds=Date.now()-startedAt<700?rapidEmptyEnds+1:0;
+   if(rapidEmptyEnds>5){pauseVoiceSession('Microphone service could not stay connected. Tap Resume to retry.');return;}
+   statusVoice('Listening…');scheduleMic(rapidEmptyEnds?Math.min(2500,500*rapidEmptyEnds):500);return;
   }
-  input.value=originalDraft;statusVoice('GETI is thinking…');
+  micNetworkFailures=0;rapidEmptyEnds=0;statusVoice('GETI is thinking…');
   ask(spoken,true);
  };
  try{instance.start();}catch{recognizer=null;recording=false;input.readOnly=false;pauseVoiceSession('Could not start the microphone. Tap Resume to try again.');}
 }
-voiceToggle.addEventListener('click',()=>voiceMode?setVoiceMode(false):beginVoiceSession(true));
-mic.addEventListener('click',()=>{if(voiceMode&&sessionActive)pauseVoiceSession();else beginVoiceSession(false);});
+voiceToggle.addEventListener('click',()=>voiceMode?setVoiceMode(false):beginVoiceSession());
+mic.addEventListener('click',()=>{if(voiceMode&&sessionActive)pauseVoiceSession();else beginVoiceSession();});
 listen.addEventListener('click',()=>{if(voiceSpeaking){stopSpeech();scheduleMic();}else readAnswer(lastAnswer);});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&voiceMode&&sessionActive)pauseVoiceSession('Voice paused. Tap Resume when you return.');});
 window.addEventListener('pagehide',()=>{if(voiceMode)setVoiceMode(false);});
@@ -26474,7 +26487,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){e.pr
 async function ask(message,autoVoice=false){
  const value=String(message||'').trim();if(!value||sending||recording)return;
  const practicing=voiceMode,requestVoiceRun=voiceRunId;
- if(practicing&&value.length>1250){input.value=value;pauseVoiceSession('Message too long. Tap Resume and speak a shorter answer.');return;}
+ if(practicing&&value.length>1250){if(autoVoice&&sessionActive)readAnswer('Please give a shorter answer, then we can continue.');else input.value=value;return;}
  const requestMessage=practicing?('English conversation practice. Respond in English: gently correct grammar or vocabulary based on the learner’s transcript (no audio pronunciation scoring), then ask one short follow-up question. Keep it concise and natural. Learner: '+value.slice(0,1250)):value;
  stopSpeech();
  sending=true;const sendBtn=form.querySelector('button[type="submit"]');if(sendBtn)sendBtn.disabled=true;quickButtons.forEach(btn=>btn.disabled=true);syncVoice();
@@ -26491,7 +26504,7 @@ async function ask(message,autoVoice=false){
   if(data.mode==='setup-required'){if(autoVoice&&requestVoiceRun===voiceRunId)pauseVoiceSession('Voice assistant is not configured.');return;}
   lastAnswer=answer;syncVoice();if(practicing&&voiceMode&&sessionActive&&requestVoiceRun===voiceRunId&&!panel.hidden)readAnswer(answer);
   history.push({role:'user',content:value},{role:'assistant',content:answer});if(history.length>24)history.splice(0,history.length-24);
- }catch(error){renderRobotAnswer(placeholder,error.name==='AbortError'?'GETI Assistant timed out. Please try again.':(error.message||'Unable to connect to GETI Assistant right now.'));if(!input.value)input.value=value;if(autoVoice&&requestVoiceRun===voiceRunId&&voiceMode)pauseVoiceSession('Voice message failed. Tap Resume to try again.');}
+ }catch(error){renderRobotAnswer(placeholder,error.name==='AbortError'?'GETI Assistant timed out. Please try again.':(error.message||'Unable to connect to GETI Assistant right now.'));if(!input.value)input.value=value;if(autoVoice&&requestVoiceRun===voiceRunId&&voiceMode&&sessionActive&&!panel.hidden)readAnswer('The connection failed briefly. Please say that again.');}
  finally{sending=false;if(sendBtn)sendBtn.disabled=false;quickButtons.forEach(btn=>btn.disabled=false);syncVoice();log.scrollTop=log.scrollHeight;if(!panel.hidden&&!voiceMode)input.focus();else if(voiceMode&&sessionActive&&!voiceSpeaking)scheduleMic();}
 }
 form.addEventListener('submit',e=>{e.preventDefault();if(sending||recording)return;const value=input.value;input.value='';ask(value);});
