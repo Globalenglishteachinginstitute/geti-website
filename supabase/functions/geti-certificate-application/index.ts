@@ -48,15 +48,41 @@ Deno.serve(async(req:Request)=>{
    }
    return json({error:"Unknown administrator action."},400);
   }
-  if(!["status","submit"].includes(action))return json({error:"Unknown action."},400);
+  const drafts="geti_certificate_application_drafts";
+  if(action==="resume"){
+   const {data:draft,error}=await sb.from(drafts).select("*").eq("user_id",user.id).maybeSingle();if(error)throw error;
+   if(!draft)return json({draft:null});
+   const {data:result,error:re}=await sb.from("exam_results").select(resultFields).eq("id",draft.exam_result_id).eq("user_id",user.id).eq("status","PASSED").maybeSingle();if(re)throw re;
+   const {data:app,error:ae}=await sb.from(table).select("status").eq("exam_result_id",draft.exam_result_id).eq("user_id",user.id).maybeSingle();if(ae)throw ae;
+   if(!result||app&&app.status!=="CORRECTION_REQUESTED"){await sb.from(drafts).delete().eq("user_id",user.id).eq("exam_result_id",draft.exam_result_id);return json({draft:null});}
+   return json({draft:{stage:draft.stage,purpose:draft.purpose,confirmed:draft.confirmed,platform:draft.platform,post_url:draft.post_url,candidate_id:result.candidate_id,updated_at:draft.updated_at}});
+  }
+  if(!["status","start","save_draft","submit"].includes(action))return json({error:"Unknown action."},400);
   const candidate=clean(body.candidate_id,120);
   if(!candidate)return json({error:"Candidate ID is required."},400);
   const {data:result,error:resultError}=await sb.from("exam_results").select(resultFields).eq("user_id",user.id).eq("candidate_id",candidate).eq("status","PASSED").order("created_at",{ascending:false}).limit(1).maybeSingle();
   if(resultError)throw resultError;if(!result)return json({error:"A confirmed PASSED result belonging to your account is required."},404);
   const {data:existing,error:existingError}=await sb.from(table).select("*").eq("exam_result_id",result.id).eq("user_id",user.id).maybeSingle();
   if(existingError)throw existingError;
-  if(action==="status")return json({result,application:publicApp(existing)});
-  if(existing&&existing.status!=="CORRECTION_REQUESTED")return json({result,application:publicApp(existing)});
+  if(existing&&existing.status!=="CORRECTION_REQUESTED"){
+   await sb.from(drafts).delete().eq("user_id",user.id).eq("exam_result_id",result.id);
+   return json({result,application:publicApp(existing),draft:null});
+  }
+  const {data:prior,error:de}=await sb.from(drafts).select("*").eq("user_id",user.id).maybeSingle();if(de)throw de;
+  const viewDraft=(d:any)=>d?{stage:d.stage,purpose:d.purpose,confirmed:d.confirmed,platform:d.platform,post_url:d.post_url,updated_at:d.updated_at,candidate_id:result.candidate_id}:null;
+  const matching=prior&&String(prior.exam_result_id)===String(result.id);
+  if(action==="status")return json({result,application:publicApp(existing),draft:matching?viewDraft(prior):null});
+  if(action==="start"||action==="save_draft"){
+   if(prior&&!matching)return json({error:"Finish your previous certificate application first."},409);
+   if(action==="start"&&matching)return json({result,application:publicApp(existing),draft:viewDraft(prior)});
+   const purpose=clean(body.purpose,100),platform=clean(body.platform,40),post=clean(body.post_url,2000);
+   const confirmed=body.confirmed===true||body.confirmed==="true";
+   const stage=body.stage==="share"&&confirmed&&purposes.has(purpose)?"share":"details";
+   const value={user_id:user.id,exam_result_id:result.id,stage,purpose:purposes.has(purpose)?purpose:null,confirmed,platform:platforms.has(platform)?platform:null,post_url:post||null,updated_at:new Date().toISOString()};
+   const query=matching?sb.from(drafts).update(value).eq("user_id",user.id).eq("exam_result_id",result.id):sb.from(drafts).insert(value);
+   const {data:saved,error}=await query.select("*").single();if(error)throw error;
+   return json({result,application:publicApp(existing),draft:viewDraft(saved)});
+  }
   const purpose=clean(body.purpose,100),platform=clean(body.platform,40),post=clean(body.post_url,2000);
   if(body.confirmed!=="true"&&body.confirmed!==true||!purposes.has(purpose)||platform&&!platforms.has(platform))return json({error:"Confirm your information and select a valid purpose."},400);
   if(post){try{if(!["https:","http:"].includes(new URL(post).protocol))throw Error();}catch{return json({error:"Enter a valid public post link."},400);}}
@@ -74,6 +100,7 @@ Deno.serve(async(req:Request)=>{
   const {data:saved,error:saveError}=await query.select("*").maybeSingle();
   if(saveError||!saved){if(newPath)await sb.storage.from(bucket).remove([newPath]);const {data:current}=await sb.from(table).select("*").eq("exam_result_id",result.id).eq("user_id",user.id).maybeSingle();if(current)return json({result,application:publicApp(current)});throw saveError||Error("Unable to save application");}
   if(newPath&&existing?.screenshot_path&&existing.screenshot_path!==newPath)await sb.storage.from(bucket).remove([existing.screenshot_path]);
+  await sb.from(drafts).delete().eq("user_id",user.id).eq("exam_result_id",result.id);
   return json({result,application:publicApp(saved)});
  }catch(err){console.error("GETI certificate application failure",err?.code||err?.name||"unknown");return json({error:"Certificate application service temporarily unavailable. Please retry."},503);}
 });
