@@ -1,0 +1,357 @@
+{
+  "title": "Accessibility",
+  "subtitle": "Developing and testing websites that people can perceive, understand and operate in different ways",
+  "objectives": [
+    "Identify common barriers and relate them to accessible web design principles.",
+    "Use meaningful HTML structure, accessible names, keyboard behavior and appropriate text alternatives.",
+    "Plan readable visual presentation, accessible forms and media, and predictable interaction.",
+    "Evaluate a fictional page with complementary manual and automated tests."
+  ],
+  "sections": [
+    {
+      "heading": "Accessibility is a functional requirement",
+      "paragraphs": [
+        "A website is accessible when people with different abilities and ways of using technology can obtain its information and operate its functionality. Consider an online registration page with a prominent picture of a form, but no actual text fields. Someone using a screen reader cannot interact with the picture as a form. A visitor unable to use a pointer cannot easily operate controls that respond only to mouse clicks. Even a visitor with no permanent disability may encounter difficulties when sunlight obscures text, a hand is temporarily injured or audio cannot be heard in a noisy environment. Accessibility concerns whether the information and interaction remain usable, not whether a page merely appears attractive on the designer's monitor.",
+        "Web Content Accessibility Guidelines, maintained by the World Wide Web Consortium, provide technical accessibility criteria. Their four broad principles are commonly abbreviated POUR: perceivable, operable, understandable and robust. These are related but distinct. A heading with enough contrast may be easy to see, yet it may not be programmatically identified as a heading. A button may have an accessible name but still fail to activate from the keyboard. Evaluate the actual task and all relevant states. Specific conformance requires evaluating applicable criteria at the claimed level and scope; completing a short checklist is not equivalent to demonstrating conformance. This chapter teaches practical foundations with fictional examples, rather than asserting compliance for any real site."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Principle",
+            "Barrier in a fictional learning portal",
+            "Design response"
+          ],
+          "rows": [
+            [
+              "Perceivable",
+              "A graph conveys meaning only through a red line",
+              "Provide a readable text summary and noncolor identification"
+            ],
+            [
+              "Operable",
+              "A custom menu works only on hover",
+              "Provide usable keyboard interaction and visible focus"
+            ],
+            [
+              "Understandable",
+              "A date field has an ambiguous format",
+              "Supply a clear label, example and helpful error"
+            ],
+            [
+              "Robust",
+              "A control has no programmatic role or name",
+              "Use meaningful native controls or correctly implemented semantics"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Structure and accessible names",
+      "paragraphs": [
+        "HTML is more than a way to arrange boxes visually. Its elements communicate structure and purpose to browsers and assistive technologies. Use a meaningful page title, a main content region and logically organized headings. A paragraph styled with a large font is not automatically a heading for someone navigating through the document structure. One well-defined main heading, followed by subordinate headings that reflect the content hierarchy, helps users locate a section without reading every paragraph. Choose heading levels based on their relationship, rather than the desired text size. Visual styling belongs in CSS.",
+        "A link normally navigates to another resource or location. A button normally performs an action, such as opening a panel or submitting a form. A developer might imitate a button with a div and a click handler, but a div does not inherently provide the keyboard operation or semantics of a native button. For a standard action, use the native button element with meaningful text, such as <button type=\"button\">Show available dates</button>. For navigation, a conventional link could be <a href=\"/dates\">View course dates</a>. The exact destination must exist in the actual application. Keep the focus indicator visible and make keyboard and pointer activation produce the intended result.",
+        "An accessible name is the identifying text that assistive technology can expose for a control. A search button with only a magnifying glass icon may lack an adequate name. Text inside a button usually supplies an appropriate name. An icon-only button may instead need a carefully supplied accessible name, such as an aria-label indicating its purpose. Avoid using ARIA merely because it sounds more accessible. A native control already exposes useful semantics; an added attribute cannot repair missing behavior by itself and may even obscure the intended name. Ensure that the visual label and programmatic name are consistent so voice control users can identify controls reliably."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Element or feature",
+            "Example implementation",
+            "Reason"
+          ],
+          "rows": [
+            [
+              "Page main content",
+              "main element around the primary material",
+              "Identifies the principal region"
+            ],
+            [
+              "Primary heading",
+              "h1 with the page's meaningful title",
+              "Provides a structural starting point"
+            ],
+            [
+              "Navigation link",
+              "a element with href and descriptive text",
+              "Identifies a destination"
+            ],
+            [
+              "Form action",
+              "button with type and clear visible label",
+              "Supplies standard button semantics and operation"
+            ],
+            [
+              "Text field label",
+              "label for=\"email\" linked to input id=\"email\"",
+              "Associates visible instructions with the control"
+            ],
+            [
+              "Decorative image",
+              "img with alt=\"\" when it conveys no information",
+              "Avoids unnecessary announcement"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Text alternatives and media",
+      "paragraphs": [
+        "When deciding what alternative text an image needs, ask what information or function the image provides in that context. An image showing a course location may illustrate the meeting entrance. Alternative text such as 'Entrance with a blue door beside the reception sign' could be useful if identifying that door is essential. If the same image is only decoration next to a complete textual description, an empty alternative may be appropriate. A linked image needs an accessible name that communicates the link's purpose; simply describing colors or shapes may not explain where the link leads. For a complex chart, provide a concise identification and a nearby explanation or accessible data table conveying the meaningful trends and values. Do not expect a very long alternative attribute to replace the document's explanation.",
+        "Multimedia presents distinct requirements. Captions represent important spoken words and relevant sounds in synchronized text for video. A transcript provides a written record that can be read independently; a video may also require information about meaningful visual events not conveyed in the soundtrack. A written transcript by itself is not necessarily a substitute for synchronized captions or audio description where those are required. An accessible player should have meaningful controls, visible focus, usable keyboard operation and a way for the user to control playback. Avoid unexpected audio that competes with screen reader speech. In a teaching portal, a learner should be able to read an explanation, operate the recording and understand the examples without being forced to listen immediately when the page opens."
+      ]
+    },
+    {
+      "heading": "Visual presentation and interaction",
+      "paragraphs": [
+        "Readable presentation includes sufficient color contrast, adaptable text, responsive layout and clear indicators. WCAG 2.2 criterion 1.4.3 uses a minimum contrast ratio of 4.5 to 1 for ordinary text and 3 to 1 for large-scale text, subject to the criterion's definitions and exceptions. Use a reliable contrast calculator with the actual foreground and background colors. A design that passes contrast in its normal state may fail when focused, hovered or displayed over an image. Contrast ratios are not percentages and cannot be established accurately by guessing whether a color looks dark enough. Color should not be the sole way of indicating important distinctions. An invalid field can display 'Enter a valid email address' and an error indicator, not merely a red border.",
+        "Responsive layouts should accommodate changes in viewport and text size. A user may zoom in, use custom fonts or change text spacing. A rigid card that clips its labels after text enlargement creates a barrier even though its desktop screenshot looks tidy. Try flexible dimensions, wrap long content naturally, and avoid absolute positioning that assumes a particular length. Test with meaningful content, not only short demonstration labels. A table that genuinely requires two-dimensional layout may need a suitable scroll arrangement, but ordinary paragraphs should not require repeated horizontal scrolling just to read each line.",
+        "Keyboard operation involves more than pressing Tab until controls are reached. Check the order in which focus moves, whether focused controls are visually distinguishable and whether the user can activate and leave each interactive component. Native controls provide useful default behavior. If a dialog is introduced, manage focus appropriately when it opens, provide a clear closing method, and restore focus to the logical invoking control after closing when appropriate. Verify the actual behavior rather than assuming a role attribute supplies all interaction. Avoid leaving keyboard users stuck in a component with no clear way out. Do not use positive tabindex values to repair a confusing document order when the underlying structure can be corrected."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Situation",
+            "What to check manually",
+            "Common correction"
+          ],
+          "rows": [
+            [
+              "Error message",
+              "Can it be found and understood without color?",
+              "Add specific text connected to the field"
+            ],
+            [
+              "Dropdown",
+              "Can a keyboard user open, choose and leave?",
+              "Prefer a native select for simple selection"
+            ],
+            [
+              "Dialog",
+              "Does focus move logically and return when closed?",
+              "Implement and test the complete focus behavior"
+            ],
+            [
+              "Enlarged text",
+              "Are controls and words still available?",
+              "Use adaptable widths and wrapping"
+            ],
+            [
+              "Video",
+              "Are meaningful speech and sounds represented?",
+              "Add accurate synchronized captions and needed alternatives"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Forms, states and error recovery",
+      "paragraphs": [
+        "Suppose a visitor uses an appointment form. Two fields ask for an email address and a preferred date. An accessible implementation supplies persistent visible labels, the appropriate input types where useful, a clear indication of required fields, and any format instructions before submission. Placeholder text can provide a supporting example but may disappear during typing; it should not be the only identifying label. Associate additional instructions with their controls using suitable semantics. If the form fails validation, explain what went wrong and how to correct it. Preserve valid input whenever practical so the visitor does not have to restart unnecessarily. Native HTML validation can assist with simple cases, but a custom or server-side validation response must also be presented accessibly.",
+        "Dynamic updates can introduce problems not apparent in a static inspection. Suppose the date selection retrieves available appointments asynchronously. If only a spinner appears and disappears, someone not looking at the screen may be unaware that the results changed. Provide an appropriate status message that exposes meaningful results through an accessible mechanism, such as a suitable status region, without flooding users with unnecessary announcements. When an operation is pending, communicate that state and prevent accidental duplicate submissions as appropriate. Distinguish unavailable results from errors fetching data. Avoid presenting success until it is confirmed by the system. A well-designed failure state offers the next useful step instead of a silent reset.",
+        "Consider a small example that distinguishes a visible label from supporting guidance. A date field might use the markup <label for=\"visit-date\">Preferred date</label> followed by <input id=\"visit-date\" name=\"visit-date\" type=\"date\" required aria-describedby=\"date-help\">. A separate element with id date-help can contain the statement 'Select a date from the available schedule.' The for value and id value must match exactly; identifiers should be unique in the document. The browser's date control may present dates according to the user's locale, so test the actual behavior rather than imposing a misleading visual format. The name attribute is used when sending data from the form and is not a substitute for the associated accessible label. If only particular days are accepted, verify constraints on the server as well as communicating them in the interface. Accessibility and validation need to work together: even a well-labeled control is confusing if unavailable choices are accepted by the interface but rejected without an explanation.",
+        "An accessible error response can add an error message next to the affected control and connect the error to that field in addition to its existing help. For example, if a chosen date is no longer available, show a clear message asking the visitor to select another date from the updated schedule. When implementing custom validation, an appropriate programmatic invalid state can support access to that information. Ensure that the message remains available at the point where the visitor can correct the entry. After the visitor chooses an available date and the error is resolved, remove the misleading invalid state and obsolete message. If the form contains several errors, a summary near the beginning can explain what needs attention and offer meaningful routes to the affected controls. Test this design with more than one invalid field, since a single-field example will not reveal how focus and error navigation behave across the form.",
+        "Finally, distinguish a project's accessibility requirements from a developer's assumptions about the audience. A specialist data application may genuinely require interaction with dense tables or complex diagrams, but this does not remove the need for understandable labels, documented interactions and appropriate alternatives. Start with essential tasks and identify the information needed for each. In a scheduling table, a header identifying time and another identifying availability should be connected to the data cells in a meaningful table structure; visual spacing alone does not establish those relationships. A color-coded availability key can also include text identifying available, reserved and unavailable options. If users need to compare multiple dates, check whether a concise textual summary or a filtered view can complement the full table without hiding essential details."
+      ]
+    },
+    {
+      "heading": "Worked accessibility evaluation",
+      "paragraphs": [
+        "Imagine a new course registration page has two interactive modes: browsing course information and submitting an enquiry. The developer first tests whether the title, headings and field labels make sense without the visual arrangement. They navigate only with the keyboard: starting at the top, reaching navigation and relevant controls, opening the information panel, leaving it and submitting an invalid enquiry. They observe that a required date field produces only a colored outline. They record the failure with the steps to reproduce it, add an explicit text explanation and ensure the message is associated with the field. They repeat the test with an invalid and a valid date. Next they enlarge text and examine narrow layouts. A label for 'Preferred appointment time' is cut off because of a fixed width; they remove the restrictive sizing and verify all labels remain visible.",
+        "Use automated accessibility analysis as a complementary check. Automated rules can identify some missing alternatives, duplicate identifiers or detectable contrast problems, but a tool cannot reliably judge whether an alternative conveys the visual meaning, whether a sequence is logical for a real task or whether a transcript communicates important events. A successful automated score does not prove accessibility. Inspect with relevant assistive technology and involve users with disabilities in evaluation where feasible and appropriate. Record the browser, device, assistive technology, tested page states, observed behavior, expected behavior and severity. Fix the underlying implementation and retest adjacent functionality. Prioritize barriers that prevent completing important tasks, while following the applicable standard and organizational obligations.",
+        "Useful references for further technical study are the W3C Web Accessibility Initiative accessibility principles, its developing tips, and the normative WCAG 2.2 specification at https://www.w3.org/TR/WCAG22/. The examples here are simplified, and a real project must assess all applicable requirements rather than treating them as exhaustive."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "A title appears in thirty-pixel bold text but is marked up as a generic div. What should change?",
+          "answer": "Use the appropriate heading element because structure must be exposed independently of appearance; style it with CSS."
+        },
+        {
+          "question": "A control displays a play triangle and responds only to mouse click on a div. Propose an improvement.",
+          "answer": "Use a native button with an accessible name such as Play recording, support expected activation and preserve visible focus."
+        },
+        {
+          "question": "Write an appropriate alternative for a photograph that identifies a venue entrance.",
+          "answer": "Entrance with a blue door to the right of the reception sign, if those details help a visitor identify it."
+        },
+        {
+          "question": "What alternative is suitable for a purely decorative border image?",
+          "answer": "Use an empty alt attribute when the img provides no meaningful information."
+        },
+        {
+          "question": "A normal text contrast ratio is 3.7 to 1. Does it meet the stated 4.5 to 1 requirement for ordinary non-exempt text?",
+          "answer": "No; revise the color pairing and test the actual states."
+        },
+        {
+          "question": "A required field turns red and no message is provided. What is an accessible repair?",
+          "answer": "Add specific visible error text and associate it with the field; ensure users can find it."
+        },
+        {
+          "question": "A form placeholder says Email but there is no label. What should be added?",
+          "answer": "A persistent visible label programmatically associated with the field."
+        },
+        {
+          "question": "After closing a modal, focus disappears to the start of the page. What should be verified?",
+          "answer": "Verify appropriate focus restoration to the invoking control or other logical location and test the complete keyboard sequence."
+        },
+        {
+          "question": "A video has an accurate transcript but no synchronized captions. Is the transcript necessarily sufficient?",
+          "answer": "No. It may help independently, but evaluate caption and other applicable multimedia requirements."
+        },
+        {
+          "question": "A loading spinner disappears when search results are ready. What improvement helps nonvisual users?",
+          "answer": "Provide an accessible, concise status indicating the result, such as the number of matching items."
+        },
+        {
+          "question": "A report has a ninety-nine percent automated accessibility score. Can the team claim conformance solely from that result?",
+          "answer": "No; manual and assistive technology checks and evaluation of all applicable criteria are needed."
+        },
+        {
+          "question": "A page fits at normal size but clips a long label when text enlarges. What should be examined?",
+          "answer": "Rigid layout, fixed widths and wrapping; redesign to retain label content and verify the result."
+        },
+        {
+          "question": "List evidence for a reproducible keyboard accessibility defect.",
+          "answer": "Page and state, browser, sequence of actions, focused element, observed behavior and expected accessible behavior."
+        },
+        {
+          "question": "Why should accessibility testing cover error states?",
+          "answer": "A page can be accessible before submission but prevent recovery when validation fails; the complete task matters."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "Which example is semantic structure?",
+      "options": [
+        "A meaningful heading element",
+        "Larger text alone",
+        "A colored border",
+        "A decorative shadow"
+      ],
+      "correct": 0,
+      "explanation": "HTML headings expose relationships beyond visual styling."
+    },
+    {
+      "question": "Which control generally performs an action?",
+      "options": [
+        "A paragraph",
+        "A native button",
+        "An unlinked image",
+        "A heading"
+      ],
+      "correct": 1,
+      "explanation": "Native buttons provide action semantics and standard behavior."
+    },
+    {
+      "question": "What should an image alternative communicate?",
+      "options": [
+        "The developer's filename",
+        "All pixel colors",
+        "Its meaning or function in context",
+        "Every unrelated nearby detail"
+      ],
+      "correct": 2,
+      "explanation": "Context determines the appropriate alternative."
+    },
+    {
+      "question": "What contrast ratio is stated for ordinary non-exempt text under WCAG 2.2 criterion 1.4.3?",
+      "options": [
+        "One to one",
+        "Two to one",
+        "Three to one",
+        "Four point five to one"
+      ],
+      "correct": 3,
+      "explanation": "The ordinary-text minimum is 4.5:1 under that criterion."
+    },
+    {
+      "question": "How should a keyboard user identify current focus?",
+      "options": [
+        "By an appropriate visible indicator",
+        "By guessing pointer position",
+        "Through color alone without visible focus",
+        "By restarting the page"
+      ],
+      "correct": 0,
+      "explanation": "Visible focus helps track keyboard navigation."
+    },
+    {
+      "question": "What is preferable to using placeholder text as the only form label?",
+      "options": [
+        "Removing all instructions",
+        "A persistent associated label",
+        "An unrelated caption",
+        "A background photograph"
+      ],
+      "correct": 1,
+      "explanation": "A proper label remains available and is programmatically associated."
+    },
+    {
+      "question": "What does a status message help convey?",
+      "options": [
+        "The user's identity",
+        "Private logs",
+        "An important asynchronous result",
+        "The site's secret key"
+      ],
+      "correct": 2,
+      "explanation": "An accessible status can notify users of changes."
+    },
+    {
+      "question": "Which is evidence of a keyboard trap?",
+      "options": [
+        "A user activates a native button",
+        "The focus moves in order",
+        "A link opens correctly",
+        "The user cannot leave a component using the expected keyboard operation"
+      ],
+      "correct": 3,
+      "explanation": "A trap prevents progress or escape."
+    },
+    {
+      "question": "Which statement about automated evaluation is correct?",
+      "options": [
+        "It complements but does not replace manual evaluation",
+        "It guarantees conformance",
+        "It verifies every transcript's meaning",
+        "It replaces real user feedback"
+      ],
+      "correct": 0,
+      "explanation": "Automated checks cover only some barriers."
+    },
+    {
+      "question": "Why test validation failures?",
+      "options": [
+        "To discard valid input",
+        "To verify that users can identify and recover from errors",
+        "To hide information",
+        "To remove labels"
+      ],
+      "correct": 1,
+      "explanation": "Task completion includes accessible recovery."
+    }
+  ],
+  "summary": [
+    "Design accessibility into structure, names, behavior and information from the beginning.",
+    "Make visual presentation adaptable and retain meaningful alternatives to nontext content.",
+    "Test complete tasks including keyboard use, focus, asynchronous states and error recovery.",
+    "Combine automated reporting with manual checks and appropriate user evaluation."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Accessible controls and complete tasks",
+      "lang": "en-US",
+      "transcript": "Picture a page with an attractive blue circle containing a white arrow. Clicking it submits an enquiry. Now imagine you use only your keyboard. You press Tab, but the circle never receives focus. What is wrong? It may look like a button, but the developer made it from an ordinary box that only responds to a mouse click. Let's replace it with a native button. Give that button the clear words Send enquiry, or an appropriate accessible name if a visible icon is necessary. The browser now knows more about its purpose, and standard keyboard behavior is available. But wait. Are we finished? Think about what happens if you submit the form without a required answer. If the field only turns red, a visitor who does not perceive that color may not know how to fix it. Add a clear message such as Enter your email address, associate it with the field and check that the visitor can find the message. Preserve the other input where practical. A common mistake is to depend on an automated score. The tool may find missing labels, but it cannot fully judge whether a visitor understands the page or can complete the task. Try the entire process yourself using a keyboard. Enlarge the text. Check useful states with assistive technology. Remember, accessible design is about a person successfully doing something, not merely displaying a control. Start with meaningful HTML, make information available in appropriate forms, and test the whole journey.",
+      "src": "audio/web-development-006-01.mp3"
+    }
+  ]
+}
