@@ -30,6 +30,36 @@ async function makePdf(r:any,official:any,type:string){
  if(type==="premium"){const f=premiumFamily(r);if(!f)throw Error("Premium certificate not available for this examination");return makePremiumCertificatePdf(r,official,f);}
  throw Error("Unknown document type");
 }
+// An issued PDF is immutable. The official preview, download, and mail all read
+// this same object from the existing private PDF-only bucket. Never overwrite it.
+const issuedBucket="geti-certificates";
+function missingObject(error:any){
+ const status=String(error?.statusCode??error?.status??"");
+ return status==="404"||/^(?:not_found|no_such_key|object_not_found)$/i.test(String(error?.code??""))||/object not found|no such key|not found/i.test(String(error?.message??""));
+}
+async function exactDocument(r:any,official:any,type:string){
+ if(!documentTypes(r).includes(type))throw Error("Document unavailable for this examination");
+ const id=norm(official.id),owner=String(r.user_id??""),resultId=String(r.id??"");
+ if(!/^[a-f0-9-]{36}$/i.test(owner)||!/^\d+$/.test(resultId)||!/^GETI-CERT\d{5,12}$/.test(id))throw Error("Invalid issued document identity");
+ const path="official-pdf-v1/"+owner+"/"+resultId+"/"+id+"/"+type+".pdf";
+ const bucket=sb.storage.from(issuedBucket);
+ async function read(){
+  const {data,error}=await bucket.download(path,{}, {cache:"no-store"});
+  if(error){if(missingObject(error))return null;throw error;}
+  if(!data)throw Error("Issued document storage returned no file");
+  const bytes=new Uint8Array(await data.arrayBuffer());
+  if(bytes.length<8||new TextDecoder().decode(bytes.subarray(0,5))!=="%PDF-")throw Error("Invalid stored PDF");
+  return bytes;
+ }
+ const existing=await read();if(existing)return existing;
+ const generated=await makePdf(r,official,type);
+ const uploaded=await bucket.upload(path,generated,{contentType:"application/pdf",cacheControl:"0",upsert:false});
+ if(!uploaded.error)return generated;
+ // Concurrent email or preview may have created the file first. In every case
+ // return the stored winner, never a second rendering.
+ const winner=await read();if(winner)return winner;
+ throw uploaded.error;
+}
 async function verify(r:any){
  const id=norm(r.certificate_id);if(!/^GETI-CERT\d{5,12}$/.test(id))return null;
  const link=url+"/functions/v1/geti-verify-certificate?type=id&value="+encodeURIComponent(id);
@@ -56,7 +86,7 @@ async function downloadOfficialCertificate(req:Request){
   const {data:app,error:ae}=await sb.from("geti_certificate_applications").select("id,status").eq("exam_result_id",r.id).eq("user_id",user.id).maybeSingle();if(ae)throw ae;
   if(!app||!["SUBMITTED","APPROVED"].includes(app.status))return pdfJson({error:"Certificate application required"},403);
   const official=await verify(r);if(!official)return pdfJson({error:"Official certificate issuance pending"},409);
-  const pdf=await makePdf(r,official,type);
+  const pdf=await exactDocument(r,official,type);
   return new Response(pdf,{headers:{...cors,"Content-Type":"application/pdf","Content-Disposition":'attachment; filename="GETI-'+documentLabels[type as keyof typeof documentLabels]+'-'+official.id+'.pdf"',"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
  }catch(e){console.error("GETI official PDF download failed",e instanceof Error?e.name:"database error");return pdfJson({error:"Certificate temporarily unavailable. Please retry."},503);}
 }
@@ -85,7 +115,7 @@ Deno.serve(async(req:Request)=>{
   const claim=existing.data?await sb.from(tab).update(payload).eq("id",existing.data.id).eq("status",existing.data.status).select("id").maybeSingle():await sb.from(tab).insert(payload).select("id").maybeSingle();
   if(claim.error){if(claim.error.code==="23505")return json({status:"SENDING"});throw claim.error;}if(!claim.data)return json({status:"SENDING"});job=claim.data;
   const id=official.id;
-  const attachment=[];for(const type of documentTypes(r)){const label=documentLabels[type as keyof typeof documentLabels];attachment.push({name:"GETI-"+label+"-"+id+".pdf",content:base64(await makePdf(r,official,type))});}
+  const attachment=[];for(const type of documentTypes(r)){const label=documentLabels[type as keyof typeof documentLabels];attachment.push({name:"GETI-"+label+"-"+id+".pdf",content:base64(await exactDocument(r,official,type))});}
   const textContent="Dear "+r.name+",\n\nCongratulations! You have successfully passed your "+r.program+" examination with "+r.percentage+"%. Your certificate application is complete and the official certificate has been verified.\n\nAttached are your Official Certificate, Academic Transcript, "+(premiumFamily(r)?"Letter of Recommendation, and Premium Certificate":"and Letter of Recommendation")+" (PDF).\n\nCandidate ID: "+candidate+"\nCertificate ID: "+id+"\nVerify: https://getienglish.com/?verify="+encodeURIComponent(id)+"\n\nBest regards,\nGETI Examination Department\nGlobal English Teaching Institute";
   providerStarted=true;
   const res=await fetch("https://api.brevo.com/v3/smtp/email",{method:"POST",headers:{"api-key":apiKey,"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({sender:{name:"Global English Teaching Institute (GETI)",email:sender},to:[{email:r.email,name:r.name}],subject,textContent,attachment}),signal:AbortSignal.timeout(30000)});

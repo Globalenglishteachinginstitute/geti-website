@@ -17201,19 +17201,58 @@ function getiMountDocumentCenter(card,raw,user){
         actions['premium-view']=()=>usePremium(false);
         actions['premium-download']=()=>usePremium(true);
         const documents=[...(passed?[['certificate','Official Certificate','Official GETI certificate with QR code','★']]:[]),['transcript','Academic Transcript','Detailed examination scores and results','▤'],...(passed?[['recommendation','Letter of Recommendation','Professional recommendation document','✉']]:[]),...(premiumEligible?[['premium','Premium Certificate','Premium certificate format','♛']]:[])];
+        // Issued results use the very same stored PDF for viewing, saving and email.
+        // Do not rebuild the document as an independent HTML preview.
+        let exactArea=null;
+        function exactPanel(kind,title){
+          if(!exactArea){exactArea=document.createElement('div');exactArea.className='geti-exact-documents';host.append(exactArea);}
+          let panel=exactArea.querySelector('[data-geti-exact-kind="'+kind+'"]');
+          if(!panel){panel=document.createElement('section');panel.dataset.getiExactKind=kind;panel.className='geti-exact-document';
+            const heading=document.createElement('h3');heading.textContent=title;panel.append(heading);
+            const notice=document.createElement('p');notice.className='geti-exact-state';notice.setAttribute('role','status');notice.textContent='Preparing official PDF…';panel.append(notice);
+            exactArea.append(panel);
+          }return panel;
+        }
+        async function exactView(kind,download=false,automatic=false){
+          const request=++documentRequest;
+          const selected=documents.filter(([key])=>kind==='all'||key===kind);
+          if(!selected.length)throw Error('Document unavailable.');
+          host.hidden=false;host.style.display='block';
+          const panels=selected.map(([key,title])=>[key,exactPanel(key,title)]);
+          for(const el of exactArea.children)el.hidden=!panels.some(([,p])=>p===el);
+          // Old draft and legacy HTML previews must never masquerade as issued PDFs.
+          host.querySelectorAll('.geti-tr-preview,.geti-tr-actions,.geti-recommendation-service,.geti-exam-result-certificate,.geti-student-premium').forEach(el=>{el.hidden=true;el.style.setProperty('display','none','important');});
+          if(!automatic&&!download)panels[0]?.[1].scrollIntoView({block:'nearest'});
+          if(!await ensureCertificate())throw Error(note.textContent||'Official certificate issuance is pending.');
+          if(request!==documentRequest)return;
+          if(typeof window.getiDisplayIssuedPdf!=='function')throw Error('PDF viewer is not ready. Please refresh.');
+          await Promise.all(panels.map(async ([key,panel])=>{
+            try{
+              await window.getiDisplayIssuedPdf(host,key,panel,download);
+            }catch(err){
+              const status=panel.querySelector('.geti-exact-state');if(status){status.hidden=false;status.textContent=err?.message||'Official PDF is temporarily unavailable.';}
+              throw err;
+            }
+          }));
+          if(request===documentRequest)note.textContent='';
+        }
+        if(passed){
+          actions['all-view']=()=>exactView('all');
+          for(const [key] of documents){
+            actions[key+'-view']=()=>exactView(key);
+            actions[key+'-download']=()=>exactView(key,true);
+          }
+          actions['tefl-view']=()=>exactView('certificate');
+          actions['tefl-download']=()=>exactView('certificate',true);
+        }
         bar.classList.add('geti-document-center');bar.removeAttribute('style');
         bar.innerHTML='<header><h3>Your Official Documents</h3><p>'+escapeHTML(record.program||'GETI Examination')+(record.hours?' · '+escapeHTML(String(record.hours))+' Training Hours':'')+'</p></header>'+documents.map(([key,title,desc,icon])=>'<section class="geti-document-tile"><div class="geti-document-info"><span aria-hidden="true">'+icon+'</span><div><strong>'+title+'</strong><small>'+desc+'</small></div></div><div class="geti-document-buttons"><button type="button" data-geti-doc="'+key+'-view" aria-label="Preview '+title+'">Preview</button><button type="button" data-geti-doc="'+key+'-download" aria-label="Download '+title+' PDF">PDF</button></div></section>').join('');
         bar.querySelectorAll('button[data-geti-doc]').forEach(btn=>{const action=actions[btn.dataset.getiDoc];if(action)btn.addEventListener('click',()=>Promise.resolve().then(action).catch(error=>{console.warn('GETI document action:',error);note.textContent='Document temporarily unavailable. Please retry.';}));});
         if(passed){
           if(card.classList.contains('geti-final-document-center')){
-            card._getiPrepareAll=async()=>{
-              await viewAll(true);
-              if(!record.sheetVerifiedCertificate || !host.querySelector('.geti-exam-result-certificate iframe') || !host.querySelector('.geti-academic-transcript') || !host.querySelector('.geti-lor-professional')) throw Error(note.textContent||'Documents are not ready yet.');
-              if(premiumEligible){await usePremium(false);if(!host.querySelector('.geti-student-premium iframe,.geti-student-premium svg'))throw Error('Premium certificate is not ready.');}
-              showOnly('all');
-            };
+            card._getiPrepareAll=async()=>{await exactView('all',false,true);if(!record.sheetVerifiedCertificate||!exactArea||documents.some(([key])=>exactArea.querySelector('[data-geti-exact-kind="'+key+'"]')?.dataset.pdfReady!=='yes'))throw Error(note.textContent||'Official PDFs are not ready yet.');};
             window.getiStartDocumentGate?.(card);
-          }else Promise.resolve().then(()=>useCertificate(false,true)).catch(e=>{console.warn('GETI certificate:',e);note.textContent='Unable to load the certificate. Please select VIEW CERTIFICATE to retry.';});
+          }else Promise.resolve().then(()=>exactView('certificate',false,true)).catch(e=>{console.warn('GETI certificate:',e);note.textContent='Unable to load the certificate. Please select VIEW CERTIFICATE to retry.';});
         }
 
 }
@@ -28637,6 +28676,7 @@ html body .geti-academic-transcript *::after {
 html body .geti-academic-transcript svg text,
 html body .geti-academic-transcript svg tspan { fill: #000000 !important; }
 </style>
+<style id="geti-issued-pdf-preview">.geti-exact-documents{min-width:0;max-width:100%;width:100%;}.geti-exact-document{width:100%;box-sizing:border-box;min-width:0;margin:14px 0;}.geti-exact-document[hidden]{display:none!important}.geti-exact-document h3{text-align:center;margin:8px 0}.geti-exact-state{text-align:center;color:#52637a}.geti-exact-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;margin:8px 0}.geti-exact-actions a,.geti-exact-actions button{font:600 14px Arial;padding:10px 14px;border:1px solid #b8c6d6;border-radius:8px;background:white;color:#173d76;cursor:pointer;text-decoration:none}.geti-exact-paper{width:100%;background:#f2f3f5;padding:clamp(6px,2vw,20px);box-sizing:border-box}.geti-exact-paper canvas{display:block;width:100%;max-width:900px;height:auto;margin:0 auto 10px;background:white;box-shadow:0 2px 12px #0002}.geti-exact-paper iframe{display:block;width:100%;border:0;background:white}</style>
 <script id="geti-direct-document-pdf">
 (function(){
  const officialPdfs=new WeakMap();
@@ -28655,6 +28695,49 @@ html body .geti-academic-transcript svg tspan { fill: #000000 !important; }
   try{return await pending;}catch(e){cache.delete(key);throw e;}
  }
  function saveCanonical(blob,type,host){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;const labels={certificate:'Certificate',transcript:'Academic-Transcript',recommendation:'Letter-of-Recommendation',premium:'Premium-Certificate'};a.download='GETI-'+labels[type]+(host.dataset.getiOfficialCertificate?'-'+host.dataset.getiOfficialCertificate:'')+'.pdf';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
+ // Render the actual official PDF bytes, not an independently generated HTML page.
+ let pdfLibrary=null;
+ const viewerRoot='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/';
+ function pdfJs(){if(!pdfLibrary){let timer;pdfLibrary=Promise.race([import(viewerRoot+'build/pdf.min.mjs'),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('PDF viewer timed out')),15000);})]).then(lib=>{lib.GlobalWorkerOptions.workerSrc=viewerRoot+'build/pdf.worker.min.mjs';return lib;}).catch(err=>{pdfLibrary=null;throw err;}).finally(()=>clearTimeout(timer));}return pdfLibrary;}
+ const activeUrls=new Map();
+ new MutationObserver(()=>{for(const [panel,url] of activeUrls)if(!panel.isConnected){URL.revokeObjectURL(url);activeUrls.delete(panel);}}).observe(document.body,{childList:true,subtree:true});
+ async function renderIssuedPdf(blob,panel,type,host){
+  const url=URL.createObjectURL(blob);
+  const previous=activeUrls.get(panel);if(previous)URL.revokeObjectURL(previous);activeUrls.set(panel,url);
+  const body=document.createElement('div');body.className='geti-exact-paper';
+  const controls=document.createElement('div');controls.className='geti-exact-actions';
+  const open=document.createElement('a');open.href=url;open.target='_blank';open.rel='noopener';open.textContent='View larger';
+  const download=document.createElement('button');download.type='button';download.textContent='Download PDF';download.onclick=()=>saveCanonical(blob,type,host);
+  controls.append(open,download);
+  panel.querySelector('.geti-exact-paper')?.remove();panel.querySelector('.geti-exact-actions')?.remove();panel.append(controls,body);
+  const status=panel.querySelector('.geti-exact-state');status.textContent='Opening official PDF…';status.hidden=false;
+  let task;
+  try{
+   const lib=await pdfJs();
+   task=lib.getDocument({data:new Uint8Array(await blob.arrayBuffer()),standardFontDataUrl:viewerRoot+'standard_fonts/',isEvalSupported:false,useSystemFonts:true});
+   const documentPdf=await task.promise;
+   for(let i=1;i<=documentPdf.numPages;i++){
+    const page=await documentPdf.getPage(i);const viewport=page.getViewport({scale:2});
+    const canvas=document.createElement('canvas');canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+    canvas.setAttribute('aria-label','Official PDF page '+i);canvas.setAttribute('role','img');
+    await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
+    if(!panel.isConnected)break;
+    body.append(canvas);page.cleanup();
+   }
+  }catch(err){
+   // The browser's native PDF reader is also the same stored PDF. It is a
+   // fallback only, never another certificate design.
+   body.replaceChildren();const frame=document.createElement('iframe');frame.title='Official '+type+' PDF';frame.src=url+'#toolbar=0&navpanes=0&view=FitH';frame.style.height=type==='premium'?'min(65vw,620px)':'min(130vw,960px)';body.append(frame);
+  }finally{try{await task?.destroy();}catch(_){}}
+  status.hidden=true;panel.dataset.pdfReady='yes';
+ }
+ window.getiDisplayIssuedPdf=async function(host,type,panel,wantDownload=false){
+  const blob=await getCanonicalDocument(host,type);
+  if(wantDownload)saveCanonical(blob,type,host);
+  if(panel.dataset.pdfReady==='yes')return;
+  if(!panel._getiRendering){panel._getiRendering=renderIssuedPdf(blob,panel,type,host).finally(()=>{panel._getiRendering=null;});}
+  await panel._getiRendering;
+ };
  const libs=new Map();
  function load(url,ready){if(ready())return Promise.resolve();if(!libs.has(url))libs.set(url,new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=url;s.onload=()=>ready()?resolve():reject(Error('PDF library unavailable'));s.onerror=()=>{s.remove();reject(Error('PDF library unavailable'));};document.head.append(s);}).catch(e=>{libs.delete(url);throw e}));return libs.get(url);}
  document.addEventListener('click',async function(e){
