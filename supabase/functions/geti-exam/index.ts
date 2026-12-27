@@ -1,0 +1,1939 @@
+import postgres from "npm:postgres@3.4.7";
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.112.4";
+
+// =====================================================
+// GETI EXAMINATION SYSTEM
+// GLOBAL ENGLISH TEACHING INSTITUTE
+// =====================================================
+
+// ------------------- CONFIGURATION -------------------
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS"
+};
+
+function getServerKey() {
+  const modern = Deno.env.get("SUPABASE_SECRET_KEYS") || "";
+
+  if (modern) {
+    try {
+      const parsed = JSON.parse(modern);
+
+      if (parsed?.default) {
+        return String(parsed.default);
+      }
+
+      const first = Object.values(parsed || {})[0];
+
+      if (first) return String(first);
+    } catch {}
+  }
+
+  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+}
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
+const SERVER_KEY = getServerKey();
+
+if (!SUPABASE_URL || !SERVER_KEY) {
+  throw new Error("Supabase server configuration is missing");
+}
+
+const sb = createClient(SUPABASE_URL, SERVER_KEY, {
+  auth: {
+    persistSession: false,
+    autoRefreshToken: false
+  },
+  global: {
+    fetch: async (input, init) => {
+      const headers = new Headers(input instanceof Request ? input.headers : undefined);
+      new Headers(init?.headers).forEach((value, key) => headers.set(key, value));
+      // Modern secret API keys belong in apikey, not the Bearer JWT header.
+      // Preserve actual user JWTs for auth.getUser(token).
+      if (SERVER_KEY.startsWith("sb_secret_") &&
+          headers.get("authorization") === "Bearer " + SERVER_KEY) {
+        headers.delete("authorization");
+      }
+      return fetch(input, { ...init, headers });
+    }
+  }
+});
+
+// Narrow server-side database connection for registration only.
+const dbUrl = Deno.env.get("SUPABASE_DB_URL") || "";
+const registrationSql = dbUrl ? postgres(dbUrl, {prepare:false, max:1, connect_timeout:10, idle_timeout:20}) : null;
+function isTwentyHours(value:unknown) { return /^(?:20)(?:\s*(?:hours?|h))?$/i.test(String(value??"").trim()); }
+function passedExamKey(title:unknown,hours:unknown){
+ let t=String(title||'').normalize('NFKC').toLowerCase().replace(/[–—−]/g,'-').trim();
+ const m=t.match(/\b(\d{1,4})\s*[- ]?\s*(?:hours?|hrs?|h)\b/);
+ const explicit=String(hours??'').trim().match(/^(\d{1,4})(?:\s*[- ]?\s*(?:hours?|hrs?|h))?$/i);
+ t=t.replace(/\b\d{1,4}\s*[- ]?\s*(?:hours?|hrs?|h)\b/g,' ').replace(/\bexam(?:ination)?\b/g,' ').replace(/[^a-z0-9]+/g,' ').trim();
+ const fixed:Record<string,number>={'a2':20,'english proficiency':120,'expert':420};
+ const h=m?Number(m[1]):Number(explicit?.[1])||fixed[t]||0;
+ return t+'|'+h;
+}
+function allowsTwentyHourRetake(title:unknown,hours:unknown){
+ const explicit=String(hours??'').trim().match(/^(\d{1,4})(?:\s*[- ]?\s*(?:hours?|hrs?|h))?$/i);
+ return passedExamKey(title,hours).endsWith('|20')&&(!explicit||Number(explicit[1])===0||Number(explicit[1])===20);
+}
+async function registrationCheck(email:string, exam:string, hours:unknown, userId:string|null=null) {
+  if (!registrationSql) throw new Error("Registration database connection unavailable");
+  const sql = registrationSql;
+  return await sql.begin(async tx => {
+    await tx`set local role service_role`;
+    const blocked = await tx`select email,reason from public.exam_blocked_emails where email=${email} limit 1`;
+    if(blocked.length) return {block:blocked[0],passed:null};
+    const rows = exam ? await tx`select id,candidate_id,program,status,certificate_id,percentage,created_at,exam_hours from public.exam_results where (lower(trim(email))=${email} or user_id=${userId}::uuid) and status='PASSED' order by created_at desc` : [];
+    return {block:null,passed:allowsTwentyHourRetake(exam,hours)?null:rows.find(row=>passedExamKey(row.program,row.exam_hours)===passedExamKey(exam,hours))||null};
+  });
+}
+
+const GETI_FROM_EMAIL = "certificate@getienglish.com";
+const GETI_FROM_NAME = "Global English Teaching Institute (GETI)";
+const GETI_SITE = "https://getienglish.com/";
+
+// ------------------- HELPERS -------------------
+
+function json(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      ...cors,
+      "Content-Type": "application/json"
+    }
+  });
+}
+
+function clean(value: unknown, max = 200) {
+  return String(value || "").trim().slice(0, max);
+}
+
+function normalizeExam(value: unknown) {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+exam(?:ination)?$/i, "")
+    .replace(/\s+/g, " ");
+}
+
+function escapeHtml(value: unknown) {
+  return String(value || "").replace(
+    /[&<>"']/g,
+    c =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      })[c] || c
+  );
+}
+
+// ------------------- CERTIFICATE -------------------
+
+function isMalagasyNationality(value: unknown) {
+  const n = String(value ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").trim().toLowerCase();
+  return !n || /^(malagasy|malgache|madagascar|madagasikara)$/.test(n);
+}
+
+const GOOGLE_SHEETS_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbzQ_YczGnSdh4GJZ73XTt8LfrUtdjJFAlUZGUx3Chhlk-0Es3rskQkun5LgrZYhkKRF/exec";
+
+async function issueCertificate(candidateId: string): Promise<string | null> {
+  if (!registrationSql) throw new Error("Result database unavailable");
+  const rows = await registrationSql.begin(async tx => {
+    await tx`set local role service_role`;
+    return await tx`select candidate_id,name,email,nationality,country,phone,institution,program,percentage,status,subjects,exam_hours,certificate_id,created_at from public.exam_results where candidate_id=${candidateId} limit 1`;
+  });
+  const row = rows[0];
+  if (!row || String(row.status).toUpperCase() !== "PASSED" || Number(row.percentage) < 90) {
+    throw new Error("Verified PASSED result required");
+  }
+  const existing = clean(row.certificate_id,80).toUpperCase();
+
+  // Malagasy candidates remain subject to GETI administrative approval.
+  // A previously stored Supabase ID is NOT proof of approval: only a matching
+  // record returned by the official Google Sheet can confirm the certificate.
+  if (isMalagasyNationality(row.nationality || row.country)) return null;
+
+  // Always call the idempotent Apps Script issuance endpoint, even when
+  // Supabase already has an ID. Apps Script reuses the candidate-linked row
+  // under LockService and validates the holder/program before returning it.
+  // This repairs legacy/stale Supabase IDs and safely supports retries.
+
+  const token = Deno.env.get("GOOGLE_SHEETS_SHARED_SECRET") || "";
+  if (token.length < 16) throw new Error("GOOGLE_SHEETS_SHARED_SECRET is not configured in Supabase Edge Function secrets");
+
+  const subjects = Array.isArray(row.subjects) ? row.subjects : [];
+  const totals = subjects.reduce((acc: any, subject: any) => {
+    const score = Number(subject?.score);
+    const total = Number(subject?.totalQuestions ?? subject?.total ?? subject?.questions ?? 15);
+    if (Number.isFinite(score) && Number.isFinite(total) && total > 0) {
+      acc.score += score;
+      acc.questions += total;
+    }
+    return acc;
+  }, {score:0, questions:0});
+
+  const payload = {
+    action: "issue_passed_certificate",
+    token,
+    candidate_id: clean(row.candidate_id,120),
+    name: clean(row.name,160),
+    email: clean(row.email,254).toLowerCase(),
+    nationality: clean(row.nationality || row.country,100),
+    country: clean(row.country,100),
+    phone: clean(row.phone,60),
+    institution: clean(row.institution,180),
+    program: clean(row.program,240),
+    percentage: Number(row.percentage),
+    totalScore: totals.score,
+    totalQuestions: totals.questions,
+    status: "PASSED",
+    subjects,
+    exam_hours: clean(row.exam_hours,80),
+    passed_at: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString()
+  };
+
+  if (!payload.name || !payload.email || !payload.nationality || !payload.program) {
+    throw new Error("Candidate details are incomplete for official Google Sheets issuance");
+  }
+
+  const response = await fetch(GOOGLE_SHEETS_WEBHOOK_URL, {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify(payload),
+    redirect: "follow"
+  });
+  const responseText = await response.text();
+  let result: any;
+  try { result = JSON.parse(responseText); }
+  catch { throw new Error("Google Apps Script returned a non-JSON response; check Web App deployment access"); }
+
+  if (!response.ok || result?.success !== true || result?.synced !== true) {
+    throw new Error(clean(result?.message || result?.error || "Google Sheets did not confirm certificate issuance",300));
+  }
+
+  // Apps Script deployments may serialize the official ID with different
+  // field names or nesting. Accept only a real GETI-CERT number; never guess it.
+  const certificateIdCandidates:string[] = [];
+  const collectCertificateIds = (value:any, depth=0) => {
+    if (depth > 5 || value == null) return;
+    if (typeof value === "string") {
+      const candidate = value.trim().toUpperCase();
+      if (/^GETI-CERT\d+$/.test(candidate)) certificateIdCandidates.push(candidate);
+      return;
+    }
+    if (Array.isArray(value)) { for (const item of value) collectCertificateIds(item, depth+1); return; }
+    if (typeof value === "object") {
+      for (const [key, item] of Object.entries(value)) {
+        if (/^(certificate_?id|certificateId|certificateID|cert_?id|id)$/i.test(key) ||
+            /^(data|result|record|certificate)$/i.test(key)) collectCertificateIds(item, depth+1);
+      }
+    }
+  };
+  collectCertificateIds(result);
+  const uniqueCertificateIds = [...new Set(certificateIdCandidates)];
+  if (uniqueCertificateIds.length !== 1) {
+    throw new Error(uniqueCertificateIds.length
+      ? "Google Sheets returned more than one possible Certificate ID"
+      : "Google Sheets confirmed the row but did not return a valid GETI-CERT number. Check the Apps Script response field.");
+  }
+  const certificateId = uniqueCertificateIds[0];
+
+  // Persist the official Sheet-issued ID in Supabase so My Exam can display it.
+  const saved = await registrationSql.begin(async tx => {
+    await tx`set local role service_role`;
+    const rows = await tx`update public.exam_results set certificate_id=${certificateId} where candidate_id=${candidateId} and status='PASSED' returning certificate_id`;
+    return rows[0];
+  });
+  if (!saved || String(saved.certificate_id).toUpperCase() !== certificateId) {
+    throw new Error("Certificate was issued in Google Sheets but Supabase could not save the returned ID; retry is safe and will reuse the same ID");
+  }
+  return certificateId;
+}
+
+async function findPassedExam(email: string, exam: string, hours:unknown, userId:string|null=null) {
+  if (!registrationSql) throw new Error("Result database unavailable");
+  const rows = await registrationSql.begin(async tx => {
+    await tx`set local role service_role`;
+    return await tx`select id::text as id,candidate_id,program,status,certificate_id,percentage,created_at,exam_hours from public.exam_results where (lower(trim(email))=${email.toLowerCase().trim()} or user_id=${userId}::uuid) and status='PASSED' order by created_at desc`;
+  });
+  return rows.find(row=>passedExamKey(row.program,row.exam_hours)===passedExamKey(exam,hours))||null;
+}
+
+async function ensurePassedCertificate(row: any) {
+  if (!row || String(row.status || "").toUpperCase() !== "PASSED") return row;
+
+  // Google Sheets is the only authority for foreign-candidate Certificate IDs.
+  // A valid-looking ID cached in Supabase is not proof of official issuance.
+  // Apps Script uses LockService and a candidate key, so retries reuse the same ID.
+  if (isMalagasyNationality(row.nationality || row.country)) return row;
+
+  const certificateId = await issueCertificate(clean(row.candidate_id, 120));
+  return { ...row, certificate_id: certificateId };
+}
+// ------------------- SCORE -------------------
+
+function computePercentageFromSubjects(subjects: any[], expectedCount = 10) {
+  if (!Array.isArray(subjects) || subjects.length !== expectedCount) {
+    return null;
+  }
+
+  let score = 0;
+  let total = 0;
+
+  for (const subject of subjects) {
+    const s = Number(subject?.score);
+
+    const tRaw = Number(
+      subject?.totalQuestions ??
+      subject?.total ??
+      subject?.questions ??
+      15
+    );
+
+    const t =
+      Number.isFinite(tRaw) &&
+      tRaw > 0 &&
+      tRaw <= 100
+        ? tRaw
+        : 15;
+
+    if (!Number.isFinite(s) || s < 0 || s > t) {
+      return null;
+    }
+
+    score += s;
+    total += t;
+  }
+
+  if (total <= 0) return null;
+
+  return Math.round((score / total) * 100);
+}
+
+// =====================================================
+// PASSED EMAIL - BREVO
+// =====================================================
+
+async function sendBrevoPassEmail(input: {
+  email: string;
+  name: string;
+  program: string;
+  percentage: number;
+  candidateId: string;
+  certificateId?: string | null;
+  subjects?: any[];
+}) {
+  const apiKey =
+    Deno.env.get("BREVO_API_KEY") ||
+    Deno.env.get("SENDINBLUE_API_KEY") ||
+    "";
+
+  if (!apiKey) {
+    return {
+      sent: false,
+      provider: null,
+      error:
+        "BREVO_API_KEY is not configured in Supabase Edge Function secrets."
+    };
+  }
+
+  const subject =
+    `GETI Examination Result — PASSED — ${input.program}`;
+
+  const safeName = escapeHtml(input.name || "Student");
+  const safeProgram = escapeHtml(input.program);
+  const safeCandidate = escapeHtml(input.candidateId);
+  const safeCertificate = escapeHtml(
+    input.certificateId || ""
+  );
+
+  const verificationUrl = input.certificateId
+    ? "https://getienglish.com/?verify=" +
+      encodeURIComponent(input.certificateId)
+    : GETI_SITE;
+
+  const overallPercentage = Math.round(input.percentage);
+
+  const overallGrade =
+    overallPercentage >= 90 ? "A" :
+    overallPercentage >= 80 ? "B" :
+    overallPercentage >= 70 ? "C" :
+    overallPercentage >= 60 ? "D" : "F";
+
+  const overallGpa =
+    overallPercentage >= 90 ? "4.0" :
+    overallPercentage >= 80 ? "3.0" :
+    overallPercentage >= 70 ? "2.0" :
+    overallPercentage >= 60 ? "1.0" : "0.0";
+
+  const overallPerformance =
+    overallPercentage === 100 ? "Excellence" :
+    overallPercentage >= 90 ? "Excellent" :
+    overallPercentage >= 80 ? "Very Good" :
+    overallPercentage >= 70 ? "Good" :
+    overallPercentage >= 60 ? "Satisfactory" :
+    "Unsatisfactory";
+
+  const subjects = Array.isArray(input.subjects)
+    ? input.subjects
+    : [];
+
+  // ------------------- SUBJECT TABLE -------------------
+
+  const subjectRows = subjects.slice(0, 20).map(
+    (entry: any, index: number) => {
+      const subjectName = escapeHtml(
+        entry?.subject ||
+        entry?.name ||
+        `Subject ${index + 1}`
+      );
+
+      const scoreNum = Number(entry?.score);
+
+      const totalRaw = Number(
+        entry?.totalQuestions ??
+        entry?.total ??
+        entry?.questions ??
+        15
+      );
+
+      const totalNum =
+        Number.isFinite(totalRaw) && totalRaw > 0
+          ? totalRaw
+          : 15;
+
+      const scoreLabel = Number.isFinite(scoreNum)
+        ? `${scoreNum}/${totalNum}`
+        : `0/${totalNum}`;
+
+      const pct = Number.isFinite(scoreNum)
+        ? Math.round((scoreNum / totalNum) * 100)
+        : 0;
+
+      const grade = escapeHtml(
+        entry?.grade ||
+        (pct >= 90 ? "A" :
+         pct >= 80 ? "B" :
+         pct >= 70 ? "C" :
+         pct >= 60 ? "D" : "F")
+      );
+
+      return `
+        <tr>
+          <td style="padding:10px;border-bottom:1px solid #e5eaf2">
+            ${subjectName}
+          </td>
+          <td style="padding:10px;text-align:center;border-bottom:1px solid #e5eaf2">
+            ${escapeHtml(scoreLabel)}
+          </td>
+          <td style="padding:10px;text-align:center;border-bottom:1px solid #e5eaf2">
+            ${pct}%
+          </td>
+          <td style="padding:10px;text-align:center;border-bottom:1px solid #e5eaf2;font-weight:bold">
+            ${grade}
+          </td>
+        </tr>
+      `;
+    }
+  ).join("");
+
+  const subjectTable = `
+    <table role="presentation" width="100%"
+      cellpadding="0" cellspacing="0"
+      style="border:1px solid #dfe7f2;border-radius:12px;
+      overflow:hidden;font-size:12px">
+
+      <tr>
+        <th colspan="4" style="background:#17345f;color:white;
+          padding:16px;text-align:left;font-size:15px">
+          SUBJECT EXAMINATION RESULTS
+        </th>
+      </tr>
+
+      <tr style="background:#edf3fb;color:#24456c">
+        <th style="padding:10px;text-align:left">Subject</th>
+        <th style="padding:10px">Score</th>
+        <th style="padding:10px">Percentage</th>
+        <th style="padding:10px">Grade</th>
+      </tr>
+
+      ${
+        subjectRows ||
+        `<tr>
+          <td colspan="4" style="padding:15px;text-align:center">
+            Detailed subject results are available in My Results.
+          </td>
+        </tr>`
+      }
+
+      <tr style="background:#fff8ea;font-weight:bold">
+        <td style="padding:12px">OVERALL</td>
+        <td style="padding:12px;text-align:center">—</td>
+        <td style="padding:12px;text-align:center">
+          ${overallPercentage}%
+        </td>
+        <td style="padding:12px;text-align:center">
+          ${overallGrade}
+        </td>
+      </tr>
+    </table>
+  `;
+
+  // ------------------- CERTIFICATE PREVIEW -------------------
+
+  const certificatePreview = `
+    <table role="presentation" width="100%"
+      cellpadding="0" cellspacing="0"
+      style="background:#fffaf0;
+      border:3px double #c6a457;border-radius:12px">
+
+      <tr>
+        <td style="padding:30px 22px;text-align:center">
+
+          <div style="font-size:12px;color:#9b7937;
+            letter-spacing:2px;font-weight:bold">
+            CERTIFICATE PREVIEW
+          </div>
+
+          <h2 style="color:#17345f;font-size:23px">
+            GLOBAL ENGLISH TEACHING INSTITUTE
+          </h2>
+
+          <h3 style="color:#896b34;font-size:16px">
+            CERTIFICATE OF ACHIEVEMENT
+          </h3>
+
+          <p style="margin-top:25px;font-size:14px">
+            This is to certify that
+          </p>
+
+          <h2 style="color:#862e69;font-size:25px">
+            ${safeName}
+          </h2>
+
+          <p style="font-size:14px;line-height:1.8">
+            has successfully completed and passed
+            the examination in
+          </p>
+
+          <h3 style="color:#17345f;font-size:21px">
+            ${safeProgram}
+          </h3>
+
+          <p>
+            <strong>
+              OVERALL: ${overallPercentage}% — PASSED
+            </strong>
+          </p>
+
+          <p style="font-size:13px">
+            Grade: ${overallGrade}
+            &nbsp; | &nbsp;
+            GPA: ${overallGpa}
+          </p>
+
+          <p style="font-size:13px">
+            Candidate ID: ${safeCandidate}
+          </p>
+
+          <p style="font-size:13px">
+            Certificate ID:
+            ${input.certificateId
+              ? safeCertificate
+              : "Pending issuance"}
+          </p>
+
+          <p style="font-size:11px;color:#806b49;margin-top:25px">
+            PREVIEW ONLY — NOT AN ISSUED CERTIFICATE
+          </p>
+
+        </td>
+      </tr>
+
+    </table>
+  `;
+
+  // ------------------- EMAIL HTML -------------------
+
+  const html = `
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport"
+    content="width=device-width,initial-scale=1">
+  <title>GETI Examination Result</title>
+</head>
+
+<body style="margin:0;padding:0;background:#f3f6fb;
+  font-family:Arial,Helvetica,sans-serif;color:#18314f">
+
+  <table role="presentation" width="100%"
+    cellpadding="0" cellspacing="0"
+    style="background:#f3f6fb">
+
+    <tr>
+      <td align="center" style="padding:28px 10px">
+
+        <table role="presentation" width="680"
+          cellpadding="0" cellspacing="0"
+          style="width:100%;max-width:680px;
+          background:white;border-radius:18px;
+          overflow:hidden">
+
+          <!-- HEADER -->
+
+          <tr>
+            <td style="background:#102b52;padding:28px;
+              color:white">
+
+              <div style="font-size:29px;font-weight:900">
+                <span style="color:#e6ba5c">G</span>
+                GETI
+              </div>
+
+              <div style="font-size:11px;
+                letter-spacing:1.5px;color:#cbd7e9">
+                GLOBAL ENGLISH TEACHING INSTITUTE
+              </div>
+
+            </td>
+          </tr>
+
+          <!-- CONGRATULATIONS -->
+
+          <tr>
+            <td style="padding:35px 28px;text-align:center">
+
+              <div style="color:#198754;
+                font-size:13px;font-weight:bold">
+                OFFICIAL EXAMINATION RESULT
+              </div>
+
+              <h1 style="font-size:32px;color:#102b52">
+                CONGRATULATIONS!
+              </h1>
+
+              <p style="font-size:15px;
+                color:#536781;line-height:1.8">
+                You have successfully passed your
+                GETI examination.
+              </p>
+
+              <div style="background:#edf7f1;
+                border-radius:14px;padding:24px;
+                margin-top:22px">
+
+                <div style="font-size:12px;color:#526a60">
+                  FINAL EXAMINATION SCORE
+                </div>
+
+                <div style="font-size:49px;
+                  font-weight:900;color:#102b52;
+                  margin:10px">
+                  ${overallPercentage}%
+                </div>
+
+                <span style="background:#198754;
+                  color:white;padding:9px 30px;
+                  border-radius:25px;font-weight:bold">
+                  PASSED
+                </span>
+
+              </div>
+
+            </td>
+          </tr>
+
+          <!-- OFFICIAL MESSAGE -->
+
+          <tr>
+            <td style="padding:5px 30px 24px">
+
+              <p style="font-size:16px;font-weight:bold">
+                Dear ${safeName},
+              </p>
+
+              <p style="font-size:14px;
+                line-height:1.9;color:#526780">
+                The GETI Examination Department is pleased
+                to inform you that you have successfully
+                completed and passed the
+                <strong>${safeProgram}</strong>
+                examination at the
+                Global English Teaching Institute.
+              </p>
+
+              <p style="font-size:14px;
+                line-height:1.9;color:#526780">
+                Your examination performance has been
+                recorded in the GETI system. The information
+                below provides a summary of your academic
+                achievement, subject-by-subject scores,
+                overall grade and certificate reference.
+              </p>
+
+              <p style="font-size:14px;
+                line-height:1.9;color:#526780">
+                We encourage you to keep this email for
+                your personal records as an important
+                confirmation of your successful examination.
+              </p>
+
+            </td>
+          </tr>
+
+          <!-- EXAMINATION DETAILS -->
+
+          <tr>
+            <td style="padding:10px 30px">
+
+              <h3 style="color:#102b52">
+                EXAMINATION DETAILS
+              </h3>
+
+              <table width="100%" cellpadding="10"
+                style="border:1px solid #e2e8f0;
+                font-size:13px">
+
+                <tr>
+                  <td>Full Name</td>
+                  <td align="right">
+                    <strong>${safeName}</strong>
+                  </td>
+                </tr>
+
+                <tr>
+                  <td>Examination</td>
+                  <td align="right">
+                    <strong>${safeProgram}</strong>
+                  </td>
+                </tr>
+
+                <tr>
+                  <td>Candidate ID</td>
+                  <td align="right">
+                    <strong>${safeCandidate}</strong>
+                  </td>
+                </tr>
+
+                <tr>
+                  <td>Certificate ID</td>
+                  <td align="right">
+                    <strong>
+                      ${input.certificateId
+                        ? safeCertificate
+                        : "Pending issuance"}
+                    </strong>
+                  </td>
+                </tr>
+
+              </table>
+
+            </td>
+          </tr>
+
+          <!-- SUBJECT RESULTS -->
+
+          <tr>
+            <td style="padding:18px 30px">
+              ${subjectTable}
+            </td>
+          </tr>
+
+          <!-- OVERALL / GPA / EXCELLENCE -->
+
+          <tr>
+            <td style="padding:10px 30px">
+
+              <table width="100%" cellpadding="0"
+                cellspacing="0">
+
+                <tr>
+
+                  <td width="33%" style="padding:7px">
+                    <div style="background:#f1f5fc;
+                      text-align:center;padding:18px 5px;
+                      border-radius:10px">
+
+                      <div style="font-size:11px">
+                        OVERALL GRADE
+                      </div>
+
+                      <div style="font-size:27px;
+                        font-weight:bold">
+                        ${overallGrade}
+                      </div>
+
+                    </div>
+                  </td>
+
+                  <td width="33%" style="padding:7px">
+                    <div style="background:#f1f5fc;
+                      text-align:center;padding:18px 5px;
+                      border-radius:10px">
+
+                      <div style="font-size:11px">
+                        GPA
+                      </div>
+
+                      <div style="font-size:27px;
+                        font-weight:bold">
+                        ${overallGpa}
+                      </div>
+
+                    </div>
+                  </td>
+
+                  <td width="34%" style="padding:7px">
+                    <div style="background:#f1f5fc;
+                      text-align:center;padding:18px 5px;
+                      border-radius:10px">
+
+                      <div style="font-size:11px">
+                        PERFORMANCE
+                      </div>
+
+                      <div style="font-size:17px;
+                        font-weight:bold">
+                        ${overallPerformance}
+                      </div>
+
+                    </div>
+                  </td>
+
+                </tr>
+
+              </table>
+
+            </td>
+          </tr>
+
+          <!-- CERTIFICATE PREVIEW -->
+
+          <tr>
+            <td style="padding:22px 30px">
+              ${certificatePreview}
+            </td>
+          </tr>
+
+          <!-- CERTIFICATE REQUEST -->
+
+          <tr>
+            <td style="padding:12px 30px">
+
+              <div style="background:#fff8e7;
+                border:1px solid #e6cf93;
+                border-radius:12px;padding:22px">
+
+                <h3 style="color:#62491b;margin-top:0">
+                  WANT TO RECEIVE YOUR CERTIFICATE?
+                </h3>
+
+                <p style="font-size:14px;
+                  line-height:1.9;color:#6a5321">
+                  To receive your official documents, sign in at GETI, open My Result, select TAKE MY CERTIFICATE and complete the certificate application.
+                </p>
+
+                <p style="font-size:16px;font-weight:bold">
+                  <a href="mailto:certificate@getienglish.com"
+                    style="color:#153d76">
+                    certificate@getienglish.com
+                  </a>
+                </p>
+
+                <p style="font-size:13px;
+                  line-height:1.8;color:#6a5321">
+                  After the application and official certificate issuance are confirmed, GETI will email your Certificate, Academic Transcript and Letter of Recommendation as PDF attachments.
+                </p>
+
+                <p style="font-size:13px;
+                  line-height:1.8;color:#6a5321">
+                  For questions about your application or certificate issuance, contact the Certificate Department at the address above.
+                </p>
+
+              </div>
+
+            </td>
+          </tr>
+
+          <!-- VERIFICATION -->
+
+          <tr>
+            <td style="padding:26px 30px 10px">
+
+              <a href="${verificationUrl}"
+                style="display:block;background:#153d76;
+                color:white;text-decoration:none;
+                padding:17px;text-align:center;
+                border-radius:10px;font-weight:bold">
+
+                VIEW / VERIFY MY RESULT
+
+              </a>
+
+              <p style="font-size:12px;
+                line-height:1.8;color:#63758e;
+                text-align:center">
+                You can also visit the official GETI
+                website, sign in to your Student Area
+                and open My Results to review your
+                official examination record.
+              </p>
+
+            </td>
+          </tr>
+
+          <!-- FINAL MESSAGE -->
+
+          <tr>
+            <td style="padding:10px 30px 30px">
+
+              <p style="font-size:14px;
+                line-height:1.9;color:#526780">
+                We warmly congratulate you on this
+                achievement. Successfully completing
+                your examination reflects your effort,
+                dedication, discipline and commitment
+                to your learning journey.
+              </p>
+
+              <p style="font-size:14px;
+                line-height:1.9;color:#526780">
+                Your success is an important milestone
+                in your educational and professional
+                development. We encourage you to continue
+                strengthening your knowledge, improving
+                your skills and pursuing new opportunities
+                for further growth.
+              </p>
+
+              <p style="font-size:14px;
+                line-height:1.9;color:#526780">
+                Please retain this notification for
+                your records. Should you require assistance
+                concerning your examination result,
+                certificate request or official verification,
+                the GETI Certificate Department remains
+                available to provide further guidance.
+              </p>
+
+              <p style="font-size:14px;line-height:1.8">
+                Best regards,<br>
+                <strong>GETI Examination Department</strong><br>
+
+                <a href="mailto:certificate@getienglish.com">
+                  certificate@getienglish.com
+                </a>
+              </p>
+
+            </td>
+          </tr>
+
+          <!-- FOOTER -->
+
+          <tr>
+            <td style="background:#102b52;
+              color:white;text-align:center;
+              padding:24px">
+
+              <strong>
+                GLOBAL ENGLISH TEACHING INSTITUTE
+              </strong>
+
+              <p style="font-size:12px;color:#cbd7e9">
+                Official Automated Examination Notification
+              </p>
+
+              <a href="${GETI_SITE}" style="color:#edcd81">
+                getienglish.com
+              </a>
+
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+
+</body>
+</html>`;
+
+  const textSubjects = subjects.map((item: any) => {
+    return (
+      `${String(item.subject || "Subject")}: ` +
+      `${Number(item.score || 0)}/` +
+      `${Number(item.totalQuestions ?? item.total ?? 15)}`
+    );
+  }).join("; ");
+
+  const textContent = `
+Dear ${input.name || "Student"},
+
+Congratulations!
+
+You have successfully passed your GETI
+${input.program} examination.
+
+FINAL SCORE: ${overallPercentage}%
+STATUS: PASSED
+GRADE: ${overallGrade}
+GPA: ${overallGpa}
+PERFORMANCE: ${overallPerformance}
+
+Candidate ID: ${input.candidateId}
+Certificate ID: ${input.certificateId || "Pending issuance"}
+
+SUBJECT RESULTS:
+${textSubjects}
+
+To request your official documents, sign in at GETI, open My Result, select TAKE MY CERTIFICATE and complete the application.
+After official issuance is verified, your certificate, academic transcript and letter of recommendation will be emailed as PDF attachments.
+For assistance: certificate@getienglish.com
+
+Verify your result:
+${verificationUrl}
+
+Best regards,
+GETI Examination Department
+Global English Teaching Institute
+`;
+
+  const response = await fetch(
+    "https://api.brevo.com/v3/smtp/email",
+    {
+      method: "POST",
+      headers: {
+        "api-key": apiKey,
+        "Content-Type": "application/json",
+        "Accept": "application/json"
+      },
+      body: JSON.stringify({
+        sender: {
+          name: GETI_FROM_NAME,
+          email: GETI_FROM_EMAIL
+        },
+        to: [{
+          email: input.email,
+          name: input.name || undefined
+        }],
+        subject,
+        htmlContent: html,
+        textContent
+      })
+    }
+  );
+
+  if (!response.ok) {
+    let detail = "";
+
+    try {
+      detail = (await response.text()).slice(0, 500);
+    } catch {}
+
+    return {
+      sent: false,
+      provider: "brevo",
+      error: `Brevo ${response.status}: ${detail}`
+    };
+  }
+
+  let data: any = {};
+
+  try {
+    data = await response.json();
+  } catch {}
+
+  return {
+    sent: true,
+    provider: "brevo",
+    message_id: data?.messageId || null,
+    error: null
+  };
+}
+
+// =====================================================
+// NOTIFICATION SYSTEM
+// =====================================================
+
+async function notifyPassedStudent(input: {
+  email: string;
+  name: string;
+  program: string;
+  percentage: number;
+  candidateId: string;
+  userId: string | null;
+  certificateId?: string | null;
+  subjects?: any[];
+}) {
+  const subject =
+    `GETI Examination Result — PASSED — ${input.program}`;
+
+  const { data: existing } = await sb
+    .from("exam_email_notifications")
+    .select("id,status,sent_at,attempts")
+    .eq("candidate_id", input.candidateId)
+    .eq("notification_type", "EXAM_PASSED")
+    .maybeSingle();
+
+  if (existing?.sent_at || existing?.status === "SENT") {
+    return {
+      sent: true,
+      already_sent: true,
+      provider: "recorded"
+    };
+  }
+
+  let notificationId = existing?.id || null;
+
+  if (!notificationId) {
+    const { data: created, error: createError } = await sb
+      .from("exam_email_notifications")
+      .insert({
+        candidate_id: input.candidateId,
+        email: input.email,
+        recipient_name: input.name || null,
+        program: input.program,
+        percentage: Math.round(input.percentage),
+        notification_type: "EXAM_PASSED",
+        sender_email: GETI_FROM_EMAIL,
+        subject,
+        status: "PENDING"
+      })
+      .select("id")
+      .single();
+
+    if (!createError) {
+      notificationId = created?.id || null;
+    }
+  }
+
+  if (input.userId) {
+    try {
+      const certText = input.certificateId
+        ? ` Your Certificate ID is ${input.certificateId}.`
+        : "";
+
+      const message =
+        `Congratulations! You passed your ${input.program} ` +
+        `examination with ${Math.round(input.percentage)}%.` +
+        `${certText} Your result is available in My Result.`;
+
+      const { data: recent } = await sb
+        .from("messages")
+        .select("id")
+        .eq("user_id", input.userId)
+        .eq("sender_role", "admin")
+        .eq("message", message)
+        .limit(1);
+
+      if (!(recent || []).length) {
+        await sb.from("messages").insert({
+          user_id: input.userId,
+          sender_role: "admin",
+          message
+        });
+      }
+    } catch {}
+  }
+
+  let sendResult: any;
+
+  try {
+    sendResult = await sendBrevoPassEmail(input);
+  } catch (e: any) {
+    sendResult = {
+      sent: false,
+      provider: "brevo",
+      error: e?.message || String(e)
+    };
+  }
+
+  if (notificationId) {
+    await sb
+      .from("exam_email_notifications")
+      .update({
+        status: sendResult.sent ? "SENT" : "FAILED",
+        provider: sendResult.provider || null,
+        attempts: (existing?.attempts || 0) + 1,
+        error: sendResult.error || null,
+        sent_at: sendResult.sent
+          ? new Date().toISOString()
+          : null
+      })
+      .eq("id", notificationId);
+  }
+
+  return sendResult;
+}
+
+// =====================================================
+// EDGE FUNCTION
+// =====================================================
+
+
+function queueDocumentEmail(candidateId:string){
+ const secret=Deno.env.get("GOOGLE_SHEETS_SHARED_SECRET")||"",url=Deno.env.get("SUPABASE_URL")||"",key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
+ if(secret.length<16||!url||!key||!candidateId)return;
+ const task=fetch(url+"/functions/v1/geti-certificate-documents-mail",{method:"POST",headers:{"Content-Type":"application/json","apikey":key,"Authorization":"Bearer "+key,"x-geti-internal":secret},body:JSON.stringify({candidate_id:candidateId})}).then(async r=>{await r.text();if(!r.ok)console.warn("GETI documents delivery not confirmed",r.status);}).catch(()=>console.warn("GETI documents delivery connection failed"));
+ const runtime=(globalThis as any).EdgeRuntime;if(runtime?.waitUntil)runtime.waitUntil(task);
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: cors });
+  }
+
+  if (req.method !== "POST") {
+    return json({ error: "Method not allowed" }, 405);
+  }
+
+  let body: any;
+
+  try {
+    body = await req.json();
+  } catch {
+    return json({ error: "Invalid JSON" }, 400);
+  }
+
+  const action = String(body?.action || "");
+
+  // ===================================================
+  // REGISTER EXAM
+  // ===================================================
+
+  if (action === "register_exam" || action === "check_email") {
+    const registering = action === "register_exam";
+    const r = body?.registration || {};
+    const email = clean(registering ? r.email : body?.email,254).toLowerCase();
+    const examName = clean(registering ? r.exam_name : body?.exam || body?.program,240);
+    const fullName = clean(r.full_name,160);
+    if (!registering && !email) return json({blocked:false,exam_passed:false});
+    if (registering && (!fullName || !email || !clean(r.nationality,100) || !clean(r.country,100) || !examName)) return json({error:"Full name, email, country, nationality and examination are required"},400);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({error:"Enter a valid email address"},400);
+    try {
+      const requestedHours = registering ? r.exam_hours : (body?.exam_hours ?? body?.hours ?? body?.examHours);
+      let userId:string|null=null;
+      if(registering){
+        const token=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"").trim();
+        if(!token)return json({error:"A verified GETI login session is required"},401);
+        const {data:authData,error:authError}=await sb.auth.getUser(token);
+        const user=authData?.user;
+        if(authError||!user?.email||!user.email_confirmed_at)return json({error:"A verified GETI login session is required"},401);
+        if(clean(user.email,254).toLowerCase()!==email)return json({error:"Use the email address of your signed-in GETI account."},403);
+        userId=user.id;
+      }
+      const {block,passed} = await registrationCheck(email,examName,requestedHours,userId);
+      if (block) return registering ? json({error:"This email is blocked from examinations",reason:block.reason||"",admin_blocked:true},403) : json({blocked:true,reason:block.reason||"",exam_passed:false});
+      // Preserve the existing passed-exam lock. Do not issue a certificate as a side effect of a registration lookup.
+      if (passed) return registering ? json({error:"You already passed this examination. A passed examination cannot be taken again.",exam_already_passed:true,certificate_id:passed.certificate_id||null},409) : json({blocked:false,exam_passed:true,certificate_id:passed.certificate_id||null});
+      if (!registering) return json({blocked:false,exam_passed:false,passed_result:null,certificate_id:null});
+      if (!registrationSql) throw new Error("Registration database connection unavailable");
+      const candidateId = await registrationSql.begin(async tx => {
+        await tx`set local role service_role`;
+        const rows = await tx`select nextval('public.geti_registration_number_seq')::text as number`;
+        return "GETI-REG-" + rows[0].number;
+      });
+      const payload = {
+        candidate_id:candidateId,full_name:fullName,email,
+        nationality:clean(r.nationality,100),country:clean(r.country,100),phone:clean(r.phone,60),institution:clean(r.institution,180),
+        exam_name:examName,exam_category:clean(r.exam_category,80)||"General",school_level:clean(r.school_level,80),
+        class_year:clean(r.class_year,100),programme:clean(r.programme,200),option_track:clean(r.option_track,100),subject:clean(r.subject,200),
+        exam_hours:allowsTwentyHourRetake(examName,requestedHours)||isTwentyHours(r.exam_hours)?"20":clean(r.exam_hours,80)||null,status:"REGISTERED"
+      };
+      const sql = registrationSql;
+      const saved = await sql.begin(async tx=>{
+        await tx`set local role service_role`;
+        await tx`select pg_advisory_xact_lock(hashtextextended(${email},0))`;
+        const previous=await tx`select candidate_id,certificate_id,program,exam_hours from public.exam_results where (lower(trim(email))=${email} or user_id=${userId}::uuid) and status='PASSED' order by created_at desc`;
+        const existing=allowsTwentyHourRetake(examName,requestedHours)?null:previous.find(row=>passedExamKey(row.program,row.exam_hours)===passedExamKey(examName,requestedHours));
+        if(existing)return {passed:existing,registration:null};
+        const rows = await tx`insert into public.exam_registrations ${tx(payload)} returning *`;
+        return {passed:null,registration:rows[0]};
+      });
+      if(saved.passed)return json({error:"You already passed this examination. A passed examination cannot be taken again.",exam_already_passed:true,certificate_id:saved.passed.certificate_id||null},409);
+      return json({success:true,candidate_id:candidateId,registration:saved.registration});
+    } catch (err:any) {
+      console.error("GETI registration database error",err?.code||err?.name||"unknown");
+      return json({error:"Registration service temporarily unavailable. Please retry."},503);
+    }
+  }
+
+  // ===================================================
+  // SAVE EXAM RESULT
+  // ===================================================
+
+
+
+  // Confirmed email changes only: never write an unverified email to results.
+  if (action === "finalize_registration_email_change") {
+    const authHeader=req.headers.get("Authorization")||"";
+    if(!authHeader.startsWith("Bearer "))return json({error:"Authentication required"},401);
+    const {data:authData,error:authError}=await sb.auth.getUser(authHeader.slice(7).trim());
+    const user=authData?.user;
+    if(authError||!user||!user.email||!user.email_confirmed_at)
+      return json({error:"A verified GETI login session is required"},401);
+    const candidateId=clean(body?.candidate_id,120);
+    const {data:reg,error:readError}=await sb.from("exam_registrations")
+      .select("candidate_id,email,metadata,deleted_at").eq("candidate_id",candidateId).maybeSingle();
+    if(readError)return json({error:readError.message},503);
+    if(!reg||reg.deleted_at)return json({error:"Registration not found"},404);
+    const metadata=(reg.metadata&&typeof reg.metadata==="object"&&!Array.isArray(reg.metadata))?reg.metadata:{};
+    const oldEmail=String(reg.email||"").trim().toLowerCase();
+    const verifiedEmail=String(user.email||"").trim().toLowerCase();
+    const pending=String(metadata.geti_pending_email||"").trim().toLowerCase();
+    if(oldEmail===verifiedEmail)return json({success:true,email:verifiedEmail,already_updated:true});
+    if(!pending||pending!==verifiedEmail||metadata.geti_email_change_user_id!==user.id)
+      return json({error:"New email verification is still pending or this is not your registration"},403);
+    const otherMeta={...metadata};
+    delete otherMeta.geti_pending_email;
+    delete otherMeta.geti_email_change_user_id;
+    delete otherMeta.geti_email_change_requested_at;
+    const {data:saved,error:saveError}=await sb.from("exam_registrations")
+      .update({email:verifiedEmail,metadata:otherMeta})
+      .eq("candidate_id",candidateId).eq("email",oldEmail).is("deleted_at",null)
+      .select("candidate_id,email").maybeSingle();
+    if(saveError||!saved)return json({error:saveError?.message||"Email change was not saved"},503);
+    // Keep the same candidate and exam result, without touching scores or certificate ids.
+    const {error:resultError}=await sb.from("exam_results").update({email:verifiedEmail})
+      .eq("candidate_id",candidateId).eq("email",oldEmail);
+    if(resultError)console.error("GETI registration email sync to exam_results:",resultError.message);
+    const {error:profileError}=await sb.from("profiles").update({email:verifiedEmail})
+      .eq("id",user.id);
+    if(profileError)console.error("GETI registration profile email sync:",profileError.message);
+    return json({success:true,email:verifiedEmail,registration:saved,
+      result_email_synced:!resultError});
+  }
+
+  if (action === "edit_my_registration") {
+    const authHeader=req.headers.get("Authorization")||"";
+    if(!authHeader.startsWith("Bearer "))return json({error:"Authentication required"},401);
+    const {data:authData,error:authError}=await sb.auth.getUser(authHeader.slice(7).trim());
+    const user=authData?.user;
+    if(authError||!user||!user.email)return json({error:"Invalid GETI login session"},401);
+    const candidateId=clean(body?.candidate_id,120);
+    if(!candidateId)return json({error:"Candidate ID required"},400);
+    const {data:reg,error:readError}=await sb.from("exam_registrations")
+      .select("candidate_id,email,status,metadata,deleted_at,exam_name,exam_hours,programme").eq("candidate_id",candidateId).maybeSingle();
+    if(readError)return json({error:readError.message},503);
+    if(!reg||reg.deleted_at||String(reg.email||"").toLowerCase()!==String(user.email).toLowerCase())
+      return json({error:"Registration does not belong to your GETI account"},403);
+    const details=body?.details||{};
+    const fullName=clean(details.full_name,160),
+      nationality=clean(details.nationality,100),country=clean(details.country,100),
+      phone=clean(details.phone,60);
+    if(!fullName||!nationality||!country)
+      return json({error:"Name, nationality and country are required"},400);
+    const metadata=(reg.metadata&&typeof reg.metadata==="object"&&!Array.isArray(reg.metadata))?reg.metadata:{};
+    const extra={...metadata};
+    for(const [key,max] of Object.entries({
+      city:100,postal_code:30,address:200,country_code:12,
+      employment_status:90,job_title:120,education_level:120,preferred_language:90
+    })) extra[key]=clean(details[key],Number(max));
+    const newEmail=clean(details.email||reg.email,254).toLowerCase();
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail))
+      return json({error:"Enter a valid email address"},400);
+    const requestedChange=newEmail!==String(reg.email).toLowerCase();
+    if(requestedChange){
+      if(!user.email_confirmed_at)return json({error:"Verify your current account email first"},409);
+      extra.geti_pending_email=newEmail;
+      extra.geti_email_change_user_id=user.id;
+      extra.geti_email_change_requested_at=new Date().toISOString();
+    }
+    const payload={full_name:fullName,nationality,country,phone,
+      institution:clean(details.institution,180),metadata:extra};
+    // A registered examination may be upgraded before submission. The owner,
+    // candidate ID, programme and existing result lock are never changed.
+    if (details.exam_hours != null) {
+      if(!user.email_confirmed_at)return json({error:"Verify your account email first"},401);
+      if(requestedChange)return json({error:"Save and verify your email separately before changing exam hours"},409);
+      const target=Number(details.exam_hours), expected=Number(details.expected_exam_hours);
+      const allowed=[20,30,40,50,60,80,100,120,140,150,168,180,200,250,300,420];
+      if(!allowed.includes(target)||!allowed.includes(expected)||target<=expected)
+        return json({error:"Select a higher supported examination hours option"},400);
+      if(!registrationSql)return json({error:"Registration service temporarily unavailable"},503);
+      try {
+        const changed=await registrationSql.begin(async tx=>{
+          await tx`set local role service_role`;
+          await tx`select pg_advisory_xact_lock(hashtextextended(${clean(user.email,254).toLowerCase()},0))`;
+          const rows=await tx`select * from public.exam_registrations where candidate_id=${candidateId} and deleted_at is null for update`;
+          const locked=rows.length===1?rows[0]:null;
+          if(!locked || clean(locked.email,254).toLowerCase()!==clean(user.email,254).toLowerCase())
+            return {error:"Registration does not belong to this account",status:403};
+          const oldHours=Number(String(locked.exam_hours||"").match(/^\s*(\d+)\s*(?:hours?)?\s*$/i)?.[1]);
+          const base=clean(locked.programme,200);
+          const title=clean(locked.exam_name,240);
+          const prefix=title.match(/^(\d+)-Hour\s+(.+)$/i);
+          if(!prefix||Number(prefix[1])!==oldHours||!base||/^(?:A2|English Proficiency|Expert|(?:French|Spanish|German|Japanese|Chinese|Korean) Language) Exam$/i.test(base))
+            return {error:"This examination has fixed or separate assessment requirements",status:400};
+          const result=await tx`select candidate_id from public.exam_results where candidate_id=${candidateId} limit 1`;
+          if(locked.status!=="REGISTERED"||result.length)
+            return {error:"Examination already submitted; the hours cannot be changed",status:409};
+          const blocked=await tx`select email from public.exam_blocked_emails where lower(trim(email))=${clean(user.email,254).toLowerCase()} limit 1`;
+          if(blocked.length)return {error:"This account is blocked from examinations",status:403};
+          const originalMeta=(locked.metadata&&typeof locked.metadata==="object"&&!Array.isArray(locked.metadata))?locked.metadata:{};
+          const sameUpgrade=oldHours===target&&Number(originalMeta.geti_hours_upgrade?.from)===expected&&Number(originalMeta.geti_hours_upgrade?.to)===target;
+          if(oldHours!==expected&&!sameUpgrade)
+            return {error:"The registered hours have changed. Reopen your saved examination before editing.",status:409};
+          const newTitle=target+"-Hour "+prefix[2];
+          const passed=await tx`select program,exam_hours from public.exam_results where (lower(trim(email))=${clean(user.email,254).toLowerCase()} or user_id=${user.id}::uuid) and status='PASSED'`;
+          if(passed.some(x=>passedExamKey(x.program,x.exam_hours)===passedExamKey(newTitle,target)))
+            return {error:"You already passed this examination. Use your existing result.",status:409};
+          const amended={
+            ...payload,exam_hours:String(target),exam_name:newTitle,subject:newTitle,option_track:target+" Hours",
+            metadata:tx.json({...originalMeta,...extra,geti_hours_upgrade:{from:expected,to:target,updated_at:sameUpgrade?originalMeta.geti_hours_upgrade.updated_at:new Date().toISOString()}})
+          };
+          const updated=await tx`update public.exam_registrations set ${tx(amended)} where candidate_id=${candidateId} and status='REGISTERED' returning candidate_id,email,full_name,nationality,country,phone,institution,exam_name,exam_hours`;
+          return {registration:updated[0]};
+        });
+        if(changed.error)return json({error:changed.error},changed.status);
+        if(!changed.registration)return json({error:"Registration edit not saved"},503);
+        return json({success:true,registration:changed.registration,email_verification_required:false,hours_updated:true});
+      } catch(e:any) {
+        console.error("GETI examination hours change error",e?.code||e?.name||"unknown");
+        return json({error:"Unable to save the examination change. Your progress remains saved; please retry."},503);
+      }
+    }
+    const {data:updated,error:updateError}=await sb.from("exam_registrations")
+      .update(payload).eq("candidate_id",candidateId)
+      .eq("email",String(user.email).toLowerCase()).is("deleted_at",null)
+      .select("candidate_id,email,full_name,nationality,country,phone,institution").maybeSingle();
+    if(updateError||!updated)return json({error:updateError?.message||"Registration edit not saved"},500);
+    // Update candidate identity, not scores, answers or certificate IDs.
+    const {error:resultError}=await sb.from("exam_results")
+      .update({name:fullName,nationality,country,phone,institution:payload.institution})
+      .eq("candidate_id",candidateId).eq("email",String(user.email).toLowerCase());
+    if(resultError)console.error("GETI registration details sync:",resultError.message);
+    return json({success:true,registration:updated,
+      email_verification_required:requestedChange,pending_email:requestedChange?newEmail:null});
+  }
+
+  if (action === "save_result") {
+    const r = body?.result || {};
+    const authHeader = req.headers.get("Authorization") || "";
+    if (!authHeader.startsWith("Bearer ")) return json({error:"Authentication required"},401);
+    const {data: authData, error: authError} = await sb.auth.getUser(authHeader.slice(7).trim());
+    const user = authData?.user;
+    if (authError || !user?.email || !user.email_confirmed_at) return json({error:"Verified GETI account required"},401);
+    if (!registrationSql) return json({error:"Result database temporarily unavailable"},503);
+
+    const email = clean(r.email, 254).toLowerCase();
+    if (email !== clean(user.email,254).toLowerCase()) return json({error:"Result does not belong to this account"},403);
+    const candidateId = clean(
+      r.candidate_id || r.id,
+      120
+    );
+
+    const program = clean(
+      r.program || r.exam,
+      240
+    );
+
+    const percentage = Number(r.percentage);
+
+    const subjects = Array.isArray(r.subjects)
+      ? r.subjects
+      : [];
+
+    if (
+      !email ||
+      !candidateId ||
+      !program ||
+      !Number.isFinite(percentage)
+    ) {
+      return json({
+        error: "Missing result fields"
+      }, 400);
+    }
+
+    if (percentage < 0 || percentage > 100) {
+      return json({
+        error: "Invalid percentage"
+      }, 400);
+    }
+
+    let registration:any;
+    try {
+      const checked = await registrationSql.begin(async tx => {
+        await tx`set local role service_role`;
+        const blocked = await tx`select email,reason from public.exam_blocked_emails where lower(trim(email))=${email} limit 1`;
+        const rows = await tx`select candidate_id,email,full_name,exam_name,exam_hours,nationality,country,phone,institution from public.exam_registrations where candidate_id=${candidateId} and deleted_at is null limit 2`;
+        return {block:blocked[0],registration:rows.length===1?rows[0]:null};
+      });
+      if(checked.block) return json({error:"This email is blocked from examinations",admin_blocked:true},403);
+      registration=checked.registration;
+    } catch(e:any) {
+      console.error("GETI result registration lookup failed",e?.code||e?.name);
+      return json({error:"Result registration lookup temporarily unavailable"},503);
+    }
+    if(!registration || clean(registration.email,254).toLowerCase()!==email ||
+       normalizeExam(registration.exam_name)!==normalizeExam(program))
+      return json({error:"Candidate registration does not match this account and examination"},409);
+    // Determine the subject count using the server-side registration, not a client flag.
+    const isA2 = normalizeExam(registration.exam_name) === "a2";
+    const expectedCount = isA2 ? 1 : 10;
+    if (isA2 && (String(subjects[0]?.subject||"").trim().toLowerCase() !== "english a2" ||
+       Number(subjects[0]?.totalQuestions ?? subjects[0]?.total ?? subjects[0]?.questions) !== 2)) {
+      return json({error:"A2 examination requires the complete registered two-question English A2 subject"},400);
+    }
+    if (subjects.length !== expectedCount) {
+      return json({
+        error: `Exactly ${expectedCount} subjects are required for this examination`
+      }, 400);
+    }
+
+    const computedPercentage =
+      computePercentageFromSubjects(subjects, expectedCount);
+
+    if (computedPercentage === null) {
+      return json({
+        error: "Invalid subject scores"
+      }, 400);
+    }
+
+    if (
+      Math.abs(
+        computedPercentage - Math.round(percentage)
+      ) > 1
+    ) {
+      return json({
+        error:
+          "Result percentage does not match the subject scores"
+      }, 400);
+    }
+
+    const profile = {id:user.id};
+
+    // Expert and English Proficiency: B1 minimum (60%); other exams retain 90%.
+    const examKind = passedExamKey(registration.exam_name, registration.exam_hours).split("|")[0];
+    const passMark = ["expert", "english proficiency"].includes(examKind) ? 60 : 90;
+    const status =
+      computedPercentage >= passMark
+        ? "PASSED"
+        : "FAILED";
+
+    if (!allowsTwentyHourRetake(registration.exam_name,registration.exam_hours)) {
+      try {
+        let existing =
+          await findPassedExam(email, program,registration.exam_hours,user.id);
+
+        if (
+          existing &&
+          existing.candidate_id !== candidateId
+        ) {
+          existing =
+            await ensurePassedCertificate(existing);
+
+          return json({
+            success: true,
+            result: existing,
+            exam_locked_after_pass: true,
+            already_passed: true,
+            certificate_id:
+              existing.certificate_id || null,
+            email_notification: {
+              sent: true,
+              already_sent: true
+            }
+          });
+        }
+      } catch (e: any) {
+        return json({
+          error:
+            e?.message ||
+            "Unable to check examination status"
+        }, 500);
+      }
+    }
+
+    const payload = {
+      user_id: user.id,
+      exam_hours: allowsTwentyHourRetake(registration.exam_name,registration.exam_hours)||isTwentyHours(registration.exam_hours)?"20":clean(registration.exam_hours,80) || null,
+      candidate_id: candidateId,
+      program,
+      percentage: computedPercentage,
+      status,
+      subjects,
+      name: clean(registration.full_name, 160) || clean(r.name, 160),
+      email,
+      nationality: clean(registration.nationality, 100) || clean(r.nationality, 100),
+      country: clean(registration.country, 100) || clean(r.country, 100),
+      phone: clean(r.phone, 60),
+      institution: clean(r.institution, 180)
+    };
+
+    let data:any;
+    try {
+      data=await registrationSql.begin(async tx=>{
+        await tx`set local role service_role`;
+        await tx`select pg_advisory_xact_lock(hashtextextended(${email},0))`;
+        const locked=await tx`select candidate_id,email,status,exam_name,exam_hours from public.exam_registrations where candidate_id=${candidateId} and deleted_at is null for update`;
+        if(locked.length!==1 || clean(locked[0].email,254).toLowerCase()!==email || normalizeExam(locked[0].exam_name)!==normalizeExam(program)) throw new Error("Registration changed");
+        const previous=await tx`select * from public.exam_results where (lower(trim(email))=${email} or user_id=${user.id}::uuid) and status='PASSED' order by created_at desc`;
+        const alreadyPassed=allowsTwentyHourRetake(locked[0].exam_name,locked[0].exam_hours)?null:previous.find(row=>passedExamKey(row.program,row.exam_hours)===passedExamKey(locked[0].exam_name,locked[0].exam_hours));
+        if(alreadyPassed)return alreadyPassed;
+        const existing=await tx`select * from public.exam_results where candidate_id=${candidateId} for update`;
+        if(existing.length && ((existing[0].user_id && existing[0].user_id!==user.id)||clean(existing[0].email,254).toLowerCase()!==email)) throw new Error("Result ownership mismatch");
+        if(existing.length && existing[0].status==="PASSED") return existing[0];
+        const dbPayload={...payload,subjects:tx.json(subjects)};
+        const rows=await tx`insert into public.exam_results ${tx(dbPayload)} on conflict(candidate_id) do update set user_id=excluded.user_id, exam_hours=excluded.exam_hours, program=excluded.program, percentage=excluded.percentage, status=excluded.status, subjects=excluded.subjects, name=excluded.name, email=excluded.email, nationality=excluded.nationality, country=excluded.country, phone=excluded.phone,institution=excluded.institution returning *`;
+        await tx`update public.exam_registrations set status='COMPLETED' where candidate_id=${candidateId}`;
+        return rows[0];
+      });
+    } catch(e:any) {
+      console.error("GETI result save failed",e?.code||e?.name);
+      if(e?.code==="23505"&&!allowsTwentyHourRetake(registration.exam_name,registration.exam_hours)){
+        const existing=await findPassedExam(email,program,registration.exam_hours,user.id);
+        if(existing) return json({success:true,result:await ensurePassedCertificate(existing),already_passed:true,exam_locked_after_pass:true});
+      }
+      return json({error:"Result was not saved. Please retry result sync."},503);
+    }
+    if(data.candidate_id!==candidateId){
+      // Another device completed the same examination while this attempt was open.
+      const existing=await ensurePassedCertificate(data);
+      return json({success:true,result:existing,already_passed:true,exam_locked_after_pass:true,certificate_id:existing.certificate_id||null});
+    }
+    if(data.status!==status || Number(data.percentage)!==computedPercentage) {
+      // A result may already exist from an earlier attempt. Still retry Sheet issuance
+      // so a transient Google Apps Script/secret failure does not leave it pending forever.
+      try {
+        const recovered = await ensurePassedCertificate(data);
+        return json({success:true,result:recovered,certificate_id:recovered?.certificate_id||null,already_saved:true,
+          certificate_pending:status==="PASSED" && !recovered?.certificate_id});
+      } catch (retryError:any) {
+        console.error("GETI certificate retry failed for already-saved result",retryError?.message||retryError?.name);
+        return json({success:true,result:data,certificate_id:data.certificate_id||null,already_saved:true,
+          certificate_pending:status==="PASSED",certificate_issue_error:"Certificate issuance is pending; retry the result sync."});
+      }
+    }
+
+
+    // ---------------- CERTIFICATE ID ----------------
+
+    let certificateId: string | null = null;
+    let certificateIssueError: string | null = null;
+
+    if (status === "PASSED") {
+      try {
+        certificateId =
+          await issueCertificate(candidateId);
+
+        data = {
+          ...data,
+          certificate_id: certificateId
+        };
+      } catch (e: any) {
+        certificateIssueError =
+          e?.message || String(e);
+
+        console.error(
+          "GETI automatic certificate issuance failed:",
+          certificateIssueError
+        );
+      }
+    }
+
+    // Issuance itself writes the authoritative Google Sheet; no second webhook.
+    const malagasyCandidate = isMalagasyNationality(data.nationality || data.country);
+    const certificateSource = certificateId
+      ? (malagasyCandidate ? "ADMIN_APPROVED" : "SUPABASE_AUTO")
+      : (malagasyCandidate ? "ADMIN_REVIEW" : "PENDING");
+    const googleSheetsSync = {
+      synced: status === "PASSED" && !!certificateId,
+      configured: !!Deno.env.get("GOOGLE_SHEETS_SHARED_SECRET"),
+      ...(malagasyCandidate && !certificateId ? {admin_review_required:true} : {}),
+      ...(certificateIssueError ? {error:certificateIssueError} : {})
+    };
+
+    // ---------------- PASSED EMAIL ----------------
+
+    let emailNotification: any = null;
+
+    if (status === "PASSED") {
+      try { emailNotification =
+        await notifyPassedStudent({
+          email,
+          name: clean(r.name, 160) || "Student",
+          program,
+          percentage: computedPercentage,
+          candidateId,
+          userId: profile?.id || null,
+          certificateId,
+          subjects
+        }); } catch (err:any) { console.error("GETI notification failed after result saved",err?.code||err?.name); emailNotification={sent:false,error:"Email notification failed; result saved"}; }
+    }
+
+    return json({
+      success: true,
+      result: data,
+      certificate_id: certificateId,
+      certificate_source: certificateSource,
+      certificate_pending:
+        status === "PASSED" && !certificateId,
+      certificate_issue_error:
+        certificateIssueError,
+      exam_locked_after_pass:
+        status === "PASSED",
+      email_blocked_after_exam: false,
+      email_notification: emailNotification,
+      google_sheets_sync: googleSheetsSync
+    });
+  }
+
+  // ===================================================
+  // ATTACH CERTIFICATE ID
+  // ===================================================
+
+  if (action === "attach_certificate_id") {
+    const authHeader = req.headers.get("Authorization") || "";
+    if (!authHeader.startsWith("Bearer ")) return json({error:"Authentication required"},401);
+    const {data: authData, error: authError} = await sb.auth.getUser(authHeader.slice(7).trim());
+    const user = authData?.user;
+    if (authError || !user?.id || !user?.email) return json({error:"Invalid or expired session"},401);
+    const candidateId = clean(body?.candidate_id,120);
+    if (!candidateId) return json({error:"Candidate ID required"},400);
+    if (!registrationSql) return json({error:"Result database unavailable"},503);
+    try {
+      const rows = await registrationSql.begin(async tx => {
+        await tx`set local role service_role`;
+        return await tx`select candidate_id,user_id,email,status from public.exam_results where candidate_id = ${candidateId} limit 1`;
+      });
+      const row = rows[0];
+      if (!row || String(row.status || "").toUpperCase() !== "PASSED" || String(row.email || "").trim().toLowerCase() !== String(user.email).trim().toLowerCase() || (row.user_id && String(row.user_id) !== String(user.id))) return json({error:"A PASSED examination belonging to this account is required"},403);
+      const certificateId = await issueCertificate(candidateId);
+      if (!certificateId) return json({success:false,pending:true,error:"Official certificate issuance is pending GETI administrative approval."},202);
+      queueDocumentEmail(candidateId);
+      return json({success:true,certificate_id:certificateId,source:"official_google_sheets"});
+    } catch (e:any) {
+      console.error("GETI authenticated certificate attachment failed", clean(candidateId,120), clean(e?.message || e?.name || "issuance failed",240));
+      return json({success:false,error:clean(e?.message || "Official certificate issuance failed",240)},503);
+    }
+  }
+
+  // ===================================================
+  // RETRY PASSED EMAIL
+  // ===================================================
+
+  if (action === "retry_my_pass_email") {
+    const authHeader =
+      req.headers.get("Authorization") || "";
+
+    if (!authHeader.startsWith("Bearer ")) {
+      return json({
+        error: "Authentication required"
+      }, 401);
+    }
+
+    const {
+      data: session,
+      error: authErr
+    } = await sb.auth.getUser(
+      authHeader.slice(7).trim()
+    );
+
+    const user = session?.user;
+
+    if (authErr || !user || !user.email) {
+      return json({
+        error: "Invalid session"
+      }, 401);
+    }
+
+    const candidateId =
+      clean(body?.candidate_id, 120);
+
+    if (!candidateId) {
+      return json({
+        error: "Candidate ID required"
+      }, 400);
+    }
+
+    const {
+      data: record,
+      error: readErr
+    } = await sb
+      .from("exam_results")
+      .select(
+        "candidate_id,user_id,email,name,program,percentage,status,certificate_id,subjects"
+      )
+      .eq("candidate_id", candidateId)
+      .maybeSingle();
+
+    if (readErr) {
+      return json({
+        error: "Unable to read examination result"
+      }, 503);
+    }
+
+    if (
+      !record ||
+      record.status !== "PASSED" ||
+      String(record.email || "").toLowerCase() !==
+        String(user.email).toLowerCase() ||
+      (record.user_id && record.user_id !== user.id)
+    ) {
+      return json({
+        error:
+          "A PASSED examination belonging to this account is required"
+      }, 403);
+    }
+
+    const {
+      data: notification,
+      error: noteErr
+    } = await sb
+      .from("exam_email_notifications")
+      .select("status,sent_at,attempts")
+      .eq("candidate_id", candidateId)
+      .eq("notification_type", "EXAM_PASSED")
+      .maybeSingle();
+
+    if (noteErr) {
+      return json({
+        error: "Unable to read notification status"
+      }, 503);
+    }
+
+    if (
+      notification?.status === "SENT" ||
+      notification?.sent_at
+    ) {
+      return json({
+        success: true,
+        email_notification: {
+          sent: true,
+          already_sent: true
+        }
+      });
+    }
+
+    if (Number(notification?.attempts || 0) >= 5) {
+      return json({
+        error:
+          "Email retry limit reached. Contact GETI Administration."
+      }, 429);
+    }
+
+    if (
+      !Deno.env.get("BREVO_API_KEY") &&
+      !Deno.env.get("SENDINBLUE_API_KEY")
+    ) {
+      return json({
+        success: false,
+        email_notification: {
+          sent: false,
+          configured: false,
+          error:
+            "GETI email provider API key is not configured"
+        }
+      }, 503);
+    }
+
+    const result = await notifyPassedStudent({
+      email: String(record.email),
+      name: String(record.name || "Student"),
+      program: String(record.program),
+      percentage: Number(record.percentage),
+      candidateId: String(record.candidate_id),
+      userId: record.user_id || user.id,
+      certificateId: record.certificate_id || null,
+      subjects: record.subjects || []
+    });
+
+    return json({
+      success: !!result?.sent,
+      email_notification: result
+    }, result?.sent ? 200 : 503);
+  }
+
+  // ===================================================
+  // GET MY RESULTS
+  // ===================================================
+
+  if (action === "get_my_results") {
+    const authHeader =
+      req.headers.get("Authorization") || "";
+
+    if (!authHeader.startsWith("Bearer ")) {
+      return json({
+        error: "Authentication required"
+      }, 401);
+    }
+
+    const token =
+      authHeader.slice(7).trim();
+
+    const {
+      data: authData,
+      error: authError
+    } = await sb.auth.getUser(token);
+
+    const user = authData?.user;
+
+    if (authError || !user || !user.email) {
+      return json({
+        error: "Invalid or expired session"
+      }, 401);
+    }
+
+    const email =
+      String(user.email).trim().toLowerCase();
+
+    // Read via the existing server-side PostgreSQL connection to avoid
+    // PostgREST PGRST303 failures after API/JWT key rotation. The student's
+    // JWT is validated above; these queries are strictly scoped to that user.
+    try {
+      if (!registrationSql) throw new Error("Server database connection unavailable");
+      const rows = await registrationSql.begin(async tx => {
+        await tx`set local role service_role`;
+        const owned = await tx`
+          select id::text as id, candidate_id, user_id::text as user_id,
+                 certificate_id, program, percentage, status, subjects,
+                 created_at, name, nationality, country, exam_hours, email
+          from public.exam_results
+          where user_id = ${user.id}::uuid
+          order by created_at desc
+        `;
+        let legacy:any[] = [];
+        if (user.email_confirmed_at) {
+          legacy = await tx`
+            select id::text as id, candidate_id, user_id::text as user_id,
+                   certificate_id, program, percentage, status, subjects,
+                   created_at, name, nationality, country, exam_hours, email
+            from public.exam_results
+            where user_id is null and lower(trim(email)) = ${email}
+            order by created_at desc
+          `;
+        }
+        return [...owned, ...legacy];
+      });
+      const byId = new Map<string, any>();
+      for (const row of rows) {
+        const key = String(row.id || row.candidate_id || "");
+        if (key && !byId.has(key)) byId.set(key, row);
+      }
+      const results = [...byId.values()].sort((a,b) =>
+        (Date.parse(String(b.created_at || "")) || 0) -
+        (Date.parse(String(a.created_at || "")) || 0)
+      );
+      return json({success:true, results});
+    } catch (err:any) {
+      console.error("GETI my results database error", err?.code || err?.name || "unknown");
+      return json({error:"Unable to load results",code:"RESULTS_DB_UNAVAILABLE"},503);
+    }
+  }
+
+  return json({
+    error: "Unknown action"
+  }, 400);
+});
+
