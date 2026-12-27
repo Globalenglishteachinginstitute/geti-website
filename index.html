@@ -26273,6 +26273,7 @@ if(!trigger||!panel||!close||!log||!form||!input)return;
 const endpoint='https://syawyulrelrhjprnxdyn.supabase.co/functions/v1/geti-ai-chat';
 const publicKey='sb_publishable_4TupKAcHcAcvnJC9NxdhAg_fbxwEy_8';
 const history=[];
+const quickButtons=Array.from(panel.querySelectorAll('[data-geti-question]'));
 let sending=false;
 function addRobotInline(parent,raw){
  const source=String(raw||'').replace(/\\\*/g,'*');
@@ -26311,24 +26312,24 @@ trigger.addEventListener('click',()=>panel.hidden?openChat():hideChat());close.a
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden)hideChat();});
 async function ask(message){
  const value=String(message||'').trim();if(!value||sending)return;
- sending=true;const sendBtn=form.querySelector('button[type="submit"]');if(sendBtn)sendBtn.disabled=true;
+ sending=true;const sendBtn=form.querySelector('button[type="submit"]');if(sendBtn)sendBtn.disabled=true;quickButtons.forEach(btn=>btn.disabled=true);
  bubble(value,'user');const placeholder=bubble('Thinking…','bot');
  try{
-  const control=new AbortController();const timer=setTimeout(()=>control.abort(),32000);
+  const control=new AbortController();const timer=setTimeout(()=>control.abort(),90000);
   let response;
-  try{response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','apikey':publicKey},body:JSON.stringify({message:value,history:history.slice(-12)}),signal:control.signal});}
+  try{response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','apikey':publicKey},body:JSON.stringify({message:value,history:history.slice(-8).map(item=>({role:item.role,content:item.content.slice(0,750)}))}),signal:control.signal});}
   finally{clearTimeout(timer);}
   let data;try{data=await response.json();}catch{throw new Error('The AI server returned an invalid response.');}
   if(!response.ok)throw new Error(data.error||'Unable to answer right now.');
   const answer=String(data.answer||'').trim();if(!answer)throw new Error('GETI Assistant did not return a reply.');
   renderRobotAnswer(placeholder,answer);
-  if(data.mode==='setup-required'){const note=document.createElement('p');note.textContent='Administrator: set GEMINI_API_KEY in Supabase Edge Function Secrets.';placeholder.appendChild(note);}
+  if(data.mode==='setup-required')return;
   history.push({role:'user',content:value},{role:'assistant',content:answer});if(history.length>24)history.splice(0,history.length-24);
- }catch(error){renderRobotAnswer(placeholder,error.name==='AbortError'?'GETI Assistant timed out. Please try again.':(error.message||'Unable to connect to GETI Assistant right now.'));}
- finally{sending=false;if(sendBtn)sendBtn.disabled=false;log.scrollTop=log.scrollHeight;input.focus();}
+ }catch(error){renderRobotAnswer(placeholder,error.name==='AbortError'?'GETI Assistant timed out. Please try again.':(error.message||'Unable to connect to GETI Assistant right now.'));if(!input.value)input.value=value;}
+ finally{sending=false;if(sendBtn)sendBtn.disabled=false;quickButtons.forEach(btn=>btn.disabled=false);log.scrollTop=log.scrollHeight;if(!panel.hidden)input.focus();}
 }
 form.addEventListener('submit',e=>{e.preventDefault();if(sending)return;const value=input.value;input.value='';ask(value);});
-panel.querySelectorAll('[data-geti-question]').forEach(btn=>btn.addEventListener('click',()=>ask(btn.getAttribute('data-geti-question'))));
+quickButtons.forEach(btn=>btn.addEventListener('click',()=>ask(btn.getAttribute('data-geti-question'))));
 })();
 </script>
 
