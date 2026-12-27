@@ -2,6 +2,7 @@
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2.112.4";
 import {makeOfficialCertificatePdf} from "./official-certificate.ts";
 import {makeAcademicTranscriptPdf,makeRecommendationPdf} from "./academic-documents.ts";
+import {makePremiumCertificatePdf} from "./premium-certificate.ts";
 const url=Deno.env.get("SUPABASE_URL")!,key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const sb=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
 const tab="exam_email_notifications",kind="CERTIFICATE_DOCUMENTS",sender="certificate@getienglish.com";
@@ -19,11 +20,14 @@ function family(v:unknown){
 const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
 function base64(b:Uint8Array){let s="";for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(s);}
 // One trusted renderer per official document, reused by email and download.
-const documentLabels={certificate:"Certificate",transcript:"Academic-Transcript",recommendation:"Letter-of-Recommendation"};
+const documentLabels={certificate:"Certificate",transcript:"Academic-Transcript",recommendation:"Letter-of-Recommendation",premium:"Premium-Certificate"};
+function premiumFamily(r:any){const f=family(r.program);return f==="TEFL"||f==="TESOL"?f:null;}
+function documentTypes(r:any){return premiumFamily(r)?["certificate","transcript","recommendation","premium"]:["certificate","transcript","recommendation"];}
 async function makePdf(r:any,official:any,type:string){
  if(type==="certificate")return makeOfficialCertificatePdf(r,official);
  if(type==="transcript")return makeAcademicTranscriptPdf(r,official);
  if(type==="recommendation")return makeRecommendationPdf(r,official);
+ if(type==="premium"){const f=premiumFamily(r);if(!f)throw Error("Premium certificate not available for this examination");return makePremiumCertificatePdf(r,official,f);}
  throw Error("Unknown document type");
 }
 async function verify(r:any){
@@ -48,6 +52,7 @@ async function downloadOfficialCertificate(req:Request){
   if(!candidate||candidate.length>120)return pdfJson({error:"Invalid candidate"},400);
   const {data:r,error}=await sb.from("exam_results").select("id,user_id,candidate_id,name,email,nationality,country,program,exam_hours,percentage,status,certificate_id,subjects,created_at").eq("candidate_id",candidate).eq("user_id",user.id).eq("status","PASSED").maybeSingle();
   if(error)throw error;if(!r)return pdfJson({error:"Certificate not available"},404);
+  if(type==="premium"&&!premiumFamily(r))return pdfJson({error:"Premium certificate is available only for TEFL and TESOL examinations"},404);
   const {data:app,error:ae}=await sb.from("geti_certificate_applications").select("id,status").eq("exam_result_id",r.id).eq("user_id",user.id).maybeSingle();if(ae)throw ae;
   if(!app||!["SUBMITTED","APPROVED"].includes(app.status))return pdfJson({error:"Certificate application required"},403);
   const official=await verify(r);if(!official)return pdfJson({error:"Official certificate issuance pending"},409);
@@ -80,8 +85,8 @@ Deno.serve(async(req:Request)=>{
   const claim=existing.data?await sb.from(tab).update(payload).eq("id",existing.data.id).eq("status",existing.data.status).select("id").maybeSingle():await sb.from(tab).insert(payload).select("id").maybeSingle();
   if(claim.error){if(claim.error.code==="23505")return json({status:"SENDING"});throw claim.error;}if(!claim.data)return json({status:"SENDING"});job=claim.data;
   const id=official.id;
-  const attachment=[];for(const [type,label] of [["certificate","Certificate"],["transcript","Academic-Transcript"],["recommendation","Letter-of-Recommendation"]])attachment.push({name:"GETI-"+label+"-"+id+".pdf",content:base64(await makePdf(r,official,type))});
-  const textContent="Dear "+r.name+",\n\nCongratulations! You have successfully passed your "+r.program+" examination with "+r.percentage+"%. Your certificate application is complete and the official certificate has been verified.\n\nAttached are your Official Certificate, Academic Transcript, and Letter of Recommendation (PDF).\n\nCandidate ID: "+candidate+"\nCertificate ID: "+id+"\nVerify: https://getienglish.com/?verify="+encodeURIComponent(id)+"\n\nBest regards,\nGETI Examination Department\nGlobal English Teaching Institute";
+  const attachment=[];for(const type of documentTypes(r)){const label=documentLabels[type as keyof typeof documentLabels];attachment.push({name:"GETI-"+label+"-"+id+".pdf",content:base64(await makePdf(r,official,type))});}
+  const textContent="Dear "+r.name+",\n\nCongratulations! You have successfully passed your "+r.program+" examination with "+r.percentage+"%. Your certificate application is complete and the official certificate has been verified.\n\nAttached are your Official Certificate, Academic Transcript, "+(premiumFamily(r)?"Letter of Recommendation, and Premium Certificate":"and Letter of Recommendation")+" (PDF).\n\nCandidate ID: "+candidate+"\nCertificate ID: "+id+"\nVerify: https://getienglish.com/?verify="+encodeURIComponent(id)+"\n\nBest regards,\nGETI Examination Department\nGlobal English Teaching Institute";
   providerStarted=true;
   const res=await fetch("https://api.brevo.com/v3/smtp/email",{method:"POST",headers:{"api-key":apiKey,"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({sender:{name:"Global English Teaching Institute (GETI)",email:sender},to:[{email:r.email,name:r.name}],subject,textContent,attachment}),signal:AbortSignal.timeout(30000)});
   if(!res.ok){await sb.from(tab).update({status:"FAILED",error:"Mail provider HTTP "+res.status,updated_at:new Date().toISOString()}).eq("id",job.id);return json({status:"FAILED"},502);}
