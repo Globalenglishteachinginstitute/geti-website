@@ -28679,7 +28679,8 @@ html body .geti-academic-transcript svg tspan { fill: #000000 !important; }
 <style id="geti-issued-pdf-preview">.geti-exact-documents{min-width:0;max-width:100%;width:100%;}.geti-exact-document{width:100%;box-sizing:border-box;min-width:0;margin:14px 0;}.geti-exact-document[hidden]{display:none!important}.geti-exact-document h3{text-align:center;margin:8px 0}.geti-exact-state{text-align:center;color:#52637a}.geti-exact-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;margin:8px 0}.geti-exact-actions a,.geti-exact-actions button{font:600 14px Arial;padding:10px 14px;border:1px solid #b8c6d6;border-radius:8px;background:white;color:#173d76;cursor:pointer;text-decoration:none}.geti-exact-paper{width:100%;background:#f2f3f5;padding:clamp(6px,2vw,20px);box-sizing:border-box}.geti-exact-paper canvas{display:block;width:100%;max-width:900px;height:auto;margin:0 auto 10px;background:white;box-shadow:0 2px 12px #0002}.geti-exact-paper iframe{display:block;width:100%;border:0;background:white}</style>
 <script id="geti-direct-document-pdf">
 (function(){
- const officialPdfs=new WeakMap();
+ const officialPdfs=new WeakMap(),officialPdfNames=new WeakMap();
+ function responsePdfName(r){const h=r.headers.get("Content-Disposition")||"";const encoded=h.match(/filename\*=UTF-8\x27\x27([^;]+)/i);if(encoded){try{return decodeURIComponent(encoded[1]);}catch(_){}}return h.match(/filename="([^"]+)"/i)?.[1]||"";}
  async function getCanonicalDocument(host,type){
   let cache=officialPdfs.get(host);if(!cache){cache=new Map();officialPdfs.set(host,cache);}
   const key=type+':'+String(host.dataset.getiOfficialCertificate||'');
@@ -28690,11 +28691,11 @@ html body .geti-academic-transcript svg tspan { fill: #000000 !important; }
    const r=await fetch(GETI_SUPABASE_URL+'/functions/v1/geti-certificate-documents-mail?action=document_pdf',{method:'POST',headers:{'Content-Type':'application/json','apikey':GETI_SUPABASE_KEY,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({candidate_id:host.dataset.getiCertificateCandidate,document_type:type}),cache:'no-store',signal:AbortSignal.timeout(60000)});
    if(!r.ok){const body=await r.json().catch(()=>({}));throw Error(body.error||'Official certificate PDF is not ready. Please retry.');}
    if(!r.headers.get('Content-Type')?.includes('application/pdf'))throw Error('Official certificate PDF is unavailable.');
-   return r.blob();
+   const blob=await r.blob();const name=responsePdfName(r);if(name)officialPdfNames.set(blob,name);return blob;
   })();cache.set(key,pending);
   try{return await pending;}catch(e){cache.delete(key);throw e;}
  }
- function saveCanonical(blob,type,host){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;const labels={certificate:'Certificate',transcript:'Academic-Transcript',recommendation:'Letter-of-Recommendation',premium:'Premium-Certificate'};a.download='GETI-'+labels[type]+(host.dataset.getiOfficialCertificate?'-'+host.dataset.getiOfficialCertificate:'')+'.pdf';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
+ function saveCanonical(blob,type,host){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;const labels={certificate:'Certificate',transcript:'Academic-Transcript',recommendation:'Letter-of-Recommendation',premium:'Premium-Certificate'};a.download=officialPdfNames.get(blob)||('GETI-'+labels[type]+(host.dataset.getiOfficialCertificate?'-'+host.dataset.getiOfficialCertificate:'')+'.pdf');document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
  // Render the actual official PDF bytes, not an independently generated HTML page.
  let pdfLibrary=null;
  const viewerRoot='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/';
