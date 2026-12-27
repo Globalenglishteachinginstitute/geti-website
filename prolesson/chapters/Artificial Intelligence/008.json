@@ -1,0 +1,350 @@
+{
+  "title": "Computer Vision",
+  "subtitle": "Representing images, learning visual patterns and evaluating responsible visual recognition systems",
+  "objectives": [
+    "Distinguish image classification, detection, segmentation and tracking tasks.",
+    "Explain how pixels, preprocessing, convolutional features and supervised labels support visual learning.",
+    "Design appropriate training, validation and test partitions and diagnose overfitting.",
+    "Calculate and interpret basic classification and detection metrics.",
+    "Identify limitations, privacy issues and deployment controls for vision systems."
+  ],
+  "sections": [
+    {
+      "heading": "From pixels to useful descriptions",
+      "paragraphs": [
+        "Computer vision is the study and engineering of systems that extract useful information from images or video. Examples include identifying the type of product shown in an inventory photo, locating objects within a warehouse image, reading printed labels and segmenting regions of a photograph for analysis. The machine receives numerical representations of visual signals rather than an inherently meaningful description. An image is often represented as a rectangular array of pixels. A grayscale image has intensity values, while a common color representation specifies separate red, green and blue components. A color image with height 100 pixels, width 200 pixels and three channels contains 60000 channel values. Each value is part of the image representation; an individual value does not ordinarily identify the object or meaning by itself.",
+        "Digital images depend on lighting, camera angle, distance, exposure, resolution, compression and the properties of the scene. The same object photographed in bright daylight and dim indoor lighting can yield very different numerical arrays. A vision system must learn or encode patterns that remain useful across the relevant variation while remaining responsive to differences that matter for the task. If a classifier recognizes packaging colors rather than product characteristics, it may work on familiar packaging and fail after a supplier changes its design. The goal is reliable performance under stated conditions, not merely a convincing output on examples already seen.",
+        "Classification answers a different question from detection. A photograph containing three bicycles may be classified as a bicycle image, but that output does not identify three separate locations or count them reliably. Detection proposes a location and class for each detected instance, usually with confidence scores. Segmentation gives more detailed spatial information: instead of a rectangular box around an object, a mask can indicate the pixels belonging to it. Tracking connects detections or other image information across time. Each task requires suitable annotations, evaluation methods and deployment assumptions. Choose the task by the decision the system must support rather than assuming that a single general model solves every visual problem."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Task",
+            "Output",
+            "Example"
+          ],
+          "rows": [
+            [
+              "Image classification",
+              "Label or scores for the whole image",
+              "Identify which of three types of flower appears in a close-up"
+            ],
+            [
+              "Object detection",
+              "Object labels and locations such as bounding boxes",
+              "Locate separate crates in a warehouse picture"
+            ],
+            [
+              "Semantic segmentation",
+              "Class label for each pixel",
+              "Mark the pixels belonging to floor, wall and equipment"
+            ],
+            [
+              "Instance segmentation",
+              "Separate masks for individual objects",
+              "Distinguish two adjacent crates of the same class"
+            ],
+            [
+              "Optical character recognition",
+              "Text recovered from image content",
+              "Read a printed inventory label"
+            ],
+            [
+              "Tracking",
+              "Correspondence of objects across video frames",
+              "Follow a moving package through successive frames"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Image preparation and learning visual features",
+      "paragraphs": [
+        "A system often transforms images to a consistent numerical format before processing. Resizing may reduce computational cost and fit an expected input shape, but it can remove fine detail. Stretching a rectangular image into a square without preserving proportions can distort shapes. Cropping can focus on a relevant region but may remove evidence near the boundary. Normalization changes numerical scales or distributions to match the model's requirements; for instance, some models expect values in a small standardized range rather than integers from zero to 255. The exact transformation must be consistent with how the model was trained.",
+        "A classical approach might calculate hand-designed features such as edge patterns or color summaries and feed them into a classifier. Deep learning approaches often learn useful feature representations from data. A convolutional neural network applies learned local filters across image locations. A small filter can respond to particular visual patterns within neighboring pixels. As multiple layers combine information, representations can capture more complex structures. In a simplified interpretation, early responses may relate to edges or textures while later combinations can help discriminate parts or object categories. This description should not be treated as a guarantee that each neuron has a simple human-readable meaning.",
+        "Imagine a small numerical image patch with intensity values arranged in three rows. The rows are 0, 0, 9; 0, 0, 9; and 0, 0, 9. An edge-sensitive pattern that subtracts left-side intensity from right-side intensity produces a strong response because the left region is dark and the right region bright. Applying similar local operations across an image produces a map of responses. In a learned convolutional system, filter weights are adjusted during training rather than all being manually predetermined. Nonlinear transformations allow layers to represent more complicated patterns, and pooling or strided operations may reduce spatial dimensions. The architecture determines how much useful detail is retained.",
+        "Other architectures, including vision transformers, use mechanisms such as attention over image representations to model relationships among image regions. Architecture choice depends on data, computation, task design and performance evidence. Learning the exact mathematical implementation is beyond this introductory chapter, but every learner should recognize that a trained representation can rely on unexpected shortcuts. A network may detect a watermark or background correlated with the target label instead of the intended object."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Preparation or model element",
+            "Purpose",
+            "Potential limitation"
+          ],
+          "rows": [
+            [
+              "Resize",
+              "Match required input dimensions",
+              "Small features may disappear"
+            ],
+            [
+              "Crop",
+              "Focus on a relevant region",
+              "Important context may be excluded"
+            ],
+            [
+              "Normalize",
+              "Match expected numerical scale",
+              "Inconsistent training and inference scales harm performance"
+            ],
+            [
+              "Convolution",
+              "Combine nearby pixel values using shared learned filters",
+              "Local patterns may not capture all relationships alone"
+            ],
+            [
+              "Data augmentation",
+              "Introduce plausible training variations",
+              "Unrealistic transformations can corrupt labels"
+            ],
+            [
+              "Transfer learning",
+              "Adapt a model trained on earlier data to a new task",
+              "Source-domain assumptions may not fit the new images"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Data design and generalization",
+      "paragraphs": [
+        "Supervised image learning uses labeled examples. A classification dataset pairs each image with its intended category or categories. Detection data may identify objects with labeled boxes, and segmentation datasets may contain pixel-level annotations. Annotation quality matters: inconsistent class definitions, missed objects or incorrectly drawn boundaries can teach the model conflicting signals. Before gathering thousands of images, develop clear rules for uncertain examples and review labeling agreement. If two classes cannot reliably be distinguished visually under the expected conditions, changing the task or adding other information may be more sensible than endlessly increasing model size.",
+        "Separate data into training, validation and test partitions. Training examples influence learned parameters. Validation examples help select model settings, thresholds and other design choices. A test partition reserved until the design is finalized estimates performance on unseen examples from the intended evaluation distribution. Repeatedly modifying a model based on the test results turns that test into another development resource and weakens its role as an independent evaluation. Gather additional independent evidence when necessary.",
+        "Be especially careful with related images. A video may contain hundreds of nearly identical frames. If frames of the same object or recording are randomly split across partitions, a system might appear to generalize well because it recognizes near-duplicates. Split by relevant group, such as object identity, recording session or location, to match deployment goals. A model trained to recognize product defects on one manufacturing line may need a separate test on images from another line if deployment includes that environment. Do not assume a random image split automatically measures all relevant forms of generalization.",
+        "Data augmentation uses plausible transformations to create varied training inputs, such as small rotations or brightness adjustments when those changes do not alter the target label. Some tasks require orientation or color to remain meaningful; flipping an image of a directional sign can change its interpretation, and aggressive color changes can destroy subtle defect evidence. Apply augmentations to training data rather than allowing transformed copies of one source image into both training and evaluation partitions. Inspect examples to confirm that labels remain valid.",
+        "Overfitting occurs when a model learns patterns too specific to training data and performs poorly on new examples. Suppose a training classifier becomes nearly perfect while validation performance remains much lower and does not improve. This is a warning, not a complete diagnosis. Evaluate dataset imbalance, label quality and distribution differences as possible explanations. More varied relevant data, appropriate regularization, earlier stopping or a simpler model may help. Judge changes on appropriate validation evidence rather than assuming that one technique always resolves the issue."
+      ]
+    },
+    {
+      "heading": "Measuring the quality of predictions",
+      "paragraphs": [
+        "For binary classification, define the positive class explicitly. Suppose a visual inspection model identifies whether a manufactured part has a visible scratch that requires review. In an independent evaluation of one hundred images, thirty actually show scratches and seventy do not. The model identifies twenty-four scratched parts correctly, misses six scratched parts, flags eight unmarked parts incorrectly, and correctly rejects sixty-two unmarked parts. These numbers describe the chosen threshold and evaluation images, not universal future performance.",
+        "Accuracy is the share of all images classified correctly: twenty-four plus sixty-two, divided by one hundred, equals 86 percent. Precision asks what fraction of flagged images truly show a scratch: twenty-four divided by thirty-two, equals 75 percent. Recall asks what fraction of genuinely scratched images were identified: twenty-four divided by thirty, equals 80 percent. Different errors can have different practical consequences. Low recall means relevant defects may be missed; low precision may cause unnecessary human review. Choose a threshold using validation data, considering costs, available review capacity and consequences, then evaluate the finalized choice independently.",
+        "The F1 score is the harmonic mean of precision and recall when the two are defined. In the example, two times 0.75 times 0.80 divided by their sum, 1.55, gives approximately 0.774, or 77.4 percent. F1 is a useful combined statistic for some problems, but it does not express every business cost or uncertainty. Moreover, accuracy can be misleading when one class dominates. If ninety-nine of one hundred images have no fault, a system that predicts no fault for every image achieves 99 percent accuracy while identifying none of the actual faults. Report relevant class-specific results and examine the errors themselves.",
+        "Object detection adds a localization assessment. Intersection over union, commonly abbreviated IoU, measures overlap between a predicted region and the reference region: the area of their intersection divided by the area covered by either region. If two boxes have intersection area 30 square pixels and union area 50 square pixels, the IoU is 0.6. Detection evaluation often considers class correctness, location overlap and confidence-based ranking, with precise matching and aggregation rules determined by the selected metric. Do not compare scores from different criteria as if their definitions were identical. A detector may correctly identify an object category but locate it too inaccurately for the intended use."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Actual condition",
+            "Predicted scratch",
+            "Predicted no scratch"
+          ],
+          "rows": [
+            [
+              "Scratch present",
+              "24 true positives",
+              "6 false negatives"
+            ],
+            [
+              "Scratch absent",
+              "8 false positives",
+              "62 true negatives"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Designing a responsible visual inspection workflow",
+      "paragraphs": [
+        "Consider a fictional classroom project: classify photographs of reusable storage containers into visibly intact, visibly damaged or unsuitable image. The system supports a human inspector rather than issuing an autonomous safety decision. Establish the visual criteria: examples of damaged containers might include clearly visible cracks or deformed corners, while images taken with severe glare may be unsuitable for confident review. Define consistent annotation instructions, obtain permission to use the photos and avoid collecting unnecessary people or identifying details in the background.",
+        "Collect images across realistic conditions, including angles, lighting and different container styles. Partition by physical container so different views of the same object do not contaminate evaluation. Train a model with appropriate preprocessing and use validation to adjust the threshold for referring uncertain cases. Evaluate the final system on reserved images, including the unsuitable-image category. Review examples of missed damage and mistaken flags. Determine where manual reinspection is required. Record the image types and conditions the model was never tested on; it should not be presented as reliable for those settings.",
+        "Deployment involves more than producing predictions. Check input quality, computational latency, reliability and the ability to handle unfamiliar conditions. An uncertain image can be referred for human review rather than automatically assigned a high-consequence outcome. Model scores do not necessarily represent well-calibrated probabilities of correctness. Evaluate calibration if probability interpretations matter. Monitor changes in incoming data and periodically assess confirmed outcomes where authorized. If the camera changes or the product design shifts, the original evaluation may no longer describe current performance.",
+        "Privacy is important because images can contain people, addresses, screens or other identifying information even when the intended task is unrelated. Minimize collection, control access, define retention and obtain appropriate authorization. Avoid deploying identity recognition, surveillance or sensitive inference merely because a model can output a prediction. A visual signal may be insufficient for judging private attributes, intent or character. For higher-consequence applications, independent evaluation, qualified review, applicable rules and meaningful safeguards are essential. The fictional container exercise is not a substitute for real safety certification or professional inspection."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Calculate the number of channel values in a color image with height 40, width 50 and three channels.",
+          "answer": "40 x 50 x 3 = 6000 channel values."
+        },
+        {
+          "question": "Which vision task is appropriate for counting separately located boxes in an image?",
+          "answer": "Object detection or instance segmentation, with evaluation of counting accuracy as needed."
+        },
+        {
+          "question": "Distinguish semantic and instance segmentation.",
+          "answer": "Semantic segmentation assigns classes to pixels; instance segmentation also separates individual objects of the same class."
+        },
+        {
+          "question": "Why might resizing remove useful information?",
+          "answer": "Small visual details can disappear when the image resolution is reduced."
+        },
+        {
+          "question": "A class label depends on the direction of an arrow. Is horizontal flipping always suitable augmentation?",
+          "answer": "No; flipping can change the meaningful direction and invalidate the label."
+        },
+        {
+          "question": "Why avoid splitting adjacent video frames randomly?",
+          "answer": "Near-duplicate frames can leak across partitions and exaggerate apparent generalization."
+        },
+        {
+          "question": "A model achieves ninety-nine percent training accuracy but only sixty percent validation accuracy. What should you investigate?",
+          "answer": "Possible overfitting, distribution differences, labeling issues and evaluation design."
+        },
+        {
+          "question": "In an evaluation, true positives are 18, false positives 6, false negatives 2 and true negatives 74. Calculate accuracy.",
+          "answer": "(18 + 74) / 100 = 92 percent."
+        },
+        {
+          "question": "Use the same counts to calculate precision and recall.",
+          "answer": "Precision = 18 / 24 = 75 percent; recall = 18 / 20 = 90 percent."
+        },
+        {
+          "question": "Two regions intersect over 20 square pixels and have union area 40. Calculate IoU.",
+          "answer": "20 / 40 = 0.5."
+        },
+        {
+          "question": "Why reserve the test dataset until model choices are final?",
+          "answer": "To obtain evaluation evidence not repeatedly used to tune those choices."
+        },
+        {
+          "question": "A warehouse photo contains a visible private document unrelated to the intended task. What should the team consider?",
+          "answer": "Minimize unnecessary personal information, use appropriate authorization and access controls, and avoid retaining irrelevant identifying details."
+        },
+        {
+          "question": "A damaged-object model receives a blurred image outside its tested conditions. What is a suitable action?",
+          "answer": "Refer it for appropriate human review or request a better image rather than assert a reliable prediction."
+        },
+        {
+          "question": "Why monitor after deployment?",
+          "answer": "Changes in cameras, environments and objects may make earlier evaluation results less representative."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What does image classification typically produce?",
+      "options": [
+        "A label or scores describing the whole image",
+        "A guaranteed list of every object's coordinates",
+        "A video soundtrack",
+        "The camera's password"
+      ],
+      "correct": 0,
+      "explanation": "Classification addresses image-level labels rather than localization."
+    },
+    {
+      "question": "Which represents pixel-level class information?",
+      "options": [
+        "A text-only class list",
+        "Semantic segmentation",
+        "A single accuracy value",
+        "Audio recognition"
+      ],
+      "correct": 1,
+      "explanation": "Segmentation maps classes to spatial image regions."
+    },
+    {
+      "question": "What is a common purpose of convolution?",
+      "options": [
+        "Delete all labels",
+        "Replace evaluation",
+        "Extract local visual feature responses",
+        "Guarantee perfect decisions"
+      ],
+      "correct": 2,
+      "explanation": "Shared filters combine local pixel information."
+    },
+    {
+      "question": "What should determine whether an augmentation is appropriate?",
+      "options": [
+        "Randomness alone",
+        "Maximum distortion",
+        "File size alone",
+        "Whether the transformation preserves valid labels for the task"
+      ],
+      "correct": 3,
+      "explanation": "Augmentation must respect the meaning of the image."
+    },
+    {
+      "question": "What is the validation partition used for?",
+      "options": [
+        "Selecting and adjusting model settings",
+        "Training on all test data",
+        "Guaranteeing deployment results",
+        "Replacing labels"
+      ],
+      "correct": 0,
+      "explanation": "Validation evidence supports development choices."
+    },
+    {
+      "question": "In the scratch example, recall is 24 divided by what?",
+      "options": [
+        "32",
+        "30",
+        "70",
+        "100"
+      ],
+      "correct": 1,
+      "explanation": "Recall divides true positives by actual positives."
+    },
+    {
+      "question": "Why can accuracy be misleading in an imbalanced dataset?",
+      "options": [
+        "It never has a numerical value",
+        "It measures only box overlap",
+        "A dominant class can produce high accuracy while the rare class is missed",
+        "All classes are always equal"
+      ],
+      "correct": 2,
+      "explanation": "Class-specific metrics reveal failures hidden by aggregate accuracy."
+    },
+    {
+      "question": "What does IoU measure?",
+      "options": [
+        "Model runtime",
+        "Training loss only",
+        "Number of camera channels",
+        "Intersection area divided by union area"
+      ],
+      "correct": 3,
+      "explanation": "IoU is a spatial overlap measure."
+    },
+    {
+      "question": "What is a responsible response to uncertain images in a consequential workflow?",
+      "options": [
+        "Route for suitable review or improved input",
+        "Guarantee correctness",
+        "Delete the evidence silently",
+        "Automatically approve every result"
+      ],
+      "correct": 0,
+      "explanation": "Review limits reliance on unsupported predictions."
+    },
+    {
+      "question": "Why partition images by relevant groups such as recording session?",
+      "options": [
+        "To remove all training labels",
+        "To reduce related-image leakage across partitions",
+        "To increase duplicated test images",
+        "To avoid independent evaluation"
+      ],
+      "correct": 1,
+      "explanation": "Group splitting better tests performance on new sources."
+    }
+  ],
+  "summary": [
+    "Computer vision transforms numerical image representations into task-specific outputs.",
+    "Match labels, preprocessing, architecture and evaluation to the decision the system supports.",
+    "Protect independent evaluation partitions and interpret accuracy, precision, recall and localization metrics correctly.",
+    "Monitor deployment limitations and protect privacy with appropriate review and access safeguards."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Computer Vision",
+      "lang": "en-US",
+      "transcript": "Imagine a camera takes a picture of three boxes. If our model says \"box,\" has it found all three? Not necessarily. That is image classification: it describes the whole image. To identify each box and its location, we need a detection task. If we need its exact visible shape, we might use segmentation. Now let's think about how the system learns. An image is a grid of numbers, and local filters can respond to visual patterns such as changes from dark to bright. Training helps combine those patterns into representations useful for the task. But a model might learn the background instead of the object, especially if every training image of one class has the same background. This is why varied data and independent evaluation matter. Here's a question for you. A detector identifies eighteen of twenty actual damaged objects and flags six intact objects by mistake. What is its recall? Pause to calculate. Recall asks how many actual positives were detected, so eighteen divided by twenty is ninety percent. Precision asks how many of the flagged objects were actually damaged: eighteen divided by twenty-four, or seventy-five percent. Don't confuse them. One common mistake is to test on nearly identical frames that were already present in training. Keep related images together when splitting data. Finally, consider what happens when the camera sees blur or a new object style. An uncertain prediction is not proof. Design the workflow to check input quality, obtain appropriate review and protect unnecessary personal information. Good computer vision combines well-defined tasks, reliable data, meaningful evaluation and responsible use.",
+      "src": "audio/artificial-intelligence-008-01.mp3"
+    }
+  ]
+}
