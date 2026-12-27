@@ -5,7 +5,7 @@ import {makeAcademicTranscriptPdf,makeRecommendationPdf} from "./academic-docume
 import {makePremiumCertificatePdf} from "./premium-certificate.ts";
 const url=Deno.env.get("SUPABASE_URL")!,key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const sb=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
-const tab="exam_email_notifications",kind="CERTIFICATE_DOCUMENTS",sender="certificate@getienglish.com";
+const tab="exam_email_notifications",sender="certificate@getienglish.com";
 const clean=(v:unknown)=>String(v??"").trim().replace(/\s+/g," ");
 const norm=(v:unknown)=>clean(v).normalize("NFKC").toUpperCase();
 const nation=(v:unknown)=>/^(MALAGASY|MALGACHE|MADAGASCAR|MADAGASIKARA)$/.test(norm(v))?"MADAGASCAR":norm(v);
@@ -134,6 +134,9 @@ Deno.serve(async(req:Request)=>{
  if(!await authorizedJob(req))return json({error:"Unauthorized"},401);
  let body:any;try{body=await req.json();}catch{return json({error:"Invalid request"},400);}
  const candidate=clean(body.candidate_id);if(!candidate||candidate.length>120)return json({error:"Invalid candidate"},400);
+ const resendId=body.resend_request_id==null?"":String(body.resend_request_id).toLowerCase();
+ if(resendId&&!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(resendId))return json({error:"Invalid resend request"},400);
+ const kind=resendId?"CERTIFICATE_DOCUMENTS_RESEND:"+resendId:"CERTIFICATE_DOCUMENTS";
  let job:any=null,providerStarted=false;
  async function save(status:string,extra:Record<string,unknown>={}){
   if(!job)return;
