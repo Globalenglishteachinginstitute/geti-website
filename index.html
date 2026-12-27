@@ -17203,7 +17203,8 @@ function getiMountDocumentCenter(card,raw,user){
             await useCertificate(false,true,true,request);
         }
         const actions={ 'all-view':()=>viewAll(), 'certificate-view':()=>useCertificate(false),'certificate-download':()=>useCertificate(true),'tefl-view':()=>useCertificate(false),'tefl-download':()=>useCertificate(true), 'transcript-view':()=>use('.geti-tr-preview',false), 'transcript-download':()=>use('.geti-tr-actions button',true), 'recommendation-view':()=>use('.geti-recommendation-service',false), 'recommendation-download':()=>use('.geti-recommendation-service button[data-geti-lor-download]',true) };
-        const premiumEligible=passed&&/^(TEFL|TESOL)$/i.test(String(record.program||record.exam||'').trim());
+        const premiumFamily=getiExamCertificateFamily(record.program||record.exam||'');
+        const premiumEligible=passed&&(premiumFamily==='TEFL'||premiumFamily==='TESOL');
         async function usePremium(download){
             const request=++documentRequest;
             if(!premiumEligible||!await ensureCertificate()||request!==documentRequest)return;
@@ -17214,7 +17215,7 @@ function getiMountDocumentCenter(card,raw,user){
             if(!row){note.textContent='Official certificate record unavailable.';return;}
             const c={...row,id:record.sheetVerifiedCertificate};
             const details={title:c.certificate||c.program||record.program};
-            panel.innerHTML=/\bTESOL\b/i.test(record.program)?getiReplacementTesolPremium(c,details):getiReplacementTeflPremium(c,details);
+            panel.innerHTML=premiumFamily==='TESOL'?getiReplacementTesolPremium(c,details):getiReplacementTeflPremium(c,details);
             panel.hidden=false;panel.style.display='block';
             const frame=panel.querySelector('iframe');
             if(download){const button=panel.querySelector('[data-geti-premium-download="pdf"]');if(button)button.click();}
