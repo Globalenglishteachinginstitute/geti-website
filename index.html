@@ -2998,6 +2998,7 @@ input:focus,select:focus,textarea:focus{
 .geti-voice-transcript{width:100%;min-height:130px;padding:16px;border:1px solid var(--geti-line);border-radius:14px;resize:vertical;font:inherit;line-height:1.6}
 .geti-voice-status{text-align:center;min-height:24px;color:#5e6d7f;font-weight:700}
 .geti-voice-score{margin:18px 0;padding:18px;border-radius:14px;background:#edf6ef;border:1px solid #c7e3cd;color:#245a30}
+#getiRobotPanel[data-voice-state] .geti-voice-wave span{animation-delay:var(--geti-wave-delay,0s)}
 @keyframes getiVoicePulse{50%{box-shadow:0 0 0 12px rgba(155,37,50,.12)}}
 
 @media(max-width:900px){
@@ -26251,7 +26252,23 @@ html.geti-robot-chat-open,html.geti-robot-chat-open body{overflow:hidden!importa
 #getiRobotPanel.geti-voice-only #getiRobotVoiceBar{flex:1;min-height:0;justify-content:center;align-items:center;border:0;gap:16px;padding:18px;background:transparent}
 #getiRobotPanel.geti-voice-only .geti-voice-controls{justify-content:center;gap:10px}
 #getiRobotPanel.geti-voice-only #getiRobotVoiceBar button{min-height:48px;padding:12px 16px}
-#getiRobotPanel.geti-voice-only #getiRobotVoiceStatus{text-align:center;max-width:360px}
+#getiRobotPanel.geti-voice-only #getiRobotVoiceStatus{text-align:center;max-width:360px;min-height:20px}
+#getiRobotVoiceVisual{display:none}
+#getiRobotPanel.geti-voice-only #getiRobotVoiceVisual{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:18px;margin-bottom:12px}
+#getiRobotVoiceVisual .geti-voice-wave{display:flex;align-items:center;justify-content:center;gap:7px;width:min(228px,65vw);aspect-ratio:1;border:1px solid #d4e0ea;border-radius:50%;background:transparent}
+#getiRobotVoiceVisual .geti-voice-wave span{width:8px;height:26px;border-radius:6px;background:#9cb4cd;transform-origin:center;transform:scaleY(.65);transition:background .2s,transform .2s}
+#getiRobotVoiceVisual .geti-voice-wave span:nth-child(2n){height:54px;--geti-wave-delay:-.18s}
+#getiRobotVoiceVisual .geti-voice-wave span:nth-child(3n){height:82px;--geti-wave-delay:-.4s}
+#getiRobotVoiceVisual .geti-voice-wave span:nth-child(4){height:104px;--geti-wave-delay:-.55s}
+#getiRobotVoiceVisual .geti-voice-name{font:700 18px Arial,sans-serif;color:#073d83;letter-spacing:.02em}
+#getiRobotPanel[data-voice-state="listening"] .geti-voice-wave span{background:#159586;animation:getiVoicePulse 1.15s ease-in-out infinite alternate}
+#getiRobotPanel[data-voice-state="thinking"] .geti-voice-wave span{background:#d0a336;animation:getiVoicePulse 1.6s ease-in-out infinite alternate}
+#getiRobotPanel[data-voice-state="speaking"] .geti-voice-wave span{background:#2467aa;animation:getiVoicePulse .62s ease-in-out infinite alternate}
+#getiRobotPanel[data-voice-state="paused"] .geti-voice-wave span{background:#9cb4cd;transform:scaleY(.55)}
+@keyframes getiVoicePulse{0%{transform:scaleY(.45)}75%{transform:scaleY(1.08)}100%{transform:scaleY(.7)}}
+#getiRobotPanel.geti-voice-only #getiRobotVoiceMode{color:#a02532;border-color:#e3b9bd;box-shadow:none}
+#getiRobotPanel.geti-voice-only #getiRobotMic{color:#fff;background:#073d83;border-color:#073d83;box-shadow:none}
+@media(prefers-reduced-motion:reduce){#getiRobotVoiceVisual .geti-voice-wave span{animation:none!important;transform:none!important}}
 @media(max-width:520px){#getiRobotVoiceBar{padding:6px 12px}#getiRobotVoiceBar button{padding:8px 10px;min-height:40px;font-size:12px}}
 #getiRobotInput{flex:1;min-width:0;border:1px solid #a6bad6;border-radius:10px;padding:12px;font:16px Arial,sans-serif}
 #getiRobotForm button{border:0;border-radius:9px;background:#073d83;color:#fff;padding:0 14px;font-weight:bold;cursor:pointer}
@@ -26264,6 +26281,7 @@ html.geti-robot-chat-open,html.geti-robot-chat-open body{overflow:hidden!importa
 <div id="getiRobotMessages" role="log" aria-live="polite" aria-relevant="additions"></div>
 <div class="geti-robot-quick" aria-label="Suggested questions"><button type="button" data-geti-question="Explain English tenses with examples.">Learn English</button><button type="button" data-geti-question="Help me solve a maths problem step by step.">Mathematics</button><button type="button" data-geti-question="Explain artificial intelligence in simple words.">Technology</button><button type="button" data-geti-question="What courses and exams does GETI offer?">GETI Programs</button></div>
 <div id="getiRobotVoiceBar" aria-label="English voice practice">
+ <div id="getiRobotVoiceVisual" aria-hidden="true"><div class="geti-voice-wave"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><div class="geti-voice-name">GETI Voice</div></div>
  <div id="getiRobotVoiceStatus" role="status" aria-live="polite"></div>
  <div class="geti-voice-controls">
   <button id="getiRobotVoiceMode" type="button" aria-pressed="false">Voice Practice</button>
@@ -26308,96 +26326,115 @@ let sending=false;
 const voiceToggle=document.getElementById('getiRobotVoiceMode'),mic=document.getElementById('getiRobotMic'),listen=document.getElementById('getiRobotListen'),voiceStatus=document.getElementById('getiRobotVoiceStatus');
 const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
 const speech=window.speechSynthesis;
-let voiceMode=false,recognizer=null,recording=false,voiceSpeaking=false,lastAnswer='',currentUtterance=null;
+let voiceMode=false,sessionActive=false,voiceRunId=0,autoMicTimer=null,recognizer=null,recording=false,voiceSpeaking=false,lastAnswer='',currentUtterance=null;
 const sendButton=form.querySelector('button[type="submit"]');
 function statusVoice(message){voiceStatus.textContent=message||'';}
 function syncVoice(){
  voiceToggle.setAttribute('aria-pressed',String(voiceMode));
- voiceToggle.textContent=voiceMode?'Voice Practice: ON':'Voice Practice';
- mic.disabled=!Recognition||sending||voiceSpeaking;
- mic.setAttribute('aria-pressed',String(recording));
- mic.setAttribute('aria-label',recording?'Stop microphone':'Start microphone');
- mic.textContent=recording?'⏹ Stop':'🎙 Speak';
- listen.disabled=!speech||!lastAnswer||recording;
- listen.setAttribute('aria-pressed',String(voiceSpeaking));listen.textContent=voiceSpeaking?'⏹ Stop audio':'🔊 Listen';
+ voiceToggle.textContent=voiceMode?'End Voice Practice':'Voice Practice';
+ mic.disabled=!Recognition;
+ mic.setAttribute('aria-pressed',String(voiceMode&&sessionActive));
+ mic.setAttribute('aria-label',voiceMode?(sessionActive?'Pause voice conversation':'Resume voice conversation'):'Start voice conversation');
+ mic.textContent=voiceMode?(sessionActive?'Ⅱ Pause':'🎙 Resume'):'🎙 Speak';
+ listen.disabled=!speech||!lastAnswer||recording||(sending&&!voiceSpeaking);
+ listen.setAttribute('aria-pressed',String(voiceSpeaking));listen.textContent=voiceSpeaking?'⏹ Stop audio':'🔊 Replay';
  if(sendButton)sendButton.disabled=sending||recording;quickButtons.forEach(btn=>btn.disabled=sending||recording);
+ panel.dataset.voiceState=voiceMode?(recording?'listening':voiceSpeaking?'speaking':sending&&sessionActive?'thinking':sessionActive?'ready':'paused'):'paused';
+}
+function clearAutoMic(){if(autoMicTimer!==null){clearTimeout(autoMicTimer);autoMicTimer=null;}}
+function scheduleMic(){
+ clearAutoMic();
+ if(!voiceMode||!sessionActive||panel.hidden||document.hidden||recording||voiceSpeaking||sending)return;
+ const run=voiceRunId;
+ autoMicTimer=setTimeout(()=>{autoMicTimer=null;if(run===voiceRunId&&voiceMode&&sessionActive&&!panel.hidden&&!document.hidden&&!recording&&!voiceSpeaking&&!sending)startRecognition();},450);
 }
 function stopSpeech(){
- if(speech&&currentUtterance)speech.cancel();
- currentUtterance=null;voiceSpeaking=false;syncVoice();
+ const activeUtterance=currentUtterance;currentUtterance=null;voiceSpeaking=false;
+ if(speech&&activeUtterance)speech.cancel();
+ syncVoice();
+}
+function pauseVoiceSession(message='Voice paused. Tap Resume to continue.'){
+ sessionActive=false;clearAutoMic();stopRecognition(true);stopSpeech();syncVoice();statusVoice(message);
 }
 function readAnswer(message){
- if(!speech||!window.SpeechSynthesisUtterance||!message||panel.hidden||recording)return;
- stopSpeech();
+ if(!speech||!window.SpeechSynthesisUtterance||!message||panel.hidden||recording){if(voiceMode&&sessionActive)pauseVoiceSession('Audio unavailable. End Voice Practice to read the reply.');return;}
+ clearAutoMic();stopSpeech();
  const text=String(message).replace(/\[([^\]]+)\]\(https?:\/\/[^)]+\)/g,'$1').replace(/https?:\/\/\S+/g,'').replace(/^\s*#{1,6}\s*/gm,'').replace(/[*_`]/g,'').replace(/^\s*[-•]\s*/gm,'').trim();
- if(!text)return;
+ if(!text){if(voiceMode&&sessionActive)scheduleMic();return;}
  const spoken=new window.SpeechSynthesisUtterance(text);
  spoken.lang='en-US';spoken.rate=0.9;
  const voices=speech.getVoices();
  const selected=voices.find(v=>v.lang==='en-US')||voices.find(v=>/^en\b/i.test(v.lang));
  if(selected)spoken.voice=selected;
- currentUtterance=spoken;voiceSpeaking=true;syncVoice();
- spoken.onend=()=>{if(currentUtterance!==spoken)return;currentUtterance=null;voiceSpeaking=false;syncVoice();if(voiceMode)statusVoice('');};
- spoken.onerror=()=>{if(currentUtterance!==spoken)return;currentUtterance=null;voiceSpeaking=false;syncVoice();statusVoice('Audio unavailable. Tap Listen to try again.');};
- try{speech.speak(spoken);}catch{currentUtterance=null;voiceSpeaking=false;syncVoice();statusVoice('Audio playback is unavailable in this browser.');}
+ currentUtterance=spoken;voiceSpeaking=true;syncVoice();if(voiceMode)statusVoice('GETI is speaking…');
+ spoken.onend=()=>{if(currentUtterance!==spoken)return;currentUtterance=null;voiceSpeaking=false;syncVoice();if(voiceMode){statusVoice(sessionActive?'Your turn…':'Voice paused.');scheduleMic();}};
+ spoken.onerror=()=>{if(currentUtterance!==spoken)return;currentUtterance=null;voiceSpeaking=false;pauseVoiceSession('Audio unavailable. Tap Replay or Resume.');};
+ try{speech.speak(spoken);}catch{currentUtterance=null;voiceSpeaking=false;pauseVoiceSession('Audio playback is unavailable in this browser.');}
 }
 function setVoiceMode(active){
+ if(voiceMode!==active)voiceRunId++;
  voiceMode=active;input.maxLength=active?1250:1500;panel.classList.toggle('geti-voice-only',active);log.setAttribute('aria-hidden',String(active));log.setAttribute('aria-live',active?'off':'polite');
- if(!active){stopRecognition(true);stopSpeech();statusVoice('');}
- else statusVoice(Recognition?'':'Voice input unavailable in this browser. Turn off Voice Practice to type.');
+ if(!active)pauseVoiceSession('');
+ else statusVoice('');
  syncVoice();if(!active)log.scrollTop=log.scrollHeight;
+}
+function beginVoiceSession(greet=false){
+ if(panel.hidden)return;
+ if(!voiceMode)setVoiceMode(true);
+ if(!Recognition||!speech||!window.SpeechSynthesisUtterance){pauseVoiceSession('Live voice is unavailable in this browser. End Voice Practice to use text chat.');return;}
+ sessionActive=true;syncVoice();
+ if(sending){statusVoice('GETI is thinking…');return;}
+ if(voiceSpeaking){statusVoice('GETI is speaking…');return;}
+ if(greet&&!lastAnswer){const greeting='Hello! Let’s practice English together. Tell me about yourself.';bubble(greeting,'bot');lastAnswer=greeting;readAnswer(greeting);}
+ else startRecognition();
 }
 function stopRecognition(abort=false){
  if(!recognizer)return;
  const instance=recognizer;
  if(abort){recognizer=null;recording=false;input.readOnly=false;try{instance.abort();}catch{}syncVoice();return;}
- try{instance.stop();statusVoice('Finishing transcription…');}catch{recognizer=null;recording=false;input.readOnly=false;syncVoice();}
+ try{instance.stop();}catch{recognizer=null;recording=false;input.readOnly=false;syncVoice();}
 }
 function startRecognition(){
- if(!Recognition||sending||recognizer||panel.hidden)return;
- if(!voiceMode)setVoiceMode(true);
- stopSpeech();
+ if(!Recognition||!voiceMode||!sessionActive||sending||recognizer||voiceSpeaking||panel.hidden||document.hidden)return;
+ clearAutoMic();
  const originalDraft=input.value;let finalText='';let recognitionError=false;
  let instance;
- try{instance=new Recognition();}catch{statusVoice('Microphone is unavailable in this browser.');return;}
+ try{instance=new Recognition();}catch{pauseVoiceSession('Microphone unavailable. Tap Resume to try again.');return;}
  recognizer=instance;recording=true;input.readOnly=true;instance.lang='en-US';instance.continuous=false;instance.interimResults=true;instance.maxAlternatives=1;
- syncVoice();statusVoice('Requesting microphone access…');
- instance.onstart=()=>{if(recognizer===instance)statusVoice('Listening… Speak in English.');};
+ syncVoice();statusVoice('Listening…');
+ instance.onstart=()=>{if(recognizer===instance)statusVoice('Listening…');};
  instance.onresult=event=>{
   if(recognizer!==instance)return;
-  let interim='';finalText='';
-  for(let i=0;i<event.results.length;i++){const word=event.results[i][0]?.transcript||'';if(event.results[i].isFinal)finalText+=' '+word;else interim+=' '+word;}
-  statusVoice('Listening…');
+  finalText='';
+  for(let i=0;i<event.results.length;i++){const word=event.results[i][0]?.transcript||'';if(event.results[i].isFinal)finalText+=' '+word;}
  };
  instance.onerror=event=>{
   if(recognizer!==instance)return;
   recognitionError=true;
-  const errors={'not-allowed':'Microphone permission denied. Allow access in browser settings or type instead.','service-not-allowed':'Speech recognition is unavailable. Try typing instead.','no-speech':'No speech detected. Tap Speak and try again.','audio-capture':'No microphone detected. Check your device.','network':'Speech recognition connection failed. Try again.'};
-  statusVoice(errors[event.error]||'Voice input did not complete. Please try again.');
+  const errors={'not-allowed':'Microphone permission denied. Allow access, then tap Resume.','service-not-allowed':'Speech recognition is unavailable. Try another supported browser.','no-speech':'No speech detected. Tap Resume to continue.','audio-capture':'No microphone detected. Check your device.','network':'Speech recognition connection failed. Tap Resume to try again.'};
+  const message=errors[event.error]||'Voice input did not complete. Tap Resume to try again.';
+  pauseVoiceSession(message);
  };
  instance.onend=()=>{
   if(recognizer!==instance)return;
   recognizer=null;recording=false;input.readOnly=false;syncVoice();
   const spoken=finalText.trim();
-  if(recognitionError||!spoken||!voiceMode||panel.hidden){
-   input.value=originalDraft||spoken;
-   if(!recognitionError&&!spoken&&!panel.hidden)statusVoice('No words captured. Try again.');
+  if(recognitionError||!spoken||!voiceMode||!sessionActive||panel.hidden||document.hidden){
+   input.value=originalDraft;
+   if(voiceMode&&sessionActive)pauseVoiceSession('No words captured. Tap Resume to continue.');
    return;
   }
-  // Send only the captured final utterance, never an unrelated typed draft.
-  input.value=originalDraft;
-  statusVoice('Sending voice message…');
+  input.value=originalDraft;statusVoice('GETI is thinking…');
   ask(spoken,true);
  };
- try{instance.start();}catch{recognizer=null;recording=false;input.readOnly=false;syncVoice();statusVoice('Could not start the microphone. Try again.');}
+ try{instance.start();}catch{recognizer=null;recording=false;input.readOnly=false;pauseVoiceSession('Could not start the microphone. Tap Resume to try again.');}
 }
-voiceToggle.addEventListener('click',()=>{
- setVoiceMode(!voiceMode);
- if(voiceMode&&!lastAnswer&&!sending){const greeting='Let’s practice English together. Tell me a little about yourself. What do you enjoy doing in your free time?';bubble(greeting,'bot');lastAnswer=greeting;syncVoice();readAnswer(greeting);}
-});
-mic.addEventListener('click',()=>recording?stopRecognition():startRecognition());
-listen.addEventListener('click',()=>voiceSpeaking?stopSpeech():readAnswer(lastAnswer));
-syncVoice();if(!Recognition)statusVoice('Voice input is not supported in this browser. You can still type and listen.');
+voiceToggle.addEventListener('click',()=>voiceMode?setVoiceMode(false):beginVoiceSession(true));
+mic.addEventListener('click',()=>{if(voiceMode&&sessionActive)pauseVoiceSession();else beginVoiceSession(false);});
+listen.addEventListener('click',()=>{if(voiceSpeaking){stopSpeech();scheduleMic();}else readAnswer(lastAnswer);});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&voiceMode&&sessionActive)pauseVoiceSession('Voice paused. Tap Resume when you return.');});
+window.addEventListener('pagehide',()=>{if(voiceMode)setVoiceMode(false);});
+syncVoice();
 function addRobotInline(parent,raw){
  const source=String(raw||'').replace(/\\([*#])/g,'$1');
  // Render Markdown as styled text, never show its formatting delimiters.
@@ -26449,14 +26486,14 @@ function openChat(){panel.hidden=false;if(typeof panel.showModal==='function'&&!
 window.visualViewport?.addEventListener('resize',fitChatViewport);
 window.visualViewport?.addEventListener('scroll',fitChatViewport);
 window.addEventListener('resize',fitChatViewport);
-function hideChat(){stopRecognition(true);stopSpeech();if(panel.open&&typeof panel.close==='function')panel.close();panel.hidden=true;document.documentElement.classList.remove('geti-robot-chat-open');trigger.setAttribute('aria-expanded','false');trigger.focus({preventScroll:true});}
+function hideChat(){if(voiceMode)setVoiceMode(false);else{stopRecognition(true);stopSpeech();}if(panel.open&&typeof panel.close==='function')panel.close();panel.hidden=true;document.documentElement.classList.remove('geti-robot-chat-open');trigger.setAttribute('aria-expanded','false');trigger.focus({preventScroll:true});}
 trigger.addEventListener('click',()=>panel.hidden?openChat():hideChat());close.addEventListener('click',hideChat);
 panel.addEventListener('cancel',e=>{e.preventDefault();hideChat();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){e.preventDefault();hideChat();}});
 async function ask(message,autoVoice=false){
  const value=String(message||'').trim();if(!value||sending||recording)return;
- const practicing=voiceMode;
- if(practicing&&value.length>1250){input.value=value;statusVoice('Please shorten your practice message to 1,250 characters before sending.');return;}
+ const practicing=voiceMode,requestVoiceRun=voiceRunId;
+ if(practicing&&value.length>1250){input.value=value;pauseVoiceSession('Message too long. Tap Resume and speak a shorter answer.');return;}
  const requestMessage=practicing?('English conversation practice. Respond in English: gently correct grammar or vocabulary based on the learner’s transcript (no audio pronunciation scoring), then ask one short follow-up question. Keep it concise and natural. Learner: '+value.slice(0,1250)):value;
  stopSpeech();
  sending=true;const sendBtn=form.querySelector('button[type="submit"]');if(sendBtn)sendBtn.disabled=true;quickButtons.forEach(btn=>btn.disabled=true);syncVoice();
@@ -26470,11 +26507,11 @@ async function ask(message,autoVoice=false){
   if(!response.ok)throw new Error(data.error||'Unable to answer right now.');
   const answer=String(data.answer||'').trim();if(!answer)throw new Error('GETI Assistant did not return a reply.');
   renderRobotAnswer(placeholder,answer);
-  if(data.mode==='setup-required'){if(autoVoice)statusVoice('Voice assistant is not configured.');return;}
-  if(autoVoice)statusVoice('');lastAnswer=answer;syncVoice();if(practicing&&voiceMode&&!panel.hidden)readAnswer(answer);
+  if(data.mode==='setup-required'){if(autoVoice&&requestVoiceRun===voiceRunId)pauseVoiceSession('Voice assistant is not configured.');return;}
+  lastAnswer=answer;syncVoice();if(practicing&&voiceMode&&sessionActive&&requestVoiceRun===voiceRunId&&!panel.hidden)readAnswer(answer);
   history.push({role:'user',content:value},{role:'assistant',content:answer});if(history.length>24)history.splice(0,history.length-24);
- }catch(error){renderRobotAnswer(placeholder,error.name==='AbortError'?'GETI Assistant timed out. Please try again.':(error.message||'Unable to connect to GETI Assistant right now.'));if(!input.value)input.value=value;if(autoVoice)statusVoice('Voice message failed. Tap Speak to try again.');}
- finally{sending=false;if(sendBtn)sendBtn.disabled=false;quickButtons.forEach(btn=>btn.disabled=false);syncVoice();log.scrollTop=log.scrollHeight;if(!panel.hidden&&!voiceMode)input.focus();}
+ }catch(error){renderRobotAnswer(placeholder,error.name==='AbortError'?'GETI Assistant timed out. Please try again.':(error.message||'Unable to connect to GETI Assistant right now.'));if(!input.value)input.value=value;if(autoVoice&&requestVoiceRun===voiceRunId&&voiceMode)pauseVoiceSession('Voice message failed. Tap Resume to try again.');}
+ finally{sending=false;if(sendBtn)sendBtn.disabled=false;quickButtons.forEach(btn=>btn.disabled=false);syncVoice();log.scrollTop=log.scrollHeight;if(!panel.hidden&&!voiceMode)input.focus();else if(voiceMode&&sessionActive&&!voiceSpeaking)scheduleMic();}
 }
 form.addEventListener('submit',e=>{e.preventDefault();if(sending||recording)return;const value=input.value;input.value='';ask(value);});
 quickButtons.forEach(btn=>btn.addEventListener('click',()=>ask(btn.getAttribute('data-geti-question'))));
