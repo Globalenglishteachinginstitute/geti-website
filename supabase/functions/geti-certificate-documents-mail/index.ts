@@ -45,7 +45,7 @@ async function makePdf(r:any,official:any,type:string){
 const issuedBucket="geti-certificates";
 // Layout v2: uppercase holder, no candidate ID, matching TEFL/TESOL header.
 // Only the Official Certificate has changed; preserve other document paths.
-function documentFileName(type:string){return type==="certificate"?"certificate-v3.pdf":type+".pdf";}
+function documentFileName(type:string,r:any){return type==="certificate"?"certificate-v3.pdf":type==="premium"&&premiumFamily(r)==="TESOL"?"premium-tesol-v2.pdf":type+".pdf";}
 function missingObject(error:any){
  const status=String(error?.statusCode??error?.status??"");
  return status==="404"||/^(?:not_found|no_such_key|object_not_found)$/i.test(String(error?.code??""))||/object not found|no such key|not found/i.test(String(error?.message??""));
@@ -57,7 +57,7 @@ function documentFolder(r:any,official:any){
 }
 async function exactDocument(r:any,official:any,type:string,allowGenerate=true){
  if(!documentTypes(r).includes(type))throw Error("Document unavailable for this examination");
- const path=documentFolder(r,official)+"/"+documentFileName(type);
+ const path=documentFolder(r,official)+"/"+documentFileName(type,r);
  const bucket=sb.storage.from(issuedBucket);
  async function read(){
   const {data,error}=await bucket.download(path,{}, {cache:"no-store"});
@@ -181,12 +181,12 @@ Deno.serve(async(req:Request)=>{
   const {data:stored,error:storageError}=await sb.storage.from(issuedBucket).list(documentFolder(r,official),{limit:100});
   if(storageError)throw storageError;
   const available=new Set((stored||[]).map(x=>x.name));
-  const missing=types.find(type=>!available.has(documentFileName(type)));
+  const missing=types.find(type=>!available.has(documentFileName(type,r)));
   // Exactly one heavy renderer per invocation. A durable object is the checkpoint.
   if(missing){
    await exactDocument(r,official,missing);
    await save("PREPARING",{attempts:0,error:null});
-   return json({status:"PREPARING",completed:missing,remaining:types.filter(t=>t!==missing&&!available.has(documentFileName(t))).length});
+   return json({status:"PREPARING",completed:missing,remaining:types.filter(t=>t!==missing&&!available.has(documentFileName(t,r))).length});
   }
   const apiKey=Deno.env.get("BREVO_API_KEY")||Deno.env.get("SENDINBLUE_API_KEY");if(!apiKey)throw Error("Mail provider configuration missing");
   // This invocation only reads already-issued files. No PDF renderer here.
