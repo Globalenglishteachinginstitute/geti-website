@@ -9503,8 +9503,8 @@ TEFL, TESOL and assessment.
 <button class="exam30-btn" onclick='openTeflCourseSelector()'>TEFL Exam</button>
 <button class="exam30-btn" onclick='openTesolCourseSelector()'>TESOL Exam</button>
 <button class="exam30-btn" onclick='openTeylCourseSelector()'>TEYL Exam</button>
-<button class="exam30-btn" onclick='openEnglishAchievementSelector()'>English Proficiency Exam</button>
-<button class="exam30-btn" onclick='openExpertExamRegistration()'>Expert Exam</button>
+<button class="exam30-btn" onclick='getiOpenProficiencyHoursInside()'>English Proficiency Exam</button>
+<button class="exam30-btn" onclick='getiOpenExpertHoursInside()'>Expert Exam</button>
 <button class="exam30-btn" onclick='openGeneralExamHourSelector("Business English Exam")'>Business English Exam</button>
 <button class="exam30-btn" onclick='openGeneralExamHourSelector("Call Center English Exam")'>Call Center English Exam</button>
 <button class="exam30-btn" onclick='openGeneralExamHourSelector("TESL – Teaching English as a Second Language Exam")'>TESL – Teaching English as a Second Language Exam</button>
@@ -19110,7 +19110,9 @@ function renderGetiExamButtons(){
             }else if(examName==="TEYL Exam"){
                 openTeylCourseSelector();
             }else if(examName==="English Proficiency Exam"){
-                openEnglishAchievementSelector();
+                getiOpenProficiencyHoursInside();
+            }else if(examName==="Expert Exam"){
+                getiOpenExpertHoursInside();
             }else if(examName==="A2 Exam"){
                 openA2ExamRegistration();
             }else{
@@ -20142,7 +20144,7 @@ if(document.readyState!=="loading"){try{window.renderGetiExamButtons();}catch(e)
                 }else if(examName==="TEYL Exam" && typeof openTeylCourseSelector==="function"){
                     openTeylCourseSelector();
                 }else if(examName==="English Proficiency Exam" && typeof openEnglishAchievementSelector==="function"){
-                    openEnglishAchievementSelector();
+                    getiOpenProficiencyHoursInside();
                 }else if(examName==="Expert Exam" && typeof openExpertExamRegistration==="function"){
                     getiOpenExpertHoursInside();
                 }else if(typeof openGeneralExamHourSelector==="function"){
@@ -21431,6 +21433,43 @@ async function getiLoadSpecialRetry(exam,items){
     items.splice(0,items.length,...snapshot.items);
     return {...state,retryBusy:false};
 }
+// TESOL-style presentation shared by the two dedicated English assessments.
+function getiSpecialRegistrationHTML(title,prefix,registrationClass,subjects,hours,start){
+    const chips=subjects.map(x=>'<span class="exam30-subject-chip">'+escapeHTML(getiDisplayWording(x))+'</span>').join('');
+    return '<div class="'+registrationClass+'"><h2 class="exam-title">'+escapeHTML(title)+'</h2>'+
+        '<p class="exam-subtitle">Register once to begin. Your progress is saved after each answer. Return to this examination to continue. 60 questions across five subjects, including listening and pronunciation. After a failed result, retry incorrect questions twice, then restart the full examination if needed.</p>'+
+        '<div style="text-align:center;margin-bottom:22px">'+chips+'</div>'+
+        '<div class="registration-form geti-complete-registration-form"><div class="geti-reg-section-title">Personal Information</div>'+
+        '<label class="geti-reg-field"><span>Full Name *</span><input id="'+prefix+'Name" type="text" autocomplete="name" placeholder="Full Name"></label>'+
+        '<label class="geti-reg-field"><span>Email Address *</span><input id="'+prefix+'Email" type="email" autocomplete="email" placeholder="Email Address"></label>'+
+        '<label class="geti-reg-field"><span>Country of Residence *</span><input id="'+prefix+'Country" type="text" autocomplete="country-name" placeholder="Country"></label>'+
+        '<label class="geti-reg-field"><span>Nationality *</span><input id="'+prefix+'Nationality" type="text" placeholder="Nationality"></label>'+
+        '<div class="geti-reg-field"><span>Training Hours</span><strong>'+hours+' Hours</strong></div>'+
+        '<label class="geti-reg-consent"><input id="'+prefix+'Consent" type="checkbox"> <span>I confirm that the information provided is accurate and belongs to me. *</span></label>'+
+        '<button class="btn btn-gold" type="button" onclick="'+start+'()">REGISTER AND START EXAM</button></div></div>';
+}
+function getiSpecialSubjectResult(panel,state,items,pass,next){
+    const subject=items[state.index].subject;
+    const group=items.map((q,i)=>({q,i})).filter(x=>x.q.subject===subject);
+    const score=group.filter(x=>state.answers[x.i]!==null&&state.answers[x.i]===x.q.correct).length;
+    const pct=Math.round(score/group.length*100);
+    const grade=pct>=90?'A':pct>=80?'B':pct>=70?'C':'F';
+    const indexes=getiSpecialRetryIndexes(state,items);
+    const hasNext=indexes.indexOf(state.index)<indexes.length-1;
+    panel.innerHTML='<div class="result-box expert-exam-panel"><h2>'+escapeHTML(getiDisplayWording(subject))+'</h2><div class="final-score">'+pct+'%</div><p>'+score+' / '+group.length+' correct answers</p><div class="subject-result"><span>Grade</span><strong>'+grade+'</strong></div><div class="subject-result"><span>Status</span><strong class="'+(pct>=pass?'pass':'fail')+'">'+(pct>=pass?'PASSED':'FAILED')+'</strong></div><br><button type="button" class="btn btn-gold" onclick="'+next+'()">'+(hasNext?'NEXT SUBJECT':'VIEW FINAL RESULT')+'</button></div>';
+}
+function getiSpecialAdvance(state,items,render,finish){
+    if(!state||!state.active||state.grading)return;
+    if(state.answers[state.index]===null){alert('Please select an answer before continuing.');return;}
+    const indexes=getiSpecialRetryIndexes(state,items),position=indexes.indexOf(state.index);
+    if(position<0)return;
+    const following=indexes[position+1];
+    if(!state.subjectComplete&&(following===undefined||items[following].subject!==items[state.index].subject)){
+        state.subjectComplete=true;render();return;
+    }
+    state.subjectComplete=false;
+    if(following!==undefined){state.index=following;render();}else finish();
+}
 function getiSpecialRetryIndexes(state,items){
     return Array.isArray(state.retryIndexes)?state.retryIndexes:items.map((q,i)=>i);
 }
@@ -21445,7 +21484,7 @@ function getiResetSpecialRetry(state,items){
     }
     const indexes=getiSpecialRetryIndexes(state,items);
     if(!indexes.length)throw new Error("No incorrect questions were found. Contact GETI support.");
-    state.index=indexes[0];state.active=true;state.grading=false;state.retryReady=false;
+    state.index=indexes[0];state.active=true;state.grading=false;state.retryReady=false;state.subjectComplete=false;
 }
 </script>
 <script id="geti-proficiency-exam-system">
@@ -21579,7 +21618,7 @@ function getiResetSpecialRetry(state,items){
     if(!("speechSynthesis" in window))return;
     const u=new SpeechSynthesisUtterance(text);u.lang="en-US";u.rate=.88;u.pitch=1;
     window.speechSynthesis.speak(u);
-    pTimer=setTimeout(function(){if(pState&&pState.active)pSpeak(text);},Math.max(6500,text.length*75));
+    pTimer=setTimeout(function(){if(pState&&pState.active&&!pState.subjectComplete)pSpeak(text);},Math.max(6500,text.length*75));
   }
   function pMail(record){
     const subject="GETI English Proficiency Exam Result - "+record.name;
@@ -21602,18 +21641,7 @@ function getiResetSpecialRetry(state,items){
   /* Override only the Proficiency exam entry point. Certificate verification is untouched. */
   window.openEnglishAchievementSelector=async function(){
     const p=pPanel();if(!p)return;pStopAudio();p.classList.add("active");
-    p.innerHTML='<div class="result-box proficiency-exam-registration">'+
-      '<h2 class="exam-title">ENGLISH PROFICIENCY EXAM</h2>'+
-      '<p class="exam-subtitle">Five-subject proficiency assessment. 60 questions in total: 12 questions per subject.</p>'+
-      '<div class="registration-form geti-complete-registration-form">'+
-      '<div class="geti-reg-section-title">Proficiency Exam Registration</div>'+
-      '<label class="geti-reg-field"><span>Full Name *</span><input id="pExamName" type="text" autocomplete="name" placeholder="Full Name"></label>'+
-      '<label class="geti-reg-field"><span>Email Address *</span><input id="pExamEmail" type="email" autocomplete="email" placeholder="Email Address"></label>'+
-        '<label class="geti-reg-field"><span>Country of Residence *</span><input id="pExamCountry" type="text" autocomplete="country-name" placeholder="Country"></label>'+
-      '<label class="geti-reg-field"><span>Nationality *</span><input id="pExamNationality" type="text" placeholder="Nationality"></label>'+
-'<label class="geti-reg-consent"><input id="pExamConsent" type="checkbox"> <span>I confirm that the information provided is accurate and belongs to me. *</span></label>'+
-      '<button class="btn btn-gold" type="button" onclick="startProficiencyExam()">START PROFICIENCY EXAM</button>'+
-      '</div></div>';
+    p.innerHTML=getiSpecialRegistrationHTML('ENGLISH PROFICIENCY EXAM','pExam','proficiency-exam-registration',P_SUBJECTS,120,'startProficiencyExam');
 
     const button=p.querySelector('button[onclick="startProficiencyExam()"]');
     const accountEmail=p.querySelector('#pExamEmail');
@@ -21675,49 +21703,35 @@ function getiResetSpecialRetry(state,items){
   function pRender(){
     const p=pPanel();if(!p||!pState)return;pStopAudio();
     getiSaveSpecialRetry("English Proficiency Exam",pState,P_ITEMS);
+    if(pState.subjectComplete){getiSpecialSubjectResult(p,pState,P_ITEMS,P_PASS,'nextProficiencyQuestion');return;}
     const indexes=getiSpecialRetryIndexes(pState,P_ITEMS),total=indexes.length,currentIndex=pState.index;
     const item=P_ITEMS[currentIndex],n=indexes.indexOf(currentIndex)+1,si=P_SUBJECTS.indexOf(item.subject)+1;
-    let content="";
-    if(item.type==="listen"){
-      content='<div class="expert-audio-label">LISTEN — SELECT WHAT YOU HEAR</div>'+
-        '<p class="expert-instruction">Listen carefully and select the sentence you hear.</p>'+
-        '<div class="expert-options">'+item.options.map(function(x,i){return '<button type="button" class="option expert-option" onclick="chooseProficiencyAnswer('+i+')"><strong>'+String.fromCharCode(65+i)+'.</strong> '+pEsc(x)+'</button>';}).join('')+'</div>';
-    }else if(item.type==="pronounce"){
-      content='<div class="expert-audio-label">PRONUNCIATION</div>'+
-        '<p class="expert-instruction">Listen to the audio and select the word you hear.</p>'+
-        '<div class="expert-options">'+item.options.map(function(x,i){return '<button type="button" class="option expert-option" onclick="chooseProficiencyAnswer('+i+')"><strong>'+String.fromCharCode(65+i)+'.</strong> '+pEsc(x)+'</button>';}).join("")+'</div>';
-    }else{
-      content='<div class="expert-audio-label">'+pEsc(item.subject.toUpperCase())+'</div>'+
-        '<p class="expert-instruction">'+pEsc(item.question)+'</p>'+
-        '<div class="expert-options">'+item.options.map(function(x,i){return '<button type="button" class="option expert-option" onclick="chooseProficiencyAnswer('+i+')"><strong>'+String.fromCharCode(65+i)+'.</strong> '+pEsc(x)+'</button>';}).join("")+'</div>';
-    }
-    p.innerHTML='<div class="result-box expert-exam-panel">'+
-      '<div class="exam-progress"><span>'+getiOfficialInstitutionPrefix(pState.institution)+'ENGLISH PROFICIENCY EXAM — SUBJECT '+si+'/5</span><span>'+pEsc(item.subject)+'</span></div>'+
-      '<div class="exam-progress"><span>'+(pState.retryIndexes?"Correction question ":"Question ")+n+'/'+total+'</span></div>'+
+    const subjectIndexes=indexes.filter(i=>P_ITEMS[i].subject===item.subject);
+    const subjectPosition=subjectIndexes.indexOf(currentIndex)+1;
+    const audio=item.type==="listen"||item.type==="pronounce";
+    const prompt=audio?(item.type==="listen"?"Listen carefully and select the sentence you hear.":"Listen to the audio and select the word you hear."):item.question;
+    const options=item.options.map(function(x,i){return '<button type="button" class="option expert-option" onclick="chooseProficiencyAnswer('+i+')"><strong>'+String.fromCharCode(65+i)+'.</strong> '+pEsc(x)+'</button>';}).join('');
+    p.innerHTML='<div class="expert-exam-panel">'+
+      '<div class="exam-progress"><span>ENGLISH PROFICIENCY EXAM</span><span>Subject '+si+'/5</span><span>'+(pState.retryIndexes?"Correction question ":"Question ")+subjectPosition+'/'+subjectIndexes.length+'</span></div>'+
+      '<h2 class="exam-title">'+pEsc(getiDisplayWording(item.subject))+'</h2>'+
       '<div class="geti-stage-progress"><div class="geti-stage-label"><span>Objective assessment</span><strong>'+Math.round((n-1)/total*100)+'% completed</strong></div><progress max="'+total+'" value="'+(n-1)+'" aria-label="Objective assessment progress"></progress><small>'+(n-1)+' of '+total+' questions completed</small></div>'+
-      ((item.type==="listen"||item.type==="pronounce")?'<div class="expert-audio-status">AUDIO PLAYING AUTOMATICALLY</div>':"")+
-      content+
-      '<div class="exam-controls"><button class="next-btn" type="button" onclick="nextProficiencyQuestion()">'+(n===total?"FINISH EXAM":"NEXT QUESTION")+'</button></div>'+
-      '</div>';
+      '<div class="exam-question">'+(audio?'<div class="expert-audio-status">AUDIO PLAYING AUTOMATICALLY</div>':'')+
+      '<div class="question-text">'+subjectPosition+'. '+pEsc(prompt)+'</div><div class="geti-special-options">'+options+'</div></div></div>';
     p.querySelectorAll(".expert-option").forEach((b,k)=>b.classList.toggle("selected",pState.answers[currentIndex]===k));
     if(item.type==="listen"){const input=document.getElementById("pExamAnswer");if(input)input.focus({preventScroll:true});}
-    if(item.type==="listen"||item.type==="pronounce")setTimeout(function(){if(pState&&pState.active&&pState.index===currentIndex)pSpeak(item.audio);},250);
+    if(item.type==="listen"||item.type==="pronounce")setTimeout(function(){if(pState&&pState.active&&!pState.subjectComplete&&pState.index===currentIndex)pSpeak(item.audio);},250);
   }
 
   window.chooseProficiencyAnswer=function(i){
-    if(!pState)return;const item=P_ITEMS[pState.index];
-    if(!item.options||i<0||i>=item.options.length)return;
+    if(!pState||!pState.active||pState.grading||pState.subjectComplete)return;
+    const item=P_ITEMS[pState.index];
+    if(!item.options||!Number.isInteger(i)||i<0||i>=item.options.length)return;
     pState.answers[pState.index]=i;
     getiSaveSpecialRetry("English Proficiency Exam",pState,P_ITEMS);
-    document.querySelectorAll(".expert-option").forEach(function(b,k){b.classList.toggle("selected",k===i);});
+    nextProficiencyQuestion();
   };
-
   window.nextProficiencyQuestion=function(){
-    if(!pState)return;
-    const item=P_ITEMS[pState.index];
-    if(pState.answers[pState.index]===null){alert("Please select an answer before continuing.");return;}
-    const indexes=getiSpecialRetryIndexes(pState,P_ITEMS),position=indexes.indexOf(pState.index);
-    if(position<indexes.length-1){pState.index=indexes[position+1];pRender();}else pFinish();
+    getiSpecialAdvance(pState,P_ITEMS,pRender,pFinish);
   };
 
   function pNorm(s){return String(s||"").toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z0-9']+/g," ").replace(/\s+/g," ").trim();}
@@ -21747,7 +21761,7 @@ function getiResetSpecialRetry(state,items){
     });
     const record={id:pState.id,name:pState.name,email:pState.email,nationality:pState.nationality,country:pState.country,city:pState.city,postalCode:pState.postalCode,address:pState.address,phone:pState.phone,employment:pState.employment,job:pState.job,institution:pState.institution,education:pState.education,language:pState.language,exam:"English Proficiency Exam",baseExam:"English Proficiency Exam",level:(percentage>=90?"C2":percentage>=80?"C1":percentage>=70?"B2":percentage>=60?"B1":percentage>=40?"A2":"A1"),hours:120,passMark:P_PASS,percentage:percentage,status:status,date:new Date().toISOString(),totalScore:correct,totalQuestions:60,subjects:subjects};
     
-    const subjectHtml=subjects.map(function(s){return '<div class="subject-result"><span>'+pEsc(s.subject)+'</span><strong>'+s.score+'/12 — '+s.percentage+'%</strong></div>';}).join("");
+    const subjectHtml='<div class="geti-final-subject-grid">'+subjects.map(s=>buildGetiSubjectGradeCard(s.subject,s.percentage,s.grade)).join("")+'</div>';
     const wrongHtml=status==="FAILED"?'<p>'+wrong.length+' incorrect or unanswered questions.</p>':wrong.length?'<div class="expert-wrong-list"><h3>Incorrect Answers</h3>'+wrong.map(function(w){return '<div class="subject-result"><span>Question '+w.number+' — '+pEsc(w.subject)+'</span><strong>Your answer: '+pEsc(w.submitted||"(no answer)")+'<br>Correct: '+pEsc(w.correct)+'</strong></div>';}).join("")+'</div>':'<div class="exam-message">All answers were correct.</div>';
     const mail=pMail(record);
     pPanel().innerHTML='<div class="result-box">'+
@@ -21764,7 +21778,7 @@ function getiResetSpecialRetry(state,items){
 
   document.addEventListener("visibilitychange",function(){
     if(document.hidden)pStopAudio();
-    else if(pState&&pState.active){const item=P_ITEMS[pState.index];if(item&&(item.type==="listen"||item.type==="pronounce"))pSpeak(item.audio);}
+    else if(pState&&pState.active&&!pState.subjectComplete){const item=P_ITEMS[pState.index];if(item&&(item.type==="listen"||item.type==="pronounce"))pSpeak(item.audio);}
   });
 })();
 </script>
@@ -21889,7 +21903,7 @@ function getiResetSpecialRetry(state,items){
     u.lang="en-US"; u.rate=.88; u.pitch=1;
     window.speechSynthesis.speak(u);
     repeatTimer=setTimeout(function(){
-      if(state && state.active) speak(text);
+      if(state && state.active && !state.subjectComplete) speak(text);
     },Math.max(6500,text.length*75));
   }
   function resultMail(record){
@@ -21917,18 +21931,7 @@ function getiResetSpecialRetry(state,items){
 
   window.openExpertExamRegistration=async function(){
     const p=panel();if(!p)return;stopAudio();p.classList.add("active");
-    p.innerHTML='<div class="result-box expert-exam-registration">'+
-      '<h2 class="exam-title">EXPERT EXAM</h2>'+
-      '<p class="exam-subtitle">Five-subject advanced English assessment. 60 questions in total: 12 questions per subject.</p>'+
-      '<div class="registration-form geti-complete-registration-form">'+
-      '<div class="geti-reg-section-title">Expert Exam Registration</div>'+
-      '<label class="geti-reg-field"><span>Full Name *</span><input id="expertName" type="text" autocomplete="name" placeholder="Full Name"></label>'+
-      '<label class="geti-reg-field"><span>Email Address *</span><input id="expertEmail" type="email" autocomplete="email" placeholder="Email Address"></label>'+
-        '<label class="geti-reg-field"><span>Country of Residence *</span><input id="expertCountry" type="text" autocomplete="country-name" placeholder="Country"></label>'+
-      '<label class="geti-reg-field"><span>Nationality *</span><input id="expertNationality" type="text" placeholder="Nationality"></label>'+
-'<label class="geti-reg-consent"><input id="expertConsent" type="checkbox"> <span>I confirm that the information provided is accurate and belongs to me. *</span></label>'+
-      '<button class="btn btn-gold" type="button" onclick="startExpertExam()">START EXPERT EXAM</button>'+
-      '</div></div>';
+    p.innerHTML=getiSpecialRegistrationHTML('EXPERT EXAM','expert','expert-exam-registration',SUBJECTS,420,'startExpertExam');
 
     const button=p.querySelector('button[onclick="startExpertExam()"]');
     const accountEmail=p.querySelector('#expertEmail');
@@ -21994,40 +21997,22 @@ function getiResetSpecialRetry(state,items){
     const p=panel(); if(!p||!state) return;
     stopAudio();
     getiSaveSpecialRetry("Expert Exam",state,EXPERT_ITEMS);
+    if(state.subjectComplete){getiSpecialSubjectResult(p,state,EXPERT_ITEMS,PASS,'nextExpertQuestion');return;}
     const indexes=getiSpecialRetryIndexes(state,EXPERT_ITEMS),total=indexes.length,currentIndex=state.index;
     const item=EXPERT_ITEMS[currentIndex];
     const n=indexes.indexOf(currentIndex)+1;
     const subjectIndex=SUBJECTS.indexOf(item.subject)+1;
-    let content="";
-
-    if(item.type==="listen"){
-      content='<div class="expert-audio-label">LISTEN — SELECT WHAT YOU HEAR</div>'+
-        '<p class="expert-instruction">Listen carefully and select the sentence you hear.</p>'+
-        '<div class="expert-options">'+item.options.map(function(x,i){return '<button type="button" class="option expert-option" onclick="chooseExpertAnswer('+i+')"><strong>'+String.fromCharCode(65+i)+'.</strong> '+esc(x)+'</button>';}).join('')+'</div>';
-    }else if(item.type==="pronounce"){
-      content='<div class="expert-audio-label">PRONUNCIATION</div>'+
-        '<p class="expert-instruction">Listen to the audio and select the word you hear.</p>'+
-        '<div class="expert-options">'+item.options.map(function(x,i){
-          return '<button type="button" class="option expert-option" onclick="chooseExpertAnswer('+i+')"><strong>'+String.fromCharCode(65+i)+'.</strong> '+esc(x)+'</button>';
-        }).join("")+'</div>';
-    }else{
-      content='<div class="expert-audio-label">'+esc(item.subject.toUpperCase())+'</div>'+
-        '<p class="expert-instruction">'+esc(item.question)+'</p>'+
-        '<div class="expert-options">'+item.options.map(function(x,i){
-          return '<button type="button" class="option expert-option" onclick="chooseExpertAnswer('+i+')"><strong>'+String.fromCharCode(65+i)+'.</strong> '+esc(x)+'</button>';
-        }).join("")+'</div>';
-    }
-
-    const last=n===total;
-    p.innerHTML='<div class="result-box expert-exam-panel">'+
-      '<div class="exam-progress"><span>'+getiOfficialInstitutionPrefix(state.institution)+'EXPERT EXAM — SUBJECT '+subjectIndex+'/5</span><span>'+esc(item.subject)+'</span></div>'+
-      '<div class="exam-progress"><span>'+(state.retryIndexes?"Correction question ":"Question ")+n+'/'+total+'</span></div>'+
+    const subjectIndexes=indexes.filter(i=>EXPERT_ITEMS[i].subject===item.subject);
+    const subjectPosition=subjectIndexes.indexOf(currentIndex)+1;
+    const audio=item.type==="listen"||item.type==="pronounce";
+    const prompt=audio?(item.type==="listen"?"Listen carefully and select the sentence you hear.":"Listen to the audio and select the word you hear."):item.question;
+    const options=item.options.map(function(x,i){return '<button type="button" class="option expert-option" onclick="chooseExpertAnswer('+i+')"><strong>'+String.fromCharCode(65+i)+'.</strong> '+esc(x)+'</button>';}).join('');
+    p.innerHTML='<div class="expert-exam-panel">'+
+      '<div class="exam-progress"><span>EXPERT EXAM</span><span>Subject '+subjectIndex+'/5</span><span>'+(state.retryIndexes?"Correction question ":"Question ")+subjectPosition+'/'+subjectIndexes.length+'</span></div>'+
+      '<h2 class="exam-title">'+esc(getiDisplayWording(item.subject))+'</h2>'+
       '<div class="geti-stage-progress"><div class="geti-stage-label"><span>Objective assessment</span><strong>'+Math.round((n-1)/total*100)+'% completed</strong></div><progress max="'+total+'" value="'+(n-1)+'" aria-label="Objective assessment progress"></progress><small>'+(n-1)+' of '+total+' questions completed</small></div>'+
-      (item.type==="listen"||item.type==="pronounce"?'<div class="expert-audio-status">AUDIO PLAYING AUTOMATICALLY</div>':"")+
-      content+
-      '<div class="exam-controls"><button class="next-btn" type="button" onclick="nextExpertQuestion()">'+(last?"FINISH EXAM":"NEXT QUESTION")+'</button></div>'+
-      '</div>';
-
+      '<div class="exam-question">'+(audio?'<div class="expert-audio-status">AUDIO PLAYING AUTOMATICALLY</div>':'')+
+      '<div class="question-text">'+subjectPosition+'. '+esc(prompt)+'</div><div class="geti-special-options">'+options+'</div></div></div>';
     p.querySelectorAll(".expert-option").forEach((b,k)=>b.classList.toggle("selected",state.answers[currentIndex]===k));
     if(item.type==="listen"){
       const input=document.getElementById("expertAnswer");
@@ -22035,36 +22020,21 @@ function getiResetSpecialRetry(state,items){
     }
     if(item.type==="listen"||item.type==="pronounce"){
       setTimeout(function(){
-        if(state&&state.active&&state.index===currentIndex) speak(item.audio);
+        if(state&&state.active&&!state.subjectComplete&&state.index===currentIndex) speak(item.audio);
       },250);
     }
   }
 
   window.chooseExpertAnswer=function(i){
-    if(!state) return;
+    if(!state||!state.active||state.grading||state.subjectComplete)return;
     const item=EXPERT_ITEMS[state.index];
-    if(!item.options || i<0 || i>=item.options.length) return;
+    if(!item.options||!Number.isInteger(i)||i<0||i>=item.options.length)return;
     state.answers[state.index]=i;
     getiSaveSpecialRetry("Expert Exam",state,EXPERT_ITEMS);
-    document.querySelectorAll(".expert-option").forEach(function(b,k){
-      b.classList.toggle("selected",k===i);
-    });
+    nextExpertQuestion();
   };
-
   window.nextExpertQuestion=function(){
-    if(!state) return;
-    const item=EXPERT_ITEMS[state.index];
-    if(state.answers[state.index]===null){
-      alert("Please select an answer before continuing.");
-      return;
-    }
-    const indexes=getiSpecialRetryIndexes(state,EXPERT_ITEMS),position=indexes.indexOf(state.index);
-    if(position<indexes.length-1){
-      state.index=indexes[position+1];
-      render();
-    }else{
-      finish();
-    }
+    getiSpecialAdvance(state,EXPERT_ITEMS,render,finish);
   };
 
   function normalize(s){
@@ -22131,9 +22101,7 @@ function getiResetSpecialRetry(state,items){
 
     
 
-    const subjectHtml=subjects.map(function(s){
-      return '<div class="subject-result"><span>'+esc(s.subject)+'</span><strong>'+s.score+'/12 — '+s.percentage+'%</strong></div>';
-    }).join("");
+    const subjectHtml='<div class="geti-final-subject-grid">'+subjects.map(s=>buildGetiSubjectGradeCard(s.subject,s.percentage,s.grade)).join("")+'</div>';
 
     const wrongHtml=status==="FAILED"?'<p>'+wrong.length+' incorrect or unanswered questions.</p>':wrong.length
       ?'<div class="expert-wrong-list"><h3>Incorrect Answers</h3>'+
@@ -22169,7 +22137,7 @@ function getiResetSpecialRetry(state,items){
   document.addEventListener("visibilitychange",function(){
     if(document.hidden){
       stopAudio();
-    }else if(state&&state.active){
+    }else if(state&&state.active&&!state.subjectComplete){
       const item=EXPERT_ITEMS[state.index];
       if(item&&(item.type==="listen"||item.type==="pronounce")) speak(item.audio);
     }
@@ -27128,7 +27096,7 @@ body.geti-inside-portal-open #geti30ExamPanel .registration-form{max-width:100%!
     // Special advanced exam: preserve its existing registration and 60-question engine.
     var expertPrev=window.openExpertExamRegistration;
     if(typeof expertPrev==='function')window.openExpertExamRegistration=function(){
-      var r=expertPrev.apply(this,arguments);if(document.getElementById('expertName'))activateRegistration('Expert Exam',selectedHours);return r;
+      var r=expertPrev.apply(this,arguments);if(document.getElementById('expertName'))activateRegistration('Expert Exam','420');return r;
     };
     var prevEnter=window.enterGetiPortal;
     if(typeof prevEnter==='function')window.enterGetiPortal=function(mode){
@@ -27141,15 +27109,16 @@ body.geti-inside-portal-open #geti30ExamPanel .registration-form{max-width:100%!
       selectedExam=btn.textContent.trim();
     },true);
   }
-  // Expert has its own safe Hours selector and keeps the original Expert-specific exam engine.
-  window.getiOpenExpertHoursInside=function(){
+  // Both dedicated assessments keep the official fixed training hours registered by the server.
+  function showSpecialHours(name,hours,start){
     var p=panel();if(!p)return;
     p.classList.add('active');
-    var options=(typeof GETI_GENERAL_EXAM_HOURS!=='undefined'?GETI_GENERAL_EXAM_HOURS:[]);
-    p.innerHTML='<h2 class="exam-title">EXPERT EXAM — CHOOSE HOURS</h2><p class="exam-subtitle">Select your hours, then complete registration inside this examination area.</p><div class="tefl-course-grid">'+options.map(function(o){return '<button type="button" class="tefl-course-card" onclick="getiChooseExpertHoursInside('+o.hours+')"><strong>'+o.hours+' Hours</strong><span>Expert Exam</span></button>';}).join('')+'</div>';
-    activateHours('Expert Exam');p.scrollIntoView({behavior:'smooth',block:'start'});
-  };
-  window.getiChooseExpertHoursInside=function(h){selectedHours=String(h);if(typeof window.openExpertExamRegistration==='function')window.openExpertExamRegistration();};
+    p.innerHTML='<h2 class="exam-title">CHOOSE YOUR '+escapeHTML(name.toUpperCase())+'</h2><p class="exam-subtitle">Select your certificate examination programme.</p><div class="tefl-course-grid"><button type="button" class="tefl-course-card" onclick="'+start+'()"><strong>'+hours+'-Hour '+escapeHTML(name.replace(/ Exam$/,''))+'</strong><span>Certificate examination programme</span></button></div>';
+    activateHours(name);p.scrollIntoView({behavior:'instant',block:'start'});
+  }
+  window.getiOpenExpertHoursInside=function(){showSpecialHours('Expert Exam',420,'openExpertExamRegistration');};
+  window.getiOpenProficiencyHoursInside=function(){showSpecialHours('English Proficiency Exam',120,'openEnglishAchievementSelector');};
+  window.getiChooseExpertHoursInside=function(){window.openExpertExamRegistration();};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);else setup();
 })();
 </script>
