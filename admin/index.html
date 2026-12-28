@@ -591,12 +591,12 @@ async function call(url,body,withToken=true){
   const attempts = isLogin ? 3 : 1;
   for(let attempt=0;attempt<attempts;attempt++){
     const controller=new AbortController();
-    const timer=setTimeout(()=>controller.abort(),body.action === "sheet_proxy" ? 35000 : 20000);
+    const timer=setTimeout(()=>controller.abort(),body.action === "sheet_proxy" || url === APPROVAL_FN ? 35000 : 20000);
     try{
       const headers={"Content-Type":isLogin?"text/plain;charset=UTF-8":"application/json","apikey":APIKEY};
       if(withToken&&token)headers["x-admin-token"]=token;
       const r=await fetch(url,{method:"POST",mode:"cors",credentials:"omit",cache:"no-store",headers,body:JSON.stringify(body),signal:controller.signal});
-      let data={};try{data=await r.json()}catch{}
+      let data={};try{data=await r.json()}catch{if(r.ok)throw new Error("The server returned an invalid response. Please retry.");}
       if(r.status===401&&withToken){logout();throw new Error("Administrator session expired.")}
       if(!r.ok)throw new Error(data.error||("Request failed: "+r.status));
       return data;
@@ -1359,7 +1359,7 @@ async function uploadPassedPdf(candidateId){
   const status=document.querySelector('[data-cert-status="'+candidateId+'"]');
   const file=input?.files?.[0];
   if(!file){if(status)status.innerHTML='<span style="color:#b42318">Choose a PDF first.</span>';return}
-  if(file.type && file.type!=="application/pdf" && !file.name.toLowerCase().endsWith(".pdf")){
+  if(!file.name.toLowerCase().endsWith(".pdf") || (file.type && file.type!=="application/pdf") || await file.slice(0,5).text()!=="%PDF-"){
     if(status)status.innerHTML='<span style="color:#b42318">Only PDF is allowed.</span>';return;
   }
   if(file.size>10*1024*1024){if(status)status.innerHTML='<span style="color:#b42318">PDF exceeds 10 MB.</span>';return}
@@ -1387,6 +1387,26 @@ async function deletePassedPdf(fileId,candidateId){
 
 /* Bulk management: existing authenticated deletion endpoints only. */
 let dmRows=[],dmBusy=false,dmGeneration=0;
+async function malagasyApi(body){
+ if(!getiApplicationAdminSession?.access_token)throw Error("Sign in with the verified administrator account.");
+ const r=await fetch(APPROVAL_FN,{method:"POST",headers:{"Content-Type":"application/json","apikey":APIKEY,"Authorization":"Bearer "+getiApplicationAdminSession.access_token},body:JSON.stringify(body),cache:"no-store",signal:AbortSignal.timeout(35000)});
+ const data=await r.json().catch(()=>null);
+ if(!r.ok||data?.success!==true)throw Error(data?.error||"Approval service unavailable.");
+ return data;
+}
+function renderMalagasyLogin(host){
+ host.innerHTML='<form id="getiMalagasyLogin"><label>Administrator email<input type="email" value="admin@getienglish.com" readonly></label><label>Account password<input type="password" autocomplete="current-password" required></label><button class="btn primary" type="submit">SIGN IN</button><p role="status" aria-live="polite"></p></form>';
+ host.querySelector('form').onsubmit=async event=>{
+   event.preventDefault();const form=event.currentTarget,btn=form.querySelector('button'),status=form.querySelector('[role=status]');btn.disabled=true;status.textContent="Signing in…";
+   try{if(!window.supabase)throw Error("Secure sign-in library unavailable.");
+    if(!getiApplicationAdminClient)getiApplicationAdminClient=window.supabase.createClient("https://"+PROJECT+".supabase.co",APIKEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:"geti-certificate-application-admin"}});
+    const input=form.querySelector('input[type=password]');const password=input.value;input.value="";
+    const {data,error}=await getiApplicationAdminClient.auth.signInWithPassword({email:"admin@getienglish.com",password});
+    if(error||!data.session)throw Error(error?.message||"Unable to sign in.");
+    getiApplicationAdminSession=data.session;if(host.isConnected)await dmLoad();
+   }catch(e){status.textContent=e.message;}finally{btn.disabled=false;}
+ };
+}
 function malagasyApproval(){
  content(pageHead("Malagasy Approval","Only accepted results are sent to Google Sheets for certificate issuance.")+
  '<div class="card" style="padding:16px"><input type="hidden" id="dmType" value="malagasy"><button class="btn" type="button" onclick="dmLoad()">Refresh</button><div id="dmList" aria-live="polite"></div></div>');
@@ -1406,7 +1426,7 @@ async function dmLoad(){
  host.textContent='Loading...';dmRows=[];
  try{
  let rows=[];
- if(type==='malagasy')rows=(await getResults(true)).filter(r=>String(r.status||'').toUpperCase()==='PASSED'&&Number(r.percentage)>=90&&!/^GETI-CERT\d+$/i.test(String(r.certificate_id||''))&&/^(malagasy|malgache|madagascar|madagasikara)$/i.test(String(r.nationality||r.country||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').trim())).map(r=>({label:[r.name,r.email,r.program,r.percentage+'%',r.candidate_id].filter(Boolean).join(' · '),candidate_id:r.candidate_id}));
+  if(type==='malagasy'){if(!getiApplicationAdminSession?.access_token){renderMalagasyLogin(host);return;}const response=await malagasyApi({action:"list_pending"});if(response.success!==true||!Array.isArray(response.results))throw Error("Approval queue unavailable");rows=response.results.map(r=>({label:[r.name,r.email,r.program,r.percentage+'%',r.candidate_id].filter(Boolean).join(' · '),candidate_id:r.candidate_id,ready:r.ready===true,application_status:r.application_status||"NOT_SUBMITTED"}));}
  if(type==='results')rows=(await getResults(true)).filter(r=>r.id!=null).map(r=>({label:[r.name,r.email,r.candidate_id].filter(Boolean).join(' · '),action:'delete_result',args:{result_id:r.id,candidate_id:r.candidate_id||''}}));
  if(type==='registrations')rows=(await getRegs(true)).filter(r=>r.id!=null).map(r=>({label:[r.full_name,r.email,r.candidate_id].filter(Boolean).join(' · '),action:'delete_registration',args:{id:r.id,candidate_id:r.candidate_id||''}}));
  if(type==='students')rows=(await getUsers(true)).filter(r=>r.id).map(r=>({label:[r.full_name,r.email].filter(Boolean).join(' · '),action:'delete_user',args:{user_id:r.id,email:r.email}}));
@@ -1415,17 +1435,17 @@ async function dmLoad(){
  if(type==='analytics')rows=[{label:'All analytics events',action:'clear_analytics',args:{}}];
  if(g!==dmGeneration||!host.isConnected)return;
  dmRows=rows;
- if(type==='malagasy'){host.innerHTML='<p><strong>'+rows.length+'</strong> Malagasy passed result(s) waiting for approval. Approval issues the official certificate through Google Sheets and saves its ID in Supabase.</p><div style="max-height:440px;overflow:auto;border:1px solid var(--line,#ddd);border-radius:8px">'+(rows.length?rows.map((r,i)=>'<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border-bottom:1px solid #ddd"><span>'+esc(r.label)+'</span><button class="btn success" type="button" data-candidate="'+esc(r.candidate_id)+'" onclick="approveMalagasy(this.dataset.candidate)">ACCEPT &amp; ISSUE CERTIFICATE</button></div>').join(''):'<p style="padding:12px">No Malagasy passed candidates are waiting for approval.</p>')+'</div>';return;}
+  if(type==='malagasy'){const ready=rows.filter(r=>r.ready).length;host.innerHTML='<p><strong>'+ready+'</strong> ready for approval · '+(rows.length-ready)+' awaiting application or correction.</p><p>Only candidates who submitted TAKE MY CERTIFICATE can be approved. Approval issues the official ID through Google Sheets and Supabase.</p><div style="max-height:440px;overflow:auto;border:1px solid var(--line,#ddd);border-radius:8px">'+(rows.length?rows.map(r=>'<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px;border-bottom:1px solid #ddd;overflow-wrap:anywhere"><span>'+esc(r.label)+'<br><small>'+esc(r.application_status.replaceAll('_',' '))+'</small></span><button class="btn success" type="button" data-candidate="'+esc(r.candidate_id)+'" onclick="approveMalagasy(this.dataset.candidate)" '+(r.ready?'':'disabled')+'>'+(r.ready?'ACCEPT &amp; ISSUE CERTIFICATE':'AWAITING APPLICATION')+'</button></div>').join(''):'<p style="padding:12px">No Malagasy passed candidates are waiting for approval.</p>')+'</div>';return;}
  host.innerHTML='<p><strong>'+rows.length+'</strong> listed record(s). <span id="dmSelectedCount">0 selected</span>. Server list limits may apply.</p><div class="geti-action-row"><button class="btn" type="button" onclick="dmSelect(true)">SELECT ALL LISTED</button><button class="btn" type="button" onclick="dmSelect(false)">CLEAR SELECTION</button><button class="btn danger" type="button" id="dmDeleteSelectedBtn" onclick="dmDelete(false)" disabled>DELETE SELECTED (0)</button><button class="btn danger" type="button" onclick="dmDelete(true)" '+(rows.length?'':'disabled')+'>DELETE ALL LISTED ('+rows.length+')</button></div><div style="max-height:440px;overflow:auto;border:1px solid var(--line,#ddd);border-radius:8px">'+(rows.length?rows.map((r,i)=>'<label style="display:flex;align-items:center;gap:10px;padding:10px;border-bottom:1px solid #ddd;cursor:pointer"><input type="checkbox" data-dm-index="'+i+'" onchange="dmUpdateSelection()" style="width:18px;height:18px;flex:0 0 auto"><span>'+esc(r.label||'Record '+(i+1))+'</span></label>').join(''):'<p style="padding:12px">No records found in this category.</p>')+'</div>';dmUpdateSelection();
- }catch(e){if(g===dmGeneration&&host.isConnected)host.innerHTML=notice(e.message,'error');}
+ }catch(e){if(g===dmGeneration&&host.isConnected){host.innerHTML=notice(e.message,'error');if(type==="malagasy"){const btn=document.createElement("button");btn.className="btn";btn.textContent="SIGN IN AGAIN";btn.onclick=()=>{getiApplicationAdminSession=null;renderMalagasyLogin(host);};host.append(btn);}}}
 }
 
 async function approveMalagasy(candidateId){
- if(!candidateId||dmBusy)return;
+ if(!candidateId||dmBusy||!dmRows.some(r=>r.candidate_id===candidateId&&r.ready))return;
  if(!confirm('Approve this Malagasy candidate and request official GETI certificate issuance?'))return;
  dmBusy=true;const host=document.getElementById('dmList');
  try{
-  const result=await call(APPROVAL_FN,{candidate_id:candidateId},true);
+  const result=await malagasyApi({candidate_id:candidateId});
   if(!result.success||!result.certificate_id)throw Error(result.error||'Certificate issuance was not confirmed.');
   alert('Approval completed. Official Certificate ID: '+result.certificate_id+'\nGoogle Sheets synced and Supabase updated.');
   cache.results=null;
