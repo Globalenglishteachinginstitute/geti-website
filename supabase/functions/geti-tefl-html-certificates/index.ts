@@ -101,13 +101,14 @@ Deno.serve(async (req: Request) => {
       let payload: any;
       try { payload = JSON.parse(raw); } catch { throw new Error("Google Sheet lookup returned invalid JSON"); }
       const results = Array.isArray(payload) ? payload : (payload?.success === true && Array.isArray(payload.results) ? payload.results : []);
-      const studentName = norm(name), studentNationality = norm(nationality);
+      const normalizedNationality=(v:unknown)=>/^(MALAGASY|MALGACHE|MADAGASCAR|MADAGASIKARA)$/.test(norm(v))?"MADAGASCAR":norm(v);
+      const studentName = norm(name), studentNationality = normalizedNationality(nationality);
       const studentFamily = family(r.program);
       const studentHours = hours(r.exam_hours) ?? hours(r.program);
       if (!Array.isArray(payload) && payload?.success !== true) throw new Error("Official register returned an error");
       return results.filter((x: any) => {
         const sheetId = x.id || x.certificate_id;
-        if (!idOk(sheetId) || (cachedId && norm(sheetId)!==cachedId) || norm(x.name) !== studentName || norm(x.nationality) !== studentNationality) return false;
+        if (!idOk(sheetId) || (cachedId && norm(sheetId)!==cachedId) || norm(x.name) !== studentName || normalizedNationality(x.nationality || x.country) !== studentNationality) return false;
         const fields = [x.certificate, x.type, x.program, x.exam, x.course].filter(Boolean);
         const sheetProgramText = fields.join(" ");
         if (!studentFamily || !fields.some((v:any)=>family(v)===studentFamily) && family(sheetProgramText)!==studentFamily) return false;

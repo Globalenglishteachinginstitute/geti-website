@@ -9,9 +9,10 @@ const tab="exam_email_notifications",sender="certificate@getienglish.com";
 const clean=(v:unknown)=>String(v??"").trim().replace(/\s+/g," ");
 const norm=(v:unknown)=>clean(v).normalize("NFKC").toUpperCase();
 const nation=(v:unknown)=>/^(MALAGASY|MALGACHE|MADAGASCAR|MADAGASIKARA)$/.test(norm(v))?"MADAGASCAR":norm(v);
-const hours=(v:unknown)=>{const t=norm(v),m=t.match(/(\d{1,4})\s*[-–—]?\s*(?:HOURS?|HRS?|H)\b/);return m?Number(m[1]):/^\d{1,4}$/.test(t)?Number(t):0;};
+const programTitle=(v:unknown)=>String(v??"").split(/this\s+certificate\s+confirms/i)[0].trim();
+const hours=(v:unknown)=>{const t=norm(programTitle(v)),m=t.match(/(?:^|\D)(\d{1,4})\s*[-–—]?\s*(?:HOURS?|HRS?|H)\b/);return m?Number(m[1]):/^\d{1,4}$/.test(t)?Number(t):0;};
 function family(v:unknown){
- const t=norm(v).replace(/\b\d{1,4}\s*[-–—]?\s*(?:HOURS?|HRS?|H)\b/g," ").replace(/[^A-Z0-9]+/g," ").replace(/\b(?:GETI|OFFICIAL|CERTIFICATE|EXAMINATION|EXAM|PROGRAMME|PROGRAM|COURSE|TRAINING|CERTIFICATION|QUALIFICATION|PASSED|COMPLETION|ACHIEVEMENT)\b/g," ").replace(/\b(?:CEFR|LEVEL|[ABC][12])\b/g," ").trim().replace(/\s+/g," ");
+ const t=norm(programTitle(v)).replace(/\b\d{1,4}\s*[-–—]?\s*(?:HOURS?|HRS?|H)\b/g," ").replace(/[^A-Z0-9]+/g," ").replace(/\b(?:GETI|OFFICIAL|CERTIFICATE|EXAMINATION|EXAM|PROGRAMME|PROGRAM|COURSE|TRAINING|CERTIFICATION|QUALIFICATION|PASSED|COMPLETION|ACHIEVEMENT)\b/g," ").replace(/\b(?:CEFR|LEVEL|[ABC][12])\b/g," ").trim().replace(/\s+/g," ");
  if(/\bTEFL\b|TEACHING ENGLISH AS A FOREIGN LANGUAGE/.test(t)&&!/\b(TESOL|TESL|TEYL|TEAL|TOEFL)\b/.test(t))return "TEFL";
  if(/\bTESOL\b|TEACHING ENGLISH TO SPEAKERS OF OTHER LANGUAGES/.test(t)&&!/\b(TEFL|TESL|TEYL|TEAL|TOEFL)\b/.test(t))return "TESOL";
  const aliases:Record<string,string>={"TEACHING ENGLISH AS A SECOND LANGUAGE":"TESL","TEACHING ENGLISH AS AN ADDITIONAL LANGUAGE":"TEAL","TEACHING ENGLISH TO YOUNG LEARNERS":"TEYL","ENGLISH LANGUAGE PROFICIENCY":"ENGLISH PROFICIENCY","PROFICIENCY OF ENGLISH":"ENGLISH PROFICIENCY","ENGLISH PROFICIENCY ASSESSMENT":"ENGLISH PROFICIENCY","EXPERT ENGLISH":"EXPERT","ENGLISH EXPERT":"EXPERT","CALL CENTRE ENGLISH":"CALL CENTER ENGLISH","TOUR GUIDE":"TOUR GUIDE FORMATION","TOUR GUIDING":"TOUR GUIDE FORMATION"};
@@ -84,7 +85,7 @@ async function verify(r:any){
  if(!response.ok)throw Error("Official register unavailable");
  const body=await response.json();if(body.success!==true||!Array.isArray(body.results))throw Error("Invalid official register response");
  const duration=hours(r.exam_hours)||hours(r.program),f=family(r.program);
- const matches=body.results.filter((x:any)=>{const ds=[...new Set([x.hours,x.program,x.certificate].map(hours).filter(Boolean))];return norm(x.id)===id&&norm(x.name)===norm(r.name)&&!!nation(r.nationality||r.country)&&nation(x.nationality)===nation(r.nationality||r.country)&&!!f&&[x.program,x.certificate,x.type].some(v=>family(v)===f)&&ds.length<=1&&(!duration||!ds.length||ds[0]===duration);});
+ const matches=body.results.filter((x:any)=>{const ds=[...new Set([x.hours,x.program,x.certificate].map(hours).filter(Boolean))];return norm(x.id)===id&&norm(x.name)===norm(r.name)&&!!nation(r.nationality||r.country)&&nation(x.nationality)===nation(r.nationality||r.country)&&!!f&&[x.program,x.certificate,x.type].some(v=>family(v)===f)&&ds.length<=1&&(!duration||(ds.length===1&&ds[0]===duration));});
  return matches.length===1?matches[0]:null;
 }
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Max-Age":"600"};
@@ -175,7 +176,17 @@ Deno.serve(async(req:Request)=>{
   if(prev?.status==="FAILED")return json({status:"FAILED_NEEDS_REVIEW"});
   if(prev?.status==="GENERATING"&&Date.now()-Date.parse(prev.updated_at)<STALE_GENERATION_MS)return json({status:"GENERATING"});
   let verifiedPending:any=null;
-  if(prev?.status==="PREPARING"&&prev.error==="Official issuance pending"){verifiedPending=await verify(r);if(!verifiedPending)return json({status:"ISSUANCE_PENDING"});}
+  if(prev?.status==="PREPARING"&&prev.error==="Official issuance pending"){
+    // Registry mismatches must never produce official documents. Back off the
+    // persistent check so one unresolved register row cannot starve other mail.
+    let verificationUnavailable=false;
+    try{verifiedPending=await verify(r);}catch{verificationUnavailable=true;}
+    if(!verifiedPending){
+     const {error:waitError}=await sb.from(tab).update({updated_at:new Date().toISOString()}).eq("id",prev.id).eq("status",prev.status).eq("attempts",prev.attempts).eq("updated_at",prev.updated_at).is("sent_at",null);
+     if(waitError)throw waitError;
+     return json({status:verificationUnavailable?"REGISTER_UNAVAILABLE":"ISSUANCE_PENDING"},verificationUnavailable?503:200);
+    }
+   }
   if(prev&&!verifiedPending&&Number(prev.attempts||0)>=MAX_PREP_FAILURES)return json({status:"RETRY_LIMIT"});
   const subject="GETI Official Documents - PASSED - "+r.program;
   const stamp=new Date().toISOString();
