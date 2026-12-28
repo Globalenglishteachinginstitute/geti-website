@@ -148,7 +148,7 @@ function certificateContent(r,official){
  const tefl=exam==='TEFL',tesol=exam==='TESOL',teaching=['TEFL','TESOL','TESL','TEAL','TEYL','TOEFL PREPARATION','CLASSROOM MANAGEMENT','TEACHING ENGLISH TO ADULTS'].includes(exam);
  const language=['EXPERT','ENGLISH PROFICIENCY','A2','BUSINESS ENGLISH','CALL CENTER ENGLISH'].includes(exam);
  let course=tefl?'Teaching English as a Foreign Language (TEFL)':tesol?'Teaching English to Speakers of Other Languages (TESOL)':exam==='TEYL'?'Teaching English to Young Learners (TEYL)':exam==='TESL'?'Teaching English as a Second Language (TESL)':exam==='TEAL'?'Teaching English as an Additional Language (TEAL)':display;
- let subtitle=course.replace(/\s*\([^)]*\)$/,''), officialTitle='OFFICIAL '+(tefl?'TEFL':display.toUpperCase())+' CERTIFICATE';
+ let subtitle=course.replace(/\s*\([^)]*\)$/,''), officialTitle='OFFICIAL '+(tefl?'TEFL':tesol?'TESOL':display.toUpperCase())+' CERTIFICATE';
  let title=tefl?'TEFL Certificate':tesol?'TESOL Certificate':'Professional Certificate';
  let first='Professional Teacher Training and Certification',last='Excellence in English Language Teaching and Professional Development';
  let desc=tefl?'This certificate is awarded in recognition of the successful fulfillment of all prescribed course requirements and assessments, demonstrating professional knowledge and competence in English language teaching.':'This certificate is awarded in recognition of the successful fulfillment of the prescribed training requirements and assessments, demonstrating professional knowledge and competence in the stated field.';

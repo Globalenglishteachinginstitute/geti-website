@@ -91,7 +91,7 @@ function getiClassicTeflDocument(c,details){
 
  doc.title='GETI | '+displayProgram+' Certificate';
  const official=[...doc.querySelectorAll('b')].find(el=>/OFFICIAL\s+TEFL\s+CERTIFICATE/i.test(el.textContent));
- if(official&&!tefl)official.textContent='OFFICIAL '+displayProgram.toUpperCase()+' CERTIFICATE';
+ if(official&&!tefl)official.textContent='OFFICIAL '+(tesol?'TESOL':displayProgram.toUpperCase())+' CERTIFICATE';
  const h1=doc.querySelector('h1');if(h1)h1.textContent=tefl?'TEFL Certificate':tesol?'TESOL Certificate':'Professional Certificate';
  const eyebrow=doc.querySelector('.eyebrow');if(eyebrow)eyebrow.textContent=teaching?'PROFESSIONAL TRAINING':'PROFESSIONAL EXAMINATION';
  const intro=doc.querySelectorAll('.intro')[1];if(intro&&!tefl)intro.textContent=teaching?'has successfully completed the professional training program in':'has successfully completed and passed the examination in';
