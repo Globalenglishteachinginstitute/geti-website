@@ -172,13 +172,17 @@ function transcriptSubjectName(r,s,name){
   const stripped=String(name).replace(/^Step\s+(?:10|[1-9])\s*[-–—:|]\s*/i,'').trim();
   return stripped||name;
 }
-export async function makeAcademicTranscriptPdf(r,official){
- const subjects=Array.isArray(r.subjects)?r.subjects.filter(x=>x&&typeof x==='object'):[],score=Math.round(number(r.percentage)),hours=getiRecordedExamHours(r),allocation=transcriptHoursAllocation(subjects,hours);
+const advancedGrade=p=>p>=98?'A+':p>=95?'A':p>=90?'A-':p>=85?'B+':p>=80?'B':p>=75?'B-':p>=60?'C':'F';
+  const advancedPct=p=>number(p).toFixed(2)+'%';
+  const advancedOverall=r=>{const rows=r.subjects||[],max=rows.reduce((sum,x)=>sum+number(x.weightedMax),0),earned=rows.reduce((sum,x)=>sum+number(x.weightedScore),0);return max>0?earned/max*100:number(r.percentage);};
+  export async function makeAcademicTranscriptPdf(r,official){
+ const subjects=Array.isArray(r.subjects)?r.subjects.filter(x=>x&&typeof x==='object'):[],advanced=isAdvancedStepTranscript(r),score=advanced?advancedOverall(r):Math.round(number(r.percentage)),hours=getiRecordedExamHours(r),allocation=transcriptHoursAllocation(subjects,hours);
+ const scoreFormat=advanced?advancedPct:fmt,scoreGrade=advanced?advancedGrade:grade;
  const k=getiExamCertificateFamily(r.program),teaching=k==='TEFL'||k==='TESOL';
  const G=await setup(r,official,'OFFICIAL ACADEMIC TRANSCRIPT',teaching);
  const {doc,sans,bold,serif,serifBold,italic,logo,left,right,stamp,rect,line,image,wrap,t,fit,qr,pattern,signatures}=G;
  const id=String(official.id),date=examDate(r),name=clean(r.name).toUpperCase(),candidate=String(r.candidate_id||'');
- const data=subjects.map((s,i)=>{const d=rowData(s);return {name:transcriptSubjectName(r,s,d.name),hours:String(allocation.values[i]??'—'),pct:fmt(d.pct),grade:d.grade,gpa:gpa(d.pct),mention:mention(d.pct)};});
+ const data=subjects.map((s,i)=>{const d=rowData(s);return {name:transcriptSubjectName(r,s,d.name),hours:String(allocation.values[i]??'—'),pct:scoreFormat(advanced?number(s.percentage):d.pct),grade:d.grade,gpa:gpa(advanced?number(s.percentage):d.pct),mention:mention(advanced?number(s.percentage):d.pct)};});
  if(teaching){
   // Original TEFL/TESOL artwork uses 1414 × 2000 SVG coordinates.
   const S=W/1414,Y=H/2000;
@@ -205,8 +209,8 @@ export async function makeAcademicTranscriptPdf(r,official){
   row(['No','SUBJECT','HOURS','%','GRADE','GPA','Description'],648,true);
   const sz=Math.min(24,step*.67),rep=m=>m==='Excellence'?'Excellent':m;
   data.forEach((d,i)=>row([String(i+1).padStart(2,'0'),d.name,d.hours,d.pct,d.grade,d.gpa,rep(d.mention)],690+(i+.5)*step+sz*.33,false,sz));
-  row(['TOTAL',k+' PROGRAM',hours||'—',fmt(score),grade(score),gpa(score),rep(mention(score))],1422-step/2+sz*.33,true,sz);
-  [['FINAL ACADEMIC RESULT',84,1493,650,true],['Overall Average: '+fmt(score),84,1527,640],['Final Grade: '+grade(score),84,1561,640],['Overall GPA: '+gpa(score),859,1493,470],['Total Training Hours: '+(hours||'—'),859,1527,470],['Final Result: PASSED',859,1561,470]].forEach(([v,x,y,w,b])=>T(v,x,y,w,25,b,black,'left'));
+  row(['TOTAL',k+' PROGRAM',hours||'—',scoreFormat(score),scoreGrade(score),gpa(score),rep(mention(score))],1422-step/2+sz*.33,true,sz);
+  [['FINAL ACADEMIC RESULT',84,1493,650,true],['Overall Average: '+scoreFormat(score),84,1527,640],['Final Grade: '+scoreGrade(score),84,1561,640],['Overall GPA: '+gpa(score),859,1493,470],['Total Training Hours: '+(hours||'—'),859,1527,470],['Final Result: PASSED',859,1561,470]].forEach(([v,x,y,w,b])=>T(v,x,y,w,25,b,black,'left'));
   if(allocation.allocated)T('Hours represent allocated curriculum training time, not measured attendance.',84,1590,1240,18,false,black,'left');
   T('This transcript records the student’s results for the '+(hours?hours+'-hour ':'')+k+' program at the Global English Teaching Institute.',84,1613,1240,21,false,black,'left');
   T('Scan the QR code to verify the certificate associated with this academic record.',84,1649,1240,21,false,black,'left');
@@ -222,7 +226,7 @@ export async function makeAcademicTranscriptPdf(r,official){
   y=t('Student ID: '+candidate+'  •  Duration: '+(hours?hours+' Hours':'Duration not recorded'),X,y,B,11.5,sans)+mm(3);
   y=t('Academic Results',X,y,B,14,bold)+2;
   const col=[.40,.11,.11,.10,.10,.18].map(v=>v*B);let start=[X];col.forEach(v=>start.push(start.at(-1)+v));
-  const rows=[...data.map(d=>[d.name,d.hours,d.pct,d.grade,d.gpa,d.mention]),...(!data.length?[['Subject details not available','','','','','']]:[]),...(data.length?[['TOTAL PROGRAM',hours||'—',fmt(score),grade(score),gpa(score),mention(score)]]:[])];
+  const rows=[...data.map(d=>[d.name,d.hours,d.pct,d.grade,d.gpa,d.mention]),...(!data.length?[['Subject details not available','','','','','']]:[]),...(data.length?[['TOTAL PROGRAM',hours||'—',scoreFormat(score),scoreGrade(score),gpa(score),mention(score)]]:[])];
   const header=['Subject','Hours','Score','Grade','GPA','Mention'];
   const footerY=H-mm(61),reserve=mm(44);let size=11.5,pad=mm(1);
   const rh=(row,f)=>Math.max(...row.map((v,i)=>wrap(v,f,size,col[i]-(i===5?8:4)).length))*size*1.16+2*pad;
@@ -231,7 +235,7 @@ export async function makeAcademicTranscriptPdf(r,official){
   if(y+tableHeight()+reserve>footerY)throw Error('Transcript requires a larger page layout');
   function rowDraw(row,head=false,strong=false){let f=head||strong?bold:sans,h=rh(row,f);row.forEach((v,i)=>t(v,start[i]+(i===5?6:2),y+pad,col[i]-(i===5?8:4),size,f,i===0||i===5?'left':'right',black,1.16));y+=h;line(X,y,R,y,head?rgb(.07,.22,.36):gray,head?1.25:.5);}
   rowDraw(header,true);rows.forEach((row,i)=>rowDraw(row,false,!!data.length&&i===rows.length-1));y+=mm(3);
-  const stats=[['Overall Score',fmt(score)],['Overall Grade',grade(score)],['Overall GPA',gpa(score)],['Mention',mention(score)],['Result','PASSED']];
+  const stats=[['Overall Score',scoreFormat(score)],['Overall Grade',scoreGrade(score)],['Overall GPA',gpa(score)],['Mention',mention(score)],['Result','PASSED']];
   rect(X,y,B,mm(14),rgb(.93,.96,.98));stats.forEach(([a,b],i)=>{let x=X+mm(3)+i*(B-mm(6))/5,w=(B-mm(6))/5-2;t(a,x,y+mm(2),w,9.5,sans);fit(b,x,y+mm(7),w,14,bold);});y+=mm(16);
   y=t('The academic results listed above reflect the candidate’s recorded examination performance. Academic mention awarded: '+mention(score)+'.'+(allocation.allocated?' Hours represent allocated curriculum training time, not measured attendance.':''),X,y,B,10.5,sans,'left',black,1.35)+mm(3);
   if(y+13>footerY)throw Error('Transcript information overlaps footer');
@@ -244,7 +248,7 @@ export async function makeAcademicTranscriptPdf(r,official){
 }
 export async function makeRecommendationPdf(r,official){
  const {doc,sans,bold,serif,serifBold,italic,logo,rect,line,image,wrap,t,fit,pattern,signatures}=await setup(r,official,'LETTER OF RECOMMENDATION');
- const X=mm(20),B=W-2*X,R=W-X,name=clean(r.name).toUpperCase(),hours=getiRecordedExamHours(r),score=number(r.percentage),program=getiDisplayWording(r.program||'GETI Examination');
+ const X=mm(20),B=W-2*X,R=W-X,name=clean(r.name).toUpperCase(),hours=getiRecordedExamHours(r),score=isAdvancedStepTranscript(r)?advancedOverall(r):number(r.percentage),program=getiDisplayWording(r.program||'GETI Examination');
  const candidate=String(r.candidate_id||'');
  pattern();let y=mm(20);image(logo,(W-mm(35))/2,y,mm(35),mm(32));y+=mm(33);
  for(const [a,f,size,after] of [['GLOBAL ENGLISH TEACHING INSTITUTE',serifBold,12,1],['English Language Education • Academic Assessment • Professional Development',serif,8.5,1],['OFFICE OF ACADEMIC AFFAIRS AND CERTIFICATION',serifBold,9,2],['LETTER OF RECOMMENDATION',serifBold,23,1.5],['Academic and Professional Recommendation',serifBold,11,1.5],['In Recognition of Academic Excellence, Language Proficiency and Professional Competence',italic,10,1.5],['GENERATED FROM THE PASSED EXAMINATION RECORD',serifBold,8.8,1.2],['Excellence • Integrity • Knowledge • Professionalism',serifBold,8.7,1],['www.getienglish.com',serifBold,8.7,3]])y=t(a,X,y,B,size,f,'center',black,1.10)+mm(after);
@@ -253,7 +257,7 @@ export async function makeRecommendationPdf(r,official){
  y=t('Student ID: '+candidate+(hours?' • Duration: '+hours+' Hours':''),X,y,B,11,serif)+mm(5);
  const paragraphs=[
  `On behalf of the Global English Teaching Institute (GETI), we are pleased to recommend ${name} for academic and professional opportunities relevant to the candidate’s demonstrated competencies. The candidate successfully completed the ${program} examination${hours?' ('+hours+' Hours)':''}, as documented in the examination record.`,
- `The candidate achieved an overall score of ${score}%, a grade of ${grade(score)}, and a GPA of ${gpa(score)}/4.0, with the academic distinction of ${mention(score)}. These results provide a documented indication of the candidate’s achievement in the areas assessed by the examination.`,
+ `The candidate achieved an overall score of ${isAdvancedStepTranscript(r)?advancedPct(score):score+'%'}, a grade of ${isAdvancedStepTranscript(r)?advancedGrade(score):grade(score)}, and a GPA of ${gpa(score)}/4.0, with the academic distinction of ${mention(score)}. These results provide a documented indication of the candidate’s achievement in the areas assessed by the examination.`,
  'This academic achievement represents a meaningful foundation for continued learning and professional development. The competencies assessed through the examination may support further studies, specialized training, and responsibilities relevant to the candidate’s field of qualification.',
  `In consideration of the recorded examination results, we recommend ${name} for appropriate educational, training, and employment opportunities. We encourage prospective institutions and employers to consider this academic record alongside their own admission or recruitment requirements.`,
  'We extend our best wishes to the candidate in future academic and professional endeavors. For further information concerning the recorded results or document verification, please consult the GETI verification service at getienglish.com.',

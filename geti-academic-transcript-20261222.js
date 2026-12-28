@@ -1561,11 +1561,15 @@ function transcriptSubjectName(r,s,name){
   const stripped=String(name).replace(/^Step\s+(?:10|[1-9])\s*[-–—:|]\s*/i,'').trim();
   return stripped||name;
 }
+  const advancedGrade=p=>p>=98?'A+':p>=95?'A':p>=90?'A-':p>=85?'B+':p>=80?'B':p>=75?'B-':p>=60?'C':'F';
+  const advancedPct=p=>number(p).toFixed(2)+'%';
+  const advancedOverall=r=>{const rows=r.subjects||[],max=rows.reduce((sum,x)=>sum+number(x.weightedMax),0),earned=rows.reduce((sum,x)=>sum+number(x.weightedScore),0);return max>0?earned/max*100:number(r.percentage);};
   function buildTranscript(r){
     if(!r)return '';
     // Use the subjects recorded by THIS exam attempt, never a fixed TESOL/TEFL list.
     const subjects=Array.isArray(r.subjects)?r.subjects.filter(x=>x&&typeof x==='object'):[];
-    const score=Math.round(number(r.percentage));
+    const advanced=isAdvancedStepTranscript(r),score=advanced?advancedOverall(r):Math.round(number(r.percentage));
+    const scoreFormat=advanced?advancedPct:fmt,scoreGrade=advanced?advancedGrade:grade;
     const passed=String(r.status||'').toUpperCase()==='PASSED';
     const provisional=String(r.status||'').toUpperCase()==='PENDING REVIEW';
     const hours=getiRecordedExamHours(r);
@@ -1588,8 +1592,8 @@ function transcriptSubjectName(r,s,name){
     const transcriptId=!passed&&!provisional?'':String(r.transcript_id||r.transcriptId||(certificate&&/^GETI-CERT\d+$/i.test(certificate)?'GETI-TR-'+certificate.slice(9):candidate?'GETI-TR-'+candidate+'-'+(valid?date.getTime():'UNDATED'):'Not assigned'));
     const qr=certLink?'<div class="geti-tr-qr"><a href="'+htmlEscape(certLink)+'" target="_blank" rel="noopener"><img alt="GETI verification QR code" style="display:block!important;visibility:visible!important;opacity:1!important;width:25mm!important;height:25mm!important;max-width:none!important;object-fit:contain;background:transparent" width="94" height="94" loading="eager" src="'+getiLocalQr(certLink)+'"></a><span class="geti-tr-qr-label">Scan to Verify</span>'+(!/^GETI-CERT\d+$/i.test(certificate)?'<span class="geti-tr-qr-note">Certificate verification requires an officially issued certificate ID.</span>':'')+'</div>':'<div class="geti-tr-qr"><span class="geti-tr-qr-label">'+(passed?'Certificate ID pending':'')+'</span></div>';
     const mention=v=>v>=90?'Excellence':v>=80?'Very Good':v>=70?'Good':v>=60?'Satisfactory':'Needs Improvement';
-    const rows=subjects.map(function(s,i){const d=rowData(s);return '<tr><td>'+htmlEscape(transcriptSubjectName(r,s,d.name))+'</td><td>'+htmlEscape(moduleHours.values[i]??'—')+'</td><td>'+fmt(d.pct)+'</td><td>'+htmlEscape(d.grade)+'</td><td>'+gpa(d.pct)+'</td><td>'+mention(d.pct)+'</td></tr>';}).join('')||'<tr><td colspan="6">Subject details not available</td></tr>';
-    const totalRow=subjects.length?'<tfoot><tr style="font-weight:bold"><td>TOTAL PROGRAM</td><td>'+htmlEscape(hours||'—')+'</td><td>'+fmt(score)+'</td><td>'+grade(score)+'</td><td>'+gpa(score)+'</td><td>'+mention(score)+'</td></tr></tfoot>':'';
+    const rows=subjects.map(function(s,i){const d=rowData(s);return '<tr><td>'+htmlEscape(transcriptSubjectName(r,s,d.name))+'</td><td>'+htmlEscape(moduleHours.values[i]??'—')+'</td><td>'+scoreFormat(advanced?number(s.percentage):d.pct)+'</td><td>'+htmlEscape(d.grade)+'</td><td>'+gpa(advanced?number(s.percentage):d.pct)+'</td><td>'+mention(advanced?number(s.percentage):d.pct)+'</td></tr>';}).join('')||'<tr><td colspan="6">Subject details not available</td></tr>';
+    const totalRow=subjects.length?'<tfoot><tr style="font-weight:bold"><td>TOTAL PROGRAM</td><td>'+htmlEscape(hours||'—')+'</td><td>'+scoreFormat(score)+'</td><td>'+scoreGrade(score)+'</td><td>'+gpa(score)+'</td><td>'+mention(score)+'</td></tr></tfoot>':'';
     const state=provisional?'PENDING REVIEW':passed?'PASSED':'FAILED';
     const desc=provisional?'Provisional examination results. Pending academic review. This document does not certify successful completion.':passed?'The academic results listed above reflect the candidate’s recorded examination performance. Academic mention awarded: '+mention(score)+'.':'This transcript records examination performance and does not certify successful completion.';
     const k=[r.program,r.examTitle,r.exam,r.baseExam,r.exam_name].map(x=>getiExamCertificateFamily(x)).find(x=>x==='TEFL'||x==='TESOL');
@@ -1632,8 +1636,8 @@ function transcriptSubjectName(r,s,name){
         const d=rowData(s),h=moduleHours.values[i]??'—';
         row([String(i+1).padStart(2,'0'),d.name,h,fmt(d.pct),d.grade,gpa(d.pct),report(d.pct)],690+(i+.5)*step+sz*.33,false,sz);
       });
-      row(['TOTAL',k+' PROGRAM',hours||'—',fmt(score),grade(score),gpa(score),report(score)],1422-step/2+sz*.33,true,sz);
-      art+=D('FINAL ACADEMIC RESULT',84,1493,650,24,true)+D('Overall Average: '+fmt(score),84,1527,640)+D('Final Grade: '+grade(score),84,1561,640)+D('Overall GPA: '+gpa(score),859,1493,470)+D('Total Training Hours: '+(hours||'—'),859,1527,470)+D('Final Result: '+state,859,1561,470);
+      row(['TOTAL',k+' PROGRAM',hours||'—',scoreFormat(score),scoreGrade(score),gpa(score),report(score)],1422-step/2+sz*.33,true,sz);
+      art+=D('FINAL ACADEMIC RESULT',84,1493,650,24,true)+D('Overall Average: '+scoreFormat(score),84,1527,640)+D('Final Grade: '+scoreGrade(score),84,1561,640)+D('Overall GPA: '+gpa(score),859,1493,470)+D('Total Training Hours: '+(hours||'—'),859,1527,470)+D('Final Result: '+state,859,1561,470);
       if(moduleHours.allocated)art+=D('Hours represent allocated curriculum training time, not measured attendance.',84,1590,1240,18);
       art+=D(passed?'This transcript records the student’s results for the '+(hours?hours+'-hour ':'')+k+' program at the Global English Teaching Institute.':desc,84,1613,1240,21);
       art+=D(certLink?'Scan the QR code to verify the certificate associated with this academic record.':passed?'Certificate verification is pending.':'',84,1649,1240,21);
@@ -1649,7 +1653,7 @@ function transcriptSubjectName(r,s,name){
       '<header><div class="title-wrap"><h1>'+(provisional?'PROVISIONAL ACADEMIC':passed&&certLink?'OFFICIAL ACADEMIC':'ACADEMIC')+'<br>TRANSCRIPT</h1><div class="kicker">'+(provisional?'Provisional Record of Academic Results':passed&&!certLink?'Passed examination record — certificate verification pending':'Official Record of Academic Achievement')+'</div></div><div class="brand-card"><img class="geti-tr-logo" src="'+logo+'" alt="GETI official logo"></div></header>'+
       '<div class="top-row"><div class="identity"><p class="intro">This is to certify that</p><h2 class="student">'+name+'</h2><p class="outcome">'+(passed?'has successfully completed the following examination:':'has undertaken the following examination:')+'</p><h3 class="program">'+program+'</h3><div class="meta">Student ID: '+htmlEscape(candidate)+' &nbsp; • &nbsp; Duration: '+durationText+'</div></div></div>'+
       '<div class="table-title">Academic Results</div><table class="geti-tr-table"><thead><tr><th>Subject</th><th>Hours</th><th>Score</th><th>Grade</th><th>GPA</th><th>Mention</th></tr></thead><tbody>'+rows+'</tbody>'+totalRow+'</table>'+
-      '<div class="summary">'+stat('Overall Score',fmt(score))+stat('Overall Grade',grade(score))+stat('Overall GPA',gpa(score))+stat('Mention',provisional?'—':mention(score))+stat('Result',state,passed||provisional?'':'failed')+'</div><p class="statement">'+desc+(moduleHours.allocated?' Hours represent allocated curriculum training time, not measured attendance.':'')+'</p>'+
+      '<div class="summary">'+stat('Overall Score',scoreFormat(score))+stat('Overall Grade',scoreGrade(score))+stat('Overall GPA',gpa(score))+stat('Mention',provisional?'—':mention(score))+stat('Result',state,passed||provisional?'':'failed')+'</div><p class="statement">'+desc+(moduleHours.allocated?' Hours represent allocated curriculum training time, not measured attendance.':'')+'</p>'+
       '<footer class="footer geti-tr-footer"><div class="issued">Date of issue: <strong>'+htmlEscape(dateDisplay)+'</strong></div>'+(provisional?'':'<div class="signatures">'+sig(left,'geti-tr-director-signature','Moushi Amzara','Academic Director')+(certLink?qr:'<div style="text-align:center;font-size:8pt">'+(passed?'Verification ID pending':'')+'</div>')+sig(right,'geti-tr-second-signature','White Amzhou','Head of Certification')+'</div>')+
       '<div class="legal"><div class="legal-left">GETI — GLOBAL ENGLISH TEACHING INSTITUTE<br>Official academic record'+(certLink?' generated for transcript verification.':'.')+'</div><div>www.getienglish.com</div></div>'+(certLink?'<div class="geti-tr-footer-ids"><div>Transcript ID: '+htmlEscape(transcriptId)+'</div><div>Certificate ID: '+htmlEscape(certificate)+'</div></div>':'')+'</footer></section>';
   }
