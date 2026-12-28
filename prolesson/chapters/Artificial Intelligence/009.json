@@ -1,0 +1,367 @@
+{
+  "title": "Model Evaluation",
+  "subtitle": "Measure machine learning performance using appropriate data splits, metrics, baselines, error analysis and documented limitations.",
+  "objectives": [
+    "Distinguish training, validation and final test data and prevent leakage.",
+    "Calculate and interpret classification and regression metrics using fictional worked examples.",
+    "Choose evaluation measures that match an intended use and compare with a meaningful baseline.",
+    "Investigate errors, uncertainty, subgroup performance and changes in deployment conditions.",
+    "Document an evaluation without claiming guarantees unsupported by the evidence."
+  ],
+  "sections": [
+    {
+      "heading": "What an evaluation measures",
+      "paragraphs": [
+        "A machine learning model maps input information to an output using patterns learned from data. Model evaluation investigates how well those outputs serve a defined purpose under specified conditions. A model that performs well on examples already used to fit its parameters may not perform well on new examples. Therefore, evaluation usually requires evidence separate from training. It should also examine whether the chosen metric answers the practical question, whether the evaluation examples reflect intended use, and what kinds of failures might result.",
+        "Consider a fictional workshop that uses a model to predict whether a repair request belongs to the electrical category or another category. The model is not being evaluated merely because it produces a category for each record. A useful evaluation asks how often its categorization agrees with independently established reference labels, whether it misses electrical requests, and whether mistaken classifications create extra work. Because requests may contain unusual wording, the evaluation should include varied examples representative of the intended workflow, without exposing unnecessary personal information.",
+        "Define the evaluation target before choosing a metric. Classification predicts labels; regression predicts numerical values; ranking orders items by a score; generative systems produce text or other content requiring evaluation of criteria appropriate to the output. The ground truth or reference label is the comparison target, though real labels may sometimes contain uncertainty, disagreement or error. Establish how labels were obtained and review their quality. A high numerical score against unreliable labels might not establish useful performance.",
+        "Metrics summarize particular aspects of observed outcomes. No single metric establishes that a model is safe, accurate, fair and appropriate for every future situation. For example, accuracy may be high when a rare class is almost always missed. A low average regression error may conceal several large mistakes. An evaluation is strongest when it combines relevant quantitative metrics, explicit test conditions and targeted qualitative examination of examples."
+      ]
+    },
+    {
+      "heading": "Data splitting, baselines and leakage",
+      "paragraphs": [
+        "In a typical development workflow, examples have three different roles. Fitting the model uses training examples; comparison of candidates, threshold adjustment and selection of settings use validation examples. Separate test examples remain untouched until the development choices are settled and the chosen candidate is ready for final assessment. If a developer checks test results repeatedly and adjusts the model until the test score improves, the test set has become part of the development process. The reported result is less credible as an independent estimate. Use a new untouched evaluation set when independence has been compromised.",
+        "The split should reflect how the model will be used. Random splitting may be appropriate for independently sampled records, but it can be misleading if related records occur repeatedly. Suppose a warehouse dataset contains several nearly identical entries from the same transaction. Randomly placing entries from one transaction into both training and test sets might make the evaluation unrealistically easy. Group related records together when relevant. In forecasting, training on past observations and testing on later observations often better represents the actual task than random mixing, because future outcomes are unavailable when predictions are made.",
+        "Data leakage occurs when model development receives information that would not legitimately be available during prediction or evaluation. An example of target leakage is including a final repair completion code as an input when predicting repair category at the moment a request arrives. The completion code may indirectly reveal the correct output but would not yet exist at prediction time. Other leakage occurs when preprocessing steps such as normalization or feature selection use information from the complete dataset before splitting. Fit such transformations only on the training data within each applicable split or fold, then apply them to held-out examples.",
+        "Cross-validation estimates performance by repeatedly training and evaluating across folds of development data. In a simple five-fold example, the data are divided into five parts; each part serves as a validation fold while the remaining parts train a model. The five results can be summarized with their mean and spread. This technique can help with model comparison when data are limited, but it does not allow repeated tuning on a separately reserved final test set. Group-aware or time-aware splits may still be required.",
+        "A baseline is a simple reference that establishes what performance can be achieved without the proposed complexity. For binary classification, always predicting the most common class is a possible baseline. For forecasting, predicting the previous observed value may be a useful baseline in some tasks. Compare models on the same evaluation cases and metric, and document any differences in input information or available resources. Extra complexity is justified by relevant improvements, not merely because a model is newer."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Data role",
+            "Allowed use",
+            "Common misuse"
+          ],
+          "rows": [
+            [
+              "Training",
+              "Fit model parameters and training transformations.",
+              "Reporting training accuracy as independent evidence."
+            ],
+            [
+              "Validation",
+              "Choose models, settings and thresholds.",
+              "Treating repeatedly tuned performance as final independent evidence."
+            ],
+            [
+              "Test",
+              "Assess selected system on held-out examples.",
+              "Adjusting the system repeatedly after inspecting the test results."
+            ],
+            [
+              "Group or time split",
+              "Reflect related records or prediction chronology.",
+              "Mixing near duplicates or future information across sets."
+            ],
+            [
+              "Baseline",
+              "Compare with a simple reference using comparable conditions.",
+              "Comparing scores from incompatible datasets or metrics."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Classification metrics and threshold choice",
+      "paragraphs": [
+        "For a binary classification task, define which class is positive. Suppose a model flags documents requiring manual review. A true positive is a document actually requiring review that is flagged. A false positive is a document not requiring review that is flagged. A false negative is a document requiring review that is not flagged. A true negative is a document not requiring review that is not flagged. These four counts form a confusion matrix. The labels positive and negative describe categories here; they do not imply whether an outcome is morally good or bad.",
+        "Imagine 100 evaluation documents, of which 20 actually require manual review. The system flags 16 of those 20 and misses four. It also flags eight of the 80 documents not requiring review, leaving 72 correctly unflagged. The four counts are therefore TP 16, FN 4, FP 8 and TN 72.",
+        "Accuracy equals correctly classified examples divided by all examples: (16 + 72) / 100 = 0.88, or 88 percent. Precision for the positive class equals true positives divided by all predicted positives: 16 / 24, approximately 66.7 percent. Recall equals true positives divided by all actual positives: 16 / 20 = 80 percent. Specificity equals true negatives divided by all actual negatives: 72 / 80 = 90 percent. The F1 score is the harmonic mean of precision and recall, often expressed as twice TP divided by twice TP plus FP plus FN. Here it is 32 / 44, approximately 72.7 percent.",
+        "Precision answers, Among items flagged, what proportion truly required review? Recall answers, Among items actually requiring review, what proportion was flagged? They are not interchangeable. If manual reviewers have limited time, false positives may be expensive; if missing a required review has substantial consequences, false negatives may matter more. A choice should reflect the intended workflow and the consequences of mistakes. If no cases are predicted positive, precision has a zero denominator; if no actual positives occur, recall has a zero denominator. Report such metrics as undefined or according to an explicit documented convention, rather than pretending that the data support a reliable estimate.",
+        "Consider a separate dataset containing 990 routine documents and ten requiring review. A model predicting no review for every document achieves 99 percent accuracy but zero recall for the review-required class. Such a model may be inappropriate despite its high overall accuracy. The example illustrates why the class distribution, baseline and confusion matrix matter.",
+        "Many classifiers generate scores that can be converted into labels using a threshold. Reducing a threshold may flag more items, potentially catching more actual positives while also creating more false positives. Raising it may reduce review workload but miss more required cases. Evaluate alternative thresholds using development data and choose one based on stated criteria; then evaluate that selected threshold on independent test data. A threshold is an operating choice, not a universally correct number. Curves that summarize performance across thresholds can be useful, but the performance at the intended operating threshold remains important."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Reference category",
+            "Predicted review",
+            "Predicted no review",
+            "Total"
+          ],
+          "rows": [
+            [
+              "Review required",
+              "True positives 16",
+              "False negatives 4",
+              "20"
+            ],
+            [
+              "Review not required",
+              "False positives 8",
+              "True negatives 72",
+              "80"
+            ],
+            [
+              "Total",
+              "24",
+              "76",
+              "100"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Regression metrics and numerical errors",
+      "paragraphs": [
+        "Regression models predict numerical values, such as delivery duration or energy consumption. For evaluation, define the residual carefully. In the following example, the signed prediction error is predicted value minus actual value. A positive error means overprediction and a negative error means underprediction. Mean signed error can reveal an overall tendency toward overprediction or underprediction, but positive and negative errors can cancel. Use absolute or squared errors to summarize magnitude when appropriate.",
+        "Suppose actual durations for four fictional repair jobs are 10, 12, 15 and 19 minutes. Predictions are 11, 10, 18 and 18 minutes. The signed errors are +1, -2, +3 and -1. The mean signed error equals (1 - 2 + 3 - 1) / 4 = 0.25 minute. Mean absolute error (MAE) equals the sum of absolute errors divided by the number of observations: (1 + 2 + 3 + 1) / 4 = 1.75 minutes. Mean squared error (MSE) equals (1 + 4 + 9 + 1) / 4 = 3.75 squared minutes. Root mean squared error (RMSE) is the square root of MSE, approximately 1.94 minutes.",
+        "MAE expresses the average absolute magnitude in the original units. RMSE also uses the original units but gives relatively greater influence to larger errors through squaring. Choose metrics according to the cost of errors and communication needs. An average error does not establish a maximum error. Report additional information, such as a distribution of absolute errors or selected failure examples, where appropriate. Percentage error measures may become undefined or unstable when actual values are zero or close to zero; choose another appropriate metric or describe the handling explicitly."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Repair example",
+            "Actual minutes",
+            "Predicted minutes",
+            "Signed error",
+            "Absolute error",
+            "Squared error"
+          ],
+          "rows": [
+            [
+              "A",
+              "10",
+              "11",
+              "1",
+              "1",
+              "1"
+            ],
+            [
+              "B",
+              "12",
+              "10",
+              "-2",
+              "2",
+              "4"
+            ],
+            [
+              "C",
+              "15",
+              "18",
+              "3",
+              "3",
+              "9"
+            ],
+            [
+              "D",
+              "19",
+              "18",
+              "-1",
+              "1",
+              "1"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Error analysis, robustness and responsible interpretation",
+      "paragraphs": [
+        "After measuring overall performance, inspect examples where the system fails. Group errors by meaningful characteristics relevant to the intended task. In document classification, investigate whether short ambiguous descriptions, unusual terminology or poorly recorded labels account for a disproportionate share of errors. Review representative successes too; otherwise the investigation may miss systematic differences between easy and difficult cases. Document the sampling method so a few striking examples are not mistaken for a representative pattern.",
+        "Subgroup evaluation examines whether performance varies across relevant groups or contexts. For example, a model that categorizes service requests might work well on typed forms but poorly on requests transcribed from speech. Compare metrics with sample counts and acknowledge uncertainty, especially for small groups. Where sensitive attributes are relevant and their analysis is authorized, handle them according to applicable privacy and governance requirements. A single fairness metric cannot establish that every form of unfairness has been eliminated. Consider the task, stakeholders and consequences of errors.",
+        "A sample-based metric is an estimate rather than permanent knowledge of the true future performance. Two models with nearly equal results on a small test set may not be meaningfully different. Where feasible, assess uncertainty using suitable statistical procedures, such as a confidence interval or repeated evaluation on representative samples, considering dependence and the sampling design. Keep the comparison conditions consistent and avoid choosing a winner solely from a tiny numerical difference.",
+        "Generative models require criteria specific to their output, such as factual grounding in provided material, instruction following, completeness and appropriate handling of uncertainty. A response may be fluent and still wrong. Use independent checks, clear rating instructions, and human review when necessary. Do not accept a generated answer solely because another automated system assigns it a high score. Tests should reflect intended use and include challenging, realistic cases rather than only familiar prompts.",
+        "Deployment can introduce new conditions. Data distribution may change, input quality may deteriorate, or the relationship between inputs and desired outputs may shift. Monitor relevant indicators, gather reliable outcome evidence where possible, and reassess when conditions change. A model that performed well on a particular historical test is not guaranteed to remain appropriate. Establish escalation and fallback arrangements for uncertain or high-consequence decisions. Record the model version, dataset provenance and time period, evaluation procedure, chosen threshold, metrics, limitations and known failure categories so future reviewers can interpret results."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Why reserve an independent test set?",
+          "answer": "To evaluate the selected model on examples not used for training or tuning."
+        },
+        {
+          "question": "Identify leakage in predicting future cancellations using a completed cancellation status.",
+          "answer": "The final status is not available at the intended prediction time and reveals the target."
+        },
+        {
+          "question": "What is a suitable split for linked records from the same transaction?",
+          "answer": "Keep related records together in the same split when evaluating performance on new transactions."
+        },
+        {
+          "question": "With TP 8, TN 70, FP 12 and FN 10, calculate accuracy.",
+          "answer": "(8 plus 70) divided by 100 equals 78 percent."
+        },
+        {
+          "question": "Calculate positive precision for the same data.",
+          "answer": "8 divided by 20 equals 40 percent."
+        },
+        {
+          "question": "Calculate recall for the same data.",
+          "answer": "8 divided by 18 is approximately 44.4 percent."
+        },
+        {
+          "question": "Calculate specificity for the same data.",
+          "answer": "70 divided by 82 is approximately 85.4 percent."
+        },
+        {
+          "question": "Why is 99 percent accuracy misleading if the model misses every rare positive?",
+          "answer": "The majority class dominates accuracy; recall on the positive class is zero."
+        },
+        {
+          "question": "Actual values are 4 and 8; predicted values are 5 and 5. Find MAE.",
+          "answer": "Absolute errors are 1 and 3; average is 2."
+        },
+        {
+          "question": "Calculate MSE for the same two observations.",
+          "answer": "(1 squared plus 3 squared) divided by 2 equals 5."
+        },
+        {
+          "question": "Find RMSE for the same observations.",
+          "answer": "Square root of 5, approximately 2.24."
+        },
+        {
+          "question": "Why can mean signed error be misleading?",
+          "answer": "Positive and negative errors may cancel even when individual errors are large."
+        },
+        {
+          "question": "Name a useful baseline for an imbalanced binary classification task.",
+          "answer": "Always predict the most frequent class, then compare relevant metrics including recall."
+        },
+        {
+          "question": "What should be recorded before comparing model results?",
+          "answer": "Dataset and split, model version, metric definitions, thresholds, evaluation conditions and baseline."
+        },
+        {
+          "question": "Why investigate performance on transcribed requests separately from typed requests?",
+          "answer": "Different input conditions may reveal errors concealed by an aggregate score."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "Which dataset is usually used to fit parameters?",
+      "options": [
+        "Final test data",
+        "Training data",
+        "Future unknown labels",
+        "Deployment reports only"
+      ],
+      "correct": 1,
+      "explanation": "Training data supplies examples used for fitting."
+    },
+    {
+      "question": "What is target leakage?",
+      "options": [
+        "Choosing a baseline",
+        "Measuring test accuracy",
+        "Using information unavailable at prediction time that reveals the outcome",
+        "Reporting multiple metrics"
+      ],
+      "correct": 2,
+      "explanation": "Such information makes the evaluation unrealistic."
+    },
+    {
+      "question": "TP is 20 and FP is 5. What is precision?",
+      "options": [
+        "80 percent",
+        "20 percent",
+        "25 percent",
+        "100 percent"
+      ],
+      "correct": 0,
+      "explanation": "Precision is 20 divided by 25."
+    },
+    {
+      "question": "TP is 20 and FN is 20. What is recall?",
+      "options": [
+        "100 percent",
+        "20 percent",
+        "80 percent",
+        "50 percent"
+      ],
+      "correct": 3,
+      "explanation": "Recall is 20 divided by all 40 actual positives."
+    },
+    {
+      "question": "Which metric averages absolute errors?",
+      "options": [
+        "MAE",
+        "Specificity",
+        "Accuracy",
+        "Precision"
+      ],
+      "correct": 0,
+      "explanation": "Mean absolute error measures average error magnitude."
+    },
+    {
+      "question": "What happens to many classification systems when a threshold is lowered?",
+      "options": [
+        "All errors vanish",
+        "More examples may be flagged, changing both true and false positives",
+        "The training set disappears",
+        "Accuracy always increases"
+      ],
+      "correct": 1,
+      "explanation": "Threshold choice trades types of errors."
+    },
+    {
+      "question": "Why include a simple baseline?",
+      "options": [
+        "To replace all evaluation",
+        "To hide complexity",
+        "To see whether the more complex model improves relevant performance",
+        "To avoid comparison"
+      ],
+      "correct": 2,
+      "explanation": "Baselines establish a meaningful reference."
+    },
+    {
+      "question": "What can subgroup evaluation reveal?",
+      "options": [
+        "Guaranteed universal correctness",
+        "The model source code",
+        "Permanent performance",
+        "Important differences obscured by aggregate measures"
+      ],
+      "correct": 3,
+      "explanation": "Aggregate results can hide performance differences."
+    },
+    {
+      "question": "When should an independent final test set be consulted for the selected model?",
+      "options": [
+        "After development choices are made",
+        "While repeatedly selecting every parameter",
+        "Before defining the task",
+        "Never"
+      ],
+      "correct": 0,
+      "explanation": "Holding out test data supports independent estimation."
+    },
+    {
+      "question": "Which conclusion is justified by high performance on one historical test?",
+      "options": [
+        "The model will never fail",
+        "It performed well under those measured conditions, with limitations",
+        "It is fair for all possible groups",
+        "It needs no monitoring"
+      ],
+      "correct": 1,
+      "explanation": "Evaluation findings depend on the evidence and conditions."
+    }
+  ],
+  "summary": [
+    "Separate fitting, model selection and final assessment and avoid leakage.",
+    "Choose metrics according to the task, class distribution and consequences of errors.",
+    "Use baselines, confusion matrices, regression errors and targeted error analysis.",
+    "Report uncertainty, subgroup performance, evaluation conditions and known limitations.",
+    "Reevaluate when the model or its operating environment changes."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — understanding evaluation metrics",
+      "lang": "en-US",
+      "transcript": "Hello. Let's evaluate a classifier together. Imagine our system flags documents for review. There are twenty documents that really need reviewing, and our system flags sixteen of them. It also flags eight documents that do not need review. First, ask how many documents it flagged in total. Sixteen plus eight gives twenty-four. Precision asks what fraction of those flags were correct. Sixteen divided by twenty-four is about sixty-seven percent. Recall asks a different question: of the twenty documents that actually needed review, how many did we catch? Sixteen divided by twenty is eighty percent. Now pause and think: if missed reviews are our main concern, which of these two metrics directly describes the fraction of needed reviews caught? Recall. A common mistake is believing high accuracy automatically means the system is useful. If only ten out of a thousand items need review, a model that never flags anything can still be ninety-nine percent accurate. It misses every positive case. Also remember that the test examples must be independent of the decisions you used to develop the model. If you keep choosing settings based on the same test results, that set becomes development evidence. Compare with a simple baseline, inspect the mistakes and explain the conditions under which you measured performance. A useful evaluation tells you what the model can do, what it struggles with and where further evidence is needed.",
+      "src": "audio/artificial-intelligence-009-01.mp3"
+    }
+  ]
+}
