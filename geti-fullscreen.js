@@ -49,9 +49,10 @@
  #geti-30-exams.geti-stage-detail #geti30ExamList{display:none!important}
  #geti-30-exams.geti-stage-list #geti30ExamPanel{display:none!important}
  #getiSecondArea[data-geti-fs-layer]{min-height:0!important}
- /* Student dashboard retains the existing movable help and notification controls.
-    Other isolated views (including exams, results and open dialogs) still hide them. */
- body[data-geti-fs]:has(#getiSecondArea[data-geti-fs-layer]) #getiRobotLaunch{z-index:2147483100!important}
+ /* Keep the help launcher above every isolated view except an ongoing examination.
+    Notification visibility remains limited to the student dashboard. */
+ body[data-geti-fs]:not([data-geti-exam-in-progress]) #getiRobotLaunch{z-index:2147483100!important}
+ body[data-geti-exam-in-progress] #getiRobotLaunch{display:none!important;visibility:hidden!important;pointer-events:none!important}
  body[data-geti-fs]:has(#getiSecondArea[data-geti-fs-layer]) #geti-cloud-bell{z-index:2147483646!important}
 
  [data-geti-fs-layer] :where(.geti-first-quick-grid,.geti-home-v2-program-list,.geti-live-stats-grid,.geti-tools-summary-grid,.geti-exam-progress){max-width:100%;min-width:0}
@@ -95,8 +96,9 @@
   let publicView = null, publicHistory = [], detailView = null, queued = false;
   let modalOrder = [];
   const ignored = el => /^(SCRIPT|STYLE|LINK|TEMPLATE|NOSCRIPT|META)$/.test(el.tagName);
-  const studentDashboardControl = (root,el) => root.id==='getiSecondArea' &&
-    (el.id==='getiRobotLaunch'||el.id==='geti-cloud-bell');
+  const persistentControl = (root,el) =>
+    (el.id==='getiRobotLaunch' && root.id!=='getiRobotPanel' && !document.body.hasAttribute('data-geti-exam-in-progress')) ||
+    (el.id==='geti-cloud-bell' && root.id==='getiSecondArea');
   const modalSelector = 'dialog[open],#myResultOverlay.show,#getCertOverlay.show,#baamOverlay.show,#getiCertificateRequestOverlay.open,#getiStudentToolsOverlay.open,#getiPartnerModal,#getiAccreditationAdminModal,#geti-edit-reg-backdrop,.geti-qr-modal,[role="dialog"][aria-modal="true"]';
   const visibleState = el => {
     if (!el || !el.isConnected || el.hidden || el.getAttribute('aria-hidden') === 'true') return false;
@@ -105,6 +107,19 @@
     }
     return el.tagName!=='DIALOG' || el.open;
   };
+  function examInProgress(){
+    // Only live exam questions, speaking tests and between-subject steps count.
+    // Registration, exam lists, final scores and certificate applications are not exams.
+    const classic=$('examPanel'), modern=$('geti30ExamPanel');
+    const active=(panel,selector)=>!!(panel?.classList.contains('active') && visibleState(panel) && panel.querySelector(selector));
+    return active(classic,'.exam-question,#examTimer,button[onclick="continueExam()"]') ||
+      active(modern,'.exam-question,#geti30Timer,.geti-voice-exam,.expert-exam-panel,button[onclick="continueGeti30Exam()"]');
+  }
+  function syncRobotVisibility(){
+    const running=examInProgress();
+    document.body.toggleAttribute('data-geti-exam-in-progress',running);
+    if(running && $('getiRobotPanel')?.open)$('getiRobotClose')?.click();
+  }
   function clearMarks(){
     for (const el of marked) {el.removeAttribute('data-geti-fs-away');el.removeAttribute('data-geti-fs-path');}
     for (const el of inerted) el.inert = false;
@@ -115,7 +130,7 @@
     for(let el=root;el&&el!==document.body;el=el.parentElement){
       const parent=el.parentElement;if(!parent)break;
       if(parent!==document.body)path.add(parent);
-      for(const sib of parent.children)if(sib!==el&&!ignored(sib)&&!studentDashboardControl(root,sib))away.add(sib);
+      for(const sib of parent.children)if(sib!==el&&!ignored(sib)&&!persistentControl(root,sib))away.add(sib);
     }
     for(const el of marked){if(!away.has(el))el.removeAttribute('data-geti-fs-away');if(!path.has(el))el.removeAttribute('data-geti-fs-path');}
     inerted=inerted.filter(el=>{if(away.has(el))return true;el.inert=false;return false;});
@@ -179,6 +194,7 @@
   function sync(){
     queued=false;
     if(isIndex){
+      syncRobotVisibility();
       const second=document.body.classList.contains('geti-second-area-open');
       if(second&&publicView){publicView=null;publicHistory=[];}
       const modal=findModal();
