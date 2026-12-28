@@ -240,14 +240,14 @@ function makePreview(c,detail){const section=node('section','preview-section');s
   const template=node('img','certificate-template');template.alt='GETI '+format.toUpperCase()+' certificate template';template.loading='lazy';template.src='https://getienglish.com/geti-'+format+'-original.png';
   // If a template is missing, show a clean illustrative preview, never a broken image.
   template.onerror=()=>{preview.replaceChildren();buildFallback(preview,c,detail);preview.append(node('div','preview-watermark','SAMPLE'))};preview.append(template);addReferenceSignatureOverlay(preview,format);
-  preview.append(node('div','dynamic-name',clean(c.name)));
+  preview.append(node('div','dynamic-name',clean(c.name).toUpperCase()));
   const hours=getHours(c,detail);if(hours)preview.append(node('div','dynamic-hours',hours+' Hours'));
   preview.append(node('div','dynamic-id',clean(c.id)));const date=getIssueDate(c);if(date)preview.append(node('div','dynamic-date',date));
   const qr=node('img','certificate-qr');qr.alt='QR leading to official GETI verification for '+clean(c.id);qr.loading='lazy';qr.src='https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=0&data='+encodeURIComponent(certificateURL);preview.append(qr);
  }else{buildFallback(preview,c,detail)}
  // Image is an illustrative certificate preview, not a downloadable official original.
  preview.append(node('div','preview-watermark','SAMPLE'));section.append(preview);section.append(node('p','preview-note','Contact us if you need the original certificate version, official digital file, further verification assistance, or additional document support services.'));return section}
-function buildFallback(preview,c,detail){const pane=node('div','fallback-certificate'),logo=node('img','');logo.src='https://getienglish.com/geti-logo.png';logo.alt='GETI logo';pane.append(logo,node('p','','GLOBAL ENGLISH TEACHING INSTITUTE'),node('h4','','Certificate of Achievement'),node('p','','This certificate is presented to'),node('strong','',c.name),node('p','',getiDisplayWording(detail.title)),node('p','','Certificate ID: '+clean(c.id)));preview.append(pane)}
+function buildFallback(preview,c,detail){const pane=node('div','fallback-certificate'),logo=node('img','');logo.src='https://getienglish.com/geti-logo.png';logo.alt='GETI logo';pane.append(logo,node('p','','GLOBAL ENGLISH TEACHING INSTITUTE'),node('h4','','Certificate of Achievement'),node('p','','This certificate is presented to'),node('strong','',clean(c.name).toUpperCase()),node('p','',getiDisplayWording(detail.title)),node('p','','Certificate ID: '+clean(c.id)));preview.append(pane)}
 function getiDisplayWording(value){
   return String(value==null?'':value)
     .replace(/\bCPD Accreditation International\b/gi,'CPDAI')

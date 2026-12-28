@@ -20,7 +20,7 @@ function getiClassicTeflDocument(c,details){
    }
  }
  const put=(id,v)=>{const el=doc.getElementById(id);if(el)el.textContent=String(v??'Not recorded');};
- put('student',c.name);
+ put('student',String(c.name??'').trim().toUpperCase());
  const holder=doc.getElementById('student');
  if(holder){
    const metrics=document.createElement('canvas').getContext('2d');
@@ -31,7 +31,8 @@ function getiClassicTeflDocument(c,details){
    holder.style.cssText='font-size:'+pt.toFixed(2)+'pt!important;text-align:'+(alignLeft?'left':'center')+';line-height:1.15;overflow-wrap:anywhere;text-wrap:'+(alignLeft?'wrap':'balance');
  }
  put('certificate',String(c.id||'').toUpperCase());
- put('candidate',String(c.candidate_id||c.candidateId||''));
+ const candidateField=doc.getElementById('candidate');
+ if(candidateField)candidateField.parentElement.remove();
  put('issued',getVerifiedCertificateIssueDate(c));
  const completedField=doc.getElementById('completed');
  if(completedField)completedField.parentElement.remove();

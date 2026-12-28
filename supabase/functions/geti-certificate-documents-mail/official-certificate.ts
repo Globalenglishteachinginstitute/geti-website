@@ -187,7 +187,7 @@ export async function makeOfficialCertificatePdf(r,official){
  const headH=Math.max(mm(26),headY-y);drawImage(logo,X,y+(headH-mm(26))/2,mm(25),mm(26));drawImage(aec,R-mm(24),y+(headH-mm(26))/2,mm(24),mm(26));y+=headH+mm(4);rule(X,y,B);y+=mm(4);
  // Keep all content within the original one-page A4 proportions. Shrink only
  // unusually long content, never stretch the artwork or overlap the signatures.
- const student=clean(official.name||r.name);
+ const student=clean(official.name||r.name).toUpperCase();
  const nameSize=Math.max(16,Math.min(29,29*B/Math.max(1,serifBold.widthOfTextAtSize(student,29))));
  let contentScale=1;
  const renderBody=(draw)=>{let t=y;const block=(s,f,size,after=0,leading=1.2)=>{size*=contentScale;if(draw)t=text(s,X,t,B,size,f,'left',leading);else t+=wrap(s,f,size,B).length*size*leading;t+=mm(after)*contentScale;};
@@ -201,8 +201,8 @@ export async function makeOfficialCertificatePdf(r,official){
  y=renderBody(true);rule(X,y,B);y+=mm(4);
  const col=(B-mm(6))/2;
  const field=(label,val,x,yy)=>{let t=text(label,x,yy,col,11,serif);return text(clean(val),x,t+mm(1),col,11,serifBold);};
- let a=field('Certificate ID',official.id,X,y),b=field('Candidate ID',r.candidate_id,X+col+mm(6),y);
- y=Math.max(a,b)+mm(4);y=field('Issue date',c.date,X,y)+mm(4);rule(X,y,B);y+=mm(5);
+ const a=field('Certificate ID',official.id,X,y),b=field('Issue date',c.date,X+col+mm(6),y);
+ y=Math.max(a,b)+mm(4);rule(X,y,B);y+=mm(5);
  const signW=(B-mm(9))/2;
  for(const [im,xx,n,role,w,h,off] of [[left,X,'Moushi Amzara','Academic Director',34.538,17.269,-2.468],[right,X+signW+mm(9),'White Amzhou','Head of Certificate',36.402,24.594,-4.807]]){
    const baseline=y+mm(16);drawImage(im,xx+(signW-mm(w))/2,baseline-mm(h)-mm(off),mm(w),mm(h));rule(xx,baseline,signW,accent);
