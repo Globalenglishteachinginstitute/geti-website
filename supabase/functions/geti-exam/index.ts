@@ -147,7 +147,7 @@ async function issueCertificate(candidateId: string): Promise<string | null> {
   if (!registrationSql) throw new Error("Result database unavailable");
   const rows = await registrationSql.begin(async tx => {
     await tx`set local role service_role`;
-    return await tx`select r.candidate_id,r.name,r.email,r.nationality,r.country,r.phone,r.institution,r.program,r.percentage,r.status,r.subjects,r.exam_hours,r.certificate_id,r.created_at, exists(select 1 from public.geti_certificate_applications a where a.exam_result_id=r.id and a.user_id=r.user_id and a.status in ('SUBMITTED','APPROVED')) as application_completed from public.exam_results r where r.candidate_id=${candidateId} limit 1`;
+    return await tx`select r.candidate_id,r.name,r.email,r.nationality,r.country,r.phone,r.institution,r.program,r.percentage,r.status,r.subjects,r.exam_hours,r.certificate_id,r.created_at, exists(select 1 from public.geti_certificate_applications a where a.exam_result_id=r.id and a.user_id=r.user_id and a.status in ('SUBMITTED','APPROVED')) as application_completed, exists(select 1 from public.geti_certificate_applications a where a.exam_result_id=r.id and a.user_id=r.user_id and a.status in ('SUBMITTED','APPROVED') and greatest(a.submitted_at,r.created_at)+interval '3 hours'<=now()) as application_due, exists(select 1 from public.geti_certificate_applications a where a.exam_result_id=r.id and a.user_id=r.user_id and a.status='APPROVED') as approval_completed from public.exam_results r where r.candidate_id=${candidateId} limit 1`;
   });
   const row = rows[0];
   if (!row || String(row.status).toUpperCase() !== "PASSED" || Number(row.percentage) < examPassMark(row.program,row.exam_hours)) {
@@ -158,7 +158,7 @@ async function issueCertificate(candidateId: string): Promise<string | null> {
   // Existing IDs are retained; official document access still verifies the register.
   if (/^GETI-CERT\d{5,12}$/.test(existing)) return existing;
   // New issuance requires a completed application; Malagasy approval remains separate.
-  if (!row.application_completed || isMalagasyNationality(row.nationality || row.country)) return null;
+  if (!row.application_completed || !row.application_due || (isMalagasyNationality(row.nationality || row.country) && !row.approval_completed)) return null;
   // Apps Script performs idempotent, candidate-linked issuance.
 
   const token = Deno.env.get("GOOGLE_SHEETS_SHARED_SECRET") || "";
@@ -1214,6 +1214,26 @@ Deno.serve(async (req) => {
 
   const action = String(body?.action || "");
 
+  // Server-only scheduled release; the browser never controls the release time.
+  if (action === "release_due_certificates") {
+    const jobKey=req.headers.get("x-geti-job-key")||"";
+    if(jobKey.length<16)return json({error:"Forbidden"},403);
+    const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(jobKey)))).map(x=>x.toString(16).padStart(2,"0")).join("");
+    const {data:jobAuth,error:jobAuthError}=await sb.from("geti_daily_dispatch_auth").select("secret_sha256").eq("id",1).single();
+    if(jobAuthError||jobAuth?.secret_sha256!==digest)return json({error:"Forbidden"},403);
+    if(!registrationSql)return json({error:"Result database unavailable"},503);
+    try{
+      const rows=await registrationSql.begin(async tx=>{
+        await tx`set local role service_role`;
+        return await tx`select r.candidate_id,r.program,r.exam_hours,r.percentage,r.name,r.email,r.nationality,r.country from public.exam_results r join public.geti_certificate_applications a on a.exam_result_id=r.id and a.user_id=r.user_id where r.status='PASSED' and coalesce(r.certificate_id,'') !~* '^GETI-CERT[0-9]{5,12}$' and a.status in ('SUBMITTED','APPROVED') and greatest(a.submitted_at,r.created_at)+interval '3 hours'<=now() and (a.status='APPROVED' or lower(coalesce(nullif(btrim(r.nationality),''),nullif(btrim(r.country),''),'')) not in ('','malagasy','malgache','madagascar','madagasikara')) order by a.submitted_at limit 100`;
+      });
+      const eligible=rows.filter(r=>Number(r.percentage)>=examPassMark(r.program,r.exam_hours)&&r.candidate_id&&r.name&&r.email&&(r.nationality||r.country)).slice(0,4);
+      const results=await Promise.allSettled(eligible.map(async r=>{const id=await issueCertificate(r.candidate_id);if(!id)return false;queueDocumentEmail(r.candidate_id);return true;}));
+      return json({success:true,attempted:eligible.length,issued:results.filter(r=>r.status==="fulfilled"&&r.value===true).length,failed:results.filter(r=>r.status==="rejected").length});
+    }catch(error){console.error("GETI scheduled release failure",error instanceof Error?error.name:"unknown");return json({error:"Scheduled release unavailable"},503);}
+  }
+
+
   // ===================================================
   // REGISTER EXAM
   // ===================================================
@@ -1724,7 +1744,7 @@ Deno.serve(async (req) => {
       if (!row || !user.email_confirmed_at || String(row.status || "").toUpperCase() !== "PASSED" || (row.user_id ? String(row.user_id)!==String(user.id) : String(row.email || "").trim().toLowerCase()!==String(user.email).trim().toLowerCase())) return json({error:"A PASSED examination belonging to this account is required"},403);
       if (!/^GETI-CERT\d{5,12}$/i.test(clean(row.certificate_id,80)) && !row.application_completed) return json({success:false,pending:true,error:"Complete TAKE MY CERTIFICATE before certificate issuance."},409);
       const certificateId = await issueCertificate(candidateId);
-      if (!certificateId) return json({success:false,pending:true,error:"Official certificate issuance is pending GETI administrative approval."},202);
+      if (!certificateId) return json({success:false,pending:true,error:"The GETI team is reviewing your application. Official documents are available after 3 hours, provided all requirements are met and any required approval is complete."},202);
       queueDocumentEmail(candidateId);
       return json({success:true,certificate_id:certificateId,source:"official_google_sheets"});
     } catch (e:any) {

@@ -31,7 +31,7 @@ Deno.serve(async req=>{
    const pageSize=500;
    // Stable pagination: no programme or score filter on visibility.
    for(let offset=0;;offset+=pageSize){
-    const {data,error}=await sb.from("exam_results").select("id,candidate_id,name,email,nationality,country,program,exam_hours,percentage,status,certificate_id,user_id,geti_certificate_applications(status,user_id)").eq("status","PASSED").order("id",{ascending:false}).range(offset,offset+pageSize-1);
+    const {data,error}=await sb.from("exam_results").select("id,candidate_id,name,email,nationality,country,program,exam_hours,percentage,status,certificate_id,user_id,geti_certificate_applications(status,user_id,submitted_at)").eq("status","PASSED").order("id",{ascending:false}).range(offset,offset+pageSize-1);
     if(error||!Array.isArray(data))return json({error:"Unable to retrieve approval queue"},503);
     for(const r of data){
      if(!isMalagasy(r))continue;
@@ -42,8 +42,8 @@ Deno.serve(async req=>{
      const applicationStatus=app?.status||"NOT_SUBMITTED";
      const scoreValid=eligible(r);
      const ready=!issued&&scoreValid&&!!r.user_id&&["SUBMITTED","APPROVED"].includes(applicationStatus);
-     const approvalStatus=issued?"ISSUED":!scoreValid?"REVIEW_REQUIRED":ready?"READY":applicationStatus==="NOT_SUBMITTED"?"AWAITING_APPLICATION":"APPLICATION_REVIEW";
-     results.push({candidate_id:r.candidate_id,name:r.name,email:r.email,program:r.program,exam_hours:r.exam_hours,percentage:r.percentage,application_status:applicationStatus,approval_status:approvalStatus,certificate_id:issued?clean(r.certificate_id,80):null,ready});
+     const approvalStatus=issued?"ISSUED":!scoreValid?"REVIEW_REQUIRED":ready&&applicationStatus==="APPROVED"&&Date.now()<Date.parse(app.submitted_at)+10800000?"APPROVED_WAITING_3H":ready?"READY":applicationStatus==="NOT_SUBMITTED"?"AWAITING_APPLICATION":"APPLICATION_REVIEW";
+     results.push({candidate_id:r.candidate_id,name:r.name,email:r.email,program:r.program,exam_hours:r.exam_hours,percentage:r.percentage,application_status:applicationStatus,approval_status:approvalStatus,certificate_id:issued?clean(r.certificate_id,80):null,ready:ready&&approvalStatus!=="APPROVED_WAITING_3H"});
     }
     if(data.length<pageSize)break;
    }
@@ -57,9 +57,15 @@ Deno.serve(async req=>{
   if(!eligible(row))return json({error:"Only verified PASSED results meeting the examination pass mark qualify"},409);
   if(/^GETI-CERT\d+$/i.test(clean(row.certificate_id,80))){queueDocumentEmail(candidateId);return json({success:true,already_issued:true,certificate_id:row.certificate_id});}
   if(!row.user_id)return json({error:"A completed TAKE MY CERTIFICATE application is required"},409);
-  const {data:application,error:applicationError}=await sb.from("geti_certificate_applications").select("status").eq("exam_result_id",row.id).eq("user_id",row.user_id).maybeSingle();
+  const {data:application,error:applicationError}=await sb.from("geti_certificate_applications").select("status,submitted_at").eq("exam_result_id",row.id).eq("user_id",row.user_id).maybeSingle();
   if(applicationError)return json({error:"Unable to verify certificate application"},503);
   if(!application||!["SUBMITTED","APPROVED"].includes(application.status))return json({error:"The student must complete TAKE MY CERTIFICATE before approval and issuance."},409);
+  const availableAt=new Date(Math.max(Date.parse(application.submitted_at),Date.parse(row.created_at))+10800000).toISOString();
+  if(Date.now()<Date.parse(availableAt)){
+   const {error:approvalError}=await sb.from("geti_certificate_applications").update({status:"APPROVED",review_note:null,reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("exam_result_id",row.id).eq("user_id",row.user_id).in("status",["SUBMITTED","APPROVED"]);
+   if(approvalError)return json({error:"Unable to record approval"},503);
+   return json({success:true,approved:true,pending:true,certificate_id:null,available_at:availableAt,message:"Approval recorded. Certificate issuance is scheduled after the three-hour waiting period."});
+  }
   const subjects=Array.isArray(row.subjects)?row.subjects:[];
   const totals=subjects.reduce((a:any,x:any)=>{const score=Number(x?.score),total=Number(x?.totalQuestions??x?.total??x?.questions??15);if(Number.isFinite(score)&&Number.isFinite(total)&&total>0){a.score+=score;a.questions+=total;}return a;},{score:0,questions:0});
   const payload={action:"issue_passed_certificate",token:shared,candidate_id:candidateId,name:clean(row.name,160),email:clean(row.email,254).toLowerCase(),nationality:clean(row.nationality,100)||clean(row.country,100),country:clean(row.country,100),phone:clean(row.phone,60),institution:clean(row.institution,180),program:clean(row.program,240),percentage:Number(row.percentage),totalScore:totals.score,totalQuestions:totals.questions,status:"PASSED",subjects,exam_hours:clean(row.exam_hours,80),passed_at:row.created_at?new Date(row.created_at).toISOString():new Date().toISOString()};

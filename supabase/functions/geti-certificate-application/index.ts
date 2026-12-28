@@ -8,10 +8,11 @@ const clean=(v:unknown,n:number)=>String(v??"").trim().slice(0,n);
 const hasCertificate=(r:any)=>/^GETI-CERT\d{5,12}$/i.test(clean(r?.certificate_id,80));
 const resultFields="id,user_id,candidate_id,name,email,nationality,country,program,exam_hours,percentage,status,certificate_id,created_at";
 function fileMime(b:Uint8Array){if(b.length>=8&&[137,80,78,71,13,10,26,10].every((v,i)=>b[i]===v))return "image/png";if(b.length>=3&&b[0]===255&&b[1]===216&&b[2]===255)return "image/jpeg";if(b.length>=12&&String.fromCharCode(...b.slice(0,4))==="RIFF"&&String.fromCharCode(...b.slice(8,12))==="WEBP")return "image/webp";return "";}
-function publicApp(a:any){return a?{id:a.id,status:a.status,purpose:a.purpose,platform:a.platform,post_url:a.post_url,has_screenshot:!!a.screenshot_path,review_note:a.review_note,created_at:a.created_at,updated_at:a.updated_at}:null;}
+function publicApp(a:any){return a?{id:a.id,status:a.status,purpose:a.purpose,platform:a.platform,post_url:a.post_url,has_screenshot:!!a.screenshot_path,review_note:a.review_note,created_at:a.created_at,updated_at:a.updated_at,submitted_at:a.submitted_at||a.created_at,available_at:new Date(Date.parse(a.submitted_at||a.created_at)+10800000).toISOString()}:null;}
 
-async function issueAfterApplication(result:any,token:string){
+async function issueAfterApplication(result:any,token:string,application:any){
  if(hasCertificate(result)){queueDocumentEmail(result.candidate_id);return result;}
+ if(!application||Date.now()<Math.max(Date.parse(application.submitted_at||application.created_at),Date.parse(result.created_at))+10800000)return result;
  const nation=clean(result.nationality||result.country,100).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
  if(/^(malagasy|malgache|madagascar|madagasikara)$/.test(nation))return result;
  try{
@@ -49,7 +50,7 @@ Deno.serve(async(req:Request)=>{
   if(action.startsWith("admin_")){
    if(!admin)return json({error:"Administrator access required."},403);
    if(action==="admin_list"){
-    const {data,error}=await sb.from(table).select("id,status,purpose,platform,post_url,screenshot_path,review_note,created_at,updated_at,exam_results("+resultFields+")").order("created_at",{ascending:false}).limit(200);
+    const {data,error}=await sb.from(table).select("id,status,purpose,platform,post_url,screenshot_path,review_note,created_at,updated_at,submitted_at,exam_results("+resultFields+")").order("created_at",{ascending:false}).limit(200);
     if(error)throw error;return json({applications:(data||[]).map((a:any)=>({...publicApp(a),result:a.exam_results}))});
    }
    const id=clean(body.id,60);
@@ -93,10 +94,11 @@ Deno.serve(async(req:Request)=>{
   if(existing&&existing.status!=="CORRECTION_REQUESTED"){
    if(action!=="status"){
     await sb.from(drafts).delete().eq("user_id",user.id).eq("exam_result_id",result.id);
-    const issued=await issueAfterApplication(result,token);
+    const issued=await issueAfterApplication(result,token,existing);
     return json({result:issued,application:publicApp(existing),draft:null});
    }
-   return json({result,application:publicApp(existing),draft:null});
+   const issued=await issueAfterApplication(result,token,existing);
+   return json({result:issued,application:publicApp(existing),draft:null});
   }
   const {data:prior,error:de}=await sb.from(drafts).select("*").eq("user_id",user.id).maybeSingle();if(de)throw de;
   const viewDraft=(d:any)=>d?{stage:d.stage,purpose:d.purpose,confirmed:d.confirmed,platform:d.platform,post_url:d.post_url,updated_at:d.updated_at,candidate_id:result.candidate_id}:null;
@@ -131,7 +133,7 @@ Deno.serve(async(req:Request)=>{
   if(saveError||!saved){if(newPath)await sb.storage.from(bucket).remove([newPath]);const {data:current}=await sb.from(table).select("*").eq("exam_result_id",result.id).eq("user_id",user.id).maybeSingle();if(current)return json({result,application:publicApp(current)});throw saveError||Error("Unable to save application");}
   if(newPath&&existing?.screenshot_path&&existing.screenshot_path!==newPath)await sb.storage.from(bucket).remove([existing.screenshot_path]);
   await sb.from(drafts).delete().eq("user_id",user.id).eq("exam_result_id",result.id);
-  const issued=await issueAfterApplication(result,token);
+  const issued=await issueAfterApplication(result,token,saved);
   return json({result:issued,application:publicApp(saved)});
  }catch(err){console.error("GETI certificate application failure",err?.code||err?.name||"unknown");return json({error:"Certificate application service temporarily unavailable. Please retry."},503);}
 });

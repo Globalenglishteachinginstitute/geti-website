@@ -17339,23 +17339,33 @@ function getiMountCertificateApplication(card,raw,user){
   const result={...raw,...canonical,id:canonical.candidate_id,candidate_id:canonical.candidate_id,exam_result_id:canonical.id,program:canonical.program,hours:canonical.exam_hours,serverConfirmed:true};
   const nation=(String(canonical.nationality||'').trim()||String(canonical.country||'').trim()).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   const requiresApproval=/^(malagasy|malgache|madagascar|madagasikara)$/.test(nation)||!nation;
-  if(requiresApproval&&!/^GETI-CERT\d{5,12}$/i.test(String(canonical.certificate_id||'').trim())){
-   card.innerHTML='<div class="geti-ca-intro" data-ca-approval-pending><h3>Pending Admin Approval</h3><p>Your certificate application has been submitted successfully. Please wait for GETI administration to approve it. Your Certificate ID and official documents will be available only after approval.</p><button type="button" class="btn btn-gold" data-ca-approval-check>CHECK APPROVAL STATUS</button><p data-ca-note role="status"></p></div>';
+  if(!/^GETI-CERT\d{5,12}$/i.test(String(canonical.certificate_id||'').trim())){
+   card.innerHTML='<div class="geti-ca-intro" data-ca-approval-pending><h3>Certificate Application Under Verification</h3><p>Your application has been submitted successfully. The GETI team will review your information and examination result. Your official documents will be available after 3 hours, provided that you meet all the requirements and any required approval has been completed.</p><div style="padding:12px;margin:12px 0;border:1px solid #c5d0df;border-radius:10px"><strong>Release status</strong><p data-ca-countdown style="margin:6px 0 0" role="status"></p></div><p>You may leave this page and return to My Result later. You do not need to stay connected.</p><button type="button" class="btn btn-gold" data-ca-approval-check>CHECK CERTIFICATE STATUS</button><p data-ca-note role="status"></p></div>';
    const pending=card.querySelector('[data-ca-approval-pending]'),refresh=pending.querySelector('[data-ca-approval-check]');
-   let checking=false,timer=null;
+   let checking=false,timer=null,countdownTimer=null;
+   function updateCountdown(){
+     if(!pending.isConnected){clearInterval(countdownTimer);return;}
+     const submitted=Date.parse(application?.submitted_at||application?.created_at||'');
+     const passed=Date.parse(canonical?.created_at||'');
+     const deadline=Math.max(Number.isFinite(submitted)?submitted:0,Number.isFinite(passed)?passed:0)+10800000;
+     const remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000));
+     const time=[Math.floor(remaining/3600),Math.floor(remaining%3600/60),remaining%60].map(v=>String(v).padStart(2,'0')).join(':');
+     pending.querySelector('[data-ca-countdown]').textContent=!Number.isFinite(submitted)?'Awaiting verification':remaining>0?'Minimum waiting time remaining: '+time:requiresApproval?'Waiting for final administrative approval or document issuance.':'Waiting for final verification and document issuance.';
+   }
+   updateCountdown();countdownTimer=setInterval(updateCountdown,1000);
    function schedule(){clearTimeout(timer);if(pending.isConnected)timer=setTimeout(check,30000);}
    async function check(){
     if(checking||!pending.isConnected)return;
     if(document.hidden){schedule();return;}
     checking=true;clearTimeout(timer);refresh.disabled=true;
-    say('Checking approval status…');
+    say('Checking certificate status…');
     try{
      const current=await api({action:'status',candidate_id:candidate});
      if(!pending.isConnected)return;
      canonical=current.result;application=current.application;
      if(/^GETI-CERT\d{5,12}$/i.test(String(canonical?.certificate_id||'').trim())){applicationCompleted=false;openDocuments(true);return;}
      if(application?.status==='CORRECTION_REQUESTED'){getiMountCertificateApplication(card,raw,user);return;}
-     say('Your application is awaiting administrative approval.');
+     updateCountdown();say('Your application is under verification. No official documents are available until release is confirmed.');
     }catch(e){if(pending.isConnected)say('Unable to check status. Please try again.');}
     finally{checking=false;refresh.disabled=false;schedule();}
    }
@@ -17369,7 +17379,7 @@ function getiMountCertificateApplication(card,raw,user){
   if(applicationCompleted||submissionPending)return;
   if(validApplication()){openDocuments();return;}
   showWizard();const r=canonical;const fields=[['Full Name',r.name],['Email Address',r.email],['Country of Residence',r.country],['Nationality',r.nationality],['Examination',r.program],['Training Hours',r.exam_hours||'Not recorded']];
-  view.innerHTML='<div class="geti-ca-intro"><h3>Certificate Application</h3>'+(application?.status==='CORRECTION_REQUESTED'?'<p class="geti-ca-warning">Correction requested: '+esc(application.review_note||'Please check your application.')+'</p>':'')+'<form data-ca-form><div class="geti-ca-grid">'+fields.map(([k,val])=>'<label>'+k+'<input readonly value="'+esc(String(val||''))+'"></label>').join('')+'<label>Purpose of Certificate<select name="purpose" required><option value="">Select purpose</option>'+['Employment','Further Studies','Professional Development','Personal Use','Other'].map(v=>'<option'+(String(draft.purpose||application?.purpose||'')===v?' selected':'')+'>'+v+'</option>').join('')+'</select></label></div><label class="geti-ca-check"><input type="checkbox" name="confirmed" required> I confirm my certificate information is accurate.</label><button class="btn btn-gold" type="submit">CONTINUE</button></form><p data-ca-note role="status"></p></div>';
+  view.innerHTML='<div class="geti-ca-intro"><h3>Certificate Application</h3><p>The GETI team reviews completed applications. Official documents are released no earlier than 3 hours after submission, if all requirements are met.</p>'+(application?.status==='CORRECTION_REQUESTED'?'<p class="geti-ca-warning">Correction requested: '+esc(application.review_note||'Please check your application.')+'</p>':'')+'<form data-ca-form><div class="geti-ca-grid">'+fields.map(([k,val])=>'<label>'+k+'<input readonly value="'+esc(String(val||''))+'"></label>').join('')+'<label>Purpose of Certificate<select name="purpose" required><option value="">Select purpose</option>'+['Employment','Further Studies','Professional Development','Personal Use','Other'].map(v=>'<option'+(String(draft.purpose||application?.purpose||'')===v?' selected':'')+'>'+v+'</option>').join('')+'</select></label></div><label class="geti-ca-check"><input type="checkbox" name="confirmed" required> I confirm my certificate information is accurate.</label><button class="btn btn-gold" type="submit">CONTINUE</button></form><p data-ca-note role="status"></p></div>';
   const form=view.querySelector('form');form.elements.confirmed.checked=!!draft.confirmed;
   form.onchange=()=>{save({stage:'details',purpose:form.elements.purpose.value,confirmed:form.elements.confirmed.checked});};
   form.onsubmit=e=>{e.preventDefault();const f=e.currentTarget;if(!f.reportValidity())return;save({stage:'share',purpose:f.elements.purpose.value,confirmed:true});shareView(f.elements.purpose.value);};
