@@ -17026,6 +17026,7 @@ window.getiMalagasyCertificateFeeMessage=function(record){
 };
 
 function renderMyResults(results,user){
+    getiHistoryCertificateObserver?.disconnect();
     const body=document.getElementById("myResultBody");
     results=Array.isArray(results)?results.slice():[];
     results.sort((a,b)=>(Date.parse(b.created_at||b.completed_at||b.date)||0)-(Date.parse(a.created_at||a.completed_at||a.date)||0));
@@ -17062,12 +17063,22 @@ function renderMyResults(results,user){
     applyFilter('all');
     results.forEach(function(raw,index){
         const card=cards[index];if(!card)return;
-        if(String(raw.status||'').trim().toUpperCase()==='PASSED'){const application=document.createElement('section');card.append(application);getiMountCertificateApplication(application,raw,user);}else getiMountDocumentCenter(card,raw,user);
+        if(String(raw.status||'').trim().toUpperCase()==='PASSED'){
+            const region=document.createElement('section');card.append(region);
+            const issuedId=String(raw.certificate_id||raw.certificateId||'').trim().toUpperCase();
+            if(/^GETI-CERT\d{5,12}$/.test(issuedId)){
+                // A result returned by the authenticated history endpoint already has an issued ID.
+                // Display its document list immediately; the official PDF still verifies ownership and issuance.
+                const mount=()=>{region.replaceChildren();try{getiMountDocumentCenter(region,{...raw,certificate_id:issuedId,serverConfirmed:true},user,{autoIssuedPreview:true});}catch(error){console.warn('GETI issued history documents:',error);region.replaceChildren();const retry=document.createElement('button');retry.type='button';retry.className='btn btn-gold';retry.textContent='RETRY OFFICIAL DOCUMENTS';retry.onclick=mount;region.append(retry);}};
+                mount();
+            }else getiMountCertificateApplication(region,raw,user);
+        }else getiMountDocumentCenter(card,raw,user);
     });
     setTimeout(()=>window.getiResumeCertificateApplication?.(),0);
 }
 
 let getiDocumentHostSequence=0;
+let getiHistoryCertificateObserver=null;
 function getiMountDocumentCenter(card,raw,user,options={}){
         const candidate=String(raw.candidate_id||raw.id||'');
         const state=String(raw.status||'').trim().toUpperCase();
@@ -17231,7 +17242,7 @@ function getiMountDocumentCenter(card,raw,user,options={}){
         }
         async function exactView(kind,download=false,automatic=false){
           const request=++documentRequest;
-          const selected=documents.filter(([key])=>kind==='all'||key===kind);
+          const selected=documents.filter(([key])=>kind==='all'||key===kind||(kind==='certificates'&&(key==='certificate'||key==='premium')));
           if(!selected.length)throw Error('Document unavailable.');
           host.hidden=false;host.style.display='block';
           const panels=selected.map(([key,title])=>[key,exactPanel(key,title)]);
@@ -17268,6 +17279,14 @@ function getiMountDocumentCenter(card,raw,user,options={}){
           if(card.classList.contains('geti-final-document-center')){
             card._getiPrepareAll=async()=>{await exactView('all',false,true);if(!record.sheetVerifiedCertificate||!exactArea||documents.some(([key])=>exactArea.querySelector('[data-geti-exact-kind="'+key+'"]')?.dataset.pdfReady!=='yes'))throw Error(note.textContent||'Official PDFs are not ready yet.');};
             window.getiStartDocumentGate?.(card);
+          }else if(options.autoIssuedPreview){
+            // Load the actual signed certificate previews automatically as each history card becomes visible.
+            // Do not start every PDF request at once for a student with many results.
+            const autoPreview=()=>{if(!bar.isConnected||documentRequest!==0)return;Promise.resolve().then(()=>{if(!bar.isConnected||documentRequest!==0)return;return exactView('certificates',false,true);}).catch(e=>{console.warn('GETI certificate:',e);note.textContent='Unable to load the certificate. Please select Preview to retry.';});};
+            if(typeof IntersectionObserver==='function'){
+              if(!getiHistoryCertificateObserver)getiHistoryCertificateObserver=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){getiHistoryCertificateObserver.unobserve(entry.target);entry.target._getiAutoIssuedPreview?.();}},{rootMargin:'120px 0px'});
+              bar._getiAutoIssuedPreview=autoPreview;getiHistoryCertificateObserver.observe(bar);
+            }else autoPreview();
           }else if(!options.deferPreview)Promise.resolve().then(()=>exactView('certificate',false,true)).catch(e=>{console.warn('GETI certificate:',e);note.textContent='Unable to load the certificate. Please select Preview to retry.';});
         }
 
@@ -17319,7 +17338,7 @@ function getiMountCertificateApplication(card,raw,user){
   try{if(localKey)localStorage.removeItem(localKey);}catch{} closeWizard();if(!automatic)window.getiCaResumeDeferred=false;
   const result={...raw,...canonical,id:canonical.candidate_id,candidate_id:canonical.candidate_id,exam_result_id:canonical.id,program:canonical.program,hours:canonical.exam_hours,serverConfirmed:true};
   card.classList.remove('geti-certificate-application');
-  const mount=()=>{card.replaceChildren();try{getiMountDocumentCenter(card,result,user,{deferPreview:automatic});}catch(error){console.warn('GETI documents:',error);card.replaceChildren();const retry=document.createElement('button');retry.type='button';retry.className='btn btn-gold';retry.textContent='RETRY OFFICIAL DOCUMENTS';retry.onclick=mount;card.append(retry);}};mount();
+  const mount=()=>{card.replaceChildren();try{getiMountDocumentCenter(card,result,user,{deferPreview:automatic,autoIssuedPreview:automatic&&!!card.closest('.myresult-card')&&/^GETI-CERT\d{5,12}$/i.test(String(result.certificate_id||'').trim())});}catch(error){console.warn('GETI documents:',error);card.replaceChildren();const retry=document.createElement('button');retry.type='button';retry.className='btn btn-gold';retry.textContent='RETRY OFFICIAL DOCUMENTS';retry.onclick=mount;card.append(retry);}};mount();
  }
  function validApplication(){return !!(canonical&&(/^GETI-CERT\d{5,12}$/i.test(String(canonical.certificate_id||'').trim())||(application&&(application.status==='SUBMITTED'||application.status==='APPROVED'))));}
  function startView(){
