@@ -1,0 +1,365 @@
+{
+  "title": "Backend Fundamentals",
+  "subtitle": "Building an understandable server-side application with routes, data, validation and responsible operation.",
+  "objectives": [
+    "Explain how a backend handles a request and returns a response.",
+    "Design simple routes and distinguish HTTP methods and response status categories.",
+    "Describe persistent data, validation, authorization and error handling.",
+    "Trace a worked application from client request through database operation to response.",
+    "Test expected and unexpected cases without exposing sensitive data."
+  ],
+  "sections": [
+    {
+      "heading": "The server side of a web application",
+      "paragraphs": [
+        "A web application often has two cooperating parts. The frontend presents information and obtains input through a browser or another client. The backend receives requests, applies business rules, reads or updates data, and produces responses. The distinction is conceptual rather than a strict physical separation: several components may run on one computer, or a single application may have many independently deployed services. What matters at this level is understanding which decisions must be made by a trusted server rather than accepting the client's statements as authoritative.",
+        "Imagine a library website that lets readers look up books and place reservations. The browser displays a search box and a list of results. When a reader selects a book and requests a reservation, the server must establish whether that particular book exists, whether the reader is authorized to reserve it, and whether a reservation can be created according to the applicable rules. The browser can show helpful warnings before submitting, but its warnings alone cannot enforce the policy. A different client could send a request directly, an outdated browser page could contain stale information, or two readers could request the same book at nearly the same moment.",
+        "The backend may communicate with a database, a file store, or another authorized service. A database provides structured storage and retrieval; the backend decides what data is needed and what can be shared. In a well-designed application, the server does not expose its entire internal data model to every client. It returns a representation appropriate to the request. For instance, a public book listing might return a title, author, category and availability field without exposing internal maintenance notes or staff contact details.",
+        "A simple request has a method, a target, headers and sometimes a body. A response contains a status code, headers and often a body. HTTP is a protocol for this exchange, not a database or a programming language. A backend framework can help parse a request, match its route and serialize a response, but using a framework does not automatically mean that business rules, privacy protections or error handling are correct. Those are deliberate design responsibilities."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Component",
+            "Responsibility",
+            "Library example"
+          ],
+          "rows": [
+            [
+              "Client",
+              "Displays information and sends user requests",
+              "Browser search form submits a title."
+            ],
+            [
+              "Router",
+              "Matches method and path to a handler",
+              "GET /books/42 selects the book detail handler."
+            ],
+            [
+              "Handler",
+              "Coordinates a particular operation",
+              "Validates the book identifier and requests a record."
+            ],
+            [
+              "Business logic",
+              "Enforces domain rules",
+              "Checks whether another reservation is already active."
+            ],
+            [
+              "Data access",
+              "Retrieves or updates persistent records",
+              "Looks up the book and creates a reservation transaction."
+            ],
+            [
+              "Response serializer",
+              "Converts approved results into a response representation",
+              "Returns selected book fields as JSON."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Request routing and resource design",
+      "paragraphs": [
+        "A route identifies a method and a path that an application recognizes. When building an API, use stable paths that communicate which resource the client is working with. A collection of books might be represented by /books, while /books/42 identifies one book. A reservation might be represented by /reservations/103. These paths do not need to reveal physical file names or database tables. The application is free to change how it stores data while keeping the public interface stable.",
+        "HTTP methods convey different intended semantics. GET requests retrieve a representation and should not be used for an intended destructive action. POST can submit information to a collection to create an item or initiate processing. PUT generally requests replacement of the state represented at a known target; PATCH expresses partial modification according to a defined patch format. DELETE requests removal of the association represented by a target. Not every API needs to support every method. The server should reject unsupported operations and document what each supported route expects.",
+        "A request query string can carry optional search or filter information, such as /books?genre=history. A path parameter identifies part of the target path, while a body often contains input data for operations such as creating a reservation. In a JSON API a POST body could contain the book identifier and desired pickup location. The backend still decides which fields it accepts. A request that includes an unexpected staff-only field must not automatically grant the requester a new capability.",
+        "A well-designed API reports outcomes consistently. A successful retrieval may return status 200; a newly created resource often returns 201. A malformed or otherwise invalid request may lead to 400. When valid authentication credentials are missing, 401 is commonly used; when credentials are valid but permission is denied, 403 may be appropriate. A requested resource that is absent can return 404. A conflict with the current state may return 409. Exact response choices depend on documented application semantics; status codes should not be chosen solely to make client-side code look simpler."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Method and path",
+            "Expected input",
+            "Example normal response"
+          ],
+          "rows": [
+            [
+              "GET /books",
+              "Optional permitted filters",
+              "200 and a list of matching public book fields."
+            ],
+            [
+              "GET /books/42",
+              "Book identifier in the path",
+              "200 and the approved book representation."
+            ],
+            [
+              "POST /reservations",
+              "Book identifier and allowed pickup location",
+              "201 and the new reservation identifier."
+            ],
+            [
+              "PATCH /reservations/103",
+              "Defined change fields and authorized identity",
+              "200 and updated reservation information."
+            ],
+            [
+              "DELETE /reservations/103",
+              "Identifier and authorized identity",
+              "204 when removal succeeds with no body."
+            ],
+            [
+              "GET /books/999",
+              "Identifier for a nonexistent book",
+              "404 and a short error representation."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Data and business rules",
+      "paragraphs": [
+        "Persistent storage preserves information beyond the lifetime of a single request. In a relational database, tables typically hold records with defined columns. A primary key uniquely identifies a row. A foreign key can link a reservation to its associated book or reader. Other database systems organize information differently, but the application still needs to know which entities exist, what relationships matter and what conditions must hold.",
+        "A small library model might include Books with BookId, Title and LoanState; Readers with ReaderId and ActiveStatus; and Reservations with ReservationId, BookId, ReaderId and State. A reservation links one book and one reader. A book can have reservation records from different times, but a particular policy could permit at most one active reservation at any given time. Historical records should not be confused with currently active ones. The backend must query the relevant state, not simply count every reservation ever created.",
+        "Business rules should be explicit and testable. A policy that prevents double booking can be undermined by careless sequences. Suppose two users request the same available book. Both requests read the stored state before either updates it. If they separately conclude that the book is available and then each creates a reservation, the result violates the intended rule. This is a concurrency problem. A suitable database design may use a constraint, transaction and appropriate concurrency control so that competing requests cannot both succeed when they are mutually exclusive. Application developers should verify that the chosen storage system actually enforces the intended invariant.",
+        "Data migrations are controlled changes to the persistent storage structure. For example, a new optional pickup location column may be added to reservations. A migration should be designed with existing records and the deployment process in mind. If an older application assumes no such field exists, and a new version assumes every row has a value, the deployment may break. Plan compatible changes, test on representative nonproduction data and verify the rollback or recovery plan before modifying important data. Avoid deleting valuable stored information merely to make an upgrade easier."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Data concept",
+            "Example",
+            "Reason to use it"
+          ],
+          "rows": [
+            [
+              "Primary key",
+              "BookId uniquely identifies a book record",
+              "Titles may repeat, so the identifier must be reliable."
+            ],
+            [
+              "Foreign key",
+              "Reservations.BookId refers to Books.BookId",
+              "Prevents dangling references when enforced."
+            ],
+            [
+              "Transaction",
+              "Check availability and create a reservation as a coordinated operation",
+              "Protects multi-step state changes."
+            ],
+            [
+              "Constraint",
+              "Only one active reservation for a book under the example policy",
+              "Enforces a domain invariant."
+            ],
+            [
+              "Migration",
+              "Add the optional pickup location field",
+              "Changes the data structure in a controlled way."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Validation, authorization and privacy",
+      "paragraphs": [
+        "Validation checks whether input meets the accepted rules. Some validations concern format, such as expecting an integer identifier. Others concern domain meaning, such as accepting only a pickup location that the library actually supports. A required field must be present; an optional field may be absent but should still be checked when provided. The server should reject invalid requests predictably and avoid leaking implementation details through the error message.",
+        "Authentication concerns establishing the identity associated with a request. Authorization concerns whether that identity may perform a particular operation. A verified reader may be permitted to see their own reservations but not another reader's private account details. A staff role might have a different set of permitted operations. Check authorization on each relevant server operation, including checks on the actual record being accessed. Hiding a button in the browser is useful for usability, but it is not equivalent to a server permission check.",
+        "Never blindly use client data as executable database instructions. A database access library that supports parameterized queries can keep data values separate from the structure of the query. For example, the intended condition might be to find a book whose identifier equals a separately bound parameter; do not combine an untrusted input string into an executable query. Validation and parameterization serve different purposes, and both can be important. Treat input from other services as data requiring appropriate checks, not as inherently safe just because it arrived through an API.",
+        "The response should disclose only what the requester needs and is authorized to receive. A reservation confirmation might include its identifier and state, but not an entire reader profile. Diagnostic logs should help operators understand failures without unnecessarily storing private request bodies, credentials or authentication tokens. In development, detailed diagnostic information can be useful within a controlled environment; in production, clients should receive a helpful, limited error response while appropriate internal logging is protected from unauthorized access."
+      ]
+    },
+    {
+      "heading": "Worked example: a reservation endpoint",
+      "paragraphs": [
+        "The following example uses high-level pseudocode, not a complete deployable server. Suppose a library permits an active reader to reserve one available book and requires a pickup location from an approved set. POST /reservations receives a JSON object with bookId equal to 42 and pickupLocation equal to Central Desk. First, the router identifies the reservation creation route. The handler obtains the requester identity through the application's established authentication system. It checks the input shape and validates the supported location. The client does not supply its own trusted role or claim another reader's identity.",
+        "The handler then asks the business logic to create the reservation. The data access component retrieves the relevant book and reader records within the coordinated operation. If the book is absent, the application returns an appropriate not-found response. If the user is not permitted to perform the action, it returns an appropriate authorization response. If the book has a conflicting active reservation, it returns a conflict response rather than pretending creation succeeded. If all checks pass and the atomic state change succeeds, the application returns a new identifier and the approved reservation fields. The client can then display a confirmed reservation instead of assuming that submitting the form automatically completed the operation.",
+        "A useful abstract sequence is: authenticate request; validate accepted values; authorize the intended operation; perform a coordinated data operation; record an appropriate result; return a limited response. Actual order may vary to prevent information leaks or unnecessary database work. For instance, some applications check authorization before revealing whether a hidden record exists. The key is that each required decision occurs on the trusted server and that creation is only reported after the underlying operation has succeeded.",
+        "Now imagine a request arrives with a non-existent pickup location. The application can reject it with an invalid-input response containing a stable error identifier and a helpful message, such as \"Select an available pickup location.\" If another reader already reserved the book, the message might be \"This book is no longer available for reservation.\" The server should not expose the other reader's identity. If the database is temporarily unreachable, a generic service failure response is more truthful than claiming the book is unavailable. Log the operational failure using an appropriate correlation identifier so the team can investigate without exposing private details to the client."
+      ]
+    },
+    {
+      "heading": "Reliability, testing and deployment",
+      "paragraphs": [
+        "A backend should be tested at more than one level. Unit tests exercise isolated rules or transformations, such as whether an unsupported location is rejected. Integration tests examine how components work together, for example verifying that a database constraint prevents conflicting reservations. End-to-end tests examine a user-facing flow through the actual interface and application. These tests answer different questions and are not interchangeable. A perfectly passing unit test does not prove that a production request will reach the correct handler.",
+        "Test ordinary cases, boundaries and failure cases. For the book reservation operation, use a controlled database containing known examples. Test an active reader and available book, a missing book, an unsupported pickup location, an unauthorized request and a conflicting reservation. Then test requests occurring concurrently. Verify not only the response status but also the final stored state. If a request fails midway, ensure that the system does not leave the book marked reserved without the corresponding reservation record.",
+        "Configuration often differs between development, test and production. A server may need a database connection setting, a service endpoint and a logging configuration. Keep sensitive credentials outside public source files and restrict access to the systems that need them. Do not use real private reader records in learning exercises or casual testing. A small synthetic dataset can demonstrate the same logic without exposing personal information. Document configuration requirements, but do not publish actual sensitive values.",
+        "Operational monitoring helps a team notice problems after deployment. Useful signals include request counts, error rates and response timings. A sudden increase in failed reservations might indicate a broken database connection, a changed validation rule or a surge in legitimately conflicting requests. Examine the types of errors, not only their total. If an application receives four hundred requests and twenty fail due to unexpected server errors, the unexpected-error proportion is five percent for that sample. A separate count of correctly rejected invalid requests is useful, because the backend may be functioning exactly as intended when it declines them."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "What is the backend's responsibility when the browser submits a reservation form?",
+          "answer": "Validate and authorize the request, enforce reservation rules, perform the persistent operation and report the genuine result."
+        },
+        {
+          "question": "Choose a route to retrieve book number seventy.",
+          "answer": "GET /books/70 is a reasonable route for retrieving the book resource."
+        },
+        {
+          "question": "Why should GET not be used to cancel a reservation?",
+          "answer": "GET is intended for retrieval; using it for deliberate removal contradicts its semantics and may cause unexpected effects."
+        },
+        {
+          "question": "A reader requests another reader's private reservation. Which decision is needed?",
+          "answer": "A server-side authorization decision for that record, even if the visitor is authenticated."
+        },
+        {
+          "question": "Which fields should a public book representation omit?",
+          "answer": "Private user details, staff-only notes and other fields not necessary or authorized for the public listing."
+        },
+        {
+          "question": "Explain primary and foreign keys using the reservation model.",
+          "answer": "BookId identifies a Books record; Reservations.BookId can refer to that record through a foreign key."
+        },
+        {
+          "question": "Two people reserve one book simultaneously. What condition must be enforced?",
+          "answer": "Under the example policy, only one active reservation can succeed; storage and concurrency controls must preserve that invariant."
+        },
+        {
+          "question": "A client submits an unsupported pickup location. Give an appropriate response.",
+          "answer": "Reject the input with a documented validation response, such as status 400 with a message to select an available location."
+        },
+        {
+          "question": "Why parameterize a database query?",
+          "answer": "To separate input values from executable query structure, reducing the risk of treating supplied data as instructions."
+        },
+        {
+          "question": "Explain the purpose of a migration test.",
+          "answer": "Check that the data structure change works with representative existing records and the application deployment plan."
+        },
+        {
+          "question": "Of four hundred requests, twenty have unexpected server failures. Calculate their proportion.",
+          "answer": "Twenty divided by four hundred equals zero point zero five, or five percent."
+        },
+        {
+          "question": "Describe one integration test for the example reservation endpoint.",
+          "answer": "Submit concurrent valid requests for the same book in a controlled database and verify only one active reservation remains under the stated policy."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "Which is the backend's main responsibility?",
+      "options": [
+        "Apply server-side rules and return responses",
+        "Display only browser colours",
+        "Replace all database records on every request",
+        "Trust all submitted values"
+      ],
+      "correct": 0,
+      "explanation": "The backend coordinates trusted operations and data."
+    },
+    {
+      "question": "Which route fits reading a particular book?",
+      "options": [
+        "POST /drop-all",
+        "GET /books/42",
+        "DELETE /books/42",
+        "PATCH /readers"
+      ],
+      "correct": 1,
+      "explanation": "GET retrieves a representation of the identified resource."
+    },
+    {
+      "question": "Which distinction is correct?",
+      "options": [
+        "Authorization proves a password is correct",
+        "Authentication gives every user admin rights",
+        "Authentication establishes identity and authorization checks permitted actions",
+        "Both terms mean the same thing"
+      ],
+      "correct": 2,
+      "explanation": "Identity and permission are separate concerns."
+    },
+    {
+      "question": "What protects the example against concurrent double reservations?",
+      "options": [
+        "A hidden browser button",
+        "An attractive layout",
+        "A delay on the client",
+        "Appropriate database constraints and concurrency controls"
+      ],
+      "correct": 3,
+      "explanation": "Trusted storage operations must enforce the invariant."
+    },
+    {
+      "question": "What should the client receive after successful creation?",
+      "options": [
+        "Confirmed resource details appropriate to its permission",
+        "Full staff records",
+        "Database connection secrets",
+        "A false error"
+      ],
+      "correct": 0,
+      "explanation": "Successful responses should accurately represent authorized information."
+    },
+    {
+      "question": "A required field contains an invalid value. What should happen?",
+      "options": [
+        "Accept it silently",
+        "Reject it according to documented validation rules",
+        "Change the requester role",
+        "Delete unrelated records"
+      ],
+      "correct": 1,
+      "explanation": "Validation protects data quality and predictable behaviour."
+    },
+    {
+      "question": "Why use a foreign key?",
+      "options": [
+        "To store CSS",
+        "To choose a browser colour",
+        "To enforce a relationship to another record when configured",
+        "To eliminate all business logic"
+      ],
+      "correct": 2,
+      "explanation": "Foreign keys support referential integrity, not every domain rule."
+    },
+    {
+      "question": "Which case is best tested with integration testing?",
+      "options": [
+        "A single arithmetic function",
+        "A static spelling check",
+        "A decorative icon",
+        "A database constraint interacting with a creation handler"
+      ],
+      "correct": 3,
+      "explanation": "Integration tests check cooperating components."
+    },
+    {
+      "question": "Which example indicates a service issue rather than invalid user input?",
+      "options": [
+        "The database becomes temporarily unreachable",
+        "A required field is absent",
+        "A pickup location is unsupported",
+        "A deliberately conflicting reservation is requested"
+      ],
+      "correct": 0,
+      "explanation": "Unexpected storage unavailability is an operational failure."
+    },
+    {
+      "question": "What should be done with sensitive credentials?",
+      "options": [
+        "Print them in ordinary logs",
+        "Keep them outside public source and limit access",
+        "Return them in all errors",
+        "Copy them into tutorial code"
+      ],
+      "correct": 1,
+      "explanation": "Restricted and protected configuration avoids unnecessary disclosure."
+    }
+  ],
+  "summary": [
+    "The backend handles trusted decisions, persistent data and response generation.",
+    "Routes, method semantics, validation and authorization create a predictable interface.",
+    "Transactions, constraints, tests and monitoring support reliable and privacy-conscious operation."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Backend Fundamentals",
+      "lang": "en-US",
+      "transcript": "Today let's follow one button click all the way to the server. Imagine you want to reserve a library book. Your browser has a button marked Reserve, but the browser cannot know for certain that the book is still available. Someone else may have reserved it a second ago. So the browser sends a request. The server receives it through a route, for example a post request to the reservations collection. First we need to know who is making the request. Next we need to validate the book identifier and check the right to reserve this book. Then the data operation must enforce the library rules. Here is a question. Suppose two readers request the same available book at almost the same time. Is it enough to make the button disappear after each reader clicks it? Think for a moment. No, because the two browsers do not control each other's requests. The server and storage layer need a rule that prevents two conflicting reservations from succeeding. Now suppose the operation succeeds. The server can return a created response with the new reservation identifier. If the book was already reserved, it should give a conflict response instead. One common mistake is to send raw internal error details to the browser. Give the client a useful, limited message and keep appropriate diagnostic information protected. As you build an application, test not just successful clicks but also invalid input, permission failures, conflicting requests and storage problems. In short, the browser presents the task, the backend checks the rules and the database preserves the agreed state.",
+      "src": "audio/web-development-008-01.mp3"
+    }
+  ]
+}
