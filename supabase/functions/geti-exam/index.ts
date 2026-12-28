@@ -1356,6 +1356,11 @@ Deno.serve(async (req) => {
       extra.geti_email_change_user_id=user.id;
       extra.geti_email_change_requested_at=new Date().toISOString();
     }
+    const {data:passedIdentity,error:passedIdentityError}=await sb.from("exam_results")
+      .select("nationality,country,certificate_id,status").eq("candidate_id",candidateId).eq("email",String(user.email).toLowerCase()).maybeSingle();
+    if(passedIdentityError)return json({error:"Unable to verify the existing examination identity. Please retry."},503);
+    if(passedIdentity?.status==="PASSED"&&!/^GETI-CERT\d{5,12}$/i.test(clean(passedIdentity.certificate_id,80))&&isMalagasyNationality(clean(passedIdentity.nationality,100)||clean(passedIdentity.country,100))&&!isMalagasyNationality(nationality||country))
+      return json({error:"Nationality changes affecting pending certificate approval must be reviewed by GETI Administration."},409);
     const payload={full_name:fullName,nationality,country,phone,
       institution:clean(details.institution,180),metadata:extra};
     // A registered examination may be upgraded before submission. The owner,
