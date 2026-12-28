@@ -30,6 +30,13 @@ function queueDocumentEmail(candidateId:string){
  const runtime=(globalThis as any).EdgeRuntime;if(runtime?.waitUntil)runtime.waitUntil(task);
 }
 
+function queueApplicationReceipt(candidateId:string){
+ const secret=Deno.env.get("GOOGLE_SHEETS_SHARED_SECRET")||"",url=Deno.env.get("SUPABASE_URL")||"",key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
+ if(secret.length<16||!url||!key||!candidateId)return;
+ const task=fetch(url+"/functions/v1/geti-certificate-application-received",{method:"POST",headers:{"Content-Type":"application/json","apikey":key,"Authorization":"Bearer "+key,"x-geti-internal":secret},body:JSON.stringify({candidate_id:candidateId}),signal:AbortSignal.timeout(30000)}).then(async r=>{await r.text();if(!r.ok)console.warn("GETI receipt delivery pending",r.status);}).catch(()=>console.warn("GETI receipt will be retried by scheduler"));
+ const runtime=(globalThis as any).EdgeRuntime;if(runtime?.waitUntil)runtime.waitUntil(task);
+}
+
 Deno.serve(async(req:Request)=>{
  const origin=req.headers.get("origin")||"";
  const headers={"Access-Control-Allow-Origin":origins.has(origin)?origin:"https://getienglish.com","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Cache-Control":"no-store","Vary":"Origin"};
@@ -133,6 +140,7 @@ Deno.serve(async(req:Request)=>{
   if(saveError||!saved){if(newPath)await sb.storage.from(bucket).remove([newPath]);const {data:current}=await sb.from(table).select("*").eq("exam_result_id",result.id).eq("user_id",user.id).maybeSingle();if(current)return json({result,application:publicApp(current)});throw saveError||Error("Unable to save application");}
   if(newPath&&existing?.screenshot_path&&existing.screenshot_path!==newPath)await sb.storage.from(bucket).remove([existing.screenshot_path]);
   await sb.from(drafts).delete().eq("user_id",user.id).eq("exam_result_id",result.id);
+  queueApplicationReceipt(result.candidate_id);
   const issued=await issueAfterApplication(result,token,saved);
   return json({result:issued,application:publicApp(saved)});
  }catch(err){console.error("GETI certificate application failure",err?.code||err?.name||"unknown");return json({error:"Certificate application service temporarily unavailable. Please retry."},503);}
