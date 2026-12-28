@@ -1328,7 +1328,7 @@ function renderPdfCertificates(){
   body.innerHTML=rows.length?rows.map(r=>{
     const cid=String(r.candidate_id||"");
     const files=Array.isArray(r.certificate_pdfs)?r.certificate_pdfs:[];
-    const atMax=files.length>=2;
+    const atMax=files.length>=2, pending=!/^GETI-CERT\d{5,12}$/i.test(String(r.certificate_id||"").trim());
 
     const fileList=files.length
       ? '<div class="geti-admin-pdf-existing">'+files.map((f,i)=>
@@ -1346,9 +1346,9 @@ function renderPdfCertificates(){
       '<td>'+esc(r.program||"—")+'<br><b>'+Math.round(Number(r.percentage||0))+'%</b> <span class="badge pass">PASSED</span></td>'+
       '<td>'+fileList+'<div class="count" style="margin-top:6px">'+files.length+' / 2 PDF sent</div></td>'+
       '<td><div class="geti-admin-pdf-send">'+
-        '<input type="file" accept="application/pdf,.pdf" data-cert-pdf="'+esc(cid)+'" '+(atMax?'disabled':'')+'>'+
-        '<button class="btn primary" onclick="uploadPassedPdf('+jsArg(cid)+')" '+(atMax?'disabled':'')+'>'+(files.length===1?'SEND SECOND PDF':'SEND PDF')+'</button>'+
-        '<div class="status" data-cert-status="'+esc(cid)+'">'+(atMax?'<span style="color:#16865c;font-weight:900">Maximum 2 PDFs reached.</span>':'')+'</div>'+
+        '<input type="file" accept="application/pdf,.pdf" data-cert-pdf="'+esc(cid)+'" '+(atMax||pending?'disabled':'')+'>'+
+        '<button class="btn primary" onclick="uploadPassedPdf('+jsArg(cid)+')" '+(atMax||pending?'disabled':'')+'>'+(files.length===1?'SEND SECOND PDF':'SEND PDF')+'</button>'+
+        '<div class="status" data-cert-status="'+esc(cid)+'">'+(pending?'<span>Awaiting official certificate issuance.</span>':atMax?'<span style="color:#16865c;font-weight:900">Maximum 2 PDFs reached.</span>':'')+'</div>'+
       '</div></td>'+
     '</tr>';
   }).join(""):'<tr><td colspan="5" class="empty">No PASSED candidates found.</td></tr>';
