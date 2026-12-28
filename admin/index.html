@@ -573,7 +573,8 @@ const pages=[
   ["blocks","BLOCK / UNBLOCK","10"],
   ["publish","PUBLISH","11"],
   ["trash","TRASH","12"],
-  ["datamanagement","DATA MANAGEMENT","13"]
+  ["datamanagement","DATA MANAGEMENT","13"],
+  ["supabasecleanup","SUPABASE CLEANUP","DB"]
 ];
 
 function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -682,10 +683,61 @@ async function getiLoadCertificateApplications(){
  }catch(err){panel.innerHTML='<p role="alert">'+esc(err.message)+'</p><button type="button" data-app-retry>TRY AGAIN</button>';panel.querySelector('button').onclick=()=>{getiApplicationAdminSession=null;certificateApplications();};}
 }
 
+
+let getiCleanupClient=null,getiCleanupSession=null;
+function supabaseCleanup(){
+ content(pageHead("Supabase Data Cleanup","Manage completed Cron logs without touching student accounts, results, certificates or PDF files.")+'<section id="getiCleanupPanel"></section>');
+ const panel=document.getElementById("getiCleanupPanel");
+ if(getiCleanupSession&&getiCleanupClient){getiShowCleanupControls();return;}
+ panel.innerHTML='<section style="max-width:620px;border:1px solid #dce5ef;border-radius:12px;background:#fff;padding:22px"><h3 style="margin:0 0 12px;color:#08264d">VERIFIED ADMIN ACCESS</h3><p>Sign in with the verified GETI administrator account. No student data is accessible through this cleanup.</p><form id="getiCleanupLogin"><label style="display:block;margin:10px 0">Administrator email<input type="email" value="admin@getienglish.com" readonly style="width:100%;padding:12px;margin-top:5px"></label><label style="display:block;margin:12px 0">Account password<input type="password" required autocomplete="current-password" style="width:100%;padding:12px;margin-top:5px"></label><button class="btn primary" type="submit">SIGN IN</button><p role="status" style="color:#b42318"></p></form></section>';
+ panel.querySelector("form").onsubmit=async e=>{
+  e.preventDefault();const form=e.currentTarget,status=form.querySelector("[role=status]"),btn=form.querySelector("button");btn.disabled=true;status.textContent="Signing in…";
+  try{
+   if(!window.supabase)throw Error("Secure login library unavailable.");
+   if(!getiCleanupClient)getiCleanupClient=window.supabase.createClient("https://"+PROJECT+".supabase.co",APIKEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:"geti-admin-cleanup"}});
+   const {data,error}=await getiCleanupClient.auth.signInWithPassword({email:"admin@getienglish.com",password:form.querySelector("input[type=password]").value});
+   form.querySelector("input[type=password]").value="";
+   if(error||!data.session)throw Error(error?.message||"Unable to sign in.");
+   getiCleanupSession=data.session;if(panel.isConnected)getiShowCleanupControls();
+  }catch(err){status.textContent=err.message;}finally{btn.disabled=false;}
+ };
+}
+function getiShowCleanupControls(){
+ const panel=document.getElementById("getiCleanupPanel");if(!panel)return;
+ panel.innerHTML='<section style="max-width:760px;border:1px solid #dce5ef;border-radius:14px;background:#fff;overflow:hidden"><header style="background:#08264d;color:white;padding:20px 22px;border-top:4px solid #b88b2b"><h3 style="margin:0;font-size:20px">SUPABASE CRON LOG CLEANUP</h3><p style="margin:6px 0 0;color:#dce7f6">Choose how many recent days of completed job logs to keep.</p></header><div style="padding:20px"><div style="padding:13px 14px;background:#edf8f2;border:1px solid #bce2c9;border-radius:8px;color:#135a36;font-size:13px;line-height:1.6"><strong>Protected:</strong> student accounts, examinations, results, certificates, uploaded files, email delivery records and running jobs are not deleted.</div><label style="display:block;margin:20px 0 8px;font-weight:bold;color:#08264d" for="getiCleanupDays">Retention period</label><select id="getiCleanupDays" style="width:100%;padding:12px;border:1px solid #cfd9e7;border-radius:8px"><option value="1">Keep last 24 hours</option><option value="2" selected>Keep last 2 days</option><option value="7">Keep last 7 days</option><option value="30">Keep last 30 days</option><option value="0">Delete ALL completed Cron logs</option></select><p style="color:#667085;font-size:13px;line-height:1.6">Manual cleanup. Deleted rows free space for database reuse; allocated disk size may not immediately decrease. Regular scheduled retention remains unchanged.</p><div style="display:flex;flex-wrap:wrap;gap:8px;margin:15px 0"><button type="button" data-clean-preview class="btn primary" style="padding:10px 16px">PREVIEW CLEANUP</button><button type="button" data-clean-signout class="btn" style="padding:10px 16px">SIGN OUT</button></div><div data-clean-status role="status" style="color:#344054;line-height:1.6"></div><div data-clean-details></div><section data-clean-confirm hidden style="margin-top:17px;padding:15px;background:#fff5f4;border:1px solid #f5b9b5;border-radius:9px"><h4 style="margin:0 0 8px;color:#b42318">Permanent deletion</h4><p style="font-size:13px;margin:0 0 10px">Type <strong>DELETE CRON LOGS</strong> to confirm the chosen cleanup. This cannot be undone.</p><input type="text" data-clean-phrase autocomplete="off" style="width:100%;padding:11px;border:1px solid #e5a09b;border-radius:7px" placeholder="DELETE CRON LOGS"><button type="button" data-clean-execute disabled style="background:#b42318;color:#fff;border:0;border-radius:7px;padding:13px 16px;margin-top:12px;font-weight:bold;width:100%">DELETE SELECTED CRON LOGS</button></section></div></section>';
+ const sel=panel.querySelector("select"),preview=panel.querySelector("[data-clean-preview]"),execute=panel.querySelector("[data-clean-execute]"),phrase=panel.querySelector("[data-clean-phrase]"),confirmBox=panel.querySelector("[data-clean-confirm]"),status=panel.querySelector("[data-clean-status]"),details=panel.querySelector("[data-clean-details]"),signout=panel.querySelector("[data-clean-signout]");
+ let selectedPreview=null,busy=false;
+ const format=v=>Number(v||0).toLocaleString();
+ function reset(){selectedPreview=null;phrase.value="";confirmBox.hidden=true;execute.disabled=true;details.replaceChildren();status.textContent="";status.style.color="#344054";}
+ function refreshButton(){execute.disabled=busy||selectedPreview===null||Number(sel.value)!==selectedPreview||phrase.value!=="DELETE CRON LOGS";}
+ sel.onchange=reset;phrase.oninput=refreshButton;
+ async function run(doDelete){
+  if(busy)return;
+  const days=Number(sel.value);
+  if(doDelete&&(selectedPreview!==days||phrase.value!=="DELETE CRON LOGS"))return;
+  if(doDelete&&!window.confirm("Permanently delete the selected completed Cron logs? Student records will not be affected."))return;
+  busy=true;preview.disabled=true;sel.disabled=true;signout.disabled=true;refreshButton();
+  status.style.color="#344054";status.textContent=doDelete?"Deleting selected logs…":"Calculating cleanup preview…";
+  try{
+   const {data,error}=await getiCleanupClient.rpc("geti_admin_cleanup_cron_logs",{p_keep_days:days,p_execute:doDelete,p_confirmation:doDelete?phrase.value:""});
+   if(error||!data)throw Error(error?.message||"Cleanup request failed.");
+   if(!panel.isConnected)return;
+   const dataRows=[["Total records",format(data.total)],[doDelete?"Deleted records":"Records eligible for deletion",format(doDelete?data.deleted:data.eligible)],["Records remaining",format(data.remaining)],["Allocated table size",(Number(data.allocated_bytes)/1048576).toFixed(2)+" MB"]];
+   details.replaceChildren();const list=document.createElement("div");list.style.cssText="margin:14px 0;border:1px solid #dce5ef;border-radius:9px;overflow:hidden";
+   dataRows.forEach(([key,val])=>{const row=document.createElement("div");row.style.cssText="display:flex;justify-content:space-between;gap:12px;padding:12px;border-bottom:1px solid #edf1f6;flex-wrap:wrap";const label=document.createElement("span");label.textContent=key;const value=document.createElement("strong");value.textContent=val;row.append(label,value);list.append(row);});details.append(list);
+   if(doDelete){selectedPreview=null;confirmBox.hidden=true;phrase.value="";status.style.color="#135a36";status.textContent="Cleanup finished. "+format(data.deleted)+" completed Cron logs deleted.";}
+   else{selectedPreview=Number(data.eligible)>0?days:null;confirmBox.hidden=selectedPreview===null;phrase.value="";status.textContent="Preview only. No records have been deleted.";}
+  }catch(err){selectedPreview=null;confirmBox.hidden=true;status.style.color="#b42318";status.textContent=err.message;}
+  finally{busy=false;preview.disabled=false;sel.disabled=false;signout.disabled=false;refreshButton();}
+ }
+ preview.onclick=()=>run(false);execute.onclick=()=>run(true);
+ signout.onclick=async()=>{try{await getiCleanupClient.auth.signOut({scope:"local"});}catch{}getiCleanupSession=null;supabaseCleanup();};
+}
+
 function openPage(id){
   academicCloseDocuments();
   setActive(id);
-  const f={overview, messages, students, results, academicrecords:academicRecords, certificateapplications:certificateApplications, certificates, pdfcerts:pdfCertificates, sendcert:sendCertificate, sheetstudents:sheetStudents, registrations, analytics, malagasyapproval:malagasyApproval, blocks, publish:publishPage, trash, datamanagement:dataManagement}[id];
+  const f={overview, messages, students, results, academicrecords:academicRecords, certificateapplications:certificateApplications, certificates, pdfcerts:pdfCertificates, sendcert:sendCertificate, sheetstudents:sheetStudents, registrations, analytics, malagasyapproval:malagasyApproval, blocks, publish:publishPage, trash, datamanagement:dataManagement,supabasecleanup:supabaseCleanup}[id];
   if(f)f();
 }
 
