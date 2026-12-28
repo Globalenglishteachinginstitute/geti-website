@@ -17034,8 +17034,7 @@ function renderMyResults(results,user){
     const isFailed=r=>['FAILED','FAIL','NOT PASSED','NOT PASS','UNSUCCESSFUL'].includes(String(r.status||'').trim().toUpperCase());
     const countFailed=results.filter(isFailed).length;
     const email=escapeHTML(user&&user.email||"");
-    let html='<p class="myresult-private-note"><strong>Please wait:</strong> Select TAKE MY CERTIFICATE on a passed result to submit or view your certificate application.</p>'+
-        '<div class="myresult-summary"><span>Signed in as <strong>'+email+'</strong></span><span><strong>'+results.length+'</strong> result'+(results.length===1?'':'s')+'</span></div>';
+    let html='<div class="myresult-summary"><span>Signed in as <strong>'+email+'</strong></span><span><strong>'+results.length+'</strong> result'+(results.length===1?'':'s')+'</span></div>';
     html+='<div class="geti-result-filter-wrap"><strong>EXAMINATION HISTORY</strong><div class="geti-result-filters" role="group" aria-label="Filter examination results">'+
         [['all','All exams',results.length],['passed','Passed',countPassed],['failed','Failed',countFailed],...(countPending?[['pending','Pending review',countPending]]:[])].map(([key,label,count])=>'<button type="button" class="geti-result-filter" data-result-filter="'+key+'" aria-pressed="'+(key==='all'?'true':'false')+'"><span>'+label+'</span><strong>'+count+'</strong></button>').join('')+
         '</div><button type="button" class="myresult-refresh" onclick="openMyResult()">REFRESH ALL RESULTS</button><p class="geti-result-filter-status" aria-live="polite"></p></div><div class="myresult-list">';
@@ -17275,7 +17274,7 @@ function getiMountCertificateApplication(card,raw,user){
  const candidate=String(raw.candidate_id||raw.id||'').trim();
  if(!candidate)return;
  card.classList.add('geti-certificate-application');card.dataset.caCandidate=candidate;
- card.innerHTML='<div class="geti-ca-intro"><button class="btn btn-gold" type="button" data-ca-start>TAKE MY CERTIFICATE</button><p data-ca-note role="status"></p></div>';
+ card.innerHTML='<div class="geti-ca-intro"><button class="btn btn-gold" type="button" data-ca-start disabled style="display:none">TAKE MY CERTIFICATE</button><p data-ca-note role="status"></p></div>';
  let view=card,dialog=null,draft={},queue=Promise.resolve(),localKey='';
  const note=()=>view.querySelector('[data-ca-note]');
  const say=t=>{const n=note();if(n)n.textContent=t;};
@@ -17347,8 +17346,24 @@ function getiMountCertificateApplication(card,raw,user){
   };
  }
  const button=card.querySelector('[data-ca-start]');
+ let statusConfirmed=false;
+ async function checkApplicationStatus(){
+  button.disabled=true;button.style.display='none';
+  try{
+   const response=await api({action:'status',candidate_id:candidate});
+   if(!card.isConnected||!button.isConnected)return;
+   canonical=response.result;application=response.application;draft=response.draft||{};
+   if(validApplication()){startView();return;}
+   statusConfirmed=true;button.textContent=response.draft?'CONTINUE CERTIFICATE APPLICATION':'TAKE MY CERTIFICATE';
+   button.style.removeProperty('display');button.disabled=false;say('');
+   if(response.draft)setTimeout(()=>window.getiResumeCertificateApplication?.(),0);
+  }catch(error){
+   if(!card.isConnected||!button.isConnected)return;
+   statusConfirmed=false;button.textContent='RETRY CERTIFICATE STATUS';button.style.removeProperty('display');button.disabled=false;
+  }
+ }
  button.onclick=async()=>{
- if(button.disabled)return;button.disabled=true;showWizard();
+ if(button.disabled)return;if(!statusConfirmed){await checkApplicationStatus();return;}button.disabled=true;showWizard();
  const activeDialog=dialog;
  view.innerHTML='<div class="geti-ca-intro"><h3>Certificate Application</h3><p data-ca-note role="status">Checking your confirmed examination result…</p><button type="button" class="btn" data-ca-close>BACK</button></div>';
  const leave=()=>{if(dialog===activeDialog){window.getiCaResumeDeferred=true;closeWizard();button.disabled=false;}};
@@ -17364,10 +17379,11 @@ function getiMountCertificateApplication(card,raw,user){
    const retry=document.createElement('button');retry.type='button';retry.className='btn btn-gold';retry.textContent='TRY AGAIN';retry.onclick=()=>{closeWizard();button.disabled=false;button.click();};view.append(retry);
  }finally{if(!dialog||dialog===activeDialog)button.disabled=false;}
 };
+ checkApplicationStatus();
 }
 
 function getiFinalCertificateActionSlot(){
-    return '<section class="geti-final-certificate-action" data-geti-final-certificate-slot><button type="button" class="btn btn-gold" disabled aria-busy="true">TAKE MY CERTIFICATE</button></section>';
+    return '<section class="geti-final-certificate-action" data-geti-final-certificate-slot></section>';
 }
 function getiMountFinalDocuments(panel,record){
     if(!panel||String(record.status||'').trim().toUpperCase()!=='PASSED')return;

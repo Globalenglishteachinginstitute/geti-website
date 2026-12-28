@@ -74,8 +74,10 @@ Deno.serve(async(req:Request)=>{
   const {data:existing,error:existingError}=await sb.from(table).select("*").eq("exam_result_id",result.id).eq("user_id",user.id).maybeSingle();
   if(existingError)throw existingError;
   if(existing&&existing.status!=="CORRECTION_REQUESTED"){
-   await sb.from(drafts).delete().eq("user_id",user.id).eq("exam_result_id",result.id);
-   queueDocumentEmail(candidate);
+   if(action!=="status"){
+    await sb.from(drafts).delete().eq("user_id",user.id).eq("exam_result_id",result.id);
+    queueDocumentEmail(candidate);
+   }
    return json({result,application:publicApp(existing),draft:null});
   }
   const {data:prior,error:de}=await sb.from(drafts).select("*").eq("user_id",user.id).maybeSingle();if(de)throw de;
