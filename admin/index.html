@@ -638,7 +638,37 @@ async function call(url,body,withToken=true){
 const admin=(action,extra={})=>call(ADMIN_FN,{action,...extra});
 const community=(action,extra={})=>call(COMMUNITY_FN,{action,...extra});
 const publishApi=(action,extra={})=>call(PUBLISH_FN,{action,...extra});
-const deleteApi=(action,extra={})=>call(DELETE_FN,{action,...extra});
+let getiDeleteSession=null,getiDeleteClient=null,getiDeleteLoginPromise=null;
+async function ensureDeleteSession(){
+ if(getiDeleteSession?.access_token&&getiDeleteSession.expires_at*1000>Date.now()+60000)return getiDeleteSession;
+ if(getiDeleteLoginPromise)return getiDeleteLoginPromise;
+ if(!window.supabase?.createClient)throw Error('Secure sign-in unavailable. Reload the page.');
+ getiDeleteLoginPromise=new Promise((resolve,reject)=>{
+   const dialog=document.createElement('dialog');
+   dialog.style.cssText='width:min(440px,92vw);max-height:90vh;overflow:auto;border:1px solid #ccd6e0;border-radius:12px;padding:20px;background:white;color:#172b46';
+   dialog.innerHTML='<form><h3>Verified administrator access</h3><p>Sign in to authorize permanent deletion.</p><label>Administrator email<input type="email" value="admin@getienglish.com" readonly style="width:100%"></label><label>Password<input type="password" required autocomplete="current-password" style="width:100%"></label><p role="status"></p><div style="display:flex;gap:10px;flex-wrap:wrap"><button type="submit" class="btn danger">AUTHORIZE</button><button type="button" class="btn" data-cancel>Cancel</button></div></form>';
+   const form=dialog.querySelector('form'),pw=form.querySelector('[type=password]'),status=form.querySelector('[role=status]'),btn=form.querySelector('[type=submit]');
+   let closed=false;const finish=(err,session)=>{if(closed)return;closed=true;pw.value='';dialog.close();dialog.remove();err?reject(err):resolve(session);};
+   dialog.querySelector('[data-cancel]').onclick=()=>finish(Error('Deletion cancelled.'));
+   dialog.addEventListener('cancel',e=>{e.preventDefault();finish(Error('Deletion cancelled.'));});
+   form.onsubmit=async e=>{e.preventDefault();btn.disabled=true;status.textContent='Verifying...';try{
+     getiDeleteClient??=window.supabase.createClient('https://'+PROJECT+'.supabase.co',APIKEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'geti-delete-admin'}});
+     const {data,error}=await getiDeleteClient.auth.signInWithPassword({email:'admin@getienglish.com',password:pw.value});
+     pw.value='';if(error||!data.session)throw Error(error?.message||'Sign-in failed.');
+     if(!closed){getiDeleteSession=data.session;finish(null,data.session);}
+   }catch(err){if(!closed)status.textContent=err.message;}finally{btn.disabled=false;}};
+   document.body.append(dialog);dialog.showModal();pw.focus();
+ }).finally(()=>{getiDeleteLoginPromise=null;});
+ return getiDeleteLoginPromise;
+}
+async function deleteApi(action,extra={}){
+ const session=await ensureDeleteSession();
+ const res=await fetch(DELETE_FN,{method:'POST',headers:{'Content-Type':'application/json','apikey':APIKEY,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({action,...extra,confirmation:'DELETE'}),cache:'no-store',signal:AbortSignal.timeout(45000)});
+ const data=await res.json().catch(()=>({}));
+ if(res.status===401)getiDeleteSession=null;
+ if(!res.ok||data.success!==true)throw Error(data.error||('Deletion not confirmed (HTTP '+res.status+'). Refresh before retrying.'));
+ return data;
+}
 const certPdfApi=(action,extra={})=>call(CERTPDF_FN,{action,...extra});
 
 async function login(){
@@ -1443,26 +1473,29 @@ async function dataManagement(){
  if(dmBusy)return;
  const generation=++dmGeneration;
  content(pageHead("Data Management","Permanent deletion of listed records. Export or back up your data first.")+
- '<div class="notice">Exam result deletion also removes linked certificate PDFs. Google Sheet certificate records must be deleted separately to prevent resynchronisation. This tool does not delete database tables or configuration.</div><div class="card" style="padding:16px"><label for="dmType">Data category</label><select id="dmType" onchange="dmLoad()"><option value="malagasy">Malagasy PASSED — All examinations</option><option value="results">Exam results and linked PDFs</option><option value="registrations">Registrations</option><option value="students">Student accounts and conversations</option><option value="sheet">Google Sheet certificate records</option><option value="blocks">Blocked email records</option><option value="analytics">Analytics events</option></select><div id="dmList"></div><div id="dmStatus" role="status"></div></div>');
+ '<div class="notice">Exam result deletion also removes linked certificate PDFs. Google Sheet certificate records must be deleted separately to prevent resynchronisation. This tool does not delete database tables or configuration.</div><div class="card" style="padding:16px"><label for="dmType">Data category</label><select id="dmType" onchange="dmLoad()"><option value="results">Exam results and linked PDFs</option><option value="registrations">Registrations</option><option value="students">Student accounts and conversations</option><option value="sheet">Google Sheet certificate records</option><option value="blocks">Blocked email records</option><option value="analytics">Analytics events</option></select><label for="dmRetention">Retention period</label><select id="dmRetention" onchange="dmLoad()"><option value="2" selected>Keep the last 2 days</option><option value="1">Keep the last 24 hours</option><option value="7">Keep the last 7 days</option><option value="30">Keep the last 30 days</option><option value="0">All listed dates (no retention)</option></select><button class="btn" type="button" onclick="dmLoad()">Refresh preview</button><div id="dmList"></div><div id="dmStatus" role="status"></div></div>');
  await dmLoad(generation);
 }
 async function dmLoad(){
  if(dmBusy)return;
  const g=++dmGeneration, type=document.getElementById('dmType')?.value, host=document.getElementById('dmList');if(!host)return;
  host.textContent='Loading...';dmRows=[];
+ const days=Number(document.getElementById('dmRetention')?.value||0),cutoff=days?new Date(Date.now()-days*86400000).toISOString():null;
  try{
  let rows=[];
   if(type==='malagasy'){if(!getiApplicationAdminSession?.access_token){renderMalagasyLogin(host);return;}const response=await malagasyApi({action:"list_all"});if(response.success!==true||!Array.isArray(response.results))throw Error("Approval queue unavailable");rows=response.results.map(r=>({label:[r.name,r.email,r.program,r.exam_hours&&!/hour/i.test(r.program||"")?r.exam_hours+' hours':'',r.percentage+'%',r.candidate_id].filter(Boolean).join(' · '),candidate_id:r.candidate_id,program:r.program||"Unspecified examination",certificate_id:r.certificate_id||"",approval_status:r.approval_status||(r.certificate_id?"ISSUED":r.ready?"READY":"AWAITING_APPLICATION"),ready:!r.certificate_id&&r.ready===true,application_status:r.application_status||"NOT_SUBMITTED"}));}
- if(type==='results')rows=(await getResults(true)).filter(r=>r.id!=null).map(r=>({label:[r.name,r.email,r.candidate_id].filter(Boolean).join(' · '),action:'delete_result',args:{result_id:r.id,candidate_id:r.candidate_id||''}}));
- if(type==='registrations')rows=(await getRegs(true)).filter(r=>r.id!=null).map(r=>({label:[r.full_name,r.email,r.candidate_id].filter(Boolean).join(' · '),action:'delete_registration',args:{id:r.id,candidate_id:r.candidate_id||''}}));
- if(type==='students')rows=(await getUsers(true)).filter(r=>r.id).map(r=>({label:[r.full_name,r.email].filter(Boolean).join(' · '),action:'delete_user',args:{user_id:r.id,email:r.email}}));
- if(type==='blocks')rows=(await getBlocks(true)).filter(r=>r.email).map(r=>({label:r.email,action:'delete_block',args:{email:r.email}}));
+ if(type==='results')rows=(await getResults(true)).filter(r=>r.id!=null).map(r=>({created_at:r.created_at,label:[r.name,r.email,r.candidate_id].filter(Boolean).join(' · '),action:'delete_result',args:{result_id:r.id,candidate_id:r.candidate_id||''}}));
+ if(type==='registrations')rows=(await getRegs(true)).filter(r=>r.id!=null).map(r=>({created_at:r.created_at,label:[r.full_name,r.email,r.candidate_id].filter(Boolean).join(' · '),action:'delete_registration',args:{id:r.id,candidate_id:r.candidate_id||''}}));
+ if(type==='students')rows=(await getUsers(true)).filter(r=>r.id).map(r=>({created_at:r.created_at,label:[r.full_name,r.email].filter(Boolean).join(' · '),action:'delete_user',args:{user_id:r.id,email:r.email}}));
+ if(type==='blocks')rows=(await getBlocks(true)).filter(r=>r.email).map(r=>({created_at:r.created_at,label:r.email,action:'delete_block',args:{email:r.email}}));
+ if(type==='sheet'&&days){host.textContent='Google Sheet dates cannot be verified. Select All listed dates to preview exact Certificate IDs.';return;}
  if(type==='sheet'){const r=await sheetJsonp('list_certificates',{});if(!r||r.success===false||!Array.isArray(r.records))throw Error('Google Sheet unavailable');rows=r.records.filter(x=>Number(x.row)>1&&x.id).sort((a,b)=>Number(b.row)-Number(a.row)).map(x=>({label:[x.name,x.id].filter(Boolean).join(' · '),action:'delete_sheet_certificate',args:{row:Number(x.row),certificate_id:x.id}}));}
- if(type==='analytics')rows=[{label:'All analytics events',action:'clear_analytics',args:{}}];
+ if(type==='analytics')rows=[{label:cutoff?'Analytics events older than '+cutoff:'All analytics events',action:'clear_analytics',args:cutoff?{before:cutoff}:{}}];
+ if(cutoff&&!['malagasy','analytics','sheet'].includes(type))rows=rows.filter(r=>r.created_at&&Number.isFinite(Date.parse(r.created_at))&&Date.parse(r.created_at)<Date.parse(cutoff)).map(r=>({...r,args:{...r.args,before:cutoff}}));
  if(g!==dmGeneration||!host.isConnected)return;
  dmRows=rows;
   if(type==='malagasy'){renderMalagasyRows(host,rows);return;}
- host.innerHTML='<p><strong>'+rows.length+'</strong> listed record(s). <span id="dmSelectedCount">0 selected</span>. Server list limits may apply.</p><div class="geti-action-row"><button class="btn" type="button" onclick="dmSelect(true)">SELECT ALL LISTED</button><button class="btn" type="button" onclick="dmSelect(false)">CLEAR SELECTION</button><button class="btn danger" type="button" id="dmDeleteSelectedBtn" onclick="dmDelete(false)" disabled>DELETE SELECTED (0)</button><button class="btn danger" type="button" onclick="dmDelete(true)" '+(rows.length?'':'disabled')+'>DELETE ALL LISTED ('+rows.length+')</button></div><div style="max-height:440px;overflow:auto;border:1px solid var(--line,#ddd);border-radius:8px">'+(rows.length?rows.map((r,i)=>'<label style="display:flex;align-items:center;gap:10px;padding:10px;border-bottom:1px solid #ddd;cursor:pointer"><input type="checkbox" data-dm-index="'+i+'" onchange="dmUpdateSelection()" style="width:18px;height:18px;flex:0 0 auto"><span>'+esc(r.label||'Record '+(i+1))+'</span></label>').join(''):'<p style="padding:12px">No records found in this category.</p>')+'</div>';dmUpdateSelection();
+ host.innerHTML='<p><strong>'+rows.length+'</strong> eligible listed item(s). <span id="dmSelectedCount">0 selected</span>. Server list limits may apply. With retention enabled, records without a valid date are excluded.</p><div class="geti-action-row"><button class="btn" type="button" onclick="dmSelect(true)">SELECT ALL LISTED</button><button class="btn" type="button" onclick="dmSelect(false)">CLEAR SELECTION</button><button class="btn danger" type="button" id="dmDeleteSelectedBtn" onclick="dmDelete(false)" disabled>DELETE SELECTED (0)</button><button class="btn danger" type="button" onclick="dmDelete(true)" '+(rows.length?'':'disabled')+'>DELETE ALL LISTED ('+rows.length+')</button></div><div style="max-height:440px;overflow:auto;border:1px solid var(--line,#ddd);border-radius:8px">'+(rows.length?rows.map((r,i)=>'<label style="display:flex;align-items:center;gap:10px;padding:10px;border-bottom:1px solid #ddd;cursor:pointer"><input type="checkbox" data-dm-index="'+i+'" onchange="dmUpdateSelection()" style="width:18px;height:18px;flex:0 0 auto"><span>'+esc(r.label||'Record '+(i+1))+'</span></label>').join(''):'<p style="padding:12px">No records found in this category.</p>')+'</div>';dmUpdateSelection();
  }catch(e){if(g===dmGeneration&&host.isConnected){host.innerHTML=notice(e.message,'error');if(type==="malagasy"){const btn=document.createElement("button");btn.className="btn";btn.textContent="SIGN IN AGAIN";btn.onclick=()=>{getiApplicationAdminSession=null;renderMalagasyLogin(host);};host.append(btn);}}}
 }
 
@@ -1506,15 +1539,15 @@ async function dmDelete(all){
  if(!selected.length)return alert('Select records first.');
  if(!confirm('Permanently delete '+selected.length+' listed item(s)? This cannot be undone.'))return;
  if(prompt('Type DELETE to confirm permanent deletion')!=='DELETE')return;
- const password=prompt('Enter administrator password to authorize deletion');if(password===null)return;
- dmBusy=true;const status=document.getElementById('dmStatus'),type=document.getElementById('dmType');type.disabled=true;
+ if(selected.some(r=>!r.action))return alert('No deletable records selected.');
+ dmBusy=true;const status=document.getElementById('dmStatus'),type=document.getElementById('dmType'),retention=document.getElementById('dmRetention');type.disabled=true;if(retention)retention.disabled=true;
  let done=0;
  try{
- const auth=await call(ADMIN_FN,{action:'login',password},false);if(typeof auth.token!=='string'||!auth.token)throw Error('Authentication failed');token=auth.token;localStorage.setItem(TOKEN_KEY,token);
+ await ensureDeleteSession();
  for(const r of selected){status.textContent='Deleting '+(done+1)+' of '+selected.length+'...';const result=await deleteApi(r.action,r.args);if(result.success===false||result.error)throw Error(result.error||'Deletion rejected');done++;}
  alert(done+' operation(s) completed. Refresh and verify remaining records.');
  }catch(e){alert(done+' operation(s) completed before stopping: '+e.message+' — refresh and verify before retrying.');}
- finally{dmBusy=false;cache={};if(type.isConnected){type.disabled=false;status.textContent='Completed '+done+' of '+selected.length+' operations.';await dmLoad();}}
+ finally{dmBusy=false;cache={};if(type.isConnected){type.disabled=false;if(retention)retention.disabled=false;status.textContent='Completed '+done+' of '+selected.length+' operations.';await dmLoad();}}
 }
 
 /* ===== GLOBAL ADMIN DELETE ACTIONS ===== */
