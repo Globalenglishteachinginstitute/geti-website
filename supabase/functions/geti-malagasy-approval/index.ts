@@ -2,7 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.112.4";
 const cors={ "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization,x-client-info,apikey,content-type,x-admin-token", "Access-Control-Allow-Methods":"POST,OPTIONS" };
 const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{...cors,"Content-Type":"application/json"}});
 const clean=(v:unknown,n=250)=>String(v??"").trim().slice(0,n);
-function isMalagasy(row:any){return /^(malagasy|malgache|madagascar|madagasikara)$/.test(clean(row.nationality||row.country,100).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase());}
+function isMalagasy(row:any){return /^(malagasy|malgache|madagascar|madagasikara)$/.test((clean(row.nationality,100)||clean(row.country,100)).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase());}
 function passMark(program:unknown){const kind=String(program||"").normalize("NFKC").toLowerCase().replace(/[–—−]/g,"-").replace(/\b\d{1,4}\s*[- ]?\s*(?:hours?|hrs?|h)\b/g," ").replace(/\bexam(?:ination)?\b/g," ").replace(/[^a-z0-9]+/g," ").trim();return ["expert","english proficiency"].includes(kind)?60:90;}
 function eligible(row:any){return isMalagasy(row)&&String(row.status||"").toUpperCase()==="PASSED"&&Number(row.percentage)>=passMark(row.program);}
 
@@ -26,14 +26,27 @@ Deno.serve(async req=>{
   const {data:auth,error:authError}=await sb.auth.getUser(token);
   if(authError||!auth?.user?.email_confirmed_at||auth.user.email?.toLowerCase()!=="admin@getienglish.com")return json({error:"Verified administrator sign-in required"},403);
   const shared=Deno.env.get("GOOGLE_SHEETS_SHARED_SECRET")||"";
-  if(body?.action==="list_pending"){
-   const {data,error}=await sb.from("exam_results").select("candidate_id,name,email,nationality,country,program,percentage,status,certificate_id,user_id,geti_certificate_applications(status,user_id)").eq("status","PASSED").order("created_at",{ascending:false}).limit(1000);
-   if(error)return json({error:"Unable to retrieve approval queue"},503);
-   const results=(data||[]).filter((r:any)=>eligible(r)&&!/^GETI-CERT\d+$/i.test(clean(r.certificate_id,80))).map((r:any)=>{
-    const apps=Array.isArray(r.geti_certificate_applications)?r.geti_certificate_applications:[r.geti_certificate_applications];
-    const app=apps.find((a:any)=>a&&r.user_id&&a.user_id===r.user_id);
-    return {candidate_id:r.candidate_id,name:r.name,email:r.email,program:r.program,percentage:r.percentage,application_status:app?.status||"NOT_SUBMITTED",ready:!!r.user_id&&["SUBMITTED","APPROVED"].includes(app?.status)};
-   });
+  if(body?.action==="list_pending"||body?.action==="list_all"){
+   const results:any[]=[];
+   const pageSize=500;
+   // Stable pagination: no programme or score filter on visibility.
+   for(let offset=0;;offset+=pageSize){
+    const {data,error}=await sb.from("exam_results").select("id,candidate_id,name,email,nationality,country,program,exam_hours,percentage,status,certificate_id,user_id,geti_certificate_applications(status,user_id)").eq("status","PASSED").order("id",{ascending:false}).range(offset,offset+pageSize-1);
+    if(error||!Array.isArray(data))return json({error:"Unable to retrieve approval queue"},503);
+    for(const r of data){
+     if(!isMalagasy(r))continue;
+     const issued=/^GETI-CERT\d+$/i.test(clean(r.certificate_id,80));
+     if(issued&&body.action==="list_pending")continue;
+     const apps=Array.isArray(r.geti_certificate_applications)?r.geti_certificate_applications:[r.geti_certificate_applications];
+     const app=apps.find((a:any)=>a&&r.user_id&&a.user_id===r.user_id);
+     const applicationStatus=app?.status||"NOT_SUBMITTED";
+     const scoreValid=eligible(r);
+     const ready=!issued&&scoreValid&&!!r.user_id&&["SUBMITTED","APPROVED"].includes(applicationStatus);
+     const approvalStatus=issued?"ISSUED":!scoreValid?"REVIEW_REQUIRED":ready?"READY":applicationStatus==="NOT_SUBMITTED"?"AWAITING_APPLICATION":"APPLICATION_REVIEW";
+     results.push({candidate_id:r.candidate_id,name:r.name,email:r.email,program:r.program,exam_hours:r.exam_hours,percentage:r.percentage,application_status:applicationStatus,approval_status:approvalStatus,certificate_id:issued?clean(r.certificate_id,80):null,ready});
+    }
+    if(data.length<pageSize)break;
+   }
    return json({success:true,results});
   }
   if(!candidateId)return json({error:"Candidate ID required"},400);
@@ -49,7 +62,7 @@ Deno.serve(async req=>{
   if(!application||!["SUBMITTED","APPROVED"].includes(application.status))return json({error:"The student must complete TAKE MY CERTIFICATE before approval and issuance."},409);
   const subjects=Array.isArray(row.subjects)?row.subjects:[];
   const totals=subjects.reduce((a:any,x:any)=>{const score=Number(x?.score),total=Number(x?.totalQuestions??x?.total??x?.questions??15);if(Number.isFinite(score)&&Number.isFinite(total)&&total>0){a.score+=score;a.questions+=total;}return a;},{score:0,questions:0});
-  const payload={action:"issue_passed_certificate",token:shared,candidate_id:candidateId,name:clean(row.name,160),email:clean(row.email,254).toLowerCase(),nationality:clean(row.nationality||row.country,100),country:clean(row.country,100),phone:clean(row.phone,60),institution:clean(row.institution,180),program:clean(row.program,240),percentage:Number(row.percentage),totalScore:totals.score,totalQuestions:totals.questions,status:"PASSED",subjects,exam_hours:clean(row.exam_hours,80),passed_at:row.created_at?new Date(row.created_at).toISOString():new Date().toISOString()};
+  const payload={action:"issue_passed_certificate",token:shared,candidate_id:candidateId,name:clean(row.name,160),email:clean(row.email,254).toLowerCase(),nationality:clean(row.nationality,100)||clean(row.country,100),country:clean(row.country,100),phone:clean(row.phone,60),institution:clean(row.institution,180),program:clean(row.program,240),percentage:Number(row.percentage),totalScore:totals.score,totalQuestions:totals.questions,status:"PASSED",subjects,exam_hours:clean(row.exam_hours,80),passed_at:row.created_at?new Date(row.created_at).toISOString():new Date().toISOString()};
   if(!payload.name||!payload.email||!payload.nationality||!payload.program)return json({error:"Candidate details incomplete"},409);
   const sheetUrl="https://script.google.com/macros/s/AKfycbzQ_YczGnSdh4GJZ73XTt8LfrUtdjJFAlUZGUx3Chhlk-0Es3rskQkun5LgrZYhkKRF/exec";
   const response=await fetch(sheetUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),redirect:"follow",signal:AbortSignal.timeout(25000)});
