@@ -1,6 +1,9 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
 const index=fs.readFileSync(path.join(__dirname,'index.html'),'utf8');
-const script=index.slice(index.indexOf('<script>')+8,index.lastIndexOf('</script>'));
+// Test the inline lesson reader only; separately loaded scripts are outside this simulated reader's scope.
+const inlineReader=[...index.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script\s*>/gi)].filter(m=>!/<script[^>]*\bsrc\s*=/i.test(m[0].slice(0,m[0].indexOf('>')+1))&&m[1].includes('const SUBJECTS='));
+assert.equal(inlineReader.length,1,'Expected exactly one inline lesson-reader script');
+const script=inlineReader[0][1];
 const programmes=JSON.parse(script.match(/const SUBJECTS=(\{[\s\S]*?\});/)[1]);
 const manifestPath=path.join(__dirname,'audio','manifest.json');const audioManifest=fs.existsSync(manifestPath)?JSON.parse(fs.readFileSync(manifestPath,'utf8')).modules:{};let audioTracksTested=0;const count=Object.values(programmes).reduce((n,m)=>n+m.length,0);
 assert.equal(Object.keys(programmes).length,40);assert.equal(count,4000);
