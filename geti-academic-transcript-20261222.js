@@ -1552,6 +1552,15 @@ module.exports = QRCode;
     indices.forEach((idx,i)=>{result[idx]=units[i]});
     return {values:result.map(v=>v/scale),allocated:true};
   }
+function isAdvancedStepTranscript(r){
+  const family=[r?.program,r?.examTitle,r?.exam,r?.baseExam,r?.exam_name].map(v=>getiExamCertificateFamily(v)).find(v=>v==='ENGLISH PROFICIENCY'||v==='EXPERT');
+  return !!family&&Array.isArray(r?.subjects)&&r.subjects.length===10&&r.subjects.every((s,i)=>Number(s?.step)===i+1&&Array.isArray(s?.details));
+}
+function transcriptSubjectName(r,s,name){
+  if(!isAdvancedStepTranscript(r))return name;
+  const stripped=String(name).replace(/^Step\s+(?:10|[1-9])\s*[-–—:|]\s*/i,'').trim();
+  return stripped||name;
+}
   function buildTranscript(r){
     if(!r)return '';
     // Use the subjects recorded by THIS exam attempt, never a fixed TESOL/TEFL list.
@@ -1579,7 +1588,7 @@ module.exports = QRCode;
     const transcriptId=!passed&&!provisional?'':String(r.transcript_id||r.transcriptId||(certificate&&/^GETI-CERT\d+$/i.test(certificate)?'GETI-TR-'+certificate.slice(9):candidate?'GETI-TR-'+candidate+'-'+(valid?date.getTime():'UNDATED'):'Not assigned'));
     const qr=certLink?'<div class="geti-tr-qr"><a href="'+htmlEscape(certLink)+'" target="_blank" rel="noopener"><img alt="GETI verification QR code" style="display:block!important;visibility:visible!important;opacity:1!important;width:25mm!important;height:25mm!important;max-width:none!important;object-fit:contain;background:transparent" width="94" height="94" loading="eager" src="'+getiLocalQr(certLink)+'"></a><span class="geti-tr-qr-label">Scan to Verify</span>'+(!/^GETI-CERT\d+$/i.test(certificate)?'<span class="geti-tr-qr-note">Certificate verification requires an officially issued certificate ID.</span>':'')+'</div>':'<div class="geti-tr-qr"><span class="geti-tr-qr-label">'+(passed?'Certificate ID pending':'')+'</span></div>';
     const mention=v=>v>=90?'Excellence':v>=80?'Very Good':v>=70?'Good':v>=60?'Satisfactory':'Needs Improvement';
-    const rows=subjects.map(function(s,i){const d=rowData(s);return '<tr><td>'+htmlEscape(d.name)+'</td><td>'+htmlEscape(moduleHours.values[i]??'—')+'</td><td>'+fmt(d.pct)+'</td><td>'+htmlEscape(d.grade)+'</td><td>'+gpa(d.pct)+'</td><td>'+mention(d.pct)+'</td></tr>';}).join('')||'<tr><td colspan="6">Subject details not available</td></tr>';
+    const rows=subjects.map(function(s,i){const d=rowData(s);return '<tr><td>'+htmlEscape(transcriptSubjectName(r,s,d.name))+'</td><td>'+htmlEscape(moduleHours.values[i]??'—')+'</td><td>'+fmt(d.pct)+'</td><td>'+htmlEscape(d.grade)+'</td><td>'+gpa(d.pct)+'</td><td>'+mention(d.pct)+'</td></tr>';}).join('')||'<tr><td colspan="6">Subject details not available</td></tr>';
     const totalRow=subjects.length?'<tfoot><tr style="font-weight:bold"><td>TOTAL PROGRAM</td><td>'+htmlEscape(hours||'—')+'</td><td>'+fmt(score)+'</td><td>'+grade(score)+'</td><td>'+gpa(score)+'</td><td>'+mention(score)+'</td></tr></tfoot>':'';
     const state=provisional?'PENDING REVIEW':passed?'PASSED':'FAILED';
     const desc=provisional?'Provisional examination results. Pending academic review. This document does not certify successful completion.':passed?'The academic results listed above reflect the candidate’s recorded examination performance. Academic mention awarded: '+mention(score)+'.':'This transcript records examination performance and does not certify successful completion.';

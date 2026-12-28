@@ -1,7 +1,7 @@
 
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2.112.4";
 import {makeOfficialCertificatePdf} from "./official-certificate.ts";
-import {makeAcademicTranscriptPdf,makeRecommendationPdf,getiExamCertificateFamily} from "./academic-documents.ts";
+import {makeAcademicTranscriptPdf,makeRecommendationPdf,getiExamCertificateFamily,isAdvancedStepTranscript} from "./academic-documents.ts";
 import {makePremiumCertificatePdf} from "./premium-certificate.ts";
 const url=Deno.env.get("SUPABASE_URL")!,key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const sb=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
@@ -46,7 +46,7 @@ async function makePdf(r:any,official:any,type:string){
 const issuedBucket="geti-certificates";
 // Layout v2: uppercase holder, no candidate ID, matching TEFL/TESOL header.
 // Only the Official Certificate has changed; preserve other document paths.
-function documentFileName(type:string,r:any){if(type==="transcript"&&!["TEFL","TESOL"].includes(getiExamCertificateFamily(r.program)))return "transcript-v2.pdf";return type==="certificate"?"certificate-v3.pdf":type==="premium"&&premiumFamily(r)==="TESOL"?"premium-tesol-v2.pdf":type+".pdf";}
+function documentFileName(type:string,r:any){if(type==="transcript"&&isAdvancedStepTranscript(r))return "transcript-v3.pdf";if(type==="transcript"&&!["TEFL","TESOL"].includes(getiExamCertificateFamily(r.program)))return "transcript-v2.pdf";return type==="certificate"?"certificate-v3.pdf":type==="premium"&&premiumFamily(r)==="TESOL"?"premium-tesol-v2.pdf":type+".pdf";}
 function missingObject(error:any){
  const status=String(error?.statusCode??error?.status??"");
  return status==="404"||/^(?:not_found|no_such_key|object_not_found)$/i.test(String(error?.code??""))||/object not found|no such key|not found/i.test(String(error?.message??""));

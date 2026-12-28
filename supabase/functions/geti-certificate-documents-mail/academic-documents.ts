@@ -163,13 +163,22 @@ async function setup(r,official,title,marks=false){
  doc.setTitle(title+' - '+official.id);doc.setAuthor('Global English Teaching Institute');doc.setProducer('GETI Official Documents');const date=new Date(r.created_at||'2000-01-01T00:00:00Z');if(Number.isFinite(date.getTime())){doc.setCreationDate(date);doc.setModificationDate(date);}
  return {doc,page,sans,bold,serif,serifBold,italic,logo,left,right,stamp,rect,line,image,wrap,t,fit,qr,pattern,signatures};
 }
+export function isAdvancedStepTranscript(r){
+  const family=[r?.program,r?.examTitle,r?.exam,r?.baseExam,r?.exam_name].map(v=>getiExamCertificateFamily(v)).find(v=>v==='ENGLISH PROFICIENCY'||v==='EXPERT');
+  return !!family&&Array.isArray(r?.subjects)&&r.subjects.length===10&&r.subjects.every((s,i)=>Number(s?.step)===i+1&&Array.isArray(s?.details));
+}
+function transcriptSubjectName(r,s,name){
+  if(!isAdvancedStepTranscript(r))return name;
+  const stripped=String(name).replace(/^Step\s+(?:10|[1-9])\s*[-–—:|]\s*/i,'').trim();
+  return stripped||name;
+}
 export async function makeAcademicTranscriptPdf(r,official){
  const subjects=Array.isArray(r.subjects)?r.subjects.filter(x=>x&&typeof x==='object'):[],score=Math.round(number(r.percentage)),hours=getiRecordedExamHours(r),allocation=transcriptHoursAllocation(subjects,hours);
  const k=getiExamCertificateFamily(r.program),teaching=k==='TEFL'||k==='TESOL';
  const G=await setup(r,official,'OFFICIAL ACADEMIC TRANSCRIPT',teaching);
  const {doc,sans,bold,serif,serifBold,italic,logo,left,right,stamp,rect,line,image,wrap,t,fit,qr,pattern,signatures}=G;
  const id=String(official.id),date=examDate(r),name=clean(r.name).toUpperCase(),candidate=String(r.candidate_id||'');
- const data=subjects.map((s,i)=>{const d=rowData(s);return {name:d.name,hours:String(allocation.values[i]??'—'),pct:fmt(d.pct),grade:d.grade,gpa:gpa(d.pct),mention:mention(d.pct)};});
+ const data=subjects.map((s,i)=>{const d=rowData(s);return {name:transcriptSubjectName(r,s,d.name),hours:String(allocation.values[i]??'—'),pct:fmt(d.pct),grade:d.grade,gpa:gpa(d.pct),mention:mention(d.pct)};});
  if(teaching){
   // Original TEFL/TESOL artwork uses 1414 × 2000 SVG coordinates.
   const S=W/1414,Y=H/2000;
