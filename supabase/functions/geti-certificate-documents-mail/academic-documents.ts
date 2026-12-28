@@ -38,7 +38,7 @@ if(found>0&&(position<0||found<position))position=found;
 if(position>0){return{title:text.slice(0,position).trim(),description:text.slice(position).trim()};}
 return{title:text||"GETI Certificate",description:""};
 }
-function getiExamCertificateFamily(value){
+export function getiExamCertificateFamily(value){
  let t=String(value??'').normalize('NFKC').toUpperCase().replace(/&/g,' AND ');
  t=splitCertificateVerificationText(t).title.replace(/\b\d{1,4}\s*[-–—]?\s*(?:HOURS?|HRS?)\b/g,' ').replace(/[^A-Z0-9]+/g,' ').trim();
  t=t.replace(/\b(?:CEFR\s*)?(?:LEVEL\s*)?[ABC][12]\b/g, m=>/^(?:A2)$/i.test(t.trim())?m:' ').replace(/\b\d{1,4}\s*H\b/g,' ').replace(/\b(?:HOURS?|HRS?)\b/g,' ').replace(/\b(?:OFFICIAL|GETI|CERTIFICATE|EXAMINATION|EXAM|PROGRAMME|PROGRAM|COURSE|PASSED)\b/g,' ').replace(/\s+/g,' ').trim();
@@ -151,8 +151,8 @@ async function setup(r,official,title,marks=false){
  const t=(s,x,y,w,size=11,f=sans,align='left',c=black,leading=1.2)=>{for(const row of wrap(s,f,size,w)){const rw=f.widthOfTextAtSize(row,size);page.drawText(row,{x:x+(align==='center'?(w-rw)/2:align==='right'?w-rw:0),y:H-y-size,size,font:f,color:c});y+=size*leading;}return y;};
  const fit=(s,x,y,w,size=11,f=sans,align='left',c=black)=>{s=clean(s);size=Math.min(size,size*w/Math.max(1,f.widthOfTextAtSize(s,size)));return t(s,x,y,w,size,f,align,c);};
  function qr(x,y,side){const m=QRCode.create(link,{errorCorrectionLevel:'M'}).modules,k=side/(m.size+8);rect(x,y,side,side,white);for(let i=0;i<m.size;i++)for(let j=0;j<m.size;j++)if(m.get(i,j))rect(x+(j+4)*k,y+(i+4)*k,k+.015,k+.015,black);}
- function pattern(){// Pale right-side chevron motif from the academic document paper.
-  const c=rgb(.952,.968,.982),step=10;for(let x=W*.33;x<W;x+=step*2)for(let y=0;y<H;y+=step*2){if(x+step*2<=W&&y+step*2<=H){line(x,y,x+step,y+step,c,.4);line(x+step,y+step,x,y+step*2,c,.4);line(x+step,y,x+step*2,y+step,c,.4);line(x+step*2,y+step,x+step,y+step*2,c,.4);}}}
+ function pattern(enhancedTranscript=false){// Right-side chevron motif; stronger only on non-TEFL/TESOL transcripts.
+  const c=enhancedTranscript?rgb(.80,.87,.93):rgb(.952,.968,.982),weight=enhancedTranscript ? .62 : .4,step=10;for(let x=W*.33;x<W;x+=step*2)for(let y=0;y<H;y+=step*2){if(x+step*2<=W&&y+step*2<=H){line(x,y,x+step,y+step,c,weight);line(x+step,y+step,x,y+step*2,c,weight);line(x+step,y,x+step*2,y+step,c,weight);line(x+step*2,y+step,x+step,y+step*2,c,weight);}}}
  function signatures(x,y,w,roleFont=serif,qrLabel='Scan to Verify'){
   const q=mm(25),gap=mm(4),sw=(w-q-gap*2)/2;
   for(const [im,xx,n,role] of [[left,x,'Moushi Amzara','Academic Director'],[right,x+w-sw,'White Amzhou','Head of Certification']]){
@@ -204,7 +204,7 @@ export async function makeAcademicTranscriptPdf(r,official){
   for(const [x,im,i] of [[408,left,0],[1006,right,1]]){I(im,x-(i?114.773:116.454),1680+(i?-28.233:5.341),i?245.128:232.578,i?165.598:116.277);L(x-130,1785,x+130,1785);T(i?'White Amzhou':'Moushi Amzara',x,1813+(i?3.367:0),410,25,true);T(i?'Head of Certification':'Academic Director',x,1843+(i?3.367:0),410,23,true);T('Global English Teaching Institute',x,1872+(i?3.367:0),440,22);}
   I(stamp,452,1894,510,91);T('admin@getienglish.com',316,1960,248,20,true);T('www.getienglish.com',1150,1960,290,20,true);
  }else{
-  pattern();const X=mm(11.5),B=W-2*X,R=W-X;let y=mm(16.5);
+  pattern(true);const X=mm(11.5),B=W-2*X,R=W-X;let y=mm(16.5);
   image(logo,R-mm(34),mm(11.5),mm(34),mm(32));
   y=t('OFFICIAL ACADEMIC',X,y,B-mm(45),28,serifBold);y=t('TRANSCRIPT',X,y,B-mm(45),28,serifBold);
   y=t('Official Record of Academic Achievement',X,y+mm(3),B-mm(40),12,italic);
