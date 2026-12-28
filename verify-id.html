@@ -369,7 +369,7 @@ function showResult(row){
   errorView.style.display='none';
   resultView.style.display='block';
 
-  const state=(row.verification_status||'ACTIVE').toUpperCase();
+  const state=(row.status||row.verification_status||'UNKNOWN').toUpperCase();
 
   if(state==='ACTIVE'){
     statusEl.textContent='GETI VERIFIED STUDENT';
@@ -418,9 +418,8 @@ async function verifyStudent(){
     const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
     const {data,error}=await sb
-      .from('student_id_verification_public')
-      .select('student_id,first_name,last_name,valid_until,verification_status,issued_at')
-      .eq('student_id',id)
+      .rpc('verify_student_id',{p_student_id:id})
+      .select('student_id,first_name,last_name,valid_until,status,issued_at')
       .maybeSingle();
 
     if(error) throw error;
