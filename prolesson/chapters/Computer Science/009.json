@@ -1,0 +1,318 @@
+{
+  "title": "Software Engineering",
+  "subtitle": "Design, develop, verify and maintain software through disciplined decisions about requirements, quality and change.",
+  "objectives": [
+    "Distinguish software engineering from writing isolated code.",
+    "Translate a user need into requirements, acceptance criteria and an implementable design.",
+    "Explain the relationships among architecture, implementation, testing, release and maintenance.",
+    "Select suitable engineering practices for a small project and evaluate risks and trade-offs."
+  ],
+  "sections": [
+    {
+      "heading": "Engineering a working system",
+      "paragraphs": [
+        "Software engineering applies systematic practices to the development, operation and evolution of software. A program may solve a problem in isolation, whereas a software system must often serve many users, handle unexpected inputs, protect information, integrate with other components and remain understandable when requirements change. Engineering concerns these broader responsibilities. It does not mean that every project needs a large team or extensive paperwork; it means that decisions and evidence are proportionate to the complexity and consequences of the work.",
+        "Imagine a community library requests a room reservation application. A programmer could quickly create a form with a date and a room selection. However, the system must determine whether a room is available, prevent overlapping bookings, handle cancellations and make clear who can approve special events. It may need to support people using different devices or assistive technologies. If two visitors request the same room at approximately the same moment, a simple display of availability may be insufficient: both could see that the room is free before either request is recorded. An engineering approach identifies the problem and specifies reliable behavior before selecting the implementation.",
+        "A software lifecycle encompasses activities from identifying needs to retiring an obsolete system. Requirements analysis examines what is needed. Design establishes how the system will address those needs. Implementation expresses the design through code and configuration. Verification examines whether the system meets specified requirements, while validation investigates whether it addresses the needs of intended users. Deployment introduces a usable version into the operating environment. Maintenance includes correcting defects, adapting to changed environments, improving qualities and responding to emerging risks. These activities can overlap and repeat; a team may discover a misunderstood requirement during testing and return to design.",
+        "Engineering work is constrained by budget, time, available skills and existing systems. A decision that improves one quality may affect another. For example, storing a local copy of a frequently requested public report might improve response time but require a plan to keep that copy current. Making every feature highly configurable might improve flexibility while increasing complexity. Instead of assuming one approach is always best, identify the important qualities, examine alternatives and document the rationale for significant decisions."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Activity",
+            "Representative output",
+            "Evidence of progress"
+          ],
+          "rows": [
+            [
+              "Requirements",
+              "Defined booking rules and user needs",
+              "Stakeholders confirm scenarios and boundaries."
+            ],
+            [
+              "Design",
+              "Component responsibilities and data relationships",
+              "Review identifies how overlapping requests are prevented."
+            ],
+            [
+              "Implementation",
+              "Versioned code and configuration",
+              "Code review and automated checks pass."
+            ],
+            [
+              "Verification and validation",
+              "Test results and user feedback",
+              "Expected behavior and usability are demonstrated."
+            ],
+            [
+              "Deployment and maintenance",
+              "Released version, monitoring and issue records",
+              "Service remains usable and changes can be traced."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Requirements and acceptance criteria",
+      "paragraphs": [
+        "A functional requirement describes behavior a system must provide, such as allowing an authorized user to cancel their booking. A quality requirement describes a property or constraint related to that behavior, such as accessibility, responsiveness, confidentiality or recoverability. A vague requirement such as The system must be easy and fast leaves important questions unresolved. A clearer requirement might state that users can locate their own future bookings, cancel an eligible booking through a clearly labeled control, and receive a confirmation describing the outcome. A performance target should be established with measurable conditions and relevant workload rather than an untested universal promise.",
+        "Acceptance criteria identify observable conditions for judging whether a requirement is met. For overlapping bookings, one criterion might be: Given an approved reservation for Room A from ten to eleven, when a user requests the same room from ten thirty to eleven thirty, the system rejects the conflicting request and explains the conflict without creating a second booking. Another criterion covers a nonoverlapping request. A third considers simultaneous submissions. An explicit rule is needed about boundaries: if one booking ends exactly when another begins, the library might permit the second reservation, provided no preparation interval is required.",
+        "A useful requirements discussion also asks what is outside scope. Perhaps the initial system will support only room reservations, not equipment rentals or financial payments. Stating exclusions reduces the risk that stakeholders expect unplanned capabilities. Requirements may evolve as users examine working examples, so maintain a record of approved changes and their effect on acceptance criteria. A request to introduce recurring reservations may alter availability checks, cancellation behavior and test cases; it should be evaluated as a change rather than inserted unnoticed.",
+        "Traceability connects a requirement to the design, implementation and tests that address it. In a small project, a simple issue record can link a booking rule with its acceptance criteria and corresponding tests. If a rule changes later, the links help identify affected work. Traceability is especially valuable when a quality concern spans several components. Protecting booking information might involve authentication, authorization, database constraints, administrative access and audit records, rather than one isolated function."
+      ]
+    },
+    {
+      "heading": "Architecture, design and implementation",
+      "paragraphs": [
+        "Architecture describes the major structural decisions of a system and the relationships among its components. A simple reservation service might have a user interface, an application layer that enforces booking rules, and a storage layer that manages persistent records. The interface should not be the only location where a critical rule is enforced. A user interface check improves immediate feedback, but a server-side rule and appropriate storage guarantees are needed when several users or clients can submit requests concurrently.",
+        "Modularity separates responsibilities so changes can be understood and tested more easily. A calendar component may present available times, a reservation service may validate requests and coordinate storage, and a notification component may communicate confirmed outcomes. Each should expose a clear interface. However, splitting a tiny system into many independently deployed services can increase operational complexity. A well-structured single application may be preferable when requirements and team size are modest. The architecture should follow the actual problem rather than fashion.",
+        "A domain model identifies significant concepts and relationships. In the example, a room has an identifier and properties; a reservation belongs to an authorized user and a room, and has a start and end time plus status. Define the meaning of each status and allowed transitions. A request that is declined should not be treated as an active reservation. A canceled reservation may remain in the record for authorized auditing while no longer occupying the time interval. Store time values consistently and decide how the interface presents local times.",
+        "Implementation practices support collaboration and future changes. Use meaningful names, clear boundaries, consistent formatting and comments that explain nonobvious decisions. Version control records changes and enables review. A change should have a focused purpose and associated tests rather than introducing unrelated edits. Sensitive configuration should not be embedded in shared source files. Error handling should communicate useful information without exposing private data or internal details to unauthorized users. Logs should support authorized diagnosis while minimizing sensitive content."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Design concern",
+            "Example decision",
+            "Trade-off or check"
+          ],
+          "rows": [
+            [
+              "Data consistency",
+              "Enforce reservation conflict rules at the service and storage boundary.",
+              "Test concurrent requests, not only form behavior."
+            ],
+            [
+              "Separation of concerns",
+              "Keep calendar display and booking rules distinct.",
+              "Interfaces must remain clear and consistent."
+            ],
+            [
+              "Accessibility",
+              "Provide labeled controls and usable keyboard navigation.",
+              "Verify with representative interaction and accessibility checks."
+            ],
+            [
+              "Reliability",
+              "Record confirmed bookings before sending optional notifications.",
+              "Handle notification failure without losing a valid booking."
+            ],
+            [
+              "Maintainability",
+              "Give booking states explicit meanings and tests.",
+              "Avoid adding unnecessary states and complexity."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Verification and validation",
+      "paragraphs": [
+        "Testing investigates behavior by comparing observed outcomes with expectations. Unit tests examine a focused function or class in controlled conditions. Integration tests examine interaction among components, such as reservation validation and storage. System tests examine end-to-end behavior across the application. Acceptance tests examine whether agreed criteria are met in representative use. These levels complement one another; no test category automatically replaces all others.",
+        "For a function that checks whether two half-open time intervals overlap, suppose an interval includes its start but excludes its end. The overlap condition is that the first start is earlier than the second end and the second start is earlier than the first end. If the first reservation is ten to eleven and the second is eleven to noon, they do not overlap under that rule. If the second starts at ten forty-five, they do. Tests should include exact boundary cases, identical intervals, invalid end-before-start values and different rooms. The overlap function alone does not establish that simultaneous writes are handled correctly; integration and concurrency tests are needed for that behavior.",
+        "Verification also includes review, static analysis and inspection. A code review may reveal that a cancellation endpoint checks whether users are signed in but does not verify their permission to cancel the particular reservation. A test can exercise that unauthorized request. Validation brings users into the process: a librarian may discover that the interface uses an unfamiliar term or omits a preparation period needed between events. Passing the originally written tests does not prove the system fits the real workflow if those tests were based on incomplete requirements.",
+        "A defect report should be reproducible where possible. Record the environment, steps, expected behavior, actual behavior and relevant evidence without including private credentials. Prioritize based on impact and likelihood. A defect that allows unauthorized cancellation is more serious than a minor visual alignment problem in many contexts. Fix the issue, add a relevant regression test, and rerun appropriate checks. Regression testing investigates whether changes have broken behavior that previously worked. No finite test suite guarantees the absence of every defect."
+      ]
+    },
+    {
+      "heading": "Lifecycle approaches and controlled release",
+      "paragraphs": [
+        "Teams may organize work using sequential planning, iterative delivery or combinations of approaches. An iterative approach delivers improvements in increments and incorporates feedback. It does not eliminate the need for design, documentation, security or testing. A small reservation project might first demonstrate available rooms, then introduce booking and cancellation, then add reporting. Each increment should meet agreed quality expectations before release. A sequential approach may be appropriate when important requirements are relatively stable, but even a carefully planned project must respond to discoveries and changes.",
+        "Continuous integration involves frequently integrating changes and running automated checks against the shared version. Continuous delivery practices aim to keep software in a releasable state; release decisions depend on the organization's process. Automated checks might validate syntax, run unit and integration tests, and detect known issues in dependencies. Passing checks provides evidence, not a blanket guarantee. An approval process may still require review of user-facing changes or risk assessment before deployment.",
+        "Deployment needs a plan for data changes, monitoring and recovery. A schema update that changes how booking statuses are stored must preserve valid existing records. Test migration with representative non-sensitive data, evaluate reversibility where feasible and plan for failures. A rollback of code does not necessarily undo every data change, so recovery planning matters. Monitoring can detect unusually many rejected requests, slower response times or failed notifications. Follow approved alert and incident procedures rather than relying on users to report every problem.",
+        "Maintenance is part of the lifecycle because dependencies, environments and needs evolve. Keep records of supported versions, known limitations and ownership. Review changes to libraries and services, test updates and retire unused components safely. A useful maintenance decision weighs the cost of a workaround against the risk and complexity of correcting the underlying issue. Documentation should help the next person understand how to run, test and change the system without guessing."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Identify a functional requirement for a room reservation system.",
+          "answer": "An authorized user can request a reservation for an available room and time."
+        },
+        {
+          "question": "Give a measurable acceptance condition for cancellation.",
+          "answer": "Canceling one's eligible booking changes its status, removes its occupancy and displays confirmation."
+        },
+        {
+          "question": "Do bookings from ten to eleven and eleven to twelve overlap under a half-open interval rule?",
+          "answer": "No; the first ends at the exact start of the second."
+        },
+        {
+          "question": "Why is a browser-only availability check insufficient?",
+          "answer": "Concurrent requests or other clients can bypass or invalidate it; enforce the rule at the service and storage boundary."
+        },
+        {
+          "question": "Which test level examines the booking service's interaction with storage?",
+          "answer": "Integration testing."
+        },
+        {
+          "question": "Which practice helps detect a previously fixed error after a change?",
+          "answer": "Regression testing."
+        },
+        {
+          "question": "A test passes but librarians report that preparation time is omitted. What is missing?",
+          "answer": "Validation of the actual workflow and a revised requirement for preparation intervals."
+        },
+        {
+          "question": "Give a quality requirement related to usability.",
+          "answer": "Users can identify the cancel control, operate it with a keyboard and understand the confirmation."
+        },
+        {
+          "question": "Why avoid embedding sensitive configuration in source code?",
+          "answer": "Shared code may expose credentials; use approved configuration and secret handling."
+        },
+        {
+          "question": "What belongs in a defect report?",
+          "answer": "Environment, reproducible steps, expected and observed behavior, and relevant safe evidence."
+        },
+        {
+          "question": "Explain a risk of changing the database schema.",
+          "answer": "Existing records may become incompatible or lose meaning unless migration is planned and tested."
+        },
+        {
+          "question": "Why can automated checks pass while a serious defect remains?",
+          "answer": "The checks cover selected behavior only and may omit relevant scenarios."
+        },
+        {
+          "question": "What is traceability?",
+          "answer": "Connecting requirements with design, implementation and tests to understand coverage and change impacts."
+        },
+        {
+          "question": "Give an example of an architectural trade-off.",
+          "answer": "Cached information may improve response time but needs a strategy for freshness."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What distinguishes engineering from writing isolated code?",
+      "options": [
+        "It avoids requirements",
+        "It includes systematic quality and lifecycle decisions",
+        "It forbids change",
+        "It eliminates testing"
+      ],
+      "correct": 1,
+      "explanation": "Engineering addresses the whole system and its evolution."
+    },
+    {
+      "question": "Which is a functional requirement?",
+      "options": [
+        "Pleasant colors",
+        "Fast under all possible conditions",
+        "Cancel an eligible reservation",
+        "Use a fashionable tool"
+      ],
+      "correct": 2,
+      "explanation": "It specifies an observable system behavior."
+    },
+    {
+      "question": "Why use acceptance criteria?",
+      "options": [
+        "To define observable evidence for a requirement",
+        "To eliminate user feedback",
+        "To replace all design",
+        "To hide defects"
+      ],
+      "correct": 0,
+      "explanation": "Criteria guide implementation and verification."
+    },
+    {
+      "question": "What is an integration test concerned with?",
+      "options": [
+        "Team salaries",
+        "Individual variable names only",
+        "Marketing copy",
+        "Interactions between components"
+      ],
+      "correct": 3,
+      "explanation": "Integration tests examine boundaries and collaboration."
+    },
+    {
+      "question": "Which approach prevents sensitive data exposure in error messages?",
+      "options": [
+        "Return only necessary safe details",
+        "Print all internal secrets",
+        "Ignore errors",
+        "Give every user administrator access"
+      ],
+      "correct": 0,
+      "explanation": "Useful error information need not expose restricted data."
+    },
+    {
+      "question": "Why examine concurrent requests?",
+      "options": [
+        "To make the interface more colorful",
+        "To verify consistency when multiple users act together",
+        "To avoid saving records",
+        "To replace authorization"
+      ],
+      "correct": 1,
+      "explanation": "Concurrency can expose defects not visible in sequential tests."
+    },
+    {
+      "question": "What does a regression test investigate?",
+      "options": [
+        "Future salary estimates",
+        "User biography",
+        "Previously working behavior after changes",
+        "Advertising statistics"
+      ],
+      "correct": 2,
+      "explanation": "Regression checks help detect unintended breakage."
+    },
+    {
+      "question": "What is validation concerned with?",
+      "options": [
+        "Formatting alone",
+        "Code length",
+        "Only compilation",
+        "Whether the system addresses actual user needs"
+      ],
+      "correct": 3,
+      "explanation": "Specified behavior and real needs may differ."
+    },
+    {
+      "question": "What should be included in deployment planning?",
+      "options": [
+        "Migration, monitoring and recovery",
+        "Only a release title",
+        "Unrelated feature changes",
+        "No test results"
+      ],
+      "correct": 0,
+      "explanation": "Release work must consider operation and failure."
+    },
+    {
+      "question": "Why document significant architecture decisions?",
+      "options": [
+        "To guarantee no defects",
+        "To preserve rationale and trade-offs for later changes",
+        "To avoid implementation",
+        "To replace version control"
+      ],
+      "correct": 1,
+      "explanation": "Documented reasoning supports maintainability."
+    }
+  ],
+  "summary": [
+    "Software engineering coordinates requirements, design, implementation, verification, validation and ongoing operation.",
+    "Define behavior with acceptance criteria and consider system qualities and constraints.",
+    "Separate responsibilities and enforce important rules at appropriate boundaries.",
+    "Use layered testing, reviews, controlled release and maintainable change records."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — engineering a reservation system",
+      "lang": "en-US",
+      "transcript": "Hello. Imagine you are asked to build an application that reserves a room. You could make a form immediately, but let's stop and think about the real problem. If two visitors see the same free room and both press reserve, what should happen? Only one of two conflicting bookings should be confirmed. A useful requirement says what must happen, while the design explains how we will make it happen reliably. We might check availability in the interface, but we must also enforce the rule where requests are processed and records are stored. Now pause and think. If we test only one visitor at a time, have we tested this simultaneous booking problem? No. We need a test that exercises concurrent requests. This is why different tests work together. A unit test can examine the time overlap rule. An integration test can examine how the rule works with storage. An acceptance test can show that the agreed booking behavior is visible to a user. A common mistake is treating passing tests as proof that every need is met. A librarian may still tell us that rooms need a preparation interval between events. That is validation of the actual workflow. Remember, start with the need, make the behavior observable, choose a suitable design, test the important risks, and maintain the system as requirements change.",
+      "src": "audio/computer-science-009-01.mp3"
+    }
+  ]
+}

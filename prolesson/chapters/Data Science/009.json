@@ -1,0 +1,377 @@
+{
+  "title": "Machine Learning",
+  "subtitle": "Build an introductory understanding of learning from data, supervised and unsupervised tasks, model fitting and responsible application.",
+  "objectives": [
+    "Formulate a data science problem as an appropriate machine learning task.",
+    "Distinguish features, target values, training examples, parameters and predictions.",
+    "Explain regression, classification and clustering through worked examples.",
+    "Construct a simple learning workflow with preprocessing, fitting, comparison and evaluation.",
+    "Recognize limitations including overfitting, leakage, poor data quality and changing conditions."
+  ],
+  "sections": [
+    {
+      "heading": "Learning patterns rather than writing every rule",
+      "paragraphs": [
+        "Machine learning is a collection of methods that use data to fit models capable of producing predictions, groupings or other useful outputs. It is not a substitute for every ordinary programming task. If an organization has an exact, stable calculation, implementing that formula directly may be simpler, more transparent and more reliable than training a model. Machine learning is useful when the relationship between available observations and a desired output is difficult to express completely as rules but useful regularities can be estimated from suitable examples.",
+        "Imagine a bicycle repair workshop that wishes to estimate how long routine repair jobs will take. A simple rule might assign a fixed time to each repair category. However, duration can vary according to the number of tasks, types of components, availability of parts and other circumstances. Historical job records may provide examples of those inputs and the observed durations. A learning method could estimate a relationship between features available when the request arrives and the eventual duration. The resulting prediction is an estimate, not a guarantee of the future.",
+        "A feature is an input measurement or representation used by a model. In the repair example, relevant features might include the number of requested adjustments or the repair category. A target is the output that a supervised learner is trained to predict, such as the actual duration measured in minutes. A training example pairs feature values with the target when available. A model is a mathematical or computational representation of a relationship. Parameters are values determined during fitting, whereas hyperparameters are choices used to configure the method or training process, often selected from development evidence.",
+        "A useful problem formulation describes the unit of observation, intended prediction time, target definition and practical use. If one row represents a repair job, the target should consistently refer to that job's measured duration. Decide whether waiting for a replacement part is included. If some records include waiting and others exclude it, the target becomes inconsistent. Ask which features are actually available at the intended prediction time. The final recorded repair completion status may be informative in historical data but would not be available when estimating a new job."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Concept",
+            "Example in repair duration project",
+            "Role"
+          ],
+          "rows": [
+            [
+              "Observation",
+              "One completed repair job",
+              "Basic unit represented in data."
+            ],
+            [
+              "Feature",
+              "Number of requested adjustments",
+              "Input potentially available before work begins."
+            ],
+            [
+              "Target",
+              "Recorded job duration in minutes",
+              "Outcome supervised model attempts to predict."
+            ],
+            [
+              "Parameter",
+              "Estimated coefficient for number of adjustments",
+              "Value fitted from training examples."
+            ],
+            [
+              "Hyperparameter",
+              "Maximum tree depth in a tree model",
+              "Configures model behavior during development."
+            ],
+            [
+              "Prediction",
+              "Estimated duration for a new request",
+              "Output applied to an unseen example."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Supervised and unsupervised methods",
+      "paragraphs": [
+        "Supervised learning uses training examples with known target values. Regression predicts a numeric target, whereas classification predicts a category or a distribution of scores over categories. Suppose a workshop wants to estimate the number of minutes required for an appointment. This is a regression problem. If it wants to categorize requests as routine adjustment, component replacement or another approved category, this is a classification task. A numerical code representing a category does not necessarily make it a regression problem: category one and category two may be arbitrary labels rather than ordered quantities.",
+        "Unsupervised learning analyzes data without a target supplied for each example. Clustering attempts to group observations according to relationships represented by features and a chosen notion of similarity. A workshop may examine patterns in non-sensitive job records to explore groups of requests with similar numbers of tasks and durations. Clusters do not automatically correspond to meaningful real-world categories. Analysts should inspect examples, consider feature scaling and evaluate whether the grouping is useful. A group is not evidence of a causal explanation.",
+        "Other learning settings exist, including reinforcement learning, where an agent learns behavior through interaction and rewards in an environment. The distinction matters because data requirements, methods and suitable evaluation differ. This chapter focuses on supervised prediction and exploratory clustering, which are common introductory data science activities. Choose the method based on the problem rather than trying to use the most complex technique for every dataset."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Task",
+            "Training information",
+            "Example output",
+            "Suitable evidence"
+          ],
+          "rows": [
+            [
+              "Regression",
+              "Input features and numeric target",
+              "Estimated duration of 25 minutes",
+              "Absolute error on held-out jobs."
+            ],
+            [
+              "Classification",
+              "Input features and category labels",
+              "Request type: adjustment",
+              "Confusion counts and suitable classification metrics."
+            ],
+            [
+              "Clustering",
+              "Feature values without target labels",
+              "Groups of similar repair jobs",
+              "Cluster inspection, stability and practical usefulness."
+            ],
+            [
+              "Explicit rule",
+              "Known relationship or policy",
+              "Fixed fee from an approved schedule",
+              "Tests of rule correctness and boundary cases."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "A simple regression model",
+      "paragraphs": [
+        "A linear regression model estimates a numerical response using a weighted combination of input features. In the simplest single-feature case, a prediction has the form intercept plus slope multiplied by feature value. The intercept describes the predicted output when the input equals zero, although that value may not be meaningful outside the observed range. The slope describes how the model's prediction changes for a one-unit change in the feature, within the assumptions of the model.",
+        "Consider four fictional jobs with one, two, three and four requested adjustments. Their measured durations are seven, eleven, fifteen and nineteen minutes. A straight-line model with intercept three and slope four fits these four examples exactly: three plus four times one equals seven; three plus four times four equals nineteen. For a new job with five adjustments, the model predicts twenty-three minutes. But perfect fit on four training examples does not establish that the next job will take exactly twenty-three minutes. If the fifth job also requires a component replacement, the initial feature may omit an important factor.",
+        "In realistic data, observations usually do not lie exactly on a line. A fitting procedure chooses parameters according to a defined objective. For ordinary least squares, the objective is to minimize the sum of squared differences between observed and predicted target values in the training data. Larger errors receive greater weight through squaring. Other models and objectives may be appropriate depending on the problem. The loss used to fit a model and the metric used to assess real-world usefulness need not be identical, but both should be clearly understood.",
+        "Suppose the fitted model predicts twelve minutes for an evaluation job that actually takes fourteen. Using prediction minus actual, the signed error is negative two minutes, indicating underprediction. The absolute error is two. If the next held-out job has an absolute error of four, the mean absolute error over those two jobs is three minutes. This small example illustrates the calculation but does not provide enough evidence to establish dependable operational performance. Evaluation needs representative data appropriate to the intended use."
+      ]
+    },
+    {
+      "heading": "Classification and model choice",
+      "paragraphs": [
+        "A classification model may estimate a category score or probability and choose a label according to a decision rule. Consider a simple fictional binary task that categorizes a request as requiring specialist review or not. Features might include the type of request and whether the submitted information is complete. A model can use historical records reviewed under a consistent labeling procedure. If the labels encode inconsistent past decisions, the learned behavior may reproduce those inconsistencies. Review both the data and the labeling process.",
+        "Decision trees illustrate a model that partitions examples by feature conditions. A small tree for a fictional categorization problem might first separate requests missing required information from those with complete information, then examine request type. A path through the tree leads to an output based on the fitted structure. In practice the tree is learned from data and split criteria, not necessarily written by hand. A very deep tree may isolate individual training cases and fit accidental patterns. Limiting complexity or using suitable regularization and validation can help address this problem.",
+        "Logistic regression is another common model for binary classification, despite its name. It uses a transformation of a weighted input score to model the estimated probability of a class. A threshold can convert the score into a predicted label. A threshold choice should reflect the intended use and the relative consequences of mistakes. A category score is not necessarily a perfectly calibrated probability in real applications. Check reliability and performance rather than assuming every score can be interpreted as an exact chance of an event.",
+        "Select a method according to data size, input representation, desired explanation, relevant accuracy and operational constraints. A simple model can be useful when relationships are relatively straightforward and explanations matter. More flexible methods may capture complex relationships but can require additional data, tuning and interpretation. Compare with a meaningful baseline, such as predicting a typical training duration for every repair job. A complex model that fails to outperform that baseline on useful held-out evidence may not justify its added complexity."
+      ]
+    },
+    {
+      "heading": "Preparing data and fitting a model",
+      "paragraphs": [
+        "A machine learning workflow begins with data inspection. Examine the source, collection conditions, definitions, missing values, duplicates, unusual measurements and potential biases. Do not remove every unusual record automatically; some represent genuine difficult cases. Investigate whether a value is an error or a valid observation. Missingness may itself have meaning, but using it as a feature requires understanding whether it will occur in the same way during future use.",
+        "Features can be numerical or categorical. A numerical feature such as a count can often be used directly, but units and scale should be consistent. Categorical features may need a suitable representation such as separate indicators for unordered categories. Do not treat arbitrary category codes as meaningful numerical distances unless their ordering and spacing are justified. Text, dates and other data types require appropriate representations for the intended task.",
+        "Scaling can matter for methods based on distance or gradient optimization. Consider two features, job duration measured in minutes and number of adjustments. If one feature has values around hundreds and another around single digits, distance calculations may be dominated by the larger numerical scale even when the smaller-scale feature is important. A standardization transformation commonly subtracts a fitted mean and divides by a fitted standard deviation, provided the scale is nonzero. Fit preprocessing values using training data and apply the same transformation to held-out and future examples. Do not inspect test data to choose these values.",
+        "Data splitting helps distinguish fitting from evaluation. Keep examples used to estimate parameters separate from those used for an independent final assessment. Development or validation evidence can guide model and hyperparameter choices. Related records may need to stay together in the same split to avoid overly optimistic results; for prediction over time, a chronological split may be more representative. Prevent information about future outcomes from entering the input features. This problem, called leakage, can make an evaluation appear successful while the deployed model performs poorly."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Workflow stage",
+            "Example action",
+            "Reason"
+          ],
+          "rows": [
+            [
+              "Problem framing",
+              "Define duration measured from work start to completion.",
+              "Establish a consistent target."
+            ],
+            [
+              "Data review",
+              "Investigate inconsistent units and duplicate job records.",
+              "Reduce misleading patterns and measurement errors."
+            ],
+            [
+              "Split design",
+              "Hold out later jobs for final evaluation.",
+              "Simulate prediction on new work when relevant."
+            ],
+            [
+              "Preprocessing",
+              "Fit category encoding and scaling on training examples.",
+              "Preserve evaluation independence."
+            ],
+            [
+              "Model fitting",
+              "Estimate a simple regression or classification model.",
+              "Learn an input-output relationship."
+            ],
+            [
+              "Comparison",
+              "Compare held-out performance with a baseline.",
+              "Test whether the model adds useful predictive value."
+            ],
+            [
+              "Review",
+              "Inspect large errors, relevant subgroups and operational constraints.",
+              "Identify limitations and decide how outputs may be used."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Generalization, clustering and responsible use",
+      "paragraphs": [
+        "Generalization concerns performance on new examples from relevant conditions. Overfitting occurs when a model captures details peculiar to training data rather than patterns that transfer. Underfitting occurs when a model is too limited to capture important structure. Suppose a repair model assigns a separate prediction to every unique job identifier. It may memorize previous durations but has no useful basis for an unseen identifier. A model using relevant feature patterns may generalize better. Evaluate on independent examples and examine errors rather than choosing solely by training performance.",
+        "Clustering offers a different perspective. In a simple two-feature dataset, an analyst might group repair jobs by task count and duration to explore workload patterns. A distance-based method such as k-means attempts to assign points to a specified number of clusters and iteratively update their centers to reduce within-cluster squared distances. The chosen number of clusters, initialization and feature scale affect results. The method may favor compact groups under its distance measure and may not suit every dataset. Examine whether the groups remain useful under reasonable alternatives. Do not label a cluster as a particular customer type without supporting evidence.",
+        "A model should not be treated as an authority merely because it outputs a number. Document the intended use, data sources, feature definitions, evaluation results and limitations. Consider who may be affected by errors and whether an authorized human should review uncertain or consequential predictions. Changes in service procedures, equipment or input data may alter performance. Monitor relevant outcomes with appropriate privacy safeguards, and reassess when conditions change. A model trained on historical associations does not by itself prove that changing a feature will cause the predicted outcome."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Is predicting repair duration regression or classification?",
+          "answer": "Regression, because duration is a numerical target."
+        },
+        {
+          "question": "Is predicting one of three repair categories regression or classification?",
+          "answer": "Classification, because the output is a category."
+        },
+        {
+          "question": "Identify a feature and target for duration estimation.",
+          "answer": "Number of tasks is a possible feature; measured duration is the target."
+        },
+        {
+          "question": "Using prediction equals 3 plus 4 times x, predict for x equal to six.",
+          "answer": "27."
+        },
+        {
+          "question": "Prediction is 27 and actual duration is 30. Find absolute error.",
+          "answer": "3 minutes."
+        },
+        {
+          "question": "Absolute errors are 2, 4 and 6. Find MAE.",
+          "answer": "4."
+        },
+        {
+          "question": "Why would a final completion code be an inappropriate feature at request arrival?",
+          "answer": "It would not yet be available, creating leakage."
+        },
+        {
+          "question": "Why compare with a baseline?",
+          "answer": "To see whether the learned model provides relevant improvement over a simple alternative."
+        },
+        {
+          "question": "Explain why training accuracy alone is insufficient.",
+          "answer": "It measures fitted examples and may conceal overfitting."
+        },
+        {
+          "question": "Why fit preprocessing on training data only?",
+          "answer": "To prevent held-out information influencing model development."
+        },
+        {
+          "question": "Why might a distance-based clustering algorithm need scaling?",
+          "answer": "Features with large numerical ranges may otherwise dominate distances."
+        },
+        {
+          "question": "Does a cluster automatically establish a causal mechanism?",
+          "answer": "No; grouping reflects representation, method and data relationships."
+        },
+        {
+          "question": "Give an example of changing deployment conditions.",
+          "answer": "A new repair procedure changes the relationship between requested tasks and duration."
+        },
+        {
+          "question": "What should be documented before using predictions?",
+          "answer": "Intended use, data, features, model, evaluation, limitations and review arrangements."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What is supervised learning based on?",
+      "options": [
+        "Only unlabeled groups",
+        "Examples with known targets",
+        "Random passwords",
+        "No data"
+      ],
+      "correct": 1,
+      "explanation": "Supervised methods fit relationships between inputs and target values."
+    },
+    {
+      "question": "Which example is regression?",
+      "options": [
+        "Assign a service category",
+        "Group request records",
+        "Predict required minutes",
+        "Identify a column name"
+      ],
+      "correct": 2,
+      "explanation": "Regression predicts a numerical quantity."
+    },
+    {
+      "question": "What are features?",
+      "options": [
+        "Model inputs",
+        "Guaranteed answers",
+        "Test scores only",
+        "Unrelated output labels"
+      ],
+      "correct": 0,
+      "explanation": "Features represent information supplied to a model."
+    },
+    {
+      "question": "Why can a deep decision tree overfit?",
+      "options": [
+        "It cannot learn",
+        "It has no parameters",
+        "Every split increases generalization",
+        "It may capture accidental training patterns"
+      ],
+      "correct": 3,
+      "explanation": "Excessive complexity may harm transfer to new examples."
+    },
+    {
+      "question": "What is a baseline?",
+      "options": [
+        "A simple reference method for comparison",
+        "The final truth",
+        "A hidden input",
+        "An arbitrary data leak"
+      ],
+      "correct": 0,
+      "explanation": "Baselines help establish whether complexity adds value."
+    },
+    {
+      "question": "What does classification predict?",
+      "options": [
+        "Always a duration",
+        "A category or associated scores",
+        "Only raw training records",
+        "A definite causal effect"
+      ],
+      "correct": 1,
+      "explanation": "Classification concerns categorical outcomes."
+    },
+    {
+      "question": "Which practice avoids preprocessing leakage?",
+      "options": [
+        "Fit scaling on all observations first",
+        "Use target codes as inputs",
+        "Fit transformations on training data",
+        "Tune using the final test repeatedly"
+      ],
+      "correct": 2,
+      "explanation": "Held-out information should not shape learned transformations."
+    },
+    {
+      "question": "What is clustering?",
+      "options": [
+        "Always supervised regression",
+        "A test score",
+        "Data deletion",
+        "Grouping observations based on represented similarity"
+      ],
+      "correct": 3,
+      "explanation": "Clustering explores patterns without supplied target labels."
+    },
+    {
+      "question": "What is generalization?",
+      "options": [
+        "Performance on relevant new examples",
+        "Memorizing training identifiers",
+        "Increasing training size without evaluation",
+        "Hiding errors"
+      ],
+      "correct": 0,
+      "explanation": "Generalization concerns transfer beyond fitted examples."
+    },
+    {
+      "question": "Why monitor a deployed model?",
+      "options": [
+        "To ensure it never changes",
+        "To detect changed conditions and evaluate continuing usefulness",
+        "To replace privacy safeguards",
+        "To guarantee all predictions"
+      ],
+      "correct": 1,
+      "explanation": "Performance may change as inputs and relationships evolve."
+    }
+  ],
+  "summary": [
+    "Machine learning estimates patterns from data rather than specifying every rule directly.",
+    "Choose regression, classification or clustering according to the problem and available evidence.",
+    "Prepare data, prevent leakage, fit models and compare with meaningful baselines.",
+    "Evaluate generalization, limitations and responsible use as conditions change."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — how a model learns a prediction",
+      "lang": "en-US",
+      "transcript": "Hello. Let's estimate a repair duration using a very simple model. We have some past jobs, and each record tells us the number of requested adjustments and the minutes the work actually took. The number of adjustments is a feature. The measured duration is the target. Imagine we learn a model that starts at three minutes and adds four minutes for each adjustment. For two adjustments the prediction is eleven minutes. What would it predict for five adjustments? Pause and calculate. Three plus four times five gives twenty-three minutes. But is that a guaranteed duration? No. The job may involve something our feature doesn't capture, such as a different component. We need to compare predictions with actual outcomes on examples not used for fitting. A common mistake is to use a feature that only becomes known after the job ends. That would give the model information it cannot have when the prediction is needed. Another mistake is assuming that a more complicated model is automatically better. Compare it with a simple baseline. If you want to predict a category instead of a duration, choose classification. If you're exploring similarities without a known target, clustering may help. Remember, define the task first, prepare suitable data, learn the relationship, then test whether it generalizes. A prediction is evidence for a decision, not unquestionable truth.",
+      "src": "audio/data-science-009-01.mp3"
+    }
+  ]
+}
