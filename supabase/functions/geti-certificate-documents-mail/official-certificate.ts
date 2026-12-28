@@ -210,7 +210,7 @@ export async function makeOfficialCertificatePdf(r,official){
  }
  const qrSide=mm(25),qrX=R-qrSide,qrY=H-mm(17)-qrSide,link="https://getienglish.com/?verify="+encodeURIComponent(String(official.id));
  const matrix=QRCode.create(link,{errorCorrectionLevel:'M'}).modules,cell=qrSide/(matrix.size+8);
- rect(qrX,qrY,qrSide,qrSide,rgb(1,1,1));
+ // Draw the QR directly on the light certificate background, retaining a four-module clear quiet zone.
  for(let row=0;row<matrix.size;row++)for(let col=0;col<matrix.size;col++)if(matrix.get(row,col))rect(qrX+(col+4)*cell,qrY+(row+4)*cell,cell+.015,cell+.015,black);
  [prime,geab,itac].forEach((im,i)=>drawImage(im,X+mm(32*i),H-mm(25),mm(29),mm(12)));
  text('This certificate is valid only when officially issued and registered by GETI. Verify its authenticity using the QR code or Certificate ID at www.getienglish.com.',X,H-mm(8),B,7,sans,'center',1.2);
