@@ -17068,7 +17068,7 @@ function renderMyResults(results,user){
 }
 
 let getiDocumentHostSequence=0;
-function getiMountDocumentCenter(card,raw,user){
+function getiMountDocumentCenter(card,raw,user,options={}){
         const candidate=String(raw.candidate_id||raw.id||'');
         const state=String(raw.status||'').trim().toUpperCase();
         if(state==='PENDING REVIEW'||state==='PENDING ACADEMIC REVIEW')return;
@@ -17264,7 +17264,7 @@ function getiMountDocumentCenter(card,raw,user){
           if(card.classList.contains('geti-final-document-center')){
             card._getiPrepareAll=async()=>{await exactView('all',false,true);if(!record.sheetVerifiedCertificate||!exactArea||documents.some(([key])=>exactArea.querySelector('[data-geti-exact-kind="'+key+'"]')?.dataset.pdfReady!=='yes'))throw Error(note.textContent||'Official PDFs are not ready yet.');};
             window.getiStartDocumentGate?.(card);
-          }else Promise.resolve().then(()=>exactView('certificate',false,true)).catch(e=>{console.warn('GETI certificate:',e);note.textContent='Unable to load the certificate. Please select VIEW CERTIFICATE to retry.';});
+          }else if(!options.deferPreview)Promise.resolve().then(()=>exactView('certificate',false,true)).catch(e=>{console.warn('GETI certificate:',e);note.textContent='Unable to load the certificate. Please select Preview to retry.';});
         }
 
 }
@@ -17308,17 +17308,14 @@ function getiMountCertificateApplication(card,raw,user){
   button.onclick=async()=>{button.disabled=true;try{await save({});window.getiCaResumeDeferred=true;closeWizard();card.querySelector('[data-ca-start]').textContent='CONTINUE CERTIFICATE APPLICATION';say('Draft saved. It will reopen when you return.');}catch(e){button.disabled=false;say('Saved on this device. Please reconnect to save online before leaving.');}};
   view.append(button);
  }
- function openDocuments(){
-  try{if(localKey)localStorage.removeItem(localKey);}catch{} closeWizard();window.getiCaResumeDeferred=false;
+ function openDocuments(automatic=false){
+  try{if(localKey)localStorage.removeItem(localKey);}catch{} closeWizard();if(!automatic)window.getiCaResumeDeferred=false;
   const result={...raw,...canonical,id:canonical.candidate_id,candidate_id:canonical.candidate_id,exam_result_id:canonical.id,program:canonical.program,hours:canonical.exam_hours,serverConfirmed:true};
-  card.classList.remove('geti-certificate-application');card.replaceChildren();getiMountDocumentCenter(card,result,user);
+  card.classList.remove('geti-certificate-application');card.replaceChildren();getiMountDocumentCenter(card,result,user,{deferPreview:automatic});
  }
  function validApplication(){return application&&(application.status==='SUBMITTED'||application.status==='APPROVED');}
  function startView(){
-  if(validApplication()){
-   card.innerHTML='<div class="geti-ca-intro"><h3>Certificate Application</h3><p><strong>Application status:</strong> '+(application.status==='APPROVED'?'APPROVED':'SUBMITTED')+'</p><p>Official documents remain subject to GETI certificate verification and any applicable administrative approval.</p><button class="btn btn-gold" type="button" data-ca-docs>VIEW OFFICIAL DOCUMENTS</button><p data-ca-note role="status"></p></div>';
-   card.querySelector('[data-ca-docs]').onclick=openDocuments;return;
-  }
+  if(validApplication()){openDocuments();return;}
   showWizard();const r=canonical;const fields=[['Full Name',r.name],['Email Address',r.email],['Country of Residence',r.country],['Nationality',r.nationality],['Examination',r.program],['Training Hours',r.exam_hours||'Not recorded']];
   view.innerHTML='<div class="geti-ca-intro"><h3>Certificate Application</h3>'+(application?.status==='CORRECTION_REQUESTED'?'<p class="geti-ca-warning">Correction requested: '+esc(application.review_note||'Please check your application.')+'</p>':'')+'<form data-ca-form><div class="geti-ca-grid">'+fields.map(([k,val])=>'<label>'+k+'<input readonly value="'+esc(String(val||''))+'"></label>').join('')+'<label>Purpose of Certificate<select name="purpose" required><option value="">Select purpose</option>'+['Employment','Further Studies','Professional Development','Personal Use','Other'].map(v=>'<option'+(String(draft.purpose||application?.purpose||'')===v?' selected':'')+'>'+v+'</option>').join('')+'</select></label></div><label class="geti-ca-check"><input type="checkbox" name="confirmed" required> I confirm my certificate information is accurate.</label><button class="btn btn-gold" type="submit">CONTINUE</button></form><p data-ca-note role="status"></p></div>';
   const form=view.querySelector('form');form.elements.confirmed.checked=!!draft.confirmed;
@@ -17353,7 +17350,7 @@ function getiMountCertificateApplication(card,raw,user){
    const response=await api({action:'status',candidate_id:candidate});
    if(!card.isConnected||!button.isConnected)return;
    canonical=response.result;application=response.application;draft=response.draft||{};
-   if(validApplication()){startView();return;}
+   if(validApplication()){localKey='GETI_CA_DRAFT:'+canonical.user_id+':'+candidate;openDocuments(true);return;}
    statusConfirmed=true;button.textContent=response.draft?'CONTINUE CERTIFICATE APPLICATION':'TAKE MY CERTIFICATE';
    button.style.removeProperty('display');button.disabled=false;say('');
    if(response.draft)setTimeout(()=>window.getiResumeCertificateApplication?.(),0);
@@ -17371,7 +17368,7 @@ function getiMountCertificateApplication(card,raw,user){
  try{
    const response=await api({action:'start',candidate_id:candidate});if(dialog!==activeDialog||!activeDialog.isConnected)return;
    canonical=response.result;application=response.application;draft=response.draft||{};localKey='GETI_CA_DRAFT:'+canonical.user_id+':'+candidate;
-   if(validApplication()){closeWizard();startView();return;}
+   if(validApplication()){openDocuments();return;}
    try{const local=JSON.parse(localStorage.getItem(localKey)||'null');if(local&&Date.parse(local.updated_at)>Date.parse(draft.updated_at||0))draft={...draft,...local};}catch{}remember();
    if(draft.stage==='share'&&draft.confirmed&&draft.purpose)shareView(draft.purpose);else startView();
  }catch(err){
