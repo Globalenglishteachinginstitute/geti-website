@@ -1,6 +1,6 @@
-const GETI_CACHE = 'geti-pwa-v1';
+const GETI_CACHE = 'geti-pwa-v2-documents';
 const CORE_ASSETS = [
-  new Request('/', { cache: 'force-cache' }),
+  new Request('/', { cache: 'reload' }),
   '/site.webmanifest',
   '/geti-icon-192.png',
   '/geti-icon-512.png',
@@ -20,7 +20,7 @@ self.addEventListener('activate', event => {
     caches.keys().then(keys =>
       Promise.all(
         keys
-          .filter(key => key !== GETI_CACHE)
+          .filter(key => key.startsWith('geti-pwa-') && key !== GETI_CACHE)
           .map(key => caches.delete(key))
       )
     ).then(() => self.clients.claim())
@@ -38,10 +38,12 @@ self.addEventListener('fetch', event => {
   // Navigation: prefer network so login/results/exams stay current.
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: 'no-cache' })
         .then(response => {
-          const copy = response.clone();
-          caches.open(GETI_CACHE).then(cache => cache.put(request, copy));
+          if (response.ok && response.type !== 'opaque') {
+            const copy = response.clone();
+            caches.open(GETI_CACHE).then(cache => cache.put(request, copy));
+          }
           return response;
         })
         .catch(async () => {
