@@ -147,7 +147,7 @@ async function issueCertificate(candidateId: string): Promise<string | null> {
   if (!registrationSql) throw new Error("Result database unavailable");
   const rows = await registrationSql.begin(async tx => {
     await tx`set local role service_role`;
-    return await tx`select candidate_id,name,email,nationality,country,phone,institution,program,percentage,status,subjects,exam_hours,certificate_id,created_at from public.exam_results where candidate_id=${candidateId} limit 1`;
+    return await tx`select r.candidate_id,r.name,r.email,r.nationality,r.country,r.phone,r.institution,r.program,r.percentage,r.status,r.subjects,r.exam_hours,r.certificate_id,r.created_at, exists(select 1 from public.geti_certificate_applications a where a.exam_result_id=r.id and a.user_id=r.user_id and a.status in ('SUBMITTED','APPROVED')) as application_completed from public.exam_results r where r.candidate_id=${candidateId} limit 1`;
   });
   const row = rows[0];
   if (!row || String(row.status).toUpperCase() !== "PASSED" || Number(row.percentage) < examPassMark(row.program,row.exam_hours)) {
@@ -155,15 +155,11 @@ async function issueCertificate(candidateId: string): Promise<string | null> {
   }
   const existing = clean(row.certificate_id,80).toUpperCase();
 
-  // Malagasy candidates remain subject to GETI administrative approval.
-  // A previously stored Supabase ID is NOT proof of approval: only a matching
-  // record returned by the official Google Sheet can confirm the certificate.
-  if (isMalagasyNationality(row.nationality || row.country)) return null;
-
-  // Always call the idempotent Apps Script issuance endpoint, even when
-  // Supabase already has an ID. Apps Script reuses the candidate-linked row
-  // under LockService and validates the holder/program before returning it.
-  // This repairs legacy/stale Supabase IDs and safely supports retries.
+  // Existing IDs are retained; official document access still verifies the register.
+  if (/^GETI-CERT\d{5,12}$/.test(existing)) return existing;
+  // New issuance requires a completed application; Malagasy approval remains separate.
+  if (!row.application_completed || isMalagasyNationality(row.nationality || row.country)) return null;
+  // Apps Script performs idempotent, candidate-linked issuance.
 
   const token = Deno.env.get("GOOGLE_SHEETS_SHARED_SECRET") || "";
   if (token.length < 16) throw new Error("GOOGLE_SHEETS_SHARED_SECRET is not configured in Supabase Edge Function secrets");
@@ -1717,10 +1713,11 @@ Deno.serve(async (req) => {
     try {
       const rows = await registrationSql.begin(async tx => {
         await tx`set local role service_role`;
-        return await tx`select candidate_id,user_id,email,status from public.exam_results where candidate_id = ${candidateId} limit 1`;
+        return await tx`select r.candidate_id,r.user_id,r.email,r.status,r.certificate_id,exists(select 1 from public.geti_certificate_applications a where a.exam_result_id=r.id and a.user_id=r.user_id and a.status in ('SUBMITTED','APPROVED')) as application_completed from public.exam_results r where r.candidate_id = ${candidateId} limit 1`;
       });
       const row = rows[0];
-      if (!row || String(row.status || "").toUpperCase() !== "PASSED" || String(row.email || "").trim().toLowerCase() !== String(user.email).trim().toLowerCase() || (row.user_id && String(row.user_id) !== String(user.id))) return json({error:"A PASSED examination belonging to this account is required"},403);
+      if (!row || !user.email_confirmed_at || String(row.status || "").toUpperCase() !== "PASSED" || (row.user_id ? String(row.user_id)!==String(user.id) : String(row.email || "").trim().toLowerCase()!==String(user.email).trim().toLowerCase())) return json({error:"A PASSED examination belonging to this account is required"},403);
+      if (!/^GETI-CERT\d{5,12}$/i.test(clean(row.certificate_id,80)) && !row.application_completed) return json({success:false,pending:true,error:"Complete TAKE MY CERTIFICATE before certificate issuance."},409);
       const certificateId = await issueCertificate(candidateId);
       if (!certificateId) return json({success:false,pending:true,error:"Official certificate issuance is pending GETI administrative approval."},202);
       queueDocumentEmail(candidateId);

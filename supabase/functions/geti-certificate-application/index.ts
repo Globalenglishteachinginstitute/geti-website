@@ -5,10 +5,23 @@ const origins=new Set(["https://getienglish.com","https://www.getienglish.com"])
 const purposes=new Set(["Employment","Further Studies","Professional Development","Personal Use","Other"]);
 const platforms=new Set(["Facebook","LinkedIn","Instagram","WhatsApp","TikTok","X","Other"]);
 const clean=(v:unknown,n:number)=>String(v??"").trim().slice(0,n);
+const hasCertificate=(r:any)=>/^GETI-CERT\d{5,12}$/i.test(clean(r?.certificate_id,80));
 const resultFields="id,user_id,candidate_id,name,email,nationality,country,program,exam_hours,percentage,status,certificate_id,created_at";
 function fileMime(b:Uint8Array){if(b.length>=8&&[137,80,78,71,13,10,26,10].every((v,i)=>b[i]===v))return "image/png";if(b.length>=3&&b[0]===255&&b[1]===216&&b[2]===255)return "image/jpeg";if(b.length>=12&&String.fromCharCode(...b.slice(0,4))==="RIFF"&&String.fromCharCode(...b.slice(8,12))==="WEBP")return "image/webp";return "";}
 function publicApp(a:any){return a?{id:a.id,status:a.status,purpose:a.purpose,platform:a.platform,post_url:a.post_url,has_screenshot:!!a.screenshot_path,review_note:a.review_note,created_at:a.created_at,updated_at:a.updated_at}:null;}
 
+async function issueAfterApplication(result:any,token:string){
+ if(hasCertificate(result)){queueDocumentEmail(result.candidate_id);return result;}
+ const nation=clean(result.nationality||result.country,100).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+ if(/^(malagasy|malgache|madagascar|madagasikara)$/.test(nation))return result;
+ try{
+  const url=Deno.env.get("SUPABASE_URL")!,key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const response=await fetch(url+"/functions/v1/geti-exam",{method:"POST",headers:{"Content-Type":"application/json","apikey":key,"Authorization":"Bearer "+token},body:JSON.stringify({action:"attach_certificate_id",candidate_id:result.candidate_id}),signal:AbortSignal.timeout(22000)});
+  const data=await response.json();
+  if(response.ok&&data.success===true&&hasCertificate(data))return {...result,certificate_id:data.certificate_id};
+ }catch(error){console.warn("GETI certificate issuance pending after application",error instanceof Error?error.name:"unknown");}
+ return result;
+}
 function queueDocumentEmail(candidateId:string){
  const secret=Deno.env.get("GOOGLE_SHEETS_SHARED_SECRET")||"",url=Deno.env.get("SUPABASE_URL")||"",key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
  if(secret.length<16||!url||!key||!candidateId)return;
@@ -63,7 +76,7 @@ Deno.serve(async(req:Request)=>{
    if(!draft)return json({draft:null});
    const {data:result,error:re}=await sb.from("exam_results").select(resultFields).eq("id",draft.exam_result_id).eq("user_id",user.id).eq("status","PASSED").maybeSingle();if(re)throw re;
    const {data:app,error:ae}=await sb.from(table).select("status").eq("exam_result_id",draft.exam_result_id).eq("user_id",user.id).maybeSingle();if(ae)throw ae;
-   if(!result||app&&app.status!=="CORRECTION_REQUESTED"){await sb.from(drafts).delete().eq("user_id",user.id).eq("exam_result_id",draft.exam_result_id);return json({draft:null});}
+   if(!result||hasCertificate(result)||app&&app.status!=="CORRECTION_REQUESTED"){await sb.from(drafts).delete().eq("user_id",user.id).eq("exam_result_id",draft.exam_result_id);return json({draft:null});}
    return json({draft:{stage:draft.stage,purpose:draft.purpose,confirmed:draft.confirmed,platform:draft.platform,post_url:draft.post_url,candidate_id:result.candidate_id,updated_at:draft.updated_at}});
   }
   if(!["status","start","save_draft","submit"].includes(action))return json({error:"Unknown action."},400);
@@ -73,10 +86,15 @@ Deno.serve(async(req:Request)=>{
   if(resultError)throw resultError;if(!result)return json({error:"A confirmed PASSED result belonging to your account is required."},404);
   const {data:existing,error:existingError}=await sb.from(table).select("*").eq("exam_result_id",result.id).eq("user_id",user.id).maybeSingle();
   if(existingError)throw existingError;
+  if(hasCertificate(result)){
+   if(action!=="status")await sb.from(drafts).delete().eq("user_id",user.id).eq("exam_result_id",result.id);
+   return json({result,application:publicApp(existing),application_required:false,draft:null});
+  }
   if(existing&&existing.status!=="CORRECTION_REQUESTED"){
    if(action!=="status"){
     await sb.from(drafts).delete().eq("user_id",user.id).eq("exam_result_id",result.id);
-    queueDocumentEmail(candidate);
+    const issued=await issueAfterApplication(result,token);
+    return json({result:issued,application:publicApp(existing),draft:null});
    }
    return json({result,application:publicApp(existing),draft:null});
   }
@@ -113,7 +131,7 @@ Deno.serve(async(req:Request)=>{
   if(saveError||!saved){if(newPath)await sb.storage.from(bucket).remove([newPath]);const {data:current}=await sb.from(table).select("*").eq("exam_result_id",result.id).eq("user_id",user.id).maybeSingle();if(current)return json({result,application:publicApp(current)});throw saveError||Error("Unable to save application");}
   if(newPath&&existing?.screenshot_path&&existing.screenshot_path!==newPath)await sb.storage.from(bucket).remove([existing.screenshot_path]);
   await sb.from(drafts).delete().eq("user_id",user.id).eq("exam_result_id",result.id);
-  queueDocumentEmail(candidate);
-  return json({result,application:publicApp(saved)});
+  const issued=await issueAfterApplication(result,token);
+  return json({result:issued,application:publicApp(saved)});
  }catch(err){console.error("GETI certificate application failure",err?.code||err?.name||"unknown");return json({error:"Certificate application service temporarily unavailable. Please retry."},503);}
 });

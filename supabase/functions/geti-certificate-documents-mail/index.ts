@@ -101,7 +101,7 @@ async function downloadOfficialCertificate(req:Request){
   if(error)throw error;if(!r)return pdfJson({error:"Certificate not available"},404);
   if(type==="premium"&&!premiumFamily(r))return pdfJson({error:"Premium certificate is available only for TEFL and TESOL examinations"},404);
   const {data:app,error:ae}=await sb.from("geti_certificate_applications").select("id,status").eq("exam_result_id",r.id).eq("user_id",user.id).maybeSingle();if(ae)throw ae;
-  if(!app||!["SUBMITTED","APPROVED"].includes(app.status))return pdfJson({error:"Certificate application required"},403);
+  if((!app||!["SUBMITTED","APPROVED"].includes(app.status))&&!/^GETI-CERT\d{5,12}$/i.test(clean(r.certificate_id)))return pdfJson({error:"Certificate application required"},403);
   const official=await verify(r);if(!official)return pdfJson({error:"Official certificate issuance pending"},409);
   const pdf=await exactDocument(r,official,type);
   return new Response(pdf,{headers:{...cors,"Content-Type":"application/pdf","Content-Disposition":attachmentDisposition(issuedFilename(r,official,type)),"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Access-Control-Expose-Headers":"Content-Disposition"}});
@@ -160,7 +160,7 @@ Deno.serve(async(req:Request)=>{
   const {data:r,error}=await sb.from("exam_results").select("id,user_id,candidate_id,name,email,nationality,country,program,exam_hours,percentage,status,certificate_id,subjects,created_at").eq("candidate_id",candidate).eq("status","PASSED").maybeSingle();
   if(error)throw error;if(!r?.user_id||!r.email||!r.name||!Number.isFinite(Number(r.percentage)))return json({status:"NOT_ELIGIBLE"});
   const {data:app,error:ae}=await sb.from("geti_certificate_applications").select("id,status").eq("exam_result_id",r.id).eq("user_id",r.user_id).maybeSingle();if(ae)throw ae;
-  if(!app||!["SUBMITTED","APPROVED"].includes(app.status))return json({status:"APPLICATION_REQUIRED"});
+  if((!app||!["SUBMITTED","APPROVED"].includes(app.status))&&!/^GETI-CERT\d{5,12}$/i.test(clean(r.certificate_id)))return json({status:"APPLICATION_REQUIRED"});
   const existing=await sb.from(tab).select("id,status,attempts,sent_at,updated_at,error").eq("candidate_id",candidate).eq("notification_type",kind).maybeSingle();
   if(existing.error)throw existing.error;
   const prev=existing.data;

@@ -17126,7 +17126,11 @@ function getiMountDocumentCenter(card,raw,user,options={}){
             if(record._getiLiveSheetRow&&record.sheetVerifiedCertificate){host.dataset.getiOfficialCertificate=String(record.sheetVerifiedCertificate);return true;}
             note.textContent='Checking the official Google Sheets certificate register…';
             try{
-                try{record.sheetVerifiedCertificate=await window.getiVerifiedSheetCertificate(record,record.certificate_id);}
+                try{
+                    // For a completed foreign application, persist the official ID before PDF lookup.
+                    if(!/^GETI-CERT\d{5,12}$/i.test(String(record.certificate_id||'').trim())&&!window.getiIsMalagasyCandidate(record))throw Error('No matching issued certificate: a stored ID is required first.');
+                    record.sheetVerifiedCertificate=await window.getiVerifiedSheetCertificate(record,record.certificate_id);
+                }
                 catch(first){
                     if(!String(first.message).startsWith('No matching issued certificate'))throw first;
                     if(window.getiIsMalagasyCandidate(record))throw Error('No issued certificate found in the official register. GETI administrative approval or synchronization is required.');
@@ -17317,7 +17321,7 @@ function getiMountCertificateApplication(card,raw,user){
   card.classList.remove('geti-certificate-application');
   const mount=()=>{card.replaceChildren();try{getiMountDocumentCenter(card,result,user,{deferPreview:automatic});}catch(error){console.warn('GETI documents:',error);card.replaceChildren();const retry=document.createElement('button');retry.type='button';retry.className='btn btn-gold';retry.textContent='RETRY OFFICIAL DOCUMENTS';retry.onclick=mount;card.append(retry);}};mount();
  }
- function validApplication(){return application&&(application.status==='SUBMITTED'||application.status==='APPROVED');}
+ function validApplication(){return !!(canonical&&(/^GETI-CERT\d{5,12}$/i.test(String(canonical.certificate_id||'').trim())||(application&&(application.status==='SUBMITTED'||application.status==='APPROVED'))));}
  function startView(){
   if(applicationCompleted||submissionPending)return;
   if(validApplication()){openDocuments();return;}
