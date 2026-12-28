@@ -1,0 +1,344 @@
+{
+  "title": "Regression",
+  "subtitle": "Estimating quantitative outcomes and interpreting predictions with appropriate evidence",
+  "objectives": [
+    "Distinguish regression questions from classification and describe predictors, targets and residuals.",
+    "Construct and interpret a simple linear regression model using a worked dataset.",
+    "Calculate and compare mean absolute error, mean squared error, root mean squared error and coefficient of determination.",
+    "Evaluate regression assumptions, leakage, extrapolation and model suitability for responsible decisions."
+  ],
+  "sections": [
+    {
+      "heading": "From observations to predictions",
+      "paragraphs": [
+        "Regression is a family of statistical and machine learning methods for modeling relationships involving an outcome and one or more explanatory variables. In many data science tasks the outcome is quantitative: for example, a weekly electricity consumption, the time required to complete an order, or the weight of harvested produce. The inputs are often called predictors, features or explanatory variables. The quantity to predict is called the target, response or dependent variable. These labels describe a modeling role, not necessarily a causal relationship.",
+        "A classification system predicts a category, such as whether a recorded order is complete or incomplete. A regression system predicts a quantity, such as the estimated number of minutes an order will take. There are specialized statistical models for outcomes of many kinds; logistic regression is named regression but is commonly used to estimate probabilities for classification. The present chapter focuses on quantitative outcomes, especially linear regression, because it makes model construction and error interpretation accessible to beginners.",
+        "Consider a fictional bicycle repair workshop. The manager has recorded labor minutes and the number of bicycles completed during a series of short sessions. A relationship between the number of repairs and time required may help plan workload. However, the number of bicycles alone may not capture repair difficulty, staff experience, missing parts or interruptions. A model can provide a useful estimate under comparable conditions while acknowledging that it is incomplete. The target, predictor definitions, intended use and limitations should be stated before computation starts.",
+        "A data table for regression has a unit of observation. One row might represent a repair session, a shop on a particular day, or an individual repair order. Decide the unit carefully. If a dataset mixes individual bicycles with entire sessions without identifying the difference, the resulting model may have no coherent interpretation. Similarly, a row representing a future prediction must contain features that would actually be available at the prediction time."
+      ]
+    },
+    {
+      "heading": "A straight line model",
+      "paragraphs": [
+        "Simple linear regression represents a predicted response as an intercept plus a slope multiplied by one predictor. Write the prediction as y-hat equals b zero plus b one times x. Here b zero is the intercept and b one is the slope. If y is measured in minutes and x is the number of standard repairs, the slope is measured in minutes per additional standard repair. The intercept represents the predicted response when x is zero. It can have a mathematical meaning even when zero is outside the realistic domain, so it should not always be treated as a literal initial cost or duration.",
+        "Imagine the workshop has four comparable sessions summarized below. The predictor is the number of standard repairs and the response is total minutes. This invented dataset has a deliberately simple pattern for illustrating calculation.",
+        "The mean of the predictor values is 2.5. The mean of the responses is 38. To estimate the least squares slope, sum the products of each predictor deviation from its mean and its corresponding response deviation from its mean. Then divide that sum by the sum of the squared predictor deviations. For the first observation, the predictor deviation is negative 1.5 and the response deviation is negative 13, so their product is 19.5. The remaining products are 2, 1.5 and 21. Their sum is 44. The squared predictor deviations are 2.25, 0.25, 0.25 and 2.25, totaling 5. The fitted slope is therefore 44 divided by 5, or 8.8 minutes per repair.",
+        "The intercept is the mean response minus the fitted slope times the mean predictor. It equals 38 minus 8.8 times 2.5, giving 16. The resulting model predicts 16 plus 8.8 times the number of repairs. With three standard repairs, the estimate is 42.4 minutes. The observed response for that row was 41 minutes, so the estimate is 1.4 minutes too high.",
+        "A residual is the observed response minus the predicted response. A positive residual means the observation exceeds the estimate, so the model underpredicted it. A negative residual means the observation is lower than the estimate, so the model overpredicted it. This convention is important because some presentations define prediction error with the opposite sign. Specify the convention when examining signed errors.",
+        "Ordinary least squares chooses the intercept and slope that minimize the sum of squared residuals for this training dataset. Squaring prevents positive and negative residuals from canceling and penalizes larger deviations more strongly. In this example the squared residuals are 0.04, 0.16, 1.96 and 0.64, summing to 2.8. With an intercept fitted by ordinary least squares, the residuals sum to zero apart from numerical rounding. That property does not mean every prediction is correct; it results from the fitting method."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Session",
+            "Standard repairs x",
+            "Observed minutes y"
+          ],
+          "rows": [
+            [
+              "A",
+              "1",
+              "25"
+            ],
+            [
+              "B",
+              "2",
+              "34"
+            ],
+            [
+              "C",
+              "3",
+              "41"
+            ],
+            [
+              "D",
+              "4",
+              "52"
+            ]
+          ]
+        },
+        {
+          "headers": [
+            "Repairs",
+            "Observed minutes",
+            "Predicted minutes",
+            "Residual, observed minus predicted"
+          ],
+          "rows": [
+            [
+              "1",
+              "25",
+              "24.8",
+              "0.2"
+            ],
+            [
+              "2",
+              "34",
+              "33.6",
+              "0.4"
+            ],
+            [
+              "3",
+              "41",
+              "42.4",
+              "-1.4"
+            ],
+            [
+              "4",
+              "52",
+              "51.2",
+              "0.8"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Measuring prediction error",
+      "paragraphs": [
+        "Several metrics summarize errors, but they answer different questions. Mean absolute error, or MAE, averages the absolute residuals. For the workshop data these magnitudes are 0.2, 0.4, 1.4 and 0.8 minutes. Their sum is 2.8 and the mean is 0.7 minutes. MAE is expressed in the same units as the target, making it relatively straightforward to explain to a service owner.",
+        "Mean squared error, or MSE, averages squared residuals. The workshop sum of squared residuals is 2.8, so its MSE is 0.7 square minutes. This numerical equality with the MAE is just a coincidence in this small dataset. The measures use different operations and units. Root mean squared error, or RMSE, is the square root of MSE. Here the RMSE is about 0.837 minutes. Larger errors affect MSE and RMSE more strongly than they affect MAE, which can be useful when large failures are especially costly.",
+        "The coefficient of determination, often written R squared, compares squared prediction errors against variation around the target mean. In the workshop training data, the sum of squares around the mean is 169 plus 16 plus 9 plus 196, or 390. The fitted line has a residual sum of squares of 2.8. Thus R squared equals one minus 2.8 divided by 390, approximately 0.9928. That is a very high training value, but the artificially small four-row dataset is not evidence that new repair sessions will be predicted accurately. Out-of-sample R squared can be negative when squared errors are worse than the mean-based reference used in its calculation.",
+        "A baseline is a simple prediction method against which a more complex model can be compared. A constant training-set mean is one possible baseline. In a time series, the previous period's value may offer a more meaningful baseline. Choose one that corresponds to the deployment scenario. A sophisticated regression model has practical value only when it improves the decision or prediction enough to justify its complexity and maintenance."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Metric",
+            "Interpretation",
+            "Units"
+          ],
+          "rows": [
+            [
+              "MAE",
+              "Average magnitude of residuals",
+              "Same as target"
+            ],
+            [
+              "MSE",
+              "Average squared magnitude of residuals",
+              "Squared target units"
+            ],
+            [
+              "RMSE",
+              "Square root of average squared residual",
+              "Same as target"
+            ],
+            [
+              "R squared",
+              "Relative improvement in squared error against mean-based reference",
+              "Unitless"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Multiple predictors and transformations",
+      "paragraphs": [
+        "Multiple linear regression extends the line equation by adding terms for more predictors. A fictional repair model might estimate duration using a constant, standard repair count, and the number of repairs requiring a specialist check. If the fitted equation is 12 plus 7 times standard repair count plus 10 times specialist check count, a session with four standard repairs and one specialist check is predicted to take 50 minutes. The coefficient of specialist checks represents the model's predicted difference associated with one additional check while the other modeled predictor is held constant. It does not prove that a check causes exactly ten added minutes in all circumstances.",
+        "Categorical variables can be represented by indicator variables. For example, a model might include a weekday indicator equal to one for a specified day and zero otherwise. In a model with an intercept, use a reference category to avoid including redundant indicators for every mutually exclusive category. The coefficient compares the indicated category with the reference while holding the other predictors constant. When data contain strongly related predictors, such as the number of items and the total weight of nearly identical items, individual coefficients may become unstable even if predictions are reasonable. Inspect whether the variables carry distinct information.",
+        "Linear regression is linear in the fitted coefficients. It can include transformed features such as a squared predictor. A model for delivery time might include a distance term and a squared distance term to represent a curved relationship, provided the observed data and intended use support it. A logarithmic transformation of a positive target or predictor may be useful in some contexts but changes coefficient interpretation and evaluation. Never assume a transformation is appropriate merely because it improves training fit.",
+        "A common extension uses a penalty on coefficient size to reduce excessive sensitivity to training data. Ridge regression penalizes squared coefficients. Lasso regression uses absolute coefficient penalties and can produce zero coefficients for some features. The penalty strength should be selected using validation information rather than the final test set. Feature scaling is often important when applying coefficient penalties because numerical units can otherwise influence the penalty's relative effect. More complex approaches may offer flexibility, but simplicity aids inspection and communication."
+      ]
+    },
+    {
+      "heading": "Assumptions, residuals and validity",
+      "paragraphs": [
+        "Linear regression has different requirements depending on the intended use. For prediction, a model must perform adequately on representative future data. For conventional statistical inference about coefficients, assumptions about the data-generating process and errors matter. A suitable model typically requires an appropriate functional relationship, meaningful variation in inputs, and predictors that are not perfectly redundant. Traditional standard-error calculations often assume independent errors and constant error variance, while some methods handle certain violations. Normality of errors is relevant to some exact small-sample inference procedures, not a universal requirement for calculating ordinary least squares estimates.",
+        "Residual plots help reveal model limitations. Plot residuals against predicted values or a predictor. A systematic curved pattern suggests the straight line may miss important structure. A widening fan may indicate that error variability grows with the response or predictor. A row far from typical predictor values may exert substantial influence on the fitted line. Investigate whether such records are valid, whether they represent an important population, and how conclusions change under reasonable modeling choices. Do not automatically remove points just because they are inconvenient.",
+        "Extrapolation means predicting outside the observed range of the training data. The workshop line was fitted for one through four repairs. At ten repairs it predicts 104 minutes, but that estimate assumes the same pattern continues far beyond the observed range. Staff breaks, workspace limitations or repair scheduling may change the relationship. Communicate the distinction between calculating a model output and having evidence that the output is reliable. Predictions for situations outside the data's scope may need refusal, uncertainty warnings or new observations."
+      ]
+    },
+    {
+      "heading": "Designing a trustworthy evaluation",
+      "paragraphs": [
+        "Split data into training, validation and test sets when enough observations are available. Training fits the model; validation helps choose features, model structure or hyperparameters; a held-out test set estimates performance after those choices are finalized. With limited data, cross-validation can help compare model choices while preserving an appropriate independent evaluation. Avoid repeatedly checking the final test set to select the model, because that gradually makes the evaluation part of model tuning.",
+        "The split should reflect the real prediction problem. If predicting tomorrow's demand from past records, do not mix later observations into a training set used to predict earlier periods as though future data were available. A chronological split is often more appropriate. If several records concern the same machine or household, random row splitting may place nearly identical examples in both training and test sets. Group-based splits can better estimate performance on new machines or households.",
+        "Data leakage happens when information unavailable at the intended prediction time enters the predictors or preprocessing. For example, using a repair completion timestamp to predict repair duration before work starts would incorporate the target's future outcome. Computing a feature transformation using all rows before splitting may also leak information across the evaluation boundary. Fit preprocessing on training data, then apply the learned transformation to validation, test and future records.",
+        "Predictions should support decisions, not replace evidence or accountability. If an estimate substantially affects people, consider whose data are represented, whether errors differ across relevant groups, and whether a human review or alternative process is needed. A point prediction is not a guarantee. A prediction interval describes uncertainty for an individual future outcome under specified assumptions and methods; an interval for the mean response answers a different question. Report model date, data scope, validation conditions and error measures transparently."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Is predicting the number of minutes a repair takes regression or classification?",
+          "answer": "Regression, because the desired outcome is quantitative."
+        },
+        {
+          "question": "Identify the target and one predictor for a model estimating daily water consumption from visitor count.",
+          "answer": "The target is daily water consumption; visitor count is a predictor."
+        },
+        {
+          "question": "Use the model 16 + 8.8x to predict minutes for x equal to two.",
+          "answer": "16 plus 17.6 equals 33.6 minutes."
+        },
+        {
+          "question": "An observed time is 45 minutes and its predicted value is 49 minutes. Find the residual using observed minus predicted.",
+          "answer": "45 minus 49 is negative 4 minutes, so the model overpredicted."
+        },
+        {
+          "question": "Find MAE for residuals 2, -1 and 3.",
+          "answer": "Absolute values sum to 6; dividing by three gives 2 target units."
+        },
+        {
+          "question": "Find MSE and RMSE for residuals 2, -1 and 3.",
+          "answer": "Squared residuals sum to 14; MSE is 14 divided by 3, approximately 4.667; RMSE is approximately 2.16."
+        },
+        {
+          "question": "A model has residual squared sum 20 and total squared variation 100. Calculate R squared.",
+          "answer": "One minus 20 divided by 100 equals 0.8."
+        },
+        {
+          "question": "Interpret a fitted slope of 4 kilograms per delivery.",
+          "answer": "One additional delivery corresponds to an estimated increase of 4 kilograms, holding other modeled predictors constant if present; it is not proof of causality."
+        },
+        {
+          "question": "Why is an estimated time for ten repairs uncertain when training observations contain one through four?",
+          "answer": "Ten is outside the training range; the fitted relationship may not persist under higher workload."
+        },
+        {
+          "question": "A model forecasts order completion before work begins but uses actual completion time as a feature. Identify the problem.",
+          "answer": "Data leakage, because completion time is not available at the intended prediction moment."
+        },
+        {
+          "question": "A residual plot shows systematic curvature. What should the analyst investigate?",
+          "answer": "Whether a straight-line functional form omits structure, and whether justified transformed features or another model improve held-out results."
+        },
+        {
+          "question": "Which split is suitable when forecasting later months from earlier observations?",
+          "answer": "A chronological split respecting the information available before each prediction; avoid future information in training."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "Which is a typical regression target?",
+      "options": [
+        "Product color category",
+        "Approved or declined status",
+        "Delivery duration in minutes",
+        "Letter grade category"
+      ],
+      "correct": 2,
+      "explanation": "Duration is a quantitative variable."
+    },
+    {
+      "question": "What is the slope of y-hat = 5 + 3x?",
+      "options": [
+        "3",
+        "5",
+        "8",
+        "0"
+      ],
+      "correct": 0,
+      "explanation": "Three is the coefficient multiplying the predictor."
+    },
+    {
+      "question": "What is predicted by y-hat = 5 + 3x at x = 4?",
+      "options": [
+        "12",
+        "8",
+        "20",
+        "17"
+      ],
+      "correct": 3,
+      "explanation": "Multiply 3 by 4 and add 5."
+    },
+    {
+      "question": "An observation equals 12 and its prediction equals 10. What is the residual, observed minus predicted?",
+      "options": [
+        "-2",
+        "2",
+        "22",
+        "0"
+      ],
+      "correct": 1,
+      "explanation": "The observation exceeds prediction by two."
+    },
+    {
+      "question": "Which metric uses the original target units?",
+      "options": [
+        "Mean squared error only",
+        "Squared residual sum",
+        "Mean absolute error",
+        "R squared"
+      ],
+      "correct": 2,
+      "explanation": "Absolute residuals preserve target units."
+    },
+    {
+      "question": "What is the MSE of residuals 1 and -3?",
+      "options": [
+        "5",
+        "2",
+        "4",
+        "10"
+      ],
+      "correct": 0,
+      "explanation": "Squares are 1 and 9; their mean is 5."
+    },
+    {
+      "question": "Which practice risks leakage?",
+      "options": [
+        "Defining a prediction time.",
+        "Using training data to fit preprocessing.",
+        "Keeping a final test set separate.",
+        "Using final invoice totals to predict invoices before they are generated."
+      ],
+      "correct": 3,
+      "explanation": "The feature would not be available at the intended prediction time."
+    },
+    {
+      "question": "What does a high training R squared alone demonstrate?",
+      "options": [
+        "Guaranteed deployment performance.",
+        "Good fit relative to the mean reference on the training observations.",
+        "Proven causal effects.",
+        "Absence of all bias."
+      ],
+      "correct": 1,
+      "explanation": "Held-out evaluation remains necessary."
+    },
+    {
+      "question": "Why compare against a simple baseline?",
+      "options": [
+        "To eliminate the need for data.",
+        "To guarantee exact predictions.",
+        "To establish whether added complexity improves relevant performance.",
+        "To conceal poor results."
+      ],
+      "correct": 2,
+      "explanation": "A baseline provides a reference for evaluating practical improvement."
+    },
+    {
+      "question": "How should a prediction beyond the training range be treated?",
+      "options": [
+        "As extrapolation with uncertain reliability.",
+        "As automatically more accurate.",
+        "As a proven observation.",
+        "As an exact causal estimate."
+      ],
+      "correct": 0,
+      "explanation": "The relationship may change outside observed conditions."
+    }
+  ],
+  "summary": [
+    "Regression predicts quantitative outcomes by estimating relationships between features and targets.",
+    "Least squares fits a line by minimizing squared residuals; error metrics summarize different aspects of performance.",
+    "Validation must reflect deployment timing, avoid leakage and compare suitable baselines.",
+    "Interpret coefficients and extrapolated predictions cautiously, considering uncertainty and real-world consequences."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Regression",
+      "lang": "en-US",
+      "transcript": "Let's start with a small question. A bicycle workshop wants to predict how long a session will take. It could count the number of standard repairs before work begins. That count is an input, and the total minutes are the target. We can fit a line to past observations. Suppose the line says sixteen plus eight point eight times the number of repairs. The sixteen is the intercept. The eight point eight is the slope: the predicted time increases by eight point eight minutes for each additional repair in this simplified model.\nNow, try three repairs. Multiply eight point eight by three, then add sixteen. Pause and calculate. The prediction is forty-two point four minutes. If the actual session took forty-one minutes, the residual is observed minus predicted, or negative one point four. Our estimate was too high.\nHere's a useful mistake to avoid. A model that fits four past sessions well is not automatically a good predictor of future sessions. Perhaps unusual repairs or crowded work areas make larger sessions different. We need separate evaluation data. And don't use information that becomes available only after the repair to predict the repair before it starts. That would be leakage.\nWhen you report accuracy, choose a measure that makes sense. Mean absolute error tells you the average size of a miss in minutes. Squared error emphasizes bigger misses. Compare the model against a reasonable simple baseline. So remember: define the target, choose available features, fit on training observations, test on separate representative data, and communicate what the estimate can and cannot establish.",
+      "src": "audio/data-science-008-01.mp3"
+    }
+  ]
+}
