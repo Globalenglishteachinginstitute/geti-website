@@ -6,6 +6,31 @@ function isMalagasy(row:any){return /^(malagasy|malgache|madagascar|madagasikara
 function passMark(program:unknown){const kind=String(program||"").normalize("NFKC").toLowerCase().replace(/[–—−]/g,"-").replace(/\b\d{1,4}\s*[- ]?\s*(?:hours?|hrs?|h)\b/g," ").replace(/\bexam(?:ination)?\b/g," ").replace(/[^a-z0-9]+/g," ").trim();return ["expert","english proficiency"].includes(kind)?60:90;}
 function eligible(row:any){return isMalagasy(row)&&String(row.status||"").toUpperCase()==="PASSED"&&Number(row.percentage)>=passMark(row.program);}
 
+const registryClean=(v:unknown)=>String(v??"").trim().replace(/\s+/g," ");
+const registryNorm=(v:unknown)=>registryClean(v).normalize("NFKC").toUpperCase();
+const registryNation=(v:unknown)=>/^(MALAGASY|MALGACHE|MADAGASCAR|MADAGASIKARA)$/.test(registryNorm(v))?"MADAGASCAR":registryNorm(v);
+const registryProgramTitle=(v:unknown)=>String(v??"").split(/this\s+certificate\s+confirms/i)[0].trim();
+const registryHours=(v:unknown)=>{const t=registryNorm(registryProgramTitle(v)),m=t.match(/(?:^|\D)(\d{1,4})\s*[-–—]?\s*(?:HOURS?|HRS?|H)\b/);return m?Number(m[1]):/^\d{1,4}$/.test(t)?Number(t):0;};
+function registryFamily(v:unknown){
+ const t=registryNorm(registryProgramTitle(v)).replace(/\b\d{1,4}\s*[-–—]?\s*(?:HOURS?|HRS?|H)\b/g," ").replace(/[^A-Z0-9]+/g," ").replace(/\b(?:GETI|OFFICIAL|CERTIFICATE|EXAMINATION|EXAM|PROGRAMME|PROGRAM|COURSE|TRAINING|CERTIFICATION|QUALIFICATION|PASSED|COMPLETION|ACHIEVEMENT)\b/g," ").replace(/\b(?:CEFR|LEVEL|[ABC][12])\b/g," ").trim().replace(/\s+/g," ");
+ if(/\bTEFL\b|TEACHING ENGLISH AS A FOREIGN LANGUAGE/.test(t)&&!/\b(TESOL|TESL|TEYL|TEAL|TOEFL)\b/.test(t))return "TEFL";
+ if(/\bTESOL\b|TEACHING ENGLISH TO SPEAKERS OF OTHER LANGUAGES/.test(t)&&!/\b(TEFL|TESL|TEYL|TEAL|TOEFL)\b/.test(t))return "TESOL";
+ const aliases:Record<string,string>={"TEACHING ENGLISH AS A SECOND LANGUAGE":"TESL","TEACHING ENGLISH AS AN ADDITIONAL LANGUAGE":"TEAL","TEACHING ENGLISH TO YOUNG LEARNERS":"TEYL","ENGLISH LANGUAGE PROFICIENCY":"ENGLISH PROFICIENCY","PROFICIENCY OF ENGLISH":"ENGLISH PROFICIENCY","ENGLISH PROFICIENCY ASSESSMENT":"ENGLISH PROFICIENCY","EXPERT ENGLISH":"EXPERT","ENGLISH EXPERT":"EXPERT","CALL CENTRE ENGLISH":"CALL CENTER ENGLISH","TOUR GUIDE":"TOUR GUIDE FORMATION","TOUR GUIDING":"TOUR GUIDE FORMATION"};
+ return aliases[t]||t;
+}
+function registryMatches(r:any,id:string,body:any){
+ if(body?.success!==true||!Array.isArray(body.results))return false;
+ const duration=registryHours(r.exam_hours)||registryHours(r.program),f=registryFamily(r.program);
+ const matches=body.results.filter((x:any)=>{const ds=[...new Set([x.hours,x.program,x.certificate].map(registryHours).filter(Boolean))];return registryNorm(x.id)===id&&registryNorm(x.name)===registryNorm(r.name)&&!!registryNation(r.nationality||r.country)&&registryNation(x.nationality)===registryNation(r.nationality||r.country)&&!!f&&[x.program,x.certificate,x.type].some(v=>registryFamily(v)===f)&&ds.length<=1&&(!duration||(ds.length===1&&ds[0]===duration));});
+ return matches.length===1;
+}
+async function verifyNewRegistryId(r:any,id:string,url:string){
+ if(!/^GETI-CERT\d{5,12}$/.test(id))return false;
+ const response=await fetch(url+"/functions/v1/geti-verify-certificate?type=id&value="+encodeURIComponent(id),{signal:AbortSignal.timeout(20000),headers:{"Accept":"application/json"}});
+ if(!response.ok)throw Error("Official Google Sheets register temporarily unavailable; issuance remains pending.");
+ return registryMatches(r,id,await response.json());
+}
+
 function queueDocumentEmail(candidateId:string){
  const secret=Deno.env.get("GOOGLE_SHEETS_SHARED_SECRET")||"",url=Deno.env.get("SUPABASE_URL")||"",key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
  if(secret.length<16||!url||!key||!candidateId)return;
@@ -77,6 +102,10 @@ Deno.serve(async req=>{
   const ids:string[]=[];const scan=(x:any,d=0)=>{if(d>5||x==null)return;if(typeof x==="string"){const z=x.trim().toUpperCase();if(/^GETI-CERT\d{5,12}$/.test(z))ids.push(z);return}if(Array.isArray(x)){x.forEach(y=>scan(y,d+1));return}if(typeof x==="object")for(const [k,y] of Object.entries(x))if(/^(certificate_?id|certificateId|certificateID|cert_?id|id)$/i.test(k)||/^(data|result|record|certificate)$/i.test(k))scan(y,d+1)};
   scan(result);const unique=[...new Set(ids)];if(unique.length!==1)return json({error:"Google Sheets did not return one valid Certificate ID"},502);
   const certificateId=unique[0];
+  if(!await verifyNewRegistryId(row,certificateId,url))return json({error:"Official register data does not match the verified examination; administrative reconciliation required."},409);
+  const {data:other,error:duplicateError}=await sb.from("exam_results").select("id").eq("certificate_id",certificateId).neq("candidate_id",candidateId).limit(1);
+  if(duplicateError)return json({error:"Cannot confirm unique certificate assignment. Please retry."},503);
+  if(other?.length)return json({error:"Certificate ID already assigned to a different examination. Administrative reconciliation required."},409);
   // One transaction: record approval, then store the verified Sheet ID. No ID is saved if approval fails.
   const {data:saved,error:saveError}=await sb.rpc("geti_finalize_malagasy_approval",{p_candidate_id:candidateId,p_certificate_id:certificateId});
   if(saveError||String(saved||"").toUpperCase()!==certificateId)return json({error:"Google Sheets confirmed issuance but Supabase approval could not be finalized; retry is safe"},500);

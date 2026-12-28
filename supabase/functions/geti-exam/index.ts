@@ -144,6 +144,31 @@ function isMalagasyNationality(value: unknown) {
 
 const GOOGLE_SHEETS_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbzQ_YczGnSdh4GJZ73XTt8LfrUtdjJFAlUZGUx3Chhlk-0Es3rskQkun5LgrZYhkKRF/exec";
 
+const registryClean=(v:unknown)=>String(v??"").trim().replace(/\s+/g," ");
+const registryNorm=(v:unknown)=>registryClean(v).normalize("NFKC").toUpperCase();
+const registryNation=(v:unknown)=>/^(MALAGASY|MALGACHE|MADAGASCAR|MADAGASIKARA)$/.test(registryNorm(v))?"MADAGASCAR":registryNorm(v);
+const registryProgramTitle=(v:unknown)=>String(v??"").split(/this\s+certificate\s+confirms/i)[0].trim();
+const registryHours=(v:unknown)=>{const t=registryNorm(registryProgramTitle(v)),m=t.match(/(?:^|\D)(\d{1,4})\s*[-–—]?\s*(?:HOURS?|HRS?|H)\b/);return m?Number(m[1]):/^\d{1,4}$/.test(t)?Number(t):0;};
+function registryFamily(v:unknown){
+ const t=registryNorm(registryProgramTitle(v)).replace(/\b\d{1,4}\s*[-–—]?\s*(?:HOURS?|HRS?|H)\b/g," ").replace(/[^A-Z0-9]+/g," ").replace(/\b(?:GETI|OFFICIAL|CERTIFICATE|EXAMINATION|EXAM|PROGRAMME|PROGRAM|COURSE|TRAINING|CERTIFICATION|QUALIFICATION|PASSED|COMPLETION|ACHIEVEMENT)\b/g," ").replace(/\b(?:CEFR|LEVEL|[ABC][12])\b/g," ").trim().replace(/\s+/g," ");
+ if(/\bTEFL\b|TEACHING ENGLISH AS A FOREIGN LANGUAGE/.test(t)&&!/\b(TESOL|TESL|TEYL|TEAL|TOEFL)\b/.test(t))return "TEFL";
+ if(/\bTESOL\b|TEACHING ENGLISH TO SPEAKERS OF OTHER LANGUAGES/.test(t)&&!/\b(TEFL|TESL|TEYL|TEAL|TOEFL)\b/.test(t))return "TESOL";
+ const aliases:Record<string,string>={"TEACHING ENGLISH AS A SECOND LANGUAGE":"TESL","TEACHING ENGLISH AS AN ADDITIONAL LANGUAGE":"TEAL","TEACHING ENGLISH TO YOUNG LEARNERS":"TEYL","ENGLISH LANGUAGE PROFICIENCY":"ENGLISH PROFICIENCY","PROFICIENCY OF ENGLISH":"ENGLISH PROFICIENCY","ENGLISH PROFICIENCY ASSESSMENT":"ENGLISH PROFICIENCY","EXPERT ENGLISH":"EXPERT","ENGLISH EXPERT":"EXPERT","CALL CENTRE ENGLISH":"CALL CENTER ENGLISH","TOUR GUIDE":"TOUR GUIDE FORMATION","TOUR GUIDING":"TOUR GUIDE FORMATION"};
+ return aliases[t]||t;
+}
+function registryMatches(r:any,id:string,body:any){
+ if(body?.success!==true||!Array.isArray(body.results))return false;
+ const duration=registryHours(r.exam_hours)||registryHours(r.program),f=registryFamily(r.program);
+ const matches=body.results.filter((x:any)=>{const ds=[...new Set([x.hours,x.program,x.certificate].map(registryHours).filter(Boolean))];return registryNorm(x.id)===id&&registryNorm(x.name)===registryNorm(r.name)&&!!registryNation(r.nationality||r.country)&&registryNation(x.nationality)===registryNation(r.nationality||r.country)&&!!f&&[x.program,x.certificate,x.type].some(v=>registryFamily(v)===f)&&ds.length<=1&&(!duration||(ds.length===1&&ds[0]===duration));});
+ return matches.length===1;
+}
+async function verifyNewRegistryId(r:any,id:string,url:string){
+ if(!/^GETI-CERT\d{5,12}$/.test(id))return false;
+ const response=await fetch(url+"/functions/v1/geti-verify-certificate?type=id&value="+encodeURIComponent(id),{signal:AbortSignal.timeout(20000),headers:{"Accept":"application/json"}});
+ if(!response.ok)throw Error("Official Google Sheets register temporarily unavailable; issuance remains pending.");
+ return registryMatches(r,id,await response.json());
+}
+
 async function issueCertificate(candidateId: string): Promise<string | null> {
   if (!registrationSql) throw new Error("Result database unavailable");
   const rows = await registrationSql.begin(async tx => {
@@ -242,11 +267,14 @@ async function issueCertificate(candidateId: string): Promise<string | null> {
       : "Google Sheets confirmed the row but did not return a valid GETI-CERT number. Check the Apps Script response field.");
   }
   const certificateId = uniqueCertificateIds[0];
+  // Do not cache an ID whose register identity or duration disagrees with the verified exam.
+  if(!await verifyNewRegistryId(row,certificateId,SUPABASE_URL))throw Error("Official register data does not match this examination; administrative reconciliation required.");
 
   // Persist the official Sheet-issued ID in Supabase so My Exam can display it.
   const saved = await registrationSql.begin(async tx => {
     await tx`set local role service_role`;
-    const rows = await tx`update public.exam_results set certificate_id=${certificateId} where candidate_id=${candidateId} and status='PASSED' returning certificate_id`;
+    await tx`select pg_advisory_xact_lock(hashtextextended(${certificateId},0))`;
+    const rows = await tx`update public.exam_results set certificate_id=${certificateId} where candidate_id=${candidateId} and status='PASSED' and not exists(select 1 from public.exam_results other where upper(trim(other.certificate_id))=${certificateId} and other.candidate_id<>${candidateId}) returning certificate_id`;
     return rows[0];
   });
   if (!saved || String(saved.certificate_id).toUpperCase() !== certificateId) {
