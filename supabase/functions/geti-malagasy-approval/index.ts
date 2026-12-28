@@ -68,11 +68,12 @@ Deno.serve(async req=>{
   const response=await fetch(sheetUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),redirect:"follow",signal:AbortSignal.timeout(25000)});
   const raw=await response.text();let result:any;try{result=JSON.parse(raw)}catch{return json({error:"Google Sheets returned non-JSON response"},502)}
   if(!response.ok||result?.success!==true||result?.synced!==true)return json({error:clean(result?.message||result?.error||"Google Sheets did not confirm issuance",300)},502);
-  const ids:string[]=[];const scan=(x:any,d=0)=>{if(d>5||x==null)return;if(typeof x==="string"){const z=x.trim().toUpperCase();if(/^GETI-CERT\d+$/.test(z))ids.push(z);return}if(Array.isArray(x)){x.forEach(y=>scan(y,d+1));return}if(typeof x==="object")for(const [k,y] of Object.entries(x))if(/^(certificate_?id|certificateId|certificateID|cert_?id|id)$/i.test(k)||/^(data|result|record|certificate)$/i.test(k))scan(y,d+1)};
+  const ids:string[]=[];const scan=(x:any,d=0)=>{if(d>5||x==null)return;if(typeof x==="string"){const z=x.trim().toUpperCase();if(/^GETI-CERT\d{5,12}$/.test(z))ids.push(z);return}if(Array.isArray(x)){x.forEach(y=>scan(y,d+1));return}if(typeof x==="object")for(const [k,y] of Object.entries(x))if(/^(certificate_?id|certificateId|certificateID|cert_?id|id)$/i.test(k)||/^(data|result|record|certificate)$/i.test(k))scan(y,d+1)};
   scan(result);const unique=[...new Set(ids)];if(unique.length!==1)return json({error:"Google Sheets did not return one valid Certificate ID"},502);
   const certificateId=unique[0];
-  const {data:saved,error:saveError}=await sb.from("exam_results").update({certificate_id:certificateId}).eq("candidate_id",candidateId).eq("status","PASSED").select("candidate_id,certificate_id").maybeSingle();
-  if(saveError||!saved||String(saved.certificate_id).toUpperCase()!==certificateId)return json({error:"Sheet issued certificate but Supabase could not save its ID; retry is safe"},500);
+  // One transaction: record approval, then store the verified Sheet ID. No ID is saved if approval fails.
+  const {data:saved,error:saveError}=await sb.rpc("geti_finalize_malagasy_approval",{p_candidate_id:candidateId,p_certificate_id:certificateId});
+  if(saveError||String(saved||"").toUpperCase()!==certificateId)return json({error:"Google Sheets confirmed issuance but Supabase approval could not be finalized; retry is safe"},500);
   queueDocumentEmail(candidateId);
   return json({success:true,approved:true,certificate_id:certificateId,google_sheets_synced:true});
  }catch(e){return json({error:e instanceof Error?e.message:"Approval failed"},500)}
