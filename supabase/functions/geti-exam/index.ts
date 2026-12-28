@@ -1,4 +1,5 @@
 import postgres from "npm:postgres@3.4.7";
+import {advancedQuestions, scoreAdvancedStep, finalAdvanced} from "./advanced-bank.ts";
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.112.4";
 
@@ -1195,6 +1196,85 @@ function queueDocumentEmail(candidateId:string){
  const runtime=(globalThis as any).EdgeRuntime;if(runtime?.waitUntil)runtime.waitUntil(task);
 }
 
+
+// GETI ten-step assessments: answer keys, scores and 24-hour release clock are server-authoritative.
+function advancedKind(program:unknown){
+ const kind=passedExamKey(program,0).split("|")[0];
+ return ["english proficiency","expert"].includes(kind)?kind:null;
+}
+function advancedProgram(kind:string){return kind==="expert"?"Expert Exam":"English Proficiency Exam";}
+function advancedHours(kind:string){return kind==="expert"?"420":"120";}
+const advancedBankCache=new Map<string,any[]>();
+async function getAdvancedQuestions(tx:any,kind:string,step:number,candidate:string){
+ const key=kind+"|"+step+"|v1";
+ let raw=advancedBankCache.get(key);
+ if(!raw){const rows=await tx`select questions from public.geti_advanced_question_sets where kind=${kind} and step=${step} and version=1 limit 1`;raw=rows[0]?.questions;if(!Array.isArray(raw)||raw.length!==150)throw Error("Question set unavailable");advancedBankCache.set(key,raw);}
+ return advancedQuestions(kind,step,candidate,raw);
+}
+async function advancedPublic(tx:any,row:any,now:any,finalResult:any=null){
+ if(!row)return {exists:false,server_now:new Date(now).toISOString()};
+ const completed=Array.isArray(row.step_results)?row.step_results:[];
+ const finished=!!row.finished_at,locked=!finished&&new Date(row.unlock_at).getTime()>new Date(now).getTime();
+ const questions=finished||locked?[]:(await getAdvancedQuestions(tx,row.kind,Number(row.current_step),row.candidate_id)).map(({correct,...q})=>q);
+ return {exists:true,candidate_id:row.candidate_id,kind:row.kind,step:Number(row.current_step),completed,answers:locked||finished?{}:row.answers,questions,locked,finished,unlock_at:row.unlock_at,server_now:new Date(now).toISOString(),result:finalResult,final:finished?finalAdvanced(completed):null};
+}
+async function advancedAction(req:Request,body:any,action:string){
+ const token=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"").trim();
+ if(!token)return json({error:"Verified GETI account required"},401);
+ const {data,error}=await sb.auth.getUser(token),user=data?.user;
+ if(error||!user?.email||!user.email_confirmed_at)return json({error:"Verified GETI account required"},401);
+ const kind=advancedKind(body.program);
+ if(!kind)return json({error:"Invalid advanced examination"},400);
+ if(!registrationSql)return json({error:"Examination database unavailable"},503);
+ const email=clean(user.email,254).toLowerCase(),candidate=clean(body.candidate_id,120),program=advancedProgram(kind),hours=advancedHours(kind);
+ try{
+  const response=await registrationSql.begin(async tx=>{
+   await tx`set local role service_role`;
+   await tx`select pg_advisory_xact_lock(hashtextextended(${user.id+"|advanced|"+kind},0))`;
+   const blocked=await tx`select 1 from public.exam_blocked_emails where lower(trim(email))=${email} limit 1`;
+   if(blocked.length)return {status:403,data:{error:"This account is blocked from examinations"}};
+   const now=(await tx`select now() as now`)[0].now;
+   const passedRows=await tx`select * from public.exam_results where (user_id=${user.id}::uuid or lower(trim(email))=${email}) and status='PASSED' order by created_at desc`;
+   const passed=passedRows.find(r=>advancedKind(r.program)===kind);
+   if(passed)return {status:200,data:{exists:true,finished:true,result:passed,already_passed:true,completed:Array.isArray(passed.subjects)&&passed.subjects.every(s=>s.step)?passed.subjects:[],server_now:new Date(now).toISOString()}};
+   let rows=await tx`select a.* from public.geti_advanced_exam_attempts a join public.exam_registrations r using(candidate_id) where a.user_id=${user.id}::uuid and a.kind=${kind} and r.deleted_at is null and lower(trim(r.email))=${email} order by a.created_at desc limit 1 for update of a`;
+   let row=rows[0]||null;
+   let result=row?(await tx`select * from public.exam_results where candidate_id=${row.candidate_id} and user_id=${user.id}::uuid limit 1`)[0]||null:null;
+   if(action==="advanced_status")return {status:200,data:await advancedPublic(tx,row,now,result)};
+   if(action==="advanced_start"){
+    // Idempotent across tabs: a second request resumes the same examination.
+    if(row&&!(body.restart===true&&row.finished_at&&result?.status==="FAILED"))return {status:200,data:await advancedPublic(tx,row,now,result)};
+    const registration=body.registration||{},fullName=clean(registration.full_name,160),country=clean(registration.country,100),nationality=clean(registration.nationality,100);
+    if(!fullName||!country||!nationality||registration.confirmed!==true)return {status:400,data:{error:"Full name, country, nationality and confirmation are required"}};
+    const n=(await tx`select nextval('public.geti_registration_number_seq')::text as number`)[0].number;
+    const id="GETI-REG-"+n,payload={candidate_id:id,full_name:fullName,email,country,nationality,phone:clean(registration.phone,60),institution:clean(registration.institution,180),exam_name:program,exam_category:"GETI Professional Examination",programme:program,option_track:hours+" Hours",subject:program,exam_hours:hours,status:"REGISTERED"};
+    await tx`insert into public.exam_registrations ${tx(payload)}`;
+    row=(await tx`insert into public.geti_advanced_exam_attempts(candidate_id,user_id,kind) values(${id},${user.id}::uuid,${kind}) returning *`)[0];
+    return {status:200,data:await advancedPublic(tx,row,now)};
+   }
+   if(!row||candidate!==row.candidate_id)return {status:409,data:{error:"Resume your current registered examination"}};
+   const step=Number(body.step),current=Number(row.current_step),completed=row.step_results;
+   if(action==="advanced_submit"&&Number.isInteger(step)&&completed.some(s=>s.step===step))return {status:200,data:await advancedPublic(tx,row,now,result)};
+   if(row.finished_at||new Date(row.unlock_at).getTime()>new Date(now).getTime()||step!==current)return {status:409,data:{error:"This step is not available yet",unlock_at:row.unlock_at}};
+   if(action==="advanced_answer"){
+    const id=clean(body.question_id,60),answer=body.answer;
+    if(!Number.isInteger(answer)||answer<0||answer>3||!(await getAdvancedQuestions(tx,kind,current,candidate)).some(q=>q.id===id))return {status:400,data:{error:"Invalid question or answer"}};
+    const answers={...row.answers,[id]:answer};
+    await tx`update public.geti_advanced_exam_attempts set answers=${tx.json(answers)},updated_at=now() where candidate_id=${candidate}`;
+    return {status:200,data:{saved:true,question_id:id,answer,answered:Object.keys(answers).length}};
+   }
+   if(action==="advanced_submit"){
+    if(Object.keys(row.answers).length!==150)return {status:400,data:{error:"Answer all 150 questions before submitting this step"}};
+    const scored={...scoreAdvancedStep(current,await getAdvancedQuestions(tx,kind,current,candidate),row.answers),submitted_at:new Date(now).toISOString()},steps=[...completed,scored];
+    row=(await tx`update public.geti_advanced_exam_attempts set step_results=${tx.json(steps)},answers='{}'::jsonb,current_step=${Math.min(10,current+1)},unlock_at=case when ${current}=10 then now() else now()+interval '24 hours' end,finished_at=case when ${current}=10 then now() else null end,updated_at=now() where candidate_id=${candidate} returning *`)[0];
+    return {status:200,data:await advancedPublic(tx,row,now)};
+   }
+   return {status:400,data:{error:"Invalid examination action"}};
+  });
+  return json(response.data,response.status);
+ }catch(e:any){console.error("GETI advanced examination",action,e?.code||e?.name);return json({error:"Examination service temporarily unavailable. Your saved answers are retained. Please retry."},503);}
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: cors });
@@ -1213,6 +1293,7 @@ Deno.serve(async (req) => {
   }
 
   const action = String(body?.action || "");
+  if(["advanced_status","advanced_start","advanced_answer","advanced_submit"].includes(action))return advancedAction(req,body,action);
 
   // Server-only scheduled release; the browser never controls the release time.
   if (action === "release_due_certificates") {
@@ -1241,6 +1322,7 @@ Deno.serve(async (req) => {
   if (action === "register_exam" || action === "check_email") {
     const registering = action === "register_exam";
     const r = body?.registration || {};
+    if(registering&&advancedKind(r.exam_name))return json({error:"This examination now uses ten steps. Refresh the website to register."},409);
     const email = clean(registering ? r.email : body?.email,254).toLowerCase();
     const examName = clean(registering ? r.exam_name : body?.exam || body?.program,240);
     const fullName = clean(r.full_name,160);
@@ -1449,8 +1531,9 @@ Deno.serve(async (req) => {
       email_verification_required:requestedChange,pending_email:requestedChange?newEmail:null});
   }
 
-  if (action === "save_result") {
-    const r = body?.result || {};
+  if (action === "save_result" || action === "advanced_finalize") {
+    let r = body?.result || {};
+    let advanced:any=null;
     const authHeader = req.headers.get("Authorization") || "";
     if (!authHeader.startsWith("Bearer ")) return json({error:"Authentication required"},401);
     const {data: authData, error: authError} = await sb.auth.getUser(authHeader.slice(7).trim());
@@ -1458,6 +1541,19 @@ Deno.serve(async (req) => {
     if (authError || !user?.email || !user.email_confirmed_at) return json({error:"Verified GETI account required"},401);
     if (!registrationSql) return json({error:"Result database temporarily unavailable"},503);
 
+    if(action==="advanced_finalize"){
+      try{
+        const candidate=clean(body.candidate_id,120);
+        const rows=await registrationSql.begin(async tx=>{
+          await tx`set local role service_role`;
+          return await tx`select a.*,r.email,r.full_name,r.nationality,r.country,r.phone,r.institution,r.exam_name,r.exam_hours from public.geti_advanced_exam_attempts a join public.exam_registrations r using(candidate_id) where a.candidate_id=${candidate} and a.user_id=${user.id}::uuid and a.finished_at is not null and r.deleted_at is null limit 1`;
+        });
+        const a=rows[0];
+        if(!a||advancedKind(a.exam_name)!==a.kind)return json({error:"Complete all ten examination steps first"},409);
+        advanced=finalAdvanced(a.step_results);
+        r={id:a.candidate_id,email:a.email,name:a.full_name,program:a.exam_name,percentage:Math.floor(advanced.percentage),subjects:a.step_results,nationality:a.nationality,country:a.country,phone:a.phone,institution:a.institution};
+      }catch(e:any){console.error("GETI advanced finalization",e?.code||e?.name);return json({error:"Final result is not ready. Please retry."},503);}
+    }
     const email = clean(r.email, 254).toLowerCase();
     if (email !== clean(user.email,254).toLowerCase()) return json({error:"Result does not belong to this account"},403);
     const candidateId = clean(
@@ -1513,8 +1609,9 @@ Deno.serve(async (req) => {
     // Determine the subject count using the server-side registration, not a client flag.
     const rule=examSubjectRule(registration.exam_name,registration.exam_hours);
     const isA2 = rule.kind === "a2";
-    const expectedCount = rule.expectedCount;
-    if(rule.special&&!validSpecialSubjects(subjects,rule.special))return json({error:"The five registered subjects, each with 12 questions, are required for this examination"},400);
+    const expectedCount = advanced ? 10 : rule.expectedCount;
+    if(rule.special&&!advanced)return json({error:"Complete the server-graded ten-step examination before a final result can be saved."},409);
+    if(advanced&&(!rule.special||subjects.length!==10))return json({error:"Invalid advanced examination result"},400);
     if (isA2 && (String(subjects[0]?.subject||"").trim().toLowerCase() !== "english a2" ||
        Number(subjects[0]?.totalQuestions ?? subjects[0]?.total ?? subjects[0]?.questions) !== 2)) {
       return json({error:"A2 examination requires the complete registered two-question English A2 subject"},400);
@@ -1526,7 +1623,7 @@ Deno.serve(async (req) => {
     }
 
     const computedPercentage =
-      computePercentageFromSubjects(subjects, expectedCount);
+      advanced ? Math.floor(advanced.percentage) : computePercentageFromSubjects(subjects, expectedCount);
 
     if (computedPercentage === null) {
       return json({
@@ -1550,7 +1647,7 @@ Deno.serve(async (req) => {
     // Expert and English Proficiency: B1 minimum (60%); other exams retain 90%.
     const passMark = examPassMark(registration.exam_name,registration.exam_hours);
     const status =
-      computedPercentage >= passMark
+      (advanced ? advanced.percentage : computedPercentage) >= passMark
         ? "PASSED"
         : "FAILED";
 
