@@ -1,0 +1,379 @@
+{
+  "title": "Databases",
+  "subtitle": "Design and query relational data for web applications using clear relationships, integrity constraints, transactions and responsible access.",
+  "objectives": [
+    "Explain the role of persistent databases in a web application and distinguish tables, rows, columns and relationships.",
+    "Design small relational schemas with primary keys, foreign keys and relevant constraints.",
+    "Read and modify fictional data using appropriate SQL statements and safe parameterized access.",
+    "Explain transaction boundaries, indexes, backups and server-side authorization in database-backed applications."
+  ],
+  "sections": [
+    {
+      "heading": "Persistent data and database responsibilities",
+      "paragraphs": [
+        "A web application often needs information to persist after the page is closed or the application process stops. A booking application may need to retain room details and confirmed requests, an online catalogue may need to retain product descriptions, and a learning application may need to retain course progress. A database is an organized collection of data managed through suitable software. A database management system provides mechanisms for storing, retrieving and modifying data, enforcing selected rules and coordinating access. A web application's interface, application logic and database perform different responsibilities.",
+        "The user's browser may display a form with a product name and quantity. When the user submits an appropriate request, the server checks the information, confirms the user's authority, applies business rules and interacts with the database. The database stores or retrieves the relevant records, and the server returns an appropriate response. Do not assume that hiding a button or checking data in the browser prevents an unauthorized database operation. A server must independently apply the relevant access and validation rules. Database constraints provide another layer of protection for defined integrity conditions, but do not replace application-level authorization.",
+        "A relational database represents data in related tables. A table has defined columns and contains rows representing instances of the corresponding entity or relationship. For example, a small library application could contain a table called books and a table called copies. Each book record describes a title or edition under the application's chosen model. Each copy record identifies an individual physical copy and refers to the book it represents. One book may have several copies; a particular copy belongs to one book. Separating those concepts avoids repeating the title and other book details on every copy record.",
+        "Rows need not have an inherent presentation order. A database can return rows in any order permitted by its operation unless a query asks for a specific ordering. If an application requires books to appear alphabetically, use an appropriate ORDER BY clause rather than assume insertion order is permanent. Column types also matter: a date type supports date-related validation and operations, whereas storing dates as arbitrary text may complicate comparison. Choose types appropriate to the actual meaning and required precision of the fields."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Term",
+            "Example",
+            "Purpose"
+          ],
+          "rows": [
+            [
+              "Table",
+              "books",
+              "Groups records of a defined kind"
+            ],
+            [
+              "Column",
+              "title",
+              "Defines a field in each book record"
+            ],
+            [
+              "Row",
+              "A book with identifier 10 and title River Atlas",
+              "Represents an individual record"
+            ],
+            [
+              "Primary key",
+              "book_id",
+              "Uniquely identifies each book row"
+            ],
+            [
+              "Foreign key",
+              "copies.book_id refers to books.book_id",
+              "Maintains a defined relationship"
+            ],
+            [
+              "Constraint",
+              "NOT NULL or CHECK",
+              "Restricts stored values according to a rule"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Designing a small relational schema",
+      "paragraphs": [
+        "Start with the application's information needs, not simply the appearance of a screen. Suppose the library wants to record distinct copies and whether each copy is available, on loan or withdrawn. A book has a unique internal identifier and a title that is required but not necessarily unique. Two different books could share the same title. A copy has its own unique identifier, a reference to the book and a status. A borrower record would require careful consideration of privacy and legitimate information needs; for this introductory example, we omit all personal data and use fictional book and copy records only.",
+        "The following examples use basic PostgreSQL-compatible relational SQL. Database engines differ in supported syntax, types, defaults and operational behavior. Learners should run examples only in an authorized disposable practice database, not an existing production system. In this exercise we create two tables with explicit integer identifiers. In a real system, suitable identifier generation and uniqueness rules would be chosen for the application.",
+        "For example, create the book table with: CREATE TABLE books (book_id INTEGER PRIMARY KEY, title VARCHAR(150) NOT NULL); Then create the copy table: CREATE TABLE copies (copy_id INTEGER PRIMARY KEY, book_id INTEGER NOT NULL REFERENCES books(book_id), status VARCHAR(12) NOT NULL CHECK (status IN ('available', 'on_loan', 'withdrawn'))); The book table must exist before the copy table references it in these statements. The foreign key prevents a copy from pointing to a nonexistent book. A primary key uniquely identifies a row and must not be null. The NOT NULL constraint on the title prevents a null title but does not by itself prevent an empty string. If the application requires a nonempty trimmed title, add appropriate validation and consider a corresponding database constraint.",
+        "A relational model also supports many-to-many relationships. Consider books and subjects. One book may relate to multiple subjects, and one subject may apply to many books. Instead of placing a comma-separated subject list into a book record, use a subject table with subject_id and a name, plus a linking table book_subjects containing book_id and subject_id as foreign keys. A combined primary key on the two identifiers can prevent duplicate associations under this model. The linked rows represent individual assignments, making it easier to query all books associated with a subject.",
+        "Normalization is a design discipline that seeks well-structured relationships and avoids selected forms of redundancy and update inconsistency. If the title River Atlas appears in five independent copy rows, updating four of them but missing one creates an inconsistent representation. Storing the title once in the book row and relating each copy to that row avoids that particular issue. Normalization does not mean every possible field must have its own table. It involves examining dependencies among attributes and designing entities and relationships suited to the data and use cases."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Table",
+            "Column definition",
+            "Meaning"
+          ],
+          "rows": [
+            [
+              "books",
+              "book_id INTEGER PRIMARY KEY",
+              "Unique required book identifier"
+            ],
+            [
+              "books",
+              "title VARCHAR(150) NOT NULL",
+              "Required book title, up to the defined length"
+            ],
+            [
+              "copies",
+              "copy_id INTEGER PRIMARY KEY",
+              "Unique required copy identifier"
+            ],
+            [
+              "copies",
+              "book_id INTEGER NOT NULL REFERENCES books(book_id)",
+              "Required valid book reference"
+            ],
+            [
+              "copies",
+              "status VARCHAR(12) NOT NULL CHECK (status IN ('available', 'on_loan', 'withdrawn'))",
+              "Allowed copy states"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Reading and modifying fictional data with SQL",
+      "paragraphs": [
+        "Insert the book records before their dependent copy rows. For this practice dataset, use: INSERT INTO books (book_id, title) VALUES (10, 'River Atlas'), (20, 'Garden Notes'), (30, 'City Sketches'); Then use: INSERT INTO copies (copy_id, book_id, status) VALUES (101, 10, 'available'), (102, 10, 'on_loan'), (201, 20, 'available'), (202, 20, 'available'); These are fictional records. Specify columns explicitly rather than depend on implicit column order. An INSERT attempting to add copy 301 with book_id 99 would fail the foreign key condition because the dataset contains no corresponding book 99.",
+        "SELECT retrieves data. The statement SELECT copy_id, status FROM copies WHERE book_id = 10 ORDER BY copy_id; returns copy identifiers 101 and 102 and their statuses in ascending identifier order. The WHERE condition restricts which rows satisfy the query, and ORDER BY specifies the display sequence. Choosing only required columns can reduce unnecessary data exposure and transfer, though actual authorization must still be enforced separately.",
+        "A join combines rows according to a relationship. SELECT b.title, c.copy_id, c.status FROM books b JOIN copies c ON b.book_id = c.book_id WHERE c.status = 'available' ORDER BY c.copy_id; returns River Atlas with copy 101, followed by Garden Notes with copies 201 and 202. The aliases b and c identify the tables in the query. The inner join returns only rows matching the join condition; an unmatched book such as City Sketches does not appear. If a report should include books with no copies, a left join from books to copies can preserve book rows with no match.",
+        "Grouping and aggregation summarize related records. SELECT b.book_id, b.title, COUNT(c.copy_id) AS copy_count FROM books b LEFT JOIN copies c ON b.book_id = c.book_id GROUP BY b.book_id, b.title ORDER BY b.book_id; returns counts two, two and zero for the three books. COUNT(c.copy_id) counts non-null copy identifiers. COUNT(*) would count the preserved left-join row for City Sketches and produce one rather than zero for that group. The choice of counting expression must match the meaning of the report. If the objective is to count only available copies, the filter can be placed in the join condition to retain books with zero available copies.",
+        "UPDATE changes stored rows. In this disposable dataset, UPDATE copies SET status = 'on_loan' WHERE copy_id = 101 AND status = 'available'; attempts to change that one available copy to on loan. Check the number of affected rows instead of assuming the state matched the expectation. A missing WHERE clause could modify all rows, so define the target precisely and inspect the intended operation before executing it. DELETE removes rows matching its condition and may be subject to referential integrity rules. In a learning database, deleting the book with identifier 10 while dependent copies remain should fail under the illustrated foreign key's default behavior. In real systems, deletion, retention and related record handling require authorized procedures rather than ad hoc SQL."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "book_id",
+            "title"
+          ],
+          "rows": [
+            [
+              "10",
+              "River Atlas"
+            ],
+            [
+              "20",
+              "Garden Notes"
+            ],
+            [
+              "30",
+              "City Sketches"
+            ]
+          ]
+        },
+        {
+          "headers": [
+            "copy_id",
+            "book_id",
+            "status"
+          ],
+          "rows": [
+            [
+              "101",
+              "10",
+              "available"
+            ],
+            [
+              "102",
+              "10",
+              "on_loan"
+            ],
+            [
+              "201",
+              "20",
+              "available"
+            ],
+            [
+              "202",
+              "20",
+              "available"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Transactions, concurrency and responsible access",
+      "paragraphs": [
+        "A transaction groups related database operations into a unit that can be committed or rolled back. Suppose an application records an approved room reservation and also records an associated allocation. If both changes must succeed together, executing them independently may create a partial state when one fails. An appropriately designed transaction can ensure that either the required changes persist together or none of them persist. Typical SQL transaction control includes BEGIN to start an explicit transaction, COMMIT to make successful changes durable under the database's guarantees, and ROLLBACK to abandon uncommitted changes. A transaction is not a substitute for correct conditions, constraints or handling of errors.",
+        "Concurrency matters when users interact with shared data at the same time. Two users may both see copy 101 listed as available and then attempt to reserve it. The application must avoid promising the same copy to both. A server can use an appropriate conditional state update, transaction design and integrity constraints, then confirm success only when the relevant operation actually succeeds. The exact isolation behavior and locking arrangements depend on the database engine and configuration. For a practice exercise, the conditional update requiring the status to remain available illustrates the idea: if no matching row is updated, the application must not announce a successful new loan. A full lending workflow would also require authorized borrower records, relevant rules and transactional handling.",
+        "Never construct SQL by directly concatenating untrusted user input into query strings. Use parameterized statements provided by the database driver or suitable data access library. In a typical PostgreSQL-style parameterized query, SELECT copy_id, status FROM copies WHERE book_id = $1; the identifier is supplied separately as a bound value using the driver's documented interface. This separates data values from SQL syntax. Placeholder notation varies by language and driver, and identifiers such as table names cannot generally be handled as ordinary value parameters. Avoid accepting arbitrary query structure from users; select approved structures explicitly.",
+        "Authentication establishes an identity under the application's security design; authorization determines whether that identity may perform a specific action on particular records. Apply appropriate checks on the server for every relevant operation. Database accounts should have only the permissions required by their legitimate role. Keep database connection information in suitable protected configuration, never in code sent to the browser. Avoid collecting irrelevant personal fields, exposing detailed internal database errors to users, or placing sensitive values in routine logs. Obtain proper review for retention, backups and access arrangements appropriate to the application."
+      ]
+    },
+    {
+      "heading": "Performance, reliability and development workflow",
+      "paragraphs": [
+        "An index is a structure that can help a database locate rows more efficiently for certain operations. A primary key commonly has an associated index in relational engines such as PostgreSQL. An index on copies.book_id may help queries that retrieve related copies, depending on data size, query and planner choices. Additional indexes use storage and can add work to modifications. They should be chosen in response to actual access patterns and evidence, rather than creating an index on every column.",
+        "A schema migration is a controlled change to database structure or related data requirements. For example, adding a field to a book table may affect application code, existing rows and validation. Plan the change, test representative data and ensure a suitable recovery approach. Do not assume removing a column later can recover its lost information. A backup is a protected copy of relevant data or recovery information, while restoration testing examines whether usable recovery is possible. A backup that has never been tested may not support the required recovery conditions.",
+        "Developers should build and test against authorized nonproduction data, including normal, missing and invalid cases. For the library model, test a valid book with no copies, an invalid foreign key, an unexpected status and a repeated identifier. Verify that the application handles rejected requests without exposing sensitive implementation details. Review queries for correct results, boundaries and performance under relevant conditions. Keep the data model and application behavior coordinated so that integrity rules and user-facing messages remain consistent as the system develops."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Identify the entity represented by a row in copies.",
+          "answer": "A particular physical copy of a book under the example model."
+        },
+        {
+          "question": "Why is title not chosen as the primary key?",
+          "answer": "Separate books may share a title, so it is not a reliable unique identifier."
+        },
+        {
+          "question": "Which constraint links a copy to an existing book?",
+          "answer": "The foreign key on copies.book_id referencing books.book_id."
+        },
+        {
+          "question": "What does the status CHECK enforce?",
+          "answer": "Status must be one of available, on_loan or withdrawn; NOT NULL separately prevents null."
+        },
+        {
+          "question": "Write a query returning available copies ordered by copy_id.",
+          "answer": "SELECT copy_id, book_id FROM copies WHERE status = 'available' ORDER BY copy_id;"
+        },
+        {
+          "question": "Which copy identifiers does that query return before modifications?",
+          "answer": "101, 201 and 202."
+        },
+        {
+          "question": "What does SELECT COUNT(*) FROM copies; return for the original data?",
+          "answer": "Four."
+        },
+        {
+          "question": "Why does a left join with COUNT(c.copy_id) return zero for City Sketches?",
+          "answer": "The book is retained but has no matching non-null copy identifier."
+        },
+        {
+          "question": "Explain the risk of UPDATE copies SET status = 'withdrawn'; without WHERE.",
+          "answer": "It targets every row in copies, not just an intended copy."
+        },
+        {
+          "question": "What should be checked after an update conditioned on status = 'available'?",
+          "answer": "The affected row count and appropriate transaction result before confirming success."
+        },
+        {
+          "question": "Why use a parameterized query?",
+          "answer": "To bind input as data rather than allow it to become executable SQL syntax."
+        },
+        {
+          "question": "Distinguish database constraints from authorization.",
+          "answer": "Constraints enforce defined data rules; authorization governs who may act on particular records."
+        },
+        {
+          "question": "Why are unnecessary indexes undesirable?",
+          "answer": "They consume storage and may increase write maintenance work without useful query improvement."
+        },
+        {
+          "question": "What is a transaction rollback?",
+          "answer": "Abandonment of changes not committed within the relevant transaction."
+        },
+        {
+          "question": "Why test restoration rather than just create backups?",
+          "answer": "To establish whether recovery information can actually restore usable data under relevant conditions."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "Which component normally enforces server-side authorization in a web application?",
+      "options": [
+        "A decorative icon",
+        "The server and appropriate data access controls",
+        "A hidden browser button alone",
+        "The screen background"
+      ],
+      "correct": 1,
+      "explanation": "Server-side checks are needed regardless of interface behavior."
+    },
+    {
+      "question": "Which field is the primary key of copies?",
+      "options": [
+        "title",
+        "status",
+        "copy_id",
+        "book title text"
+      ],
+      "correct": 2,
+      "explanation": "copy_id uniquely identifies a physical copy row."
+    },
+    {
+      "question": "What does a foreign key help maintain?",
+      "options": [
+        "Referential integrity",
+        "Screen width",
+        "Audio speed",
+        "File color"
+      ],
+      "correct": 0,
+      "explanation": "It constrains relationships to valid referenced records."
+    },
+    {
+      "question": "Which clause limits selected rows to those meeting a condition?",
+      "options": [
+        "ORDER BY",
+        "GROUP BY only",
+        "SELECT column list",
+        "WHERE"
+      ],
+      "correct": 3,
+      "explanation": "WHERE filters rows using a predicate."
+    },
+    {
+      "question": "Which join preserves every starting book even without a matching copy?",
+      "options": [
+        "LEFT JOIN from books to copies",
+        "INNER JOIN only",
+        "Cross join alone",
+        "No join condition"
+      ],
+      "correct": 0,
+      "explanation": "The left join retains unmatched rows from the left table."
+    },
+    {
+      "question": "Which count gives zero for an unmatched copy identifier in the grouped left join?",
+      "options": [
+        "COUNT(*)",
+        "COUNT(c.copy_id)",
+        "SUM of titles",
+        "COUNT of book_id"
+      ],
+      "correct": 1,
+      "explanation": "COUNT(expression) excludes null values."
+    },
+    {
+      "question": "What can a transaction provide for related operations?",
+      "options": [
+        "Guaranteed correct business logic",
+        "Unlimited authorization",
+        "Atomic commit or rollback under its guarantees",
+        "Automatic removal of every error"
+      ],
+      "correct": 2,
+      "explanation": "Transactions can group changes into a consistent unit."
+    },
+    {
+      "question": "Which query handling practice is appropriate for user-entered values?",
+      "options": [
+        "String concatenation",
+        "Disable all checks",
+        "Expose internal commands",
+        "Bind parameters using the driver"
+      ],
+      "correct": 3,
+      "explanation": "Parameterization separates values from query syntax."
+    },
+    {
+      "question": "What is a possible cost of additional indexes?",
+      "options": [
+        "Storage and write maintenance overhead",
+        "Mandatory loss of all rows",
+        "Guaranteed slower every query",
+        "Removal of all constraints"
+      ],
+      "correct": 0,
+      "explanation": "Indexes have resource costs as well as potential benefits."
+    },
+    {
+      "question": "Which verifies practical recoverability?",
+      "options": [
+        "Assuming a file exists",
+        "Testing restoration through an appropriate authorized procedure",
+        "Removing backups",
+        "Sharing private data publicly"
+      ],
+      "correct": 1,
+      "explanation": "Restoration tests examine whether recovery is usable."
+    }
+  ],
+  "summary": [
+    "Model persistent data through entities, relationships and meaningful constraints.",
+    "Query and modify only the intended fictional or authorized records.",
+    "Use transactions, parameterization and appropriate authorization to protect integrity.",
+    "Evaluate indexes, controlled migrations and tested recovery arrangements."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — relational databases for a web application",
+      "lang": "en-US",
+      "transcript": "Hello. Let's imagine you are building a small library website. There is a book called River Atlas, and the library owns two copies. Should you make two entirely separate book records with the same title? Think about it for a moment. A better design is usually one book record and two copy records, each pointing to that book. Give the book an identifier, say ten, and give the copies different identifiers, one hundred one and one hundred two. A foreign key on each copy's book identifier helps ensure that it refers to an existing book. Now suppose you ask the database for copies whose status is available. A where condition selects those rows. If you need the title too, join the copy table with the book table using their related identifiers. Here's a common mistake: assuming a button that disappears from a browser prevents a user from submitting a request. The server still needs to check whether the user may perform the operation. And when you include a value entered by a user in a query, use the database driver's parameter binding rather than constructing command text from that input. Imagine two people try to reserve the same copy. Before announcing success, you must know that the authorized state change really succeeded. A well-designed transaction and appropriate constraints help coordinate this. Remember: a good database design is not just a collection of fields. It represents relationships, protects meaningful rules and supports reliable operations.",
+      "src": "audio/web-development-009-01.mp3"
+    }
+  ]
+}
