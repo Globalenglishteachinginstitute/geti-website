@@ -1,0 +1,382 @@
+{
+  "title": "Theory of Computation",
+  "subtitle": "Computer Science — formal languages, machine models, decidability and complexity",
+  "objectives": [
+    "Define alphabets, strings, languages and decision problems.",
+    "Trace a deterministic finite automaton and explain why finite memory limits recognition.",
+    "Describe grammars, pushdown automata, Turing machines and undecidability.",
+    "Distinguish computability from time complexity and explain the roles of P and NP."
+  ],
+  "sections": [
+    {
+      "heading": "Why formal models of computation matter",
+      "paragraphs": [
+        "Computers perform many useful operations, but what does it mean for a problem to be computable? Does every clearly stated problem have an algorithm? If an algorithm exists, can it solve large inputs with practical resources? Theory of computation develops precise tools for answering such questions. Rather than analysing the details of a particular processor, it studies mathematical models of machines, their accepted inputs, the problems they can solve and the resources those solutions require.",
+        "Consider three fictional tasks. The first checks whether a binary string contains an even number of ones. A machine needs only remember whether the number of ones seen so far is even or odd. The second checks whether a string of parentheses is properly balanced with no unmatched closing parenthesis. The machine may need to remember an arbitrarily large count of unmatched opening parentheses. The third asks whether an arbitrary program, supplied with arbitrary input, will eventually stop. The first has a simple finite-state solution; the second can use stack-based memory; the third reveals a fundamental limit that cannot be overcome merely by buying a faster computer.",
+        "An alphabet is a finite set of permitted symbols. For example, the binary alphabet contains zero and one. A string is an ordered finite sequence made from an alphabet. The empty string has length zero and is often denoted by epsilon. A language is a collection of strings formed over an alphabet. A formal language could contain all binary strings of even length, all valid identifiers under a particular lexical rule, or representations of instances for which a decision problem has the answer yes. A language need not be finite. Distinguish a language containing no strings from a language containing only the empty string: the latter has one member of length zero."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Concept",
+            "Original example",
+            "Important distinction"
+          ],
+          "rows": [
+            [
+              "Alphabet",
+              "{a, b}",
+              "Permitted symbols, not a collection of particular words"
+            ],
+            [
+              "String",
+              "abba",
+              "Ordered sequence of symbols of length four"
+            ],
+            [
+              "Empty string",
+              "epsilon",
+              "One string containing no symbols"
+            ],
+            [
+              "Empty language",
+              "Empty set",
+              "Contains no strings at all"
+            ],
+            [
+              "Language",
+              "Binary strings with an even number of ones",
+              "May contain infinitely many finite strings"
+            ],
+            [
+              "Decision problem",
+              "Is a given string in this language?",
+              "Requires a yes or no answer"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Deterministic finite automata",
+      "paragraphs": [
+        "A deterministic finite automaton, or DFA, is a model with finitely many states. It has an input alphabet, a designated initial state, a set of accepting states and a transition rule. For every current state and input symbol, the rule specifies exactly one next state. The machine begins in its initial state, reads the input sequentially and changes state according to each symbol. When the full input has been consumed, it accepts if its final state is an accepting state. Reaching an accepting state before the end is not enough unless the remaining symbols leave the machine in an accepting state at the end.",
+        "Construct a DFA for binary strings with an even number of ones. Let state E represent an even count and state O represent an odd count. Start in E, because before reading any ones the count is zero, which is even. On a zero, keep the same state because the number of ones has not changed. On a one, switch states because adding one reverses parity. Only E is accepting. This machine does not store the complete string or a numerical count. Its state remembers exactly the information necessary to decide the required property.",
+        "Trace the string 10110. Starting in E, the first one leads to O. The second symbol zero leaves O unchanged. The third symbol one switches to E. The fourth symbol one switches to O. The final zero leaves O unchanged. The machine rejects because the string contains three ones. For 1100, the state sequence is E, O, E, E, E, and the machine accepts because there are two ones. The empty string also ends in E and is accepted. A DFA with a total transition rule halts after consuming its finite input, so it gives a definite result for every input over its alphabet.",
+        "A useful proof technique is to state an invariant: after any prefix has been processed, E represents an even number of ones in that prefix and O represents an odd number. The invariant holds before reading anything. Reading zero preserves parity and the transition preserves the state; reading one changes parity and the transition changes the state. Thus the invariant is preserved for every input symbol. At the end, acceptance is equivalent to the intended property. This reasoning establishes correctness for all input lengths, not just a few tested strings.",
+        "A language recognised by some finite automaton is called regular. Regular expressions in their formal mathematical sense describe the same class of languages as finite automata. For example, over the alphabet a and b, the expression a*b describes any finite number of a symbols followed by exactly one b. It accepts b, ab and aaab, but not a, ba or abb. Here the star indicates zero or more repetitions of the immediately preceding expression. Programming regex implementations often include additional features that go beyond the basic mathematical regular-expression model, so the equivalence concerns the formal class.",
+        "A nondeterministic finite automaton can allow multiple possible next states or transitions that consume no input symbol. Its acceptance requires the existence of at least one valid path processing the complete input and ending in an accepting state. Nondeterministic computation in this context is a mathematical branching model, not an assumption about random choices or actual hardware. Every language recognised by a nondeterministic finite automaton has a deterministic finite automaton recognising the same language. A subset construction represents a collection of possible nondeterministic states as a deterministic state. The number of potential subsets can be large even though the recognition power is unchanged."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Current state",
+            "Input 0",
+            "Input 1",
+            "Accepting?"
+          ],
+          "rows": [
+            [
+              "E, even",
+              "E",
+              "O",
+              "Yes"
+            ],
+            [
+              "O, odd",
+              "O",
+              "E",
+              "No"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Context-free languages and stack-based memory",
+      "paragraphs": [
+        "Finite-state machines have a fixed number of possible memory states. This makes them very useful for recognising local patterns or tracking a bounded property, but some languages require more memory. Consider the collection of strings consisting of zero or more a symbols followed by the same number of b symbols: the empty string, ab, aabb, aaabbb and so on. Any finite automaton has some finite number k of states. If it reads more than k successive a symbols, at least two distinct prefixes of those a symbols must leave it in the same state. Let the distinct lengths be i and j, with i less than j. If the machine accepts the string containing i a symbols followed by i b symbols, then reading the same sequence of i b symbols from the state reached after j a symbols would give the same acceptance result. But the latter string has unequal counts and should be rejected. This contradiction shows why no finite automaton recognises the entire language.",
+        "A pushdown automaton adds a stack to finite control. A stack is a last-in, first-out memory structure: the most recently pushed item is the first available to pop. For the equal-count language, a recogniser can push one marker for each a, then pop one for each b. It rejects if b symbols are followed by a symbols, if a b is read when no corresponding marker remains, or if markers remain when input ends. It accepts the empty input as well. Stack memory allows the recogniser to handle arbitrarily many matching symbols in the mathematical model.",
+        "A context-free grammar describes strings through rules that replace nonterminal symbols, rather than through machine transitions. For the equal-count language, use a start symbol S and two production alternatives: S becomes a S b, or S becomes the empty string. Applying the first rule once gives a S b, applying it a second time gives aa S bb, and applying the empty alternative gives aabb. Repeating the first rule n times and then the empty alternative produces n a symbols followed by n b symbols. Conversely, every derivation using these alternatives has this form.",
+        "Context-free grammars and nondeterministic pushdown automata describe the same class of languages. Such grammars are important in parsing nested structures, including aspects of programming language syntax. Matching pairs and nested expressions benefit from stack-like memory. Not every requirement of a programming language can be checked by a context-free grammar alone; other checks may require declarations, symbol tables, types or further semantic analysis. For example, the grammar of an assignment can check the structural placement of an identifier and expression, while a later analysis may need to determine whether the variable was previously declared."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Model or grammar step",
+            "Worked example",
+            "Result"
+          ],
+          "rows": [
+            [
+              "Start",
+              "S",
+              "One nonterminal remains"
+            ],
+            [
+              "Expand once",
+              "a S b",
+              "One matching pair surrounding S"
+            ],
+            [
+              "Expand twice",
+              "aa S bb",
+              "Two matching pairs surrounding S"
+            ],
+            [
+              "Finish with empty alternative",
+              "aabb",
+              "Terminal string with equal counts"
+            ],
+            [
+              "Candidate string",
+              "aabbb",
+              "Not generated; unequal counts"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Turing machines and the limits of algorithms",
+      "paragraphs": [
+        "A Turing machine is an abstract computation model with a finite control and a tape made of cells. It reads a symbol from a cell, can write a symbol, move its head and change state according to its rule. The theoretical model allows unbounded tape use as the computation requires. It is more general than a finite automaton or a stack-only recogniser. Many equivalent common Turing-machine variants exist; a model with separate work tapes, for instance, can be simulated by a standard model. Equivalence in computability does not necessarily imply identical time or space costs.",
+        "For a decision problem, a decider is a machine that halts on every input and answers accept or reject according to whether the input belongs to the language. A recogniser of a language accepts every member, and does not accept nonmembers; on nonmembers it may reject or run indefinitely. Every decidable language is recognisable, because a decider provides a recogniser. The converse does not hold. The difference matters because running a recogniser for an arbitrary fixed time and getting no answer does not generally prove the input is not in the language.",
+        "The halting problem asks whether an arbitrary encoded program or machine will halt on a specified input. It is undecidable: there is no algorithm that correctly returns a yes or no answer for all such program-input pairs and always terminates. One way to understand the proof is by contradiction. Suppose a general halting decider H exists. Construct a new program D that receives the description of a program P. It asks H whether P halts when given its own description as input. If H says P halts, D deliberately runs forever; if H says P does not halt, D immediately halts. Now run D on its own description. If H predicts that D halts on its own description, D runs forever. If H predicts it will run forever, D halts. Either way the claimed perfect decider contradicts its own prediction. Therefore the assumed universal algorithm H cannot exist.",
+        "This result does not mean nobody can determine whether any particular program halts. A loop with a known finite counter may obviously terminate, and a loop with no exit may obviously fail to terminate. The impossibility concerns a general decision procedure that works on every possible program and input. Nor is undecidability simply a practical limitation caused by a slow machine. Even with arbitrarily increased speed, the general problem remains undecidable under the model."
+      ]
+    },
+    {
+      "heading": "Complexity: the cost of a solution",
+      "paragraphs": [
+        "For problems that can be solved by an algorithm, complexity theory studies the resources required as input size grows. Time complexity counts computation steps according to a defined model, while space complexity measures memory resources. The usual notation O describes an asymptotic upper bound, ignoring constant factors for sufficiently large input sizes. A scan through n symbols can take linear time O(n). Comparing every ordered pair among n items can take quadratic time O(n squared). Enumerating all subsets of n items involves 2 to the power n subsets, which grows exponentially. Actual runtime also depends on implementation, hardware and input properties.",
+        "These figures show growth rates, not measured execution times. A linear algorithm may have a greater constant cost than a quadratic one on small inputs, and an algorithm may use different amounts of time depending on the input. Complexity analysis often considers worst-case bounds, though other notions such as average-case and amortised analysis are also useful when clearly defined. Time and space measures should specify what is counted and how input size is represented.",
+        "P is the class of decision problems decidable by a deterministic algorithm in polynomial time. NP can be characterised as decision problems for which a yes-instance has some witness of polynomial length that can be verified in polynomial time by an appropriate deterministic verifier. For example, consider a graph and ask whether it has a simple path visiting each vertex exactly once. A proposed ordered list of vertices can be checked by verifying that every vertex appears exactly once and each consecutive pair is connected by an edge. Such verification can be performed in polynomial time with an appropriate encoding. This does not by itself supply a polynomial-time method for finding a valid path or deciding that none exists.",
+        "Every problem in P belongs to NP because a polynomial-time decider can verify the answer without needing a meaningful extra witness. Whether P and NP are equal is a major open question in classical complexity theory. NP does not mean non-polynomial. NP-complete problems are problems in NP to which every problem in NP can be transformed using a polynomial-time reduction. A polynomial-time solution to one NP-complete problem would imply P equals NP. These definitions distinguish the existence of solutions, checking of proposed solutions and the resources needed for general algorithms."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Input size n",
+            "Linear n",
+            "Quadratic n squared",
+            "Number of subsets 2 power n"
+          ],
+          "rows": [
+            [
+              "5",
+              "5",
+              "25",
+              "32"
+            ],
+            [
+              "10",
+              "10",
+              "100",
+              "1,024"
+            ],
+            [
+              "20",
+              "20",
+              "400",
+              "1,048,576"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Give the alphabet and length of the binary string 10110.",
+          "answer": "Alphabet {0,1}; its length is five."
+        },
+        {
+          "question": "Distinguish the empty language from a language containing the empty string.",
+          "answer": "The empty language has zero members; the latter contains one string of length zero."
+        },
+        {
+          "question": "Trace the parity automaton for 1001.",
+          "answer": "E to O to O to O to E; accept because there are two ones."
+        },
+        {
+          "question": "Does the parity automaton accept 111?",
+          "answer": "No; E to O to E to O, an odd number of ones."
+        },
+        {
+          "question": "Why does the parity automaton accept the empty string?",
+          "answer": "The initial state E is accepting and zero ones is an even number."
+        },
+        {
+          "question": "Which strings match the formal expression a*b: b, aaab, aba, empty?",
+          "answer": "b and aaab only; one final b is required."
+        },
+        {
+          "question": "Derive aaabbb using the grammar S becomes a S b or empty.",
+          "answer": "S becomes aSb, then aaSbb, then aaaSbbb, then aaabbb."
+        },
+        {
+          "question": "Why cannot a finite automaton recognise all equal-count a-then-b strings?",
+          "answer": "With finitely many states, two different a-prefix lengths must reach the same state, and the same b-suffix cannot be correctly accepted for one and rejected for the other."
+        },
+        {
+          "question": "What extra memory does a pushdown automaton have?",
+          "answer": "A stack, allowing last-in-first-out storage of symbols."
+        },
+        {
+          "question": "What is the key distinction between a decider and a recogniser?",
+          "answer": "A decider always halts with the correct yes or no outcome; a recogniser may run forever on nonmembers."
+        },
+        {
+          "question": "Does undecidability imply that no specific program's termination can ever be determined?",
+          "answer": "No; it means no single total algorithm correctly decides every possible program-input pair."
+        },
+        {
+          "question": "For n equal to 8, calculate n squared and 2 to the power n.",
+          "answer": "64 and 256, respectively."
+        },
+        {
+          "question": "Why is every problem in P also in NP?",
+          "answer": "A polynomial-time decider can be used as a verifier without requiring an additional meaningful witness."
+        },
+        {
+          "question": "Give an example of checking a proposed graph path efficiently.",
+          "answer": "Check that the list includes each required vertex exactly once and that every consecutive pair is an edge."
+        },
+        {
+          "question": "If one NP-complete decision problem becomes solvable in polynomial time, what follows?",
+          "answer": "All problems in NP can be reduced to it in polynomial time, implying P equals NP."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What is a formal language?",
+      "options": [
+        "A particular computer monitor",
+        "A set of strings over an alphabet",
+        "A single symbol only",
+        "A hardware instruction speed"
+      ],
+      "correct": 1,
+      "explanation": "Formal languages are collections of valid strings."
+    },
+    {
+      "question": "Which state accepts binary strings with an even number of ones in the worked automaton?",
+      "options": [
+        "O",
+        "Neither state",
+        "E",
+        "Both states"
+      ],
+      "correct": 2,
+      "explanation": "E tracks even parity and is the sole accepting state."
+    },
+    {
+      "question": "What is the final state for 101 in the worked automaton?",
+      "options": [
+        "E",
+        "O",
+        "No state",
+        "A new state"
+      ],
+      "correct": 0,
+      "explanation": "Two ones switch E to O and back to E."
+    },
+    {
+      "question": "Which formal expression describes zero or more a symbols followed by one b?",
+      "options": [
+        "ab*",
+        "b*a",
+        "ab",
+        "a*b"
+      ],
+      "correct": 3,
+      "explanation": "The star applies to a, followed by the required b."
+    },
+    {
+      "question": "Which memory structure extends a finite automaton in a pushdown model?",
+      "options": [
+        "An unlimited array of random-access cells",
+        "A stack",
+        "A screen buffer",
+        "No memory"
+      ],
+      "correct": 1,
+      "explanation": "Pushdown automata augment finite control with a stack."
+    },
+    {
+      "question": "Which string can be generated by S becomes a S b or empty?",
+      "options": [
+        "aba",
+        "aaabb",
+        "aaabbb",
+        "bbaa"
+      ],
+      "correct": 2,
+      "explanation": "The grammar surrounds the nonterminal with a matching pair each time."
+    },
+    {
+      "question": "What is a decider required to do?",
+      "options": [
+        "Halt on every input with a correct answer",
+        "Accept every string",
+        "Loop on all nonmembers",
+        "Use no memory"
+      ],
+      "correct": 0,
+      "explanation": "Total termination distinguishes a decision procedure from general recognition."
+    },
+    {
+      "question": "What is established by the halting problem?",
+      "options": [
+        "All computations are impossible",
+        "Every program terminates",
+        "Faster computers solve everything",
+        "No total algorithm decides halting for all program-input pairs"
+      ],
+      "correct": 3,
+      "explanation": "The diagonal contradiction rules out the general halting decider."
+    },
+    {
+      "question": "Which class contains polynomial-time deterministic decision problems?",
+      "options": [
+        "All undecidable problems",
+        "P",
+        "The empty language only",
+        "A stack"
+      ],
+      "correct": 1,
+      "explanation": "P is defined by deterministic polynomial-time decision."
+    },
+    {
+      "question": "What does NP's verifier characterisation concern?",
+      "options": [
+        "Programs that can never halt",
+        "All problems with exponential solutions only",
+        "Polynomial-length witnesses for yes-instances checkable in polynomial time",
+        "The number of processor cores"
+      ],
+      "correct": 2,
+      "explanation": "NP concerns efficiently verifiable witnesses, not a guarantee of efficient search."
+    }
+  ],
+  "summary": [
+    "Formal languages turn recognition and decision problems into precise mathematical objects.",
+    "Finite, stack-based and Turing-machine models have different memory and computational capabilities.",
+    "Decidability concerns whether total correct algorithms exist, while recognition may allow nontermination.",
+    "Complexity studies resource growth; P and NP describe important classes of decision problems."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — From finite states to computational limits",
+      "lang": "en-US",
+      "transcript": "Hello. Think about checking whether a string contains an even number of ones. Do we need to store every symbol? No. We can remember just two states, even and odd. Start in even because zero is even. Read a one and switch states. Read a zero and stay where you are. Let's try the string one, zero, one. What's the final state? Pause and trace it. We start in even, switch to odd, stay in odd, then switch back to even. So the string is accepted. This is a deterministic finite automaton. It has only a few possible memory states. Now suppose we must match any number of opening symbols with the same number of closing symbols. A fixed number of states is insufficient for unlimited matching, but a stack can store one marker for every opening symbol. That leads to a more powerful model. A Turing machine adds a general tape-based computation structure. Yet even a general computation model cannot decide whether every arbitrary program and input will halt. That's a mathematical impossibility, not merely slow hardware. Finally, remember that decidability differs from efficiency. An algorithm could exist but take too long on large inputs. Complexity theory measures the growth of resource requirements. The big lesson is to ask three questions: what property are we recognising, what memory does the model need, and can it solve the problem with appropriate resources?",
+      "src": "audio/computer-science-010-01.mp3"
+    }
+  ]
+}

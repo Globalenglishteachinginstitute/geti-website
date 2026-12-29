@@ -1,0 +1,365 @@
+{
+  "title": "Generative AI",
+  "subtitle": "Artificial Intelligence — understanding content generation, model behaviour and responsible evaluation",
+  "objectives": [
+    "Distinguish generative and discriminative tasks with practical examples.",
+    "Explain training, tokens, conditional prediction, sampling and inference at an introductory technical level.",
+    "Compare text generation, diffusion and retrieval-augmented workflows.",
+    "Evaluate generated outputs using evidence, task-specific criteria and responsible oversight."
+  ],
+  "sections": [
+    {
+      "heading": "From recognising patterns to producing content",
+      "paragraphs": [
+        "Generative artificial intelligence refers to computational systems that produce content such as text, images, audio, code or other structured data in response to inputs. The underlying models learn patterns from examples and use these patterns to create outputs. A discriminative model might learn whether a short message belongs to the category enquiry, complaint or confirmation. A generative model might produce a draft reply to that message. The distinction is useful for understanding objectives, although real systems can combine both approaches, and a generative model can perform classification when prompted to output a label.",
+        "Consider a library application. A classifier predicts whether a document is a book review or an event notice. A generative text model produces a short summary of a notice or drafts a new fictional announcement. An image generation model creates an illustration of an imaginary reading area. In each case, the generated content must be assessed according to its purpose. An original illustration does not need to represent an actual photograph, but a summary of a real announcement must preserve facts such as the date, location and registration conditions. Plausible language is not sufficient evidence of accuracy.",
+        "Generative AI is not a single algorithm or one product. Model families include autoregressive language models, variational approaches, generative adversarial networks and diffusion-based methods. Different architectures and training objectives apply to different tasks, and practical applications may use several components together. This chapter describes general mechanisms rather than a particular vendor's current features. A useful mental model is to separate the training phase, in which parameters are learned from data, from inference, in which the trained system produces outputs for new inputs. The fact that a system can generate fluent text does not establish consciousness, reliable knowledge of every fact, or authority to act."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Task",
+            "Input",
+            "Output example",
+            "Main quality concern"
+          ],
+          "rows": [
+            [
+              "Classification",
+              "Customer message",
+              "Category label",
+              "Correct category"
+            ],
+            [
+              "Text generation",
+              "Request for an announcement",
+              "Draft announcement",
+              "Appropriate and accurate wording"
+            ],
+            [
+              "Summarisation",
+              "Supplied source document",
+              "Shorter representation",
+              "Fidelity to source"
+            ],
+            [
+              "Image generation",
+              "Description of fictional room",
+              "Synthetic illustration",
+              "Alignment and clarity"
+            ],
+            [
+              "Code generation",
+              "Programming specification",
+              "Proposed function",
+              "Correct behaviour and verification"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "How autoregressive text generation works",
+      "paragraphs": [
+        "Language models operate on tokens, which are units produced by a tokenisation process. A token may represent a whole word, part of a word, punctuation or another sequence depending on the tokenizer. The model represents the input numerically and predicts a conditional distribution over possible next tokens using the previous context. In an autoregressive model, generated tokens are added to the context and the process repeats until a stopping condition is reached. That condition may involve a special end token, a maximum output length or another system control. The sequence of predicted tokens becomes the generated response.",
+        "For a simplified example, assume a training illustration uses whole words as tokens. The context is “The library opens at”. Imagine a model assigns probability 0.50 to nine, 0.30 to ten, 0.15 to eight and 0.05 to another token. These values sum to one. A deterministic greedy decoding method chooses nine because it has the largest probability. A sampling method may choose another token according to the distribution. These are invented probabilities for a teaching example; they are not measured behaviour of a real model. If the actual source notice says ten, choosing nine would be incorrect regardless of its predicted probability. Language-model likelihood expresses a statistical expectation, not guaranteed truth.",
+        "The relationship between the prompt and output is conditional. A prompt that contains a relevant source document and a clearly stated task can influence the distribution of generated continuations. Additional instructions such as “Use only the supplied notice; if a detail is absent, state that it is unspecified” can guide the desired output. However, they do not mathematically guarantee that every response will obey the instruction or remain factual. Verification remains necessary.",
+        "Sampling controls can affect variation. Temperature commonly changes the distribution derived from model logits before sampling. A lower positive temperature generally makes high-scoring choices more dominant; a higher temperature generally spreads probability more widely, although the effect depends on the particular implementation and other decoding controls. Greedy selection is not the same as sampling at an ordinary positive temperature. Lower variation can make a response more repeatable, but it cannot turn an incorrect high-probability answer into a factual one. Conversely, higher diversity may be useful for brainstorming original examples but unsuitable when strict fidelity to a source is required.",
+        "A neural language model stores learned patterns in parameters rather than a simple table of all possible sentences. During training, optimisation adjusts parameters to improve an objective over examples. For next-token training, the objective commonly rewards probability assigned to the actual next token in the training sequence. During inference, those parameters are used to generate outputs without necessarily being updated. A conversation's context is not automatically equivalent to retraining the underlying model. Some systems separately store preferences or conversation data under particular arrangements; do not assume that every application handles such data in the same way."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Illustrative next-token choice",
+            "Probability",
+            "Greedy selection",
+            "Possible sampling outcome"
+          ],
+          "rows": [
+            [
+              "nine",
+              "0.50",
+              "Chosen",
+              "May be chosen"
+            ],
+            [
+              "ten",
+              "0.30",
+              "Not chosen",
+              "May be chosen"
+            ],
+            [
+              "eight",
+              "0.15",
+              "Not chosen",
+              "May be chosen"
+            ],
+            [
+              "other",
+              "0.05",
+              "Not chosen",
+              "May be chosen"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Other generation approaches and grounded applications",
+      "paragraphs": [
+        "Diffusion-based generation is often used for images and other continuous data representations. In a simplified account, training involves learning to reverse a degradation process in which noise is introduced into data, and generation uses repeated denoising steps guided by learned information and optional conditioning inputs. Some systems work in a compressed latent representation rather than directly on full image pixels. An image prompt can influence the emerging visual content, but the result may still misinterpret spatial relationships, object counts or written text. Different models may use different noise schedules and prediction targets, so the simplified description should not be treated as a universal implementation specification.",
+        "A generative adversarial network pairs a generator with a discriminator during training. The generator produces synthetic examples, while the discriminator learns to distinguish generated examples from examples in the training data. The generator learns from feedback provided by that competition. Training can be difficult, and not every generative system relies on this mechanism. A variational autoencoder provides another approach using a probabilistic latent representation and reconstruction-related objectives. These model families demonstrate that the broad goal of generation can be approached through different mathematical formulations.",
+        "Retrieval-augmented generation combines a generation model with a retrieval process that supplies relevant material from an authorised collection or index. Suppose a fictional college stores its current room schedules as structured documents. The application receives a question, retrieves relevant schedule entries, and passes their text into the model's context with instructions to answer from that evidence. The model generates a response conditioned on the retrieved information. This can improve access to recent or specialised material without retraining the entire model for every document update. However, the retrieved document might be outdated, irrelevant or incomplete, and the generator can still distort it. A responsible application identifies the source and encourages verification.",
+        "Fine-tuning generally means further adjusting model parameters using selected data for desired behaviours or tasks. It differs from supplying retrieved context at inference time. Both techniques have limitations and costs, and both require appropriate data rights, quality controls and evaluation. Fine-tuning on examples of a response format does not necessarily make a model current on an organisation's changing timetable. Retrieval from an authorised current schedule is more direct for that purpose, but must still be checked."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Approach",
+            "What changes or is supplied",
+            "Typical use",
+            "Limitation"
+          ],
+          "rows": [
+            [
+              "Prompt design",
+              "Instructions and task context",
+              "Specify format or constraints",
+              "Compliance is not guaranteed"
+            ],
+            [
+              "Retrieval augmentation",
+              "Relevant external material at inference",
+              "Answer from an approved source collection",
+              "Retrieval or generation may be inaccurate"
+            ],
+            [
+              "Fine-tuning",
+              "Learned model parameters",
+              "Adapt persistent task behaviour",
+              "Data quality and evaluation matter"
+            ],
+            [
+              "Greedy decoding",
+              "Chooses highest-scoring next token",
+              "Reduce sampling variation",
+              "Highest likelihood can be wrong"
+            ],
+            [
+              "Sampling",
+              "Selects from a probability distribution",
+              "Explore alternative outputs",
+              "Variation may reduce consistency"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Evaluate the output and the workflow",
+      "paragraphs": [
+        "A useful evaluation starts with the intended task and consequences of error. An application generating a fictional story may be evaluated for coherence, originality, appropriateness and alignment with the prompt. A system summarising an institutional notice should be checked for source fidelity. An application generating code should be tested with representative inputs, boundary cases and failure conditions; an output that looks convincing may still be incorrect or unsafe. The evaluation should concern the whole workflow, including inputs, retrieval, model generation, post-processing and human review, rather than assuming a strong model alone guarantees a reliable service.",
+        "For a fictional schedule assistant, prepare ten authorised or invented source notices with clear dates and conditions. Include cases with missing details, changed rooms and provisional arrangements. Define three criteria: correct required details, no unsupported claims, and clear identification of unresolved information. If eight of ten generated summaries preserve all required details, the observed task success rate is eighty percent for that sample. If two also introduce unsupported information, record that failure separately. Do not claim an eighty percent guarantee for future use; the test sample may not represent all audiences, source documents or wording styles. Expand testing where consequences warrant it, and review errors before deployment.",
+        "False or invented factual statements are a recognised risk of generative models. NIST's Generative Artificial Intelligence Profile discusses this problem under confabulation and provides risk-management considerations, including information integrity, privacy, bias and evaluation. A generated reference that resembles a scholarly citation may not exist. A generated summary may mix two conflicting versions of a policy. Check important claims against independent authoritative or supplied sources, rather than merely asking the same model to repeat its answer. Repetition is not independent verification. When a source does not establish a fact, acknowledge the uncertainty.",
+        "Responsible use also requires appropriate data handling. A prompt should contain only information permitted for that system and task. Do not upload confidential documents, credentials, identifiable learner records or private customer details to an unauthorised service. Use fictional data during practice. Check whether the output reproduces sensitive information or protected material from source content and follow applicable rights and policies. Review generated examples for harmful stereotypes or systematic performance disparities; do not present model-generated characterisations as facts about a person or community.",
+        "When the application may perform external actions, treat model-generated proposals as untrusted until checked through appropriate authorisation and safeguards. Drafting a message is different from sending one; suggesting a file change is different from executing it. A model's natural-language statement that an action succeeded is not proof of execution. Reliable systems check actual tool results and enforce relevant permissions. Humans and deterministic validation mechanisms remain important, especially where mistakes have significant consequences."
+      ]
+    },
+    {
+      "heading": "Worked workflow: a fictional announcement summariser",
+      "paragraphs": [
+        "A teacher provides an original notice: “The reading group is planned for 12 June at 14:00, subject to room confirmation. Participants should bring a notebook. The room number will be announced separately.” The task is to generate a two-sentence summary faithful to the notice. An acceptable output could be: “The reading group is planned for 12 June at 14:00, but the room is not yet confirmed. Bring a notebook and wait for the separate room announcement.” An unacceptable output could say: “The reading group is confirmed for 12 June in room 5.” That invents a room, omits the condition and changes the status. A review rubric should check these errors explicitly.",
+        "The application might retrieve the original notice directly rather than rely on patterns in a model's training data. The input can specify that the summary should preserve status, date, time and remaining instructions. After generation, a review step verifies the date and time against the supplied source, checks whether any room number has been invented and ensures the output preserves uncertainty. If an error is detected, return the result for correction or present the original notice rather than publishing misleading text. This example illustrates how a modest, clearly scoped use case can be tested and improved through evidence."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Classify a system that labels messages as enquiries or complaints.",
+          "answer": "It performs a classification task; it predicts a category rather than generating a full message."
+        },
+        {
+          "question": "What is a token?",
+          "answer": "A unit of a tokenizer's representation, which may be a word, subword, punctuation or other sequence."
+        },
+        {
+          "question": "In the illustrative distribution, what token would greedy decoding select?",
+          "answer": "Nine, because its probability of 0.50 is the largest."
+        },
+        {
+          "question": "Do probabilities 0.50, 0.30, 0.15 and 0.05 sum to one?",
+          "answer": "Yes; their sum is 1.00."
+        },
+        {
+          "question": "Why can the most probable token still produce a wrong fact?",
+          "answer": "Statistical likelihood is not a guarantee of correspondence to the specific external source."
+        },
+        {
+          "question": "Distinguish training from inference.",
+          "answer": "Training adjusts learned parameters; inference applies the trained model to produce an output from input and context."
+        },
+        {
+          "question": "Describe retrieval-augmented generation in one sentence.",
+          "answer": "Retrieve relevant authorised material and supply it as context for the generation model, then verify the output."
+        },
+        {
+          "question": "Does retrieval guarantee a correct answer?",
+          "answer": "No; the retrieved source may be irrelevant or outdated and the model may distort it."
+        },
+        {
+          "question": "What is a basic idea in diffusion generation?",
+          "answer": "Learn information used to reverse a noise process and iteratively generate content from a noisy representation."
+        },
+        {
+          "question": "Eight of ten fictional summaries meet all criteria. What is the observed success rate?",
+          "answer": "Eight divided by ten times one hundred equals eighty percent for that sample."
+        },
+        {
+          "question": "A summary invents a room number not present in its source. What should happen?",
+          "answer": "Flag the unsupported claim, correct or reject the output and retain the source's uncertainty."
+        },
+        {
+          "question": "Give a privacy-preserving input for code or text evaluation.",
+          "answer": "Use an invented customer enquiry or synthetic test dataset without confidential identifying data."
+        },
+        {
+          "question": "How does fine-tuning differ from adding a retrieved document to context?",
+          "answer": "Fine-tuning adjusts parameters; retrieval supplies information during inference without necessarily changing the parameters."
+        },
+        {
+          "question": "Why test generated code rather than rely on fluent explanations?",
+          "answer": "A plausible explanation or implementation can still contain logical or security errors; representative tests provide concrete evidence."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "Which is a generative task?",
+      "options": [
+        "Predict a binary category only",
+        "Draft a fictional event notice",
+        "Calculate a fixed sum deterministically",
+        "Store a file unchanged"
+      ],
+      "correct": 1,
+      "explanation": "A generative system produces new content conditioned on input."
+    },
+    {
+      "question": "What does an autoregressive language model typically predict?",
+      "options": [
+        "A guaranteed truth value",
+        "The user's private intentions",
+        "A distribution over next tokens",
+        "Every future event"
+      ],
+      "correct": 2,
+      "explanation": "Next-token prediction supplies a basis for sequential generation."
+    },
+    {
+      "question": "Which probability is highest among 0.40, 0.25, 0.20 and 0.15?",
+      "options": [
+        "0.40",
+        "0.25",
+        "0.20",
+        "0.15"
+      ],
+      "correct": 0,
+      "explanation": "0.40 is the largest probability and would be selected by greedy decoding."
+    },
+    {
+      "question": "What is the main role of retrieval augmentation?",
+      "options": [
+        "Guarantee correctness automatically",
+        "Replace all evaluation",
+        "Remove source information",
+        "Provide relevant retrieved context during generation"
+      ],
+      "correct": 3,
+      "explanation": "Retrieved evidence can ground generation but still needs verification."
+    },
+    {
+      "question": "What does fine-tuning generally adjust?",
+      "options": [
+        "The physical screen size",
+        "Model parameters",
+        "Only an answer's punctuation",
+        "The user identity"
+      ],
+      "correct": 1,
+      "explanation": "Fine-tuning involves additional learning that modifies parameters."
+    },
+    {
+      "question": "Why can a low temperature response still be inaccurate?",
+      "options": [
+        "It switches off tokens",
+        "It always retrieves current sources",
+        "High-probability output may still conflict with facts",
+        "It guarantees every fact"
+      ],
+      "correct": 2,
+      "explanation": "Decoding variation and factual accuracy are distinct."
+    },
+    {
+      "question": "Which test best checks a factual summary?",
+      "options": [
+        "Compare specific details with the supplied source",
+        "Count long words",
+        "Ask whether its tone sounds intelligent",
+        "Ignore missing dates"
+      ],
+      "correct": 0,
+      "explanation": "Source comparison checks fidelity."
+    },
+    {
+      "question": "A model-generated citation looks convincing. What should you do?",
+      "options": [
+        "Treat it as verified",
+        "Publish immediately",
+        "Infer it is true because it is repeated",
+        "Check whether the source actually exists and supports the claim"
+      ],
+      "correct": 3,
+      "explanation": "Generated citations may be inaccurate or invented."
+    },
+    {
+      "question": "Which input is suitable for unauthorised classroom practice?",
+      "options": [
+        "Private customer records",
+        "Invented fictional data",
+        "Login credentials",
+        "Confidential medical files"
+      ],
+      "correct": 1,
+      "explanation": "Fictional inputs avoid unnecessary disclosure."
+    },
+    {
+      "question": "What is appropriate when a generated response proposes an external action?",
+      "options": [
+        "Execute every suggestion automatically",
+        "Treat text as proof of success",
+        "Check permissions, evidence and authorised controls",
+        "Ignore safeguards"
+      ],
+      "correct": 2,
+      "explanation": "Generation is distinct from authorised execution and verified outcomes."
+    }
+  ],
+  "summary": [
+    "Generative models produce content using learned patterns and task conditioning.",
+    "Token prediction, decoding, diffusion, retrieval and fine-tuning serve different purposes.",
+    "Evaluate outputs against task-specific evidence rather than fluency alone.",
+    "Protect data, verify important facts, document limits and retain appropriate human oversight."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Why generated text needs verification",
+      "lang": "en-US",
+      "transcript": "Hello. Let's explore why a language model can sound confident and still be wrong. Imagine the prompt says, the library opens at. In our simplified example, the model assigns fifty percent probability to nine, thirty percent to ten, fifteen percent to eight, and five percent to another token. Greedy decoding chooses nine because it has the highest probability. But suppose the real notice says ten. In that case, nine is wrong. The probability is a prediction about language, not an independent check of the actual notice. So how can we help? Supply the authorised notice as context and ask for a faithful summary. That's the idea behind retrieval-augmented generation when an application first retrieves relevant documents. But even then, verify the generated details against the source. Here's a question. The notice says, the room is not yet confirmed. The generated answer says room four. What should you do? Pause. Flag the room number as unsupported and correct the answer to say that the room is not yet confirmed. Another common mistake is assuming that giving a model a document permanently retrains it. Providing context during inference differs from fine-tuning the learned parameters. For classroom practice, use fictional examples and avoid disclosing private records. Remember: choose the model for the goal, supply relevant authorised information, test the output and verify facts before relying on it.",
+      "src": "audio/artificial-intelligence-010-01.mp3"
+    }
+  ]
+}
