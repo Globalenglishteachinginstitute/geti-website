@@ -79,7 +79,7 @@ function el(tag,value,parent,cls){const e=document.createElement(tag);if(value!=
 function button(label,parent,fn,cls="btn btn-gold"){const b=el("button",label,parent,cls);b.type="button";b.onclick=fn;return b;}
 function returnToSelection(){
  const selected=teachingSelection(program,program,state?.exam_hours);
- ++generation;stopTimer();busy=false;state=null;
+ ++generation;stopTimer();busy=false;state=null;activeAnswerSync=null;
  if(selected){
   const base=selected.key.split("|")[0];
   const select=({tefl:window.openTeflCourseSelector,tesol:window.openTesolCourseSelector,teyl:window.openTeylCourseSelector})[base];
@@ -107,6 +107,120 @@ async function api(action,data={}){
  if(requestGeneration===generation&&requestedProgram===program)sessionUser=session.user;
  return await getiFetchJson(GETI_EXAM_FUNCTION,{method:"POST",headers:{"Content-Type":"application/json","apikey":GETI_SUPABASE_KEY,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({action,program:requestedProgram,...data})});
 }
+// Optimistic question navigation; authoritative saves run in a recoverable outbox.
+// Each key is scoped to the authenticated account, candidate, step and question.
+const answerSyncs=new Map();
+let activeAnswerSync=null,answerSerial=0;
+const ANSWER_PARALLELISM=3;
+function answerFingerprint(q){
+ const str=JSON.stringify([q.id,q.subject,q.question,q.options]);let n=2166136261;
+ for(let i=0;i<str.length;i++)n=Math.imul(n^str.charCodeAt(i),16777619);
+ return (n>>>0).toString(36);
+}
+function answerKey(ctx,id){return ctx.key+":"+encodeURIComponent(id);}
+function storeAnswer(ctx,item){
+ try{localStorage.setItem(answerKey(ctx,item.id),JSON.stringify({token:item.token,answer:item.answer,fingerprint:item.fingerprint}));item.durable=true;}
+ catch{item.durable=false;}
+}
+function clearStoredAnswer(ctx,item){
+ try{
+  const key=answerKey(ctx,item.id),stored=JSON.parse(localStorage.getItem(key)||"null");
+  if(stored?.token===item.token)localStorage.removeItem(key);
+ }catch{}
+}
+function pendingAnswers(ctx){return !!ctx&&(ctx.pending.size>0||ctx.inFlight.size>0);}
+function refreshAnswerSyncUI(ctx){
+ const view=ctx?.view;if(activeAnswerSync!==ctx||!view?.box.isConnected)return;
+ const count=ctx.pending.size;
+ const volatile=[...ctx.pending.values()].some(item=>!item.durable);
+ view.status.hidden=!count&&!ctx.inFlight.size&&!ctx.warning;
+ view.message.textContent=ctx.error&&count?count+" answer(s) awaiting save. Retry when connected.":count?"Saving "+count+" answer(s)…"+(volatile?" Keep this page open.":""):ctx.warning||"";
+ view.retry.hidden=!(ctx.error&&count);view.retry.disabled=ctx.inFlight.size>0;
+ if(view.submit)view.submit.disabled=busy||Object.keys(ctx.state.answers||{}).length!==ctx.state.questions.length||pendingAnswers(ctx);
+}
+function mountAnswerSync(box,parent,ctx,submit=null){
+ if(!ctx)return;
+ const status=el("div",null,parent,"geti-advanced-sync-status"),message=el("small",null,status,"geti-advanced-saving");
+ status.setAttribute("role","status");
+ const retry=button("RETRY SAVE",status,()=>retryAnswerSync(ctx),"btn");
+ ctx.view={box,status,message,retry,submit};refreshAnswerSyncUI(ctx);
+}
+function retryAnswerSync(ctx){
+ if(!ctx)return;ctx.error=null;ctx.retryCount=0;
+ if(ctx.retryTimer!==null){clearTimeout(ctx.retryTimer);ctx.retryTimer=null;}
+ flushAnswers(ctx);refreshAnswerSyncUI(ctx);
+}
+function flushAnswers(ctx){
+ if(!ctx||ctx.error)return;
+ while(ctx.inFlight.size<ANSWER_PARALLELISM){
+  const item=[...ctx.pending.values()].find(v=>!ctx.inFlight.has(v.id));
+  if(!item)break;
+  ctx.inFlight.add(item.id);
+  (async()=>{
+   try{
+    const session=await getiRegistrationSession(ctx.email);
+    if(String(session.user?.id)!==ctx.owner)throw Error("Sign in with the account that started this examination.");
+    const data=await getiFetchJson(GETI_EXAM_FUNCTION,{method:"POST",headers:{"Content-Type":"application/json","apikey":GETI_SUPABASE_KEY,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({action:"advanced_answer",program:ctx.program,candidate_id:ctx.candidate,step:ctx.step,question_id:item.id,answer:item.answer})});
+    if(!data.saved||data.answer!==item.answer)throw Error("Answer not saved");
+    // An older in-flight response must not overwrite a newer answer choice.
+    if(ctx.pending.get(item.id)===item){ctx.pending.delete(item.id);clearStoredAnswer(ctx,item);}
+   }catch(e){
+    ctx.error=e;
+    if(ctx.retryCount<2&&ctx.retryTimer===null){
+     const delay=800*(2**ctx.retryCount++);
+     ctx.retryTimer=setTimeout(()=>{ctx.retryTimer=null;ctx.error=null;flushAnswers(ctx);refreshAnswerSyncUI(ctx);},delay);
+    }
+   }finally{
+    ctx.inFlight.delete(item.id);
+    if(!ctx.pending.size&&!ctx.inFlight.size){ctx.error=null;ctx.retryCount=0;if(ctx.retryTimer!==null){clearTimeout(ctx.retryTimer);ctx.retryTimer=null;}}
+    refreshAnswerSyncUI(ctx);if(!ctx.error)flushAnswers(ctx);
+   }
+  })();
+ }
+ refreshAnswerSyncUI(ctx);
+}
+function ensureAnswerSync(){
+ if(!state?.exists||state.locked||state.finished||!state.questions?.length||!sessionUser?.id||!sessionUser?.email){activeAnswerSync=null;return null;}
+ const owner=String(sessionUser.id),candidate=String(state.candidate_id),step=Number(state.step);
+ const key="GETI_ANSWER_OUTBOX_V1:"+encodeURIComponent(owner)+":"+encodeURIComponent(candidate)+":"+step;
+ let ctx=answerSyncs.get(key);
+ if(!ctx){
+  ctx={key,owner,email:sessionUser.email,program,candidate,step,pending:new Map(),inFlight:new Set(),error:null,retryCount:0,retryTimer:null,warning:"",view:null,state:null};
+  answerSyncs.set(key,ctx);
+  state.answers=state.answers||{};
+  for(const q of state.questions){
+   try{
+    const saved=JSON.parse(localStorage.getItem(answerKey(ctx,q.id))||"null");
+    if(!saved||!Number.isInteger(saved.answer)||saved.answer<0||saved.answer>3||typeof saved.token!=="string")continue;
+    const item={...saved,id:q.id,durable:true};
+    if(saved.fingerprint!==answerFingerprint(q)){ctx.warning="A question changed. Please answer it again.";clearStoredAnswer(ctx,item);continue;}
+    if(state.answers[q.id]===item.answer){clearStoredAnswer(ctx,item);continue;}
+    ctx.pending.set(q.id,item);
+   }catch{}
+  }
+ }
+ if(ctx.state!==state){
+  ctx.state=state;ctx.email=sessionUser.email;
+  state.answers=state.answers||{};
+  for(const item of ctx.pending.values())state.answers[item.id]=item.answer;
+  if(ctx.error)retryAnswerSync(ctx);
+ }
+ activeAnswerSync=ctx;flushAnswers(ctx);return ctx;
+}
+function queueAnswer(ctx,remote,answer){
+ if(!ctx||!Number.isInteger(answer)||answer<0||answer>3)return false;
+ const existing=ctx.pending.get(remote.id);
+ if(existing?.answer===answer||(!existing&&ctx.state.answers[remote.id]===answer)){flushAnswers(ctx);return true;}
+ const item={id:remote.id,answer,fingerprint:answerFingerprint(remote),token:Date.now().toString(36)+"-"+(++answerSerial)+"-"+Math.random().toString(36).slice(2),durable:false};
+ ctx.pending.set(item.id,item);storeAnswer(ctx,item);
+ ctx.state.answers[item.id]=answer;
+ flushAnswers(ctx);return true;
+}
+if(typeof window.addEventListener==="function"){
+ window.addEventListener("online",()=>{for(const ctx of answerSyncs.values())if(pendingAnswers(ctx))retryAnswerSync(ctx);});
+ window.addEventListener("beforeunload",event=>{if([...answerSyncs.values()].some(pendingAnswers)){event.preventDefault();event.returnValue="";}});
+}
+
 function completedSteps(s){return Array.isArray(s.completed)?s.completed:[];}
 function details(parent,steps){
  for(const step of steps){if(!step?.details)continue;
@@ -127,7 +241,7 @@ function progress(box,s){
 }
 async function open(exam,classicFallback=null,prefill={}){
  program=exam;classicResume=classicFallback;if(typeof getiPassedSelectionSequence!=="undefined")++getiPassedSelectionSequence;
- const g=++generation;busy=false;state=null;
+ const g=++generation;busy=false;state=null;activeAnswerSync=null;
  const cached=typeof getiUsableSession==="function"?getiUsableSession():null;
  sessionUser=cached?.user?.email_confirmed_at?cached.user:null;
  // Render the usable registration form synchronously, before starting the network check.
@@ -198,6 +312,7 @@ function form(restart=false,initiallyPending=false,prefill={}){
  return {box,pending,ready,failed};
 }
 function renderState(){
+ const ctx=ensureAnswerSync();
  if(!state.exists){form();return;}
  if(state.finished&&!state.locked){if(state.result)finalScreen();else finalize();return;}
  const title=program.toUpperCase(),box=shell(title,"Candidate ID: "+state.candidate_id);
@@ -213,7 +328,8 @@ function renderState(){
   tick();if(unlock>Date.now()+offset)timer=setInterval(tick,1000);
  }else{
   el("h3","Step "+state.step,box);
-  const count=Object.keys(state.answers||{}).length;el("p",count+" / 150 answers saved",box);
+  const count=Object.keys(state.answers||{}).length;el("p",count+" / 150 answered",box);
+  mountAnswerSync(box,box,ctx);
   button(count?"RESUME STEP "+state.step:"START STEP "+state.step,box,startCurrentStep);
  }
 }
@@ -227,11 +343,13 @@ async function refreshCurrent(box,control){
  finally{if(g===generation){busy=false;control.disabled=false;control.textContent=original;}}
 }
 function startCurrentStep(){
+ ensureAnswerSync();
  const unanswered=state.questions.findIndex(q=>state.answers[q.id]===undefined);
  if(unanswered<0)return review();
  position=unanswered;question();
 }
 function question(){
+ const ctx=ensureAnswerSync();
  const remote=state.questions[position];if(!remote)return review();
  const display=htmlDisplayQuestion(remote,program,state.step),q=display.question;
  const box=shell(null,null,"question"),total=Object.keys(state.answers).length;box.dataset.getiQuestionSource=display.source;
@@ -242,6 +360,7 @@ function question(){
  const status=el("div",null,box,"geti-stage-progress");
  const label=el("div",null,status,"geti-stage-label");el("span",total+" / 150 answered",label);el("strong",Math.round(total/150*100)+"%",label);
  const bar=el("progress",null,status);bar.max=150;bar.value=total;bar.setAttribute("aria-label","Step progress");
+ mountAnswerSync(box,status,ctx);
  const questionPanel=el("div",null,box,"exam-question");
  el("div",(position%15+1)+". "+q.question,questionPanel,"question-text");
  const options=el("div",null,questionPanel,"geti-advanced-options"),selection=state.answers[q.id];
@@ -250,25 +369,27 @@ function question(){
  // Like 120-hour exams, selecting an answer is the only forward action.
  const jump=button("REVIEW ANSWERS",nav,review,"btn");jump.disabled=busy;
  const back=button("BACK TO STEPS",nav,renderState,"btn");back.disabled=busy;
- async function save(i){
-  if(busy)return;const g=generation;busy=true;for(const b of box.querySelectorAll("button"))b.disabled=true;
-  const choices=box.querySelectorAll(".geti-advanced-option");choices.forEach((b,index)=>{b.classList.toggle("selected",index===i);b.setAttribute("aria-pressed",String(index===i));});
-  const saving=el("small","Saving answer…",status,"geti-advanced-saving");saving.setAttribute("role","status");
-  try{const result=await api("advanced_answer",{candidate_id:state.candidate_id,step:state.step,question_id:q.id,answer:i});if(!result.saved)throw Error("Answer not saved");if(alive(g)){state.answers[q.id]=result.answer;busy=false;if(position<state.questions.length-1){position++;question();}else review();}}
-  catch(e){if(alive(g)){busy=false;question();error(panel().querySelector(".geti-advanced-screen"),e);}}
-  finally{if(g===generation)busy=false;}
+ let picked=false;
+ function save(i){
+  if(picked||busy||!box.isConnected)return;
+  picked=true;
+  if(!ctx||!queueAnswer(ctx,remote,i)){picked=false;error(box,"Unable to verify this examination. Please reopen it.");return;}
+  // Render the very next question immediately; never wait for the network.
+  if(position<state.questions.length-1){position++;question();}else review();
  }
 }
 function review(){
+ const ctx=ensureAnswerSync();
  const box=shell("REVIEW STEP "+state.step,null,"review");box.classList.add("exam-question");
  const count=Object.keys(state.answers).length;el("h3",count+" / 150 questions answered",box);
  const grid=el("div",null,box,"geti-advanced-review");
  state.questions.forEach((q,i)=>{const answered=state.answers[q.id]!==undefined,b=button(String(i+1),grid,()=>{position=i;question();},"geti-advanced-jump"+(answered?" answered":""));b.setAttribute("aria-label","Question "+(i+1)+(answered?", answered":", unanswered"));});
  el("p",state.step===10?"Final result in 24 hours.":"Submitted steps cannot be changed. Next step opens in 24 hours.",box);
  const submit=button("SUBMIT STEP "+state.step,box,async()=>{
-  if(busy||!confirm("Submit Step "+state.step+"? Submitted answers cannot be changed."))return;
+  if(busy||!ctx||pendingAnswers(ctx)||Object.keys(state.answers).length!==state.questions.length||!confirm("Submit Step "+state.step+"? Submitted answers cannot be changed."))return;
   const g=generation;busy=true;box.querySelectorAll("button").forEach(b=>b.disabled=true);try{const data=await api("advanced_submit",{candidate_id:state.candidate_id,step:state.step});if(alive(g)){state=data;busy=false;renderState();}}catch(e){if(alive(g)){busy=false;review();const fresh=panel().querySelector(".geti-advanced-screen");error(fresh,e);button("RELOAD SAVED PROGRESS",fresh,()=>open(program,classicResume),"btn");}}finally{if(g===generation){busy=false;submit.disabled=false;}}
- });submit.disabled=count!==150||busy;
+ });submit.disabled=count!==150||busy||!ctx||pendingAnswers(ctx);
+ mountAnswerSync(box,box,ctx,submit);
  button("BACK TO QUESTIONS",box,()=>{position=Math.max(0,state.questions.findIndex(q=>state.answers[q.id]===undefined));question();},"btn");
 }
 async function finalize(){
