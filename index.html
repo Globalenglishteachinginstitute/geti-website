@@ -11458,10 +11458,10 @@ async function openExamRegistration(program){
 
     '<label class="geti-reg-field"><span>Full Name *</span><input id="regName" autocomplete="name" placeholder="Full legal name"></label>'+
 
-    '<label class="geti-reg-field"><span>Email Address *</span><input id="regEmail" type="email" autocomplete="email" placeholder="name@example.com"></label>'+
+    '<label class="geti-reg-field"><span>Email Address *</span><input id="regEmail" type="email" readonly autocomplete="email" placeholder="name@example.com"></label>'+
     '<label class="geti-reg-field"><span>Country of Residence *</span><input id="regCountry" autocomplete="country-name" placeholder="Country"></label>'+
 '<label class="geti-reg-field"><span>Nationality *</span><input id="regNationality" autocomplete="country-name" placeholder="Nationality"></label>'+
-'<label class="geti-reg-consent"><input id="regConsent" type="checkbox"> <span>I confirm that the information provided is accurate and belongs to me. *</span></label>'+
+
 
     '<button class="btn btn-gold" onclick="submitRegistration()">'+
     'REGISTER & START '+program+' EXAM'+
@@ -11472,7 +11472,7 @@ async function openExamRegistration(program){
 
     const button=panel.querySelector('button[onclick="submitRegistration()"]');
     const email=panel.querySelector('#regEmail'),cached=getiUsableSession();
-    if(email&&cached?.user?.email_confirmed_at)email.value=cached.user.email;
+    getiFillRegistrationIdentity(panel,'reg',cached?.user);
     panel.scrollIntoView({behavior:"instant",block:"start"});
     return getiExamImmediateCheck(panel,button,async()=>{
     const history=await getiGetPassedHistory(program,program,0);
@@ -11480,7 +11480,7 @@ async function openExamRegistration(program){
     if(history.record){getiShowPassedHistory(history,program,program,0,'examPanel');return false;}
     const session=await getiRegistrationSession();
     if(!button.isConnected)return false;
-    if(email&&!email.value)email.value=session.user.email;
+    getiFillRegistrationIdentity(panel,'reg',session.user);
     try{
         const saved=JSON.parse(localStorage.getItem(classicCheckpointKey(program,session.user.id))||"null");
         if(saved&&(saved.started||saved.retryReady)&&saved.student&&saved.bank&&saved.ownerId===session.user.id){
@@ -11544,7 +11544,6 @@ async function submitRegistration(){
     let institution=getiNormalizeOfficialInstitution((document.getElementById("regInstitution")?.value||""));
     let education=(document.getElementById("regEducation")?.value||"").trim();
     let language=(document.getElementById("regLanguage")?.value||"").trim();
-    let consent=document.getElementById("regConsent").checked;
 
     if(!name || !email || !nationality || !country){
         alert("Please complete all required fields marked with *.");
@@ -11562,10 +11561,6 @@ async function submitRegistration(){
         return;
     }
 
-    if(!consent){
-        alert("Please confirm that the registration information is accurate.");
-        return;
-    }
 
     const button=document.querySelector("#examPanel .registration-form button");if(button?.disabled)return;
     const restore=getiExamBusyButton(button,"CHECKING REGISTRATION…");
@@ -13268,6 +13263,7 @@ async function getiGetPassedHistory(exam,title,hours,email){
  if(email&&String(email).trim().toLowerCase()!==account)throw new Error('Use the email address of your signed-in GETI account.');
  const dataResult=await getiFetchJson(GETI_EXAM_FUNCTION,{method:'POST',headers:{'Content-Type':'application/json','apikey':GETI_SUPABASE_KEY,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({action:'get_my_results'})});
  if(!Array.isArray(dataResult.results))throw new Error('Your examination history could not be verified. Please try again.');
+ getiRegistrationIdentity(session.user,dataResult.results);
  const matches=dataResult.results.filter(r=>getiPassedRecordMatches(r,exam,title,hours));
  matches.sort((a,b)=>(Date.parse(b.completed_at||b.created_at||b.date)||0)-(Date.parse(a.completed_at||a.created_at||a.date)||0));
  const retakeAllowed=getiAllowsTwentyHourRetake(title||exam,hours);
@@ -13346,31 +13342,31 @@ async function openGeti30Registration(examName,course){
         '<div class="registration-form geti-complete-registration-form">'+
         '<div class="geti-reg-section-title">Personal Information</div>'+
         '<label class="geti-reg-field"><span>Full Name *</span><input id="g30Name" type="text" autocomplete="name" placeholder="Full Name"></label>'+
-        '<label class="geti-reg-field"><span>Email Address *</span><input id="g30Email" type="email" autocomplete="email" placeholder="Email Address"></label>'+
+        '<label class="geti-reg-field"><span>Email Address *</span><input id="g30Email" type="email" readonly autocomplete="email" placeholder="Email Address"></label>'+
         '<label class="geti-reg-field"><span>Country of Residence *</span><input id="g30Country" type="text" autocomplete="country-name" placeholder="Country"></label>'+
 '<label class="geti-reg-field"><span>Nationality *</span><input id="g30Nationality" type="text" placeholder="Nationality"></label>'+
 '<label for="g30Hours" class="geti-reg-field geti-reg-hours"><span>Exam Hours *</span><select id="g30Hours" required aria-required="true">'+
             '<option value="">Select the exam hours — required</option>'+hourOptions+
         '</select></label>'+
-        '<label class="geti-reg-consent"><input id="g30Consent" type="checkbox"> <span>I confirm that the information provided is accurate and belongs to me. *</span></label>'+
         '<button class="btn btn-gold" type="button" onclick="submitGeti30Registration()">REGISTER & START EXAM</button>'+
         '</div>';
 
     const accountEmail=panel.querySelector('#g30Email');
     const startButton=panel.querySelector('button[onclick="submitGeti30Registration()"]');
     const cached=getiUsableSession();
-    if(accountEmail&&cached?.user?.email_confirmed_at)accountEmail.value=cached.user.email;
+    getiFillRegistrationIdentity(panel,'g30',cached?.user);
     panel.scrollIntoView({behavior:"instant",block:"start"});
     return getiExamImmediateCheck(panel,startButton,async()=>{
         const current=await getiRegistrationSession();
         if(sequence!==getiPassedSelectionSequence||!startButton.isConnected)return false;
-        if(accountEmail&&!accountEmail.value)accountEmail.value=current.user.email;
+        getiFillRegistrationIdentity(panel,'g30',current.user);
         let savedSession=loadGeti30Session(examName,selectedTitle);
         if(savedSession&&(savedSession.ownerId?savedSession.ownerId!==current.user.id:String(savedSession.student.email||'').toLowerCase()!==String(current.user.email||'').toLowerCase()))savedSession=null;
         const historyTitle=savedSession?.examTitle||selectedTitle;
         const historyHours=savedSession?.teflHours||hours||getGetiExamHoursFromTitle(historyTitle)||(examName==="A2 Exam"?20:0);
         const history=await getiGetPassedHistory(examName,historyTitle,historyHours,current.user.email);
         if(sequence!==getiPassedSelectionSequence||!startButton.isConnected)return false;
+        getiFillRegistrationIdentity(panel,'g30',history.user);
         if(history.record){getiShowPassedHistory(history,examName,historyTitle,historyHours,'geti30ExamPanel');return false;}
         if(savedSession&&history.retakeAllowed&&history.passedCandidateIds.includes(String(savedSession.student.id||savedSession.student.candidate_id||''))){clearGeti30Session(examName,selectedTitle);savedSession=null;}
         if(savedSession){savedSession.ownerId=current.user.id;savedSession.student.email=current.user.email;await resumeGeti30Session(savedSession);return false;}
@@ -16749,6 +16745,59 @@ async function getiRegistrationSession(email){
     if(lastError)throw new Error('Unable to restore your secure session: '+String(lastError.message||'Temporary connection error')+'. Your registration details are unchanged. Please retry.');
     throw new Error('No active secure GETI session was returned. Please sign in again. Your registration details are unchanged.');
 }
+// Exam identity belongs to the verified signed-in GETI account.
+const getiRegistrationProfiles=new Map(),getiRegistrationProfileRequests=new Map();
+function getiRegistrationIdentity(user,records){
+ if(!user?.id||!user?.email||!user.email_confirmed_at)return {};
+ const text=v=>typeof v==="string"?v.trim():"";
+ const id=String(user.id),md=user.user_metadata||{},email=text(user.email);
+ let saved={};try{saved=JSON.parse(localStorage.getItem("GETI_EXAM_PROFILE_V1_"+id)||"{}")||{};}catch(e){}
+ if(saved.owner!==id)saved={};
+ if(Array.isArray(records)){
+  const owned=records.filter(r=>r&&((r.user_id&&String(r.user_id)===id)||(!r.user_id&&text(r.email).toLowerCase()===email.toLowerCase())));
+  owned.sort((a,b)=>(Date.parse(b.created_at||b.completed_at||"")||0)-(Date.parse(a.created_at||a.completed_at||"")||0));
+  const latest=owned.find(r=>text(r.country)&&text(r.nationality))||owned.find(r=>text(r.country)||text(r.nationality));
+  if(latest)getiRegistrationProfiles.set(id,{country:text(latest.country),nationality:text(latest.nationality),full_name:text(latest.name||latest.full_name),at:Date.parse(latest.created_at||latest.completed_at||"")||0});
+ }
+ const history=getiRegistrationProfiles.get(id)||{};
+ const recent=(Number(saved.at)||0)>=(Number(history.at)||0)?[saved,history]:[history,saved];
+ return {email,full_name:text(md.full_name||md.name)||text(recent[0].full_name)||text(recent[1].full_name),
+  country:text(recent[0].country)||text(recent[1].country)||text(md.country||md.country_of_residence),
+  nationality:text(recent[0].nationality)||text(recent[1].nationality)||text(md.nationality)};
+}
+function getiRememberRegistrationIdentity(user,registration){
+ if(!user?.id||!user?.email_confirmed_at||!registration?.country||!registration?.nationality)return;
+ if(String(registration.email||"").trim().toLowerCase()!==String(user.email||"").trim().toLowerCase())return;
+ const id=String(user.id),profile={owner:id,full_name:String(registration.full_name||"").trim(),country:String(registration.country).trim(),nationality:String(registration.nationality).trim(),at:Date.now()};
+ getiRegistrationProfiles.set(id,profile);try{localStorage.setItem("GETI_EXAM_PROFILE_V1_"+id,JSON.stringify(profile));}catch(e){}
+}
+function getiFillRegistrationIdentity(panel,prefix,user,records){
+ const profile=getiRegistrationIdentity(user,records),email=panel.querySelector("#"+prefix+"Email");
+ const owner=profile.email?String(user.id):"",changed=!!(owner&&email?.dataset.getiProfileOwner&&email.dataset.getiProfileOwner!==owner);
+ if(email){email.readOnly=true;if(profile.email){email.value=profile.email;email.dataset.getiProfileOwner=owner;}}
+ for(const [suffix,key] of [["Name","full_name"],["Country","country"],["Nationality","nationality"]]){
+  const field=panel.querySelector("#"+prefix+suffix);if(field&&changed)field.value="";if(field&&!field.value.trim()&&profile[key])field.value=profile[key];
+ }
+ return profile;
+}
+async function getiLoadRegistrationIdentity(user){
+ const initial=getiRegistrationIdentity(user);
+ if(!user?.id||!user.email_confirmed_at||(initial.country&&initial.nationality))return initial;
+ const id=String(user.id);
+ if(!getiRegistrationProfileRequests.has(id)){
+  const request=(async()=>{
+   try{
+    const session=await getiRegistrationSession(user.email);
+    if(String(session.user.id)!==id)return initial;
+    const data=await getiFetchJson(GETI_EXAM_FUNCTION,{method:"POST",headers:{"Content-Type":"application/json","apikey":GETI_SUPABASE_KEY,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({action:"get_my_results"})});
+    return getiRegistrationIdentity(session.user,Array.isArray(data.results)?data.results:[]);
+   }catch(e){return initial;}
+  })().finally(()=>getiRegistrationProfileRequests.delete(id));
+  getiRegistrationProfileRequests.set(id,request);
+ }
+ return getiRegistrationProfileRequests.get(id);
+}
+
 async function getiRegisterExam(registration){
     const auth=GETI_SB.auth;
     let session=await getiRegistrationSession(registration.email);
@@ -16781,6 +16830,7 @@ async function getiRegisterExam(registration){
         if(/jwt.*future|future.*jwt/i.test(message())) throw new Error("JWT issued at future: the server has temporarily rejected your session token. Your registration has not been submitted. Please check automatic date and time, then retry. If it persists, contact GETI support to check server clock synchronization.");
         throw new Error(message());
     }
+    if(result.data?.candidate_id)getiRememberRegistrationIdentity(session.user,registration);
     return result.data;
 }
 
@@ -18414,7 +18464,6 @@ async function submitGeti30Registration(){
     const institution=getiNormalizeOfficialInstitution((document.getElementById("g30Institution")?.value||""));
     const education=(document.getElementById("g30Education")?.value||"").trim();
     const language=(document.getElementById("g30Language")?.value||"").trim();
-    const consent=document.getElementById("g30Consent").checked;
     const fullPhone=phone ? (phone.startsWith("+") ? phone : (countryCode+" "+phone).trim()) : "";
 
     const hoursElement=document.getElementById("g30Hours");
@@ -18442,11 +18491,6 @@ async function submitGeti30Registration(){
         return;
     }
 
-    if(!consent){
-        alert("Please confirm that the registration information is accurate.");
-        document.getElementById("g30Consent").focus();
-        return;
-    }
 
     if(!isA2Standalone && (!examHours || GETI_REGISTRATION_EXAM_HOURS.indexOf(examHours)===-1)){
         alert("Please select the exam hours before registration can continue.");
@@ -21420,11 +21464,10 @@ function getiSpecialRegistrationHTML(title,prefix,registrationClass,subjects,hou
         '<div style="text-align:center;margin-bottom:22px">'+chips+'</div>'+
         '<div class="registration-form geti-complete-registration-form"><div class="geti-reg-section-title">Personal Information</div>'+
         '<label class="geti-reg-field"><span>Full Name *</span><input id="'+prefix+'Name" type="text" autocomplete="name" placeholder="Full Name"></label>'+
-        '<label class="geti-reg-field"><span>Email Address *</span><input id="'+prefix+'Email" type="email" autocomplete="email" placeholder="Email Address"></label>'+
+        '<label class="geti-reg-field"><span>Email Address *</span><input id="'+prefix+'Email" type="email" readonly autocomplete="email" placeholder="Email Address"></label>'+
         '<label class="geti-reg-field"><span>Country of Residence *</span><input id="'+prefix+'Country" type="text" autocomplete="country-name" placeholder="Country"></label>'+
         '<label class="geti-reg-field"><span>Nationality *</span><input id="'+prefix+'Nationality" type="text" placeholder="Nationality"></label>'+
         '<div class="geti-reg-field"><span>Training Hours</span><strong>'+hours+' Hours</strong></div>'+
-        '<label class="geti-reg-consent"><input id="'+prefix+'Consent" type="checkbox"> <span>I confirm that the information provided is accurate and belongs to me. *</span></label>'+
         '<button class="btn btn-gold" type="button" onclick="'+start+'()">REGISTER AND START EXAM</button></div></div>';
 }
 function getiSpecialSubjectResult(panel,state,items,pass,next){
@@ -21623,15 +21666,14 @@ function getiResetSpecialRetry(state,items){
     p.innerHTML=getiSpecialRegistrationHTML('ENGLISH PROFICIENCY EXAM','pExam','proficiency-exam-registration',P_SUBJECTS,120,'startProficiencyExam');
 
     const button=p.querySelector('button[onclick="startProficiencyExam()"]');
-    const accountEmail=p.querySelector('#pExamEmail');
     const cached=getiUsableSession();
-    if(accountEmail&&cached?.user?.email_confirmed_at)accountEmail.value=cached.user.email;
+    getiFillRegistrationIdentity(p,'pExam',cached?.user);
     p.scrollIntoView({behavior:"instant",block:"start"});
     return getiExamImmediateCheck(p,button,async()=>{
         const history=await getiGetPassedHistory("English Proficiency Exam","English Proficiency Exam",0);
         if(!button.isConnected)return false;
         if(history.record){getiShowPassedHistory(history,"English Proficiency Exam","English Proficiency Exam",0,p.id);return false;}
-        if(accountEmail&&!accountEmail.value)accountEmail.value=history.user.email;
+        getiFillRegistrationIdentity(p,'pExam',history.user);
         const saved=await getiLoadSpecialRetry("English Proficiency Exam",P_ITEMS);
         if(!button.isConnected)return false;
         if(saved){pState=saved;if(saved.retryReady){p.innerHTML='<div class="result-box"><h2>CONTINUE YOUR EXAMINATION</h2><p>Your registration and answers are saved.</p><button class="btn btn-gold" onclick="getiRetryProficiencyExam()">CONTINUE EXAM</button></div>';await window.getiRetryProficiencyExam();}else pRender();return false;}
@@ -21643,11 +21685,10 @@ function getiResetSpecialRetry(state,items){
     const name=((document.getElementById("pExamName")||{}).value||"").trim();
     const email=((document.getElementById("pExamEmail")||{}).value||"").trim().toLowerCase();
     const nationality=((document.getElementById("pExamNationality")||{}).value||"").trim();
-    const consent=document.getElementById("pExamConsent");
     const contact={country:String(document.getElementById("pExamCountry")?.value||"").trim(),city:String(document.getElementById("pExamCity")?.value||"").trim(),postalCode:String(document.getElementById("pExamPostalCode")?.value||"").trim(),address:String(document.getElementById("pExamAddress")?.value||"").trim(),phone:String(document.getElementById("pExamPhone")?.value||"").trim(),employment:String(document.getElementById("pExamEmployment")?.value||"").trim(),job:String(document.getElementById("pExamJob")?.value||"").trim(),institution:getiNormalizeOfficialInstitution(document.getElementById("pExamInstitution")?.value),education:String(document.getElementById("pExamEducation")?.value||"").trim(),language:String(document.getElementById("pExamLanguage")?.value||"").trim()};
     if(!contact.country){alert("Please complete all required registration fields.");return;}
      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){alert("Please enter a valid email address.");return;}
-    if(!name||!email||!nationality||!(consent&&consent.checked)){alert("Please complete all required registration fields.");return;}
+    if(!name||!email||!nationality){alert("Please complete all required registration fields.");return;}
     const button=pPanel().querySelector('button[onclick="startProficiencyExam()"]');
     if(button?.disabled)return;
     const restore=getiExamBusyButton(button,'CHECKING REGISTRATION…');
@@ -21913,15 +21954,14 @@ function getiResetSpecialRetry(state,items){
     p.innerHTML=getiSpecialRegistrationHTML('EXPERT EXAM','expert','expert-exam-registration',SUBJECTS,420,'startExpertExam');
 
     const button=p.querySelector('button[onclick="startExpertExam()"]');
-    const accountEmail=p.querySelector('#expertEmail');
     const cached=getiUsableSession();
-    if(accountEmail&&cached?.user?.email_confirmed_at)accountEmail.value=cached.user.email;
+    getiFillRegistrationIdentity(p,'expert',cached?.user);
     p.scrollIntoView({behavior:"instant",block:"start"});
     return getiExamImmediateCheck(p,button,async()=>{
         const history=await getiGetPassedHistory("Expert Exam","Expert Exam",0);
         if(!button.isConnected)return false;
         if(history.record){getiShowPassedHistory(history,"Expert Exam","Expert Exam",0,p.id);return false;}
-        if(accountEmail&&!accountEmail.value)accountEmail.value=history.user.email;
+        getiFillRegistrationIdentity(p,'expert',history.user);
         const saved=await getiLoadSpecialRetry("Expert Exam",EXPERT_ITEMS);
         if(!button.isConnected)return false;
         if(saved){state=saved;if(saved.retryReady){p.innerHTML='<div class="result-box"><h2>CONTINUE YOUR EXAMINATION</h2><p>Your registration and answers are saved.</p><button class="btn btn-gold" onclick="getiRetryExpertExam()">CONTINUE EXAM</button></div>';await window.getiRetryExpertExam();}else render();return false;}
@@ -21933,11 +21973,10 @@ function getiResetSpecialRetry(state,items){
     const name=((document.getElementById("expertName")||{}).value||"").trim();
     const email=((document.getElementById("expertEmail")||{}).value||"").trim().toLowerCase();
     const nationality=((document.getElementById("expertNationality")||{}).value||"").trim();
-    const consent=document.getElementById("expertConsent");
     const contact={country:String(document.getElementById("expertCountry")?.value||"").trim(),city:String(document.getElementById("expertCity")?.value||"").trim(),postalCode:String(document.getElementById("expertPostalCode")?.value||"").trim(),address:String(document.getElementById("expertAddress")?.value||"").trim(),phone:String(document.getElementById("expertPhone")?.value||"").trim(),employment:String(document.getElementById("expertEmployment")?.value||"").trim(),job:String(document.getElementById("expertJob")?.value||"").trim(),institution:getiNormalizeOfficialInstitution(document.getElementById("expertInstitution")?.value),education:String(document.getElementById("expertEducation")?.value||"").trim(),language:String(document.getElementById("expertLanguage")?.value||"").trim()};
     if(!contact.country){alert("Please complete all required registration fields.");return;}
      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){alert("Please enter a valid email address.");return;}
-    if(!name||!email||!nationality||!(consent&&consent.checked)){
+    if(!name||!email||!nationality){
       alert("Please complete all required registration fields.");
       return;
     }
@@ -28956,6 +28995,6 @@ window.addEventListener('pageshow',event=>{if(event.persisted){window.getiCaResu
 
 <link rel="stylesheet" href="/assets/geti-advanced-exam-v1.css?v=20261230-classiclayout">
 <script type="application/json" id="geti-html-exam-bank-manifest">{"version":1,"banks":{"english proficiency":{"path":"/assets/exam-banks-v1/english-proficiency.html","steps":10,"questions":1500},"expert":{"path":"/assets/exam-banks-v1/expert.html","steps":10,"questions":1500},"teaching:applied linguistics":{"path":"/assets/exam-banks-v1/teaching-applied-linguistics.html","steps":10,"questions":1500},"teaching:classroom management certificate":{"path":"/assets/exam-banks-v1/teaching-classroom-management-certificate.html","steps":10,"questions":1500},"teaching:early childhood education":{"path":"/assets/exam-banks-v1/teaching-early-childhood-education.html","steps":10,"questions":1500},"teaching:educational psychology":{"path":"/assets/exam-banks-v1/teaching-educational-psychology.html","steps":10,"questions":1500},"teaching:instructional design":{"path":"/assets/exam-banks-v1/teaching-instructional-design.html","steps":10,"questions":1500},"teaching:learning management systems":{"path":"/assets/exam-banks-v1/teaching-learning-management-systems.html","steps":10,"questions":1500},"teaching:online course creation":{"path":"/assets/exam-banks-v1/teaching-online-course-creation.html","steps":10,"questions":1500},"teaching:teaching english to adults certificate":{"path":"/assets/exam-banks-v1/teaching-teaching-english-to-adults-certificate.html","steps":10,"questions":1500},"teaching:teaching methodology":{"path":"/assets/exam-banks-v1/teaching-teaching-methodology.html","steps":10,"questions":1500},"teaching:teal teaching english as an additional language":{"path":"/assets/exam-banks-v1/teaching-teal-teaching-english-as-an-additional-language.html","steps":10,"questions":1500},"teaching:tefl":{"path":"/assets/exam-banks-v1/teaching-tefl.html","steps":10,"questions":1500},"teaching:tesl teaching english as a second language":{"path":"/assets/exam-banks-v1/teaching-tesl-teaching-english-as-a-second-language.html","steps":10,"questions":1500},"teaching:tesol":{"path":"/assets/exam-banks-v1/teaching-tesol.html","steps":10,"questions":1500},"teaching:teyl":{"path":"/assets/exam-banks-v1/teaching-teyl.html","steps":10,"questions":1500},"teaching:toefl preparation teaching certificate":{"path":"/assets/exam-banks-v1/teaching-toefl-preparation-teaching-certificate.html","steps":10,"questions":1500}}}</script>
-<script src="/assets/geti-advanced-exam-v2.js?v=20261230-autoadvance"></script>
+<script src="/assets/geti-advanced-exam-v2.js?v=20261230-registrationprofile"></script>
 </body>
 </html>
