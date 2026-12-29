@@ -1,0 +1,363 @@
+{
+  "title": "Authentication",
+  "subtitle": "Designing reliable identity verification for web applications",
+  "objectives": [
+    "Distinguish identification, authentication, authorization and session management.",
+    "Explain secure password verification, multifactor authentication and recovery.",
+    "Trace the lifecycle of a server-managed web session.",
+    "Develop a defensive test plan for an isolated fictional application."
+  ],
+  "sections": [
+    {
+      "heading": "Establishing identity in a request",
+      "paragraphs": [
+        "When a web application receives a request for a private resource, it cannot assume that the visitor is the same person who submitted an earlier request. HTTP requests are separate interactions, and browser screens can be manipulated. Authentication establishes whether the request is associated with an account whose identity has been adequately verified. It does not determine every action the account is allowed to perform. Authorization is the separate decision about whether the authenticated identity has permission to access a particular resource or operation.",
+        "Imagine an online reading club. When Sam enters an email address, Sam has identified an account, not proved ownership of it. When the authentication service verifies an appropriate credential, it has evidence that the current user controls the account. When Sam requests a private reading note, the application must determine whether that note belongs to Sam or has been shared with Sam. This last check is authorization. If the check fails, the application must not send the note even though Sam has logged in correctly.",
+        "Identity proofing is an additional concern where a service needs assurance about someone's real-world identity. Not all sites require that assurance. A hobby club might need only a verified contact channel and an account identifier. A sensitive regulated service may have additional requirements which must be established separately by appropriate specialists. Do not collect identity documents merely because an application has a sign-in form."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Concept",
+            "Question answered",
+            "Example"
+          ],
+          "rows": [
+            [
+              "Identification",
+              "Which account is being claimed?",
+              "Enter an email address or username"
+            ],
+            [
+              "Authentication",
+              "Is sufficient evidence available for that claim?",
+              "Verify a passkey or password"
+            ],
+            [
+              "Authorization",
+              "May this identity perform this operation?",
+              "Check ownership of a private note"
+            ],
+            [
+              "Session management",
+              "How is verified state maintained between requests?",
+              "Associate a session identifier with server-side state"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Selecting authenticators",
+      "paragraphs": [
+        "A password is a knowledge factor. A securely managed authenticator device can represent possession. Certain biometric mechanisms provide an inherence factor, although biometric data and device-local verification have important limitations. Two passwords are not two independent factor types. A sign-in method should match the risks of the application and make legitimate access realistic for the intended users. Strong authentication is not useful if a weak recovery mechanism allows an equivalent account takeover.",
+        "A passkey uses public-key cryptography via a suitable authenticator and browser mechanism. In simplified terms, registration creates credential material, and the service keeps public verification information. During sign-in, the service requests evidence tied to a fresh challenge; the authenticator verifies the local user or user presence as applicable and produces a cryptographic assertion. The server checks that assertion and related context. The private signing material is not sent to the website in the same way as a password. Implement this using maintained WebAuthn libraries and current documentation, not a handmade cryptographic protocol. Availability, synchronization and account recovery need separate design attention.",
+        "Password-based applications should support strong unique passwords and password managers. Allow reasonable password lengths and avoid rules that encourage predictable substitutions. Screen candidate passwords against known weak or compromised values using appropriate vetted mechanisms. Protect sign-in endpoints against repeated guessing using sensible rate controls and monitoring; choose limits with usability and abuse resistance in mind. A lock mechanism that permanently disables a person's account simply because someone repeatedly submits guesses can itself enable denial of service."
+      ]
+    },
+    {
+      "heading": "Store verifiers, not plaintext",
+      "paragraphs": [
+        "A password must reach a trusted verification service over a protected connection if the chosen authentication flow needs to transmit it. The service should never store a readable password in an account record or log it. Instead it should use a maintained password hashing function designed for this task, such as Argon2id with appropriate settings and a unique randomly generated salt. A salt is not the secret password. It ensures that equal passwords can yield different stored verification values and makes precomputed comparisons less useful. A password hashing function deliberately consumes resources to increase the cost of offline guessing.",
+        "A registration library may return an encoded verifier containing the algorithm identifier, parameters, salt and produced hash. Save that verifier in the credential record. When a user supplies a password, the verification library reads the encoded information, performs the appropriate calculation and checks the result. Do not replace the password hashing procedure with a single ordinary fast digest; a hash function designed for general integrity checks is not automatically appropriate for password storage. Parameter choices must follow current guidance and testing for the deployment environment.",
+        "Consider a fictional database containing account IDs 101 and 205. If both users choose the same password, their randomly salted verification records should differ. During login, neither user needs to know the salt. The service uses the stored encoding as input to its trusted verification routine. The original password cannot simply be decoded from that encoding; however, a weak password could still be guessed, so storage protection complements rather than replaces strong password selection and other defenses."
+      ]
+    },
+    {
+      "heading": "A server-managed session",
+      "paragraphs": [
+        "Successful authentication starts a session. A common design stores an unpredictable opaque identifier in a cookie and the associated state on the server. When the browser requests a private page, it automatically supplies the relevant cookie according to browser rules. The server uses the identifier to retrieve a valid session, checks expiration and identifies the associated account. A cookie's presence alone does not prove that a server-side session is valid; the association must still exist, be unexpired and satisfy policy.",
+        "Generate session identifiers using a vetted cryptographically secure mechanism. Rotate the session identifier after sign-in or meaningful privilege elevation so that earlier identifiers do not continue as authenticated sessions. In an HTTPS deployment, appropriate Secure and HttpOnly cookie attributes help restrict transmission and script access respectively. SameSite settings can reduce certain cross-site request risks, but applications still need suitable CSRF protection for state-changing cookie-authenticated requests. Determine cookie scope and expiry deliberately rather than making them accessible to every path or domain unnecessarily.",
+        "Do not put secret credentials or session identifiers in URLs. They can be propagated through routine browser history, support screenshots or logs. Keep appropriate account recovery and session events in security records without recording secret values. When a security-relevant action requires renewed authentication, explain the reason to the user before requesting it through the trusted interface.",
+        "Consider a student using a shared computer at a library. At nine in the morning, the student signs in and creates a private note. At nine fifteen, the student selects the logout control. At nine twenty, another library visitor opens the same browser. The correct behavior is that this visitor must establish a separate authenticated session before reading their own private notes. The previous student’s authenticated session should not be revived because the browser remembers the page address. A developer therefore needs to check both the server’s logout handler and the way sensitive responses are cached. Appropriate cache directives can help prevent private content from remaining available through ordinary browser navigation; the exact choice depends on the application and its data sensitivity. A logout screen alone is not evidence that the private content is protected.",
+        "Now change the example. The student signs in on a personal laptop and on a phone. If the student logs out from the laptop, the application might invalidate only that device’s session, depending on its documented policy. If the student reports a lost phone, an account control might allow revocation of that phone’s session without disrupting the laptop. In an account compromise case, broader revocation may be appropriate. Make the difference between signing out here and signing out everywhere explicit to users. A session record can contain a creation time, expiration information and a limited device description that helps the account owner identify the relevant session. Do not expose the raw session secret in that screen. Test each revocation operation with two independent test clients and verify the actual protected responses on the client whose session was revoked."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Session event",
+            "Expected server action",
+            "Expected browser result"
+          ],
+          "rows": [
+            [
+              "Before sign-in",
+              "No authenticated session exists",
+              "Public resources only"
+            ],
+            [
+              "Valid credentials and required factor checks",
+              "Establish fresh authenticated session",
+              "Cookie associated with verified account"
+            ],
+            [
+              "Private resource requested",
+              "Validate session and permission for that resource",
+              "Resource or appropriate refusal"
+            ],
+            [
+              "Idle or absolute time limit reached",
+              "Treat session as expired",
+              "Sign-in required again"
+            ],
+            [
+              "Logout",
+              "Invalidate applicable server-side session and remove cookie",
+              "Previous session no longer grants access"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Worked design: the notes application",
+      "paragraphs": [
+        "Consider the following defensive pseudocode for a fictional reading notes service, not a deployable replacement for a maintained library. The registration handler validates the requested account fields and sends any required contact verification through the established account system. The authentication handler accepts the credentials through HTTPS, invokes the trusted authenticator verifier, completes any required independent factor and establishes a fresh session only after all checks succeed. On failure it returns a consistent appropriate message and applies the configured attempt policy. Do not reveal whether a particular private account exists through a difference in a public error message.",
+        "The private notes handler receives a request containing a note identifier. The authentication middleware resolves the current account from the valid session. The authorization layer asks the data service for a note matching both that identifier and the authenticated owner or permitted collaborator. The response contains only data the account is authorized to read. The handler does not trust an owner identifier submitted by the browser. The same principle applies to editing, deleting and listing notes. A browser interface can conveniently hide unavailable operations, but the server is still responsible for enforcing restrictions.",
+        "For example, Ari creates a note about a novel and stores it under account A. Jules has account J and can read a different note. The public interface has a button labeled My notes. A correct implementation queries notes for the authenticated account, not for an account ID chosen by the browser. If Jules asks for Ari's private note, the service must deny the request unless sharing has been granted. The application should also ensure that the response error and surrounding metadata do not reveal private contents or unrelated account information."
+      ]
+    },
+    {
+      "heading": "Recovery, factor changes and federation",
+      "paragraphs": [
+        "Recovery is part of the authentication design. A user who forgets a password needs a way to regain control, but the someone who requests a reset is not necessarily the account owner. Use a vetted recovery mechanism with short-lived, appropriately generated single-use tokens and protections against abuse. Do not return reset tokens in a public response or log them. A public recovery request can return a consistent message that does not disclose whether the address is registered. Provide clear instructions to legitimate users and review recovery delivery and failure cases.",
+        "Changing authenticators, recovery addresses or sensitive account details can alter who controls an account. Require suitable renewed authentication and authorization for changes. Provide carefully designed notification and session revocation policies if compromise is suspected. Avoid relying on publicly discoverable biographical questions as strong evidence of ownership. Also consider users who lose access to a device: legitimate recovery should be planned and tested before a real emergency, not invented by support staff at the last minute.",
+        "Federated authentication can let an application rely on an established identity provider. OpenID Connect is a protocol commonly used for identity information over an OAuth-based flow; OAuth authorization alone is not a general identity verification protocol. Use a mature integration that verifies the provider, intended audience, token validity and required transaction context. The application's own role and resource permissions are still its responsibility. A successful sign-in from the provider does not automatically grant administrative rights. When choosing integration settings, follow the current provider and library documentation rather than copying an old snippet."
+      ]
+    },
+    {
+      "heading": "Test the behavior, not only the screen",
+      "paragraphs": [
+        "A defensive development team should test isolated accounts and synthetic data before releasing authentication functionality. Create two ordinary test accounts and an authorized test administrator with documented permissions. Establish a clean environment using test credentials, never real customer passwords or production tokens. For each test, record the starting state, the action, the expected result and the observed result. Where practical automate repeatable cases and keep manual checks for accessibility and clarity.",
+        "An authentication feature needs accessibility as well as security. A password field should have a meaningful label, and a sign-in error should be discoverable with keyboard and assistive technology. Ensure a user can paste from a password manager. Do not communicate success or failure using color alone. Give people a clear recovery path that does not demand impossible visual or memory tasks. Test slow connections, interrupted multifactor flows and a return to the sign-in screen after expiry.",
+        "A sensible incident review examines evidence such as unusual failed login patterns or changes to credentials, while protecting personal information. The response should follow the organization's authorized procedure, which may include revoking relevant sessions, arranging recovery and repairing an identified weakness. Do not experimentally probe external systems without permission. All examples in this lesson describe defensive development and testing within a controlled application.",
+        "Review OWASP's Authentication Cheat Sheet, Password Storage Cheat Sheet, Session Management Cheat Sheet and Multifactor Authentication Cheat Sheet before selecting production settings. These are maintained technical references, and recommended parameters may change. The framework here is intentionally independent of an individual language or vendor. The details of a deployed system should be reviewed against the threat model, applicable requirements and verified library behavior."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Test condition",
+            "Expected behavior",
+            "Evidence to inspect"
+          ],
+          "rows": [
+            [
+              "Valid account signs in",
+              "Fresh authenticated state established",
+              "Server session record and protected test page"
+            ],
+            [
+              "Incorrect credential",
+              "No authenticated state established",
+              "Generic failure and rate control test output"
+            ],
+            [
+              "Different account asks for private note",
+              "No unauthorized content returned",
+              "Test response and access decision"
+            ],
+            [
+              "Expired session is presented",
+              "No private resource delivered",
+              "Server expiry decision"
+            ],
+            [
+              "User signs out and reloads private page",
+              "Protected data withheld",
+              "Session invalidation and request result"
+            ],
+            [
+              "Recovery token has already been redeemed",
+              "Another use is refused",
+              "Recovery transaction status without secret logging"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Distinguish an email submitted on the login screen from authentication.",
+          "answer": "It identifies the claimed account. Authentication requires evidence that the requester controls an appropriate authenticator."
+        },
+        {
+          "question": "Ari is logged in but wants Jules's private note. Which additional check is necessary?",
+          "answer": "The service must verify that Ari is authorized to access that note; successful authentication alone is insufficient."
+        },
+        {
+          "question": "Why should two users who choose the same password have different stored verifiers?",
+          "answer": "Independent randomly generated salts make their verifier encodings differ."
+        },
+        {
+          "question": "Choose a storage approach for new passwords.",
+          "answer": "Use a maintained password hashing library with a suitable memory-hard algorithm and configured parameters, not plaintext or one fast ordinary digest."
+        },
+        {
+          "question": "What is the problem with storing authentication secrets in logs?",
+          "answer": "Anyone with access to the logs could obtain sensitive credentials or session material; log necessary events without secret values."
+        },
+        {
+          "question": "Describe the server's response when a session identifier exists but the session is expired.",
+          "answer": "Reject authenticated use of that session and require appropriate renewed authentication."
+        },
+        {
+          "question": "Does password plus PIN necessarily represent multifactor authentication?",
+          "answer": "No. Both are knowledge factors, so they do not independently represent different factor types."
+        },
+        {
+          "question": "What should happen to an old session identifier after login?",
+          "answer": "A fresh authenticated identifier should be established and the earlier identifier must not act as the new authenticated session."
+        },
+        {
+          "question": "Write a suitable public recovery response.",
+          "answer": "If the account can receive recovery instructions, they will be sent through the established contact channel."
+        },
+        {
+          "question": "How should a user be allowed to input a generated password?",
+          "answer": "Permit pasting and ordinary password-manager functionality, while applying appropriate secure verification."
+        },
+        {
+          "question": "What is the expected result when a signed-out user refreshes a private test page?",
+          "answer": "The server should withhold protected data and request authentication rather than trust the prior cookie."
+        },
+        {
+          "question": "Why is a successful provider sign-in not enough to allow administration?",
+          "answer": "The application must separately authorize elevated operations according to its own policy."
+        },
+        {
+          "question": "A tester's account sees a private note belonging to another test account. What next?",
+          "answer": "Record the data access defect using synthetic evidence, restrict the affected feature if appropriate, fix the server-side authorization check and retest."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "Which statement explains authentication?",
+      "options": [
+        "Choosing a page color",
+        "Establishing adequate evidence for a claimed account",
+        "Granting every possible permission",
+        "Storing notes"
+      ],
+      "correct": 1,
+      "explanation": "Authentication concerns verified identity, while permission decisions are separate."
+    },
+    {
+      "question": "Which is appropriate for storing password verifiers?",
+      "options": [
+        "Plain readable passwords",
+        "Reversible labels",
+        "Maintained password hashing with unique salts",
+        "Browser history"
+      ],
+      "correct": 2,
+      "explanation": "Purpose-built password hashing raises the cost of guessing after credential database exposure."
+    },
+    {
+      "question": "Which operation checks whether an account may edit a note?",
+      "options": [
+        "Authorization",
+        "Identification only",
+        "Color selection",
+        "Hash encoding"
+      ],
+      "correct": 0,
+      "explanation": "Authorization determines whether a verified identity can perform a requested action."
+    },
+    {
+      "question": "Which cookie attribute helps restrict access by ordinary browser scripts?",
+      "options": [
+        "Transparent",
+        "Visible",
+        "Public",
+        "HttpOnly"
+      ],
+      "correct": 3,
+      "explanation": "HttpOnly restricts script access to the cookie, though other defenses remain important."
+    },
+    {
+      "question": "What should happen at logout in a server-managed session design?",
+      "options": [
+        "Keep the session active indefinitely",
+        "Invalidate the relevant server-side session and remove its cookie",
+        "Reveal the user's password",
+        "Upgrade the account"
+      ],
+      "correct": 1,
+      "explanation": "Removing the cookie alone may leave the server-side session usable."
+    },
+    {
+      "question": "Why must a recovery token be single-use?",
+      "options": [
+        "To prevent a redeemed token from granting another recovery transaction",
+        "To allow unlimited replay",
+        "To avoid the need for expiration",
+        "To make it public"
+      ],
+      "correct": 0,
+      "explanation": "Redemption should terminate that token's permitted use."
+    },
+    {
+      "question": "Which combination uses distinct authentication factor types?",
+      "options": [
+        "Two passwords",
+        "Password and PIN",
+        "Password and independently controlled appropriate authenticator device",
+        "Username and display name"
+      ],
+      "correct": 2,
+      "explanation": "Knowledge and possession can represent distinct factors."
+    },
+    {
+      "question": "What should determine authorization for a private note from a web request?",
+      "options": [
+        "A visible button",
+        "A browser-supplied owner field",
+        "The user's preferred font",
+        "Server-verified identity and the resource access policy"
+      ],
+      "correct": 3,
+      "explanation": "The server must enforce the permission regardless of user interface behavior."
+    },
+    {
+      "question": "What is a sensible way to test session expiry?",
+      "options": [
+        "Use isolated test accounts and confirm protected requests are refused after expiry",
+        "Borrow a real user's secret",
+        "Disable expiry permanently",
+        "Read an unrelated website's records"
+      ],
+      "correct": 0,
+      "explanation": "Controlled tests support repeatability and protect real users."
+    },
+    {
+      "question": "Which practice best supports maintained authentication implementations?",
+      "options": [
+        "Invent cryptographic protocols from scratch",
+        "Use vetted libraries and current authoritative guidance",
+        "Skip authorization when using federation",
+        "Treat encryption as access control"
+      ],
+      "correct": 1,
+      "explanation": "Mature implementations and maintained guidance reduce avoidable design errors."
+    }
+  ],
+  "summary": [
+    "Authentication verifies a claim; authorization governs actions and resource access.",
+    "Use appropriate authenticators, secure password verification and carefully managed sessions.",
+    "Treat recovery and factor changes as security-sensitive operations, and test with authorized synthetic accounts."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Authentication and sessions",
+      "lang": "en-US",
+      "transcript": "Suppose you build a small website where readers save private notes. A learner types an email address into your form. Have you proved that the learner owns that account? Not yet. The address only tells us which account the visitor claims to be using. Next you ask your trusted authentication service to verify suitable evidence, such as a password or passkey. After it succeeds, we still need another decision. Is this particular reader allowed to see this particular note?\nLet's work through that. Mia is signed in. She wants to open a note she owns. The server finds her valid session and the permission check succeeds. Now imagine the same authenticated reader requests a note belonging to another account with no sharing permission. Should the server send that note? Take a moment. No. Authentication succeeded, but authorization should fail.\nHow does the server remember that Mia signed in? In a common arrangement, a browser cookie carries an unpredictable session identifier. The server looks up the session under that identifier and checks its validity. When Mia signs out, the server should invalidate the relevant session so that the old identifier cannot continue granting access.\nHere is another common mistake: saving a password in a database so you can read it later. Instead, use a trusted password hashing library and its verification routine. Don't write your own cryptographic procedure. Plan for recovery and expired sessions, too. In your practice project, use two fictional accounts and verify that neither can see the other's private notes. Remember the three questions: who claims the account, what proves control, and what may the verified account actually do?",
+      "src": "audio/web-development-010-01.mp3"
+    }
+  ]
+}
