@@ -55,20 +55,23 @@ function completedSteps(s){return Array.isArray(s.completed)?s.completed:[];}
 function details(parent,steps){
  for(const step of steps){if(!step?.details)continue;
   const d=el("details",null,parent,"geti-advanced-step-result");el("summary",step.subject+"  •  "+pct(step.percentage),d);
-  el("p",step.score+" / 150 correct · Weighted points: "+step.weightedScore+" / "+step.weightedMax,d);
+  el("p",step.score+" / 150 correct",d);
   const scroll=el("div",null,d,"geti-advanced-table-wrap"),t=el("table",null,scroll),head=el("thead",null,t),hr=el("tr",null,head);
-  ["Subject","Coefficient","Correct / 15","Score","Weighted"].forEach(v=>el("th",v,hr));
+  ["Subject","Correct / 15","Score"].forEach(v=>el("th",v,hr));
   const b=el("tbody",null,t);
-  step.details.forEach(s=>{const tr=el("tr",null,b);[s.subject,s.coefficient,s.score+" / 15",pct(s.percentage),s.weightedScore+" / "+s.weightedMax].forEach(v=>el("td",String(v),tr));});
+  step.details.forEach(s=>{const tr=el("tr",null,b);[s.subject,s.score+" / 15",pct(s.percentage)].forEach(v=>el("td",String(v),tr));});
  }
 }
 function progress(box,s){
- const done=completedSteps(s).length,grid=el("div",null,box,"geti-advanced-step-grid");
- stepNames().forEach((name,i)=>{const current=i+1===s.step&&!s.finished,finished=i<done;const item=el("div",null,grid,"geti-advanced-step"+(finished?" completed":current&&!s.locked?" current":" locked"));el("strong","Step "+(i+1),item);el("span",name,item);el("small",finished?(s.completed[i].pending?"Result pending":pct(s.completed[i].percentage)):current?(s.locked?"Waiting":"Available"):"Locked",item);});
+ const done=completedSteps(s).length,group=el("div",null,box,"geti-stage-progress geti-advanced-overall-progress");
+ const label=el("div",null,group,"geti-stage-label");el("span","Examination progress",label);el("strong",done+" / 10 steps",label);
+ const bar=el("progress",null,group);bar.max=10;bar.value=done;bar.setAttribute("aria-label","Examination progress");
+ const grid=el("div",null,box,"geti-advanced-step-grid");
+ stepNames().forEach((name,i)=>{const current=i+1===s.step&&!s.finished,finished=i<done;const item=el("div",null,grid,"geti-advanced-step"+(finished?" completed":current&&!s.locked?" current":" locked"));el("strong","Step "+(i+1),item);el("small",finished?(s.completed[i].pending?"Pending":pct(s.completed[i].percentage)):current?(s.locked?"Waiting":"Available"):"Locked",item);});
 }
 async function open(exam,classicFallback=null){
- program=exam;classicResume=classicFallback;if(typeof getiPassedSelectionSequence!=="undefined")++getiPassedSelectionSequence;const g=++generation;busy=false;state=null;const box=shell(exam.toUpperCase(),"10 steps · 10 subjects per step · 15 questions per subject","loading");
- el("p","Checking your secure registration…",box);
+ program=exam;classicResume=classicFallback;if(typeof getiPassedSelectionSequence!=="undefined")++getiPassedSelectionSequence;const g=++generation;busy=false;state=null;const box=shell(exam.toUpperCase(),null,"loading");
+ el("p","Checking registration…",box);
  try{
   const data=await api("advanced_status");
   if(!alive(g))return;
@@ -79,17 +82,16 @@ async function open(exam,classicFallback=null){
  }catch(e){if(alive(g)){box.lastElementChild?.remove();error(box,e);button("TRY AGAIN",box,()=>open(exam,classicFallback));}}
 }
 function form(restart=false){
- const box=shell(program.toUpperCase(),"10 steps · 100 weighted subject assessments · 1,500 questions","registration");
- el("p","Complete one step at a time. The next step opens 24 hours after submission. Your result for each step is available 24 hours after submission. The final weighted result is released 24 hours after Step 10. Minimum overall passing mark: "+(state?.pass_mark||60)+"%.",box);
+ const box=shell(program.toUpperCase(),"10 steps · 24 hours between steps · Pass mark "+(state?.pass_mark||60)+"%","registration");
  const f=el("form",null,box,"registration-form geti-complete-registration-form");
  el("div","Personal Information",f,"geti-reg-section-title");
- const fields=[["full_name","Full name","text",sessionUser?.user_metadata?.full_name||""],["email","Verified email address","email",sessionUser?.email||""],["country","Country of residence","text",""],["nationality","Nationality","text",""]];
- fields.forEach(([key,label,type,value])=>{const l=el("label",null,f,"geti-reg-field");el("span",label+" *",l);const i=el("input",null,l);i.name=key;i.type=type;i.value=value;i.required=true;i.autocomplete=key==="full_name"?"name":key==="email"?"email":"off";if(key==="email")i.readOnly=true;});
- const l=el("label",null,f,"geti-reg-consent"),check=el("input",null,l);check.type="checkbox";check.required=true;check.name="confirmed";el("span"," I confirm that these details are accurate and belong to me.",l);
- const b=el("button","REGISTER AND START STEP 1",f,"btn btn-gold");b.type="submit";
- f.onsubmit=async e=>{e.preventDefault();if(busy)return;const g=generation;busy=true;b.disabled=true;b.textContent="Registering…";try{const registration=Object.fromEntries(new FormData(f));registration.confirmed=check.checked;const data=await api("advanced_start",{registration,restart});if(alive(g)){state=data;renderState();}}catch(e){if(alive(g))error(box,e);}finally{if(g===generation){busy=false;b.disabled=false;b.textContent="REGISTER AND START STEP 1";}}};
- const ledger=el("details",null,box,"geti-advanced-step-result");el("summary","Subjects and coefficients (each step)",ledger);subjectNames().forEach((s,i)=>el("p",s+" — coefficient "+(i+1),ledger));
- el("h3","Examination steps",box);progress(box,{step:1,completed:[],locked:false,finished:false});
+ const fields=[["full_name","Full Name","text",sessionUser?.user_metadata?.full_name||"","name"],["email","Email Address","email",sessionUser?.email||"","email"],["country","Country of Residence","text","","country-name"],["nationality","Nationality","text","","off"]];
+ fields.forEach(([key,label,type,value,autocomplete])=>{const l=el("label",null,f,"geti-reg-field");el("span",label+" *",l);const i=el("input",null,l);i.name=key;i.type=type;i.value=value;i.placeholder=label;i.required=true;i.autocomplete=autocomplete;if(key==="email")i.readOnly=true;});
+ const hours=Number(state?.exam_hours)||Number(getiPassedExamKey(program).split("|").pop());
+ if(hours){const l=el("label",null,f,"geti-reg-field geti-reg-hours");el("span","Exam Hours *",l);const i=el("input",null,l);i.type="text";i.value=hours+" Hours";i.readOnly=true;i.setAttribute("aria-label","Exam Hours");}
+ const l=el("label",null,f,"geti-reg-consent"),check=el("input",null,l);check.type="checkbox";check.required=true;check.name="confirmed";el("span"," I confirm that the information provided is accurate and belongs to me. *",l);
+ const b=el("button","REGISTER & START EXAM",f,"btn btn-gold");b.type="submit";
+ f.onsubmit=async e=>{e.preventDefault();if(busy)return;const g=generation;busy=true;b.disabled=true;b.textContent="Registering…";try{const registration=Object.fromEntries(new FormData(f));registration.confirmed=check.checked;const data=await api("advanced_start",{registration,restart});if(alive(g)){state=data;busy=false;if(state.exists&&!state.locked&&!state.finished&&state.questions?.length)startCurrentStep();else renderState();}}catch(e){if(alive(g))error(box,e);}finally{if(g===generation){busy=false;b.disabled=false;b.textContent="REGISTER & START EXAM";}}};
 }
 function renderState(){
  if(!state.exists){form();return;}
@@ -99,17 +101,22 @@ function renderState(){
  if(state.locked){
   const submittedStep=state.finished?10:state.step-1;
   el("h3","Step "+submittedStep+" submitted successfully",box);
-  el("p",state.finished?"Your final examination result is under verification and will be available 24 hours after Step 10.":"Your Step "+submittedStep+" result is under verification. The result and access to Step "+state.step+" will be available 24 hours after submission.",box);
+  el("p",state.finished?"Final result available in 24 hours.":"Step "+state.step+" opens in 24 hours.",box);
   const next=el("p",null,box,"geti-advanced-countdown");const offset=Date.parse(state.server_now)-Date.now(),unlock=Date.parse(state.unlock_at);
   el("p",(state.finished?"Final result available: ":"Next access: ")+new Date(unlock).toLocaleString(),box);
   const g=generation,refresh=button("CHECK AVAILABILITY",box,()=>open(program,classicResume));
   const tick=()=>{if(!alive(g)){stopTimer();return;}const ms=Math.max(0,unlock-(Date.now()+offset)),n=Math.ceil(ms/1000);next.textContent=ms>0?String(Math.floor(n/3600)).padStart(2,"0")+":"+String(Math.floor(n/60)%60).padStart(2,"0")+":"+String(n%60).padStart(2,"0"):(state.finished?"Your final result is ready to check":"Step "+state.step+" is ready to check");if(!ms){stopTimer();refresh.textContent=state.finished?"VIEW FINAL RESULT":"OPEN STEP "+state.step;}};
   tick();if(unlock>Date.now()+offset)timer=setInterval(tick,1000);
  }else{
-  el("h3","Step "+state.step+" — "+stepNames()[state.step-1],box);
-  const count=Object.keys(state.answers||{}).length;el("p",count+" / 150 answers saved. You can leave and return without losing saved progress.",box);
-  button(count?"RESUME STEP "+state.step:"START STEP "+state.step,box,()=>{position=state.questions.findIndex(q=>state.answers[q.id]===undefined);if(position<0)position=state.questions.length-1;question();});
+  el("h3","Step "+state.step,box);
+  const count=Object.keys(state.answers||{}).length;el("p",count+" / 150 answers saved",box);
+  button(count?"RESUME STEP "+state.step:"START STEP "+state.step,box,startCurrentStep);
  }
+}
+function startCurrentStep(){
+ const unanswered=state.questions.findIndex(q=>state.answers[q.id]===undefined);
+ if(unanswered<0)return review();
+ position=unanswered;question();
 }
 function question(){
  const q=state.questions[position];if(!q)return review();
@@ -118,11 +125,9 @@ function question(){
  const header=el("div",null,box,"exam-progress geti-advanced-question-header");
  [program.toUpperCase(),"Step "+state.step+" / 10","Subject "+(Math.floor(position/15)+1)+" / 10","Question "+(position%15+1)+" / 15"].forEach(label=>el("span",label,header));
  el("h2",q.subject,box,"exam-title");
- el("p",stepNames()[state.step-1]+" · Coefficient "+q.coefficient,box,"geti-advanced-meta");
  const status=el("div",null,box,"geti-stage-progress");
- const label=el("div",null,status,"geti-stage-label");el("span","Step "+state.step+" progression",label);el("strong",Math.round(total/150*100)+"% completed",label);
+ const label=el("div",null,status,"geti-stage-label");el("span",total+" / 150 answered",label);el("strong",Math.round(total/150*100)+"%",label);
  const bar=el("progress",null,status);bar.max=150;bar.value=total;bar.setAttribute("aria-label","Step progress");
- el("small",total+" of 150 answers saved",status);
  el("div",(position%15+1)+". "+q.question,box,"question-text geti-advanced-question");
  const options=el("div",null,box,"geti-advanced-options geti-special-options"),selection=state.answers[q.id];
  q.options.forEach((v,i)=>{const b=button(null,options,()=>save(i),"option expert-option geti-advanced-option"+(selection===i?" selected":""));el("strong",String.fromCharCode(65+i)+". ",b);b.append(document.createTextNode(v));b.setAttribute("aria-pressed",String(selection===i));b.disabled=busy;});
@@ -138,11 +143,11 @@ function question(){
  }
 }
 function review(){
- const box=shell("REVIEW STEP "+state.step,"Confirm all your answers before final submission.","review");box.classList.add("exam-question");
+ const box=shell("REVIEW STEP "+state.step,null,"review");box.classList.add("exam-question");
  const count=Object.keys(state.answers).length;el("h3",count+" / 150 questions answered",box);
  const grid=el("div",null,box,"geti-advanced-review");
  state.questions.forEach((q,i)=>{const answered=state.answers[q.id]!==undefined,b=button(String(i+1),grid,()=>{position=i;question();},"geti-advanced-jump"+(answered?" answered":""));b.setAttribute("aria-label","Question "+(i+1)+(answered?", answered":", unanswered"));});
- el("p",state.step===10?"After submission, your final weighted result will be available in 24 hours.":"After submission, this step is permanently closed. Your result and the next step are available in 24 hours.",box);
+ el("p",state.step===10?"Final result in 24 hours.":"Submitted steps cannot be changed. Next step opens in 24 hours.",box);
  const submit=button("SUBMIT STEP "+state.step,box,async()=>{
   if(busy||!confirm("Submit Step "+state.step+"? Submitted answers cannot be changed."))return;
   const g=generation;busy=true;box.querySelectorAll("button").forEach(b=>b.disabled=true);try{const data=await api("advanced_submit",{candidate_id:state.candidate_id,step:state.step});if(alive(g)){state=data;busy=false;renderState();}}catch(e){if(alive(g)){busy=false;review();const fresh=panel().querySelector(".geti-advanced-screen");error(fresh,e);button("RELOAD SAVED PROGRESS",fresh,()=>open(program,classicResume),"btn");}}finally{if(g===generation){busy=false;submit.disabled=false;}}
@@ -150,7 +155,7 @@ function review(){
  button("BACK TO QUESTIONS",box,()=>{position=Math.max(0,state.questions.findIndex(q=>state.answers[q.id]===undefined));question();},"btn");
 }
 async function finalize(){
- const box=shell("FINAL EXAMINATION RESULT","All ten steps have been submitted. Finalising your official result…","final");
+ const box=shell("FINAL EXAMINATION RESULT","Preparing your result…","final");
  const g=generation;try{const data=await api("advanced_finalize",{candidate_id:state.candidate_id});if(!data.result)throw Error("The final result has not yet been saved.");if(alive(g)){state.result=data.result;finalScreen();}}catch(e){if(alive(g)){error(box,e);button("RETRY FINAL RESULT",box,finalize);}}
 }
 function finalScreen(){
@@ -159,10 +164,10 @@ function finalScreen(){
  const box=shell("FINAL EXAMINATION RESULT",r.name+" · "+program+" · "+r.candidate_id,"final");
  const max=steps.reduce((n,s)=>n+Number(s.weightedMax||0),0),points=steps.reduce((n,s)=>n+Number(s.weightedScore||0),0),value=max?points/max*100:Number(r.percentage);
  el("div",pct(value),box,"final-score");el("h2",r.status,box,r.status==="PASSED"?"pass":"fail");
- if(max){el("p","Total weighted points: "+points+" / "+max+" · Final grade / 20: "+(value/5).toFixed(2),box);el("p","Final score = sum of weighted subject points ÷ sum of maximum weighted points × 100.",box);}
+ if(max)el("p","Final grade: "+(value/5).toFixed(2)+" / 20",box);
  details(box,steps);
- if(r.status==="PASSED"){el("p","Your examination is complete. Open My Result to submit your certificate application. The existing verification and three-hour release rules apply.",box);button("GET MY CERTIFICATE",box,()=>window.openMyResult());}
- else{el("p","The required "+(state.pass_mark||60)+"% overall passing mark was not reached. You may register for a new ten-step attempt.",box);button("START A NEW ATTEMPT",box,()=>form(true));}
+ if(r.status==="PASSED"){el("p","Your examination is complete.",box);button("GET MY CERTIFICATE",box,()=>window.openMyResult());}
+ else{el("p","Pass mark: "+(state.pass_mark||60)+"%",box);button("START A NEW ATTEMPT",box,()=>form(true));}
  button("MY RESULT",box,()=>window.openMyResult(),"btn");
 }
 // Route selected teaching courses through the authenticated, server-graded engine.
@@ -202,8 +207,9 @@ if(typeof previous==="function")window.renderMyResults=function(results,user){
  const res=previous.apply(this,arguments);
  const rows=Array.isArray(results)?results.slice().sort((a,b)=>(Date.parse(b.created_at||b.completed_at||b.date)||0)-(Date.parse(a.created_at||a.completed_at||a.date)||0)):[];
  const cards=document.querySelectorAll("#myResultBody .myresult-card");
- rows.forEach((r,i)=>{const steps=r.subjects;if(!cards[i]||!Array.isArray(steps)||steps.length!==10||!steps.every(s=>s.step&&Array.isArray(s.details)))return;const node=el("section",null,cards[i],"geti-advanced-history");const max=steps.reduce((n,s)=>n+s.weightedMax,0),points=steps.reduce((n,s)=>n+s.weightedScore,0);el("h3","Detailed weighted result — "+pct(points/max*100),node);el("p",points+" / "+max+" weighted points · "+(points/max*20).toFixed(2)+" / 20",node);details(node,steps);});
+ rows.forEach((r,i)=>{const steps=r.subjects;if(!cards[i]||!Array.isArray(steps)||steps.length!==10||!steps.every(s=>s.step&&Array.isArray(s.details)))return;const node=el("section",null,cards[i],"geti-advanced-history");const max=steps.reduce((n,s)=>n+s.weightedMax,0),points=steps.reduce((n,s)=>n+s.weightedScore,0);el("h3","Examination result — "+pct(points/max*100),node);el("p","Final grade: "+(points/max*20).toFixed(2)+" / 20",node);details(node,steps);});
  return res;
 };
 })();
+
 
