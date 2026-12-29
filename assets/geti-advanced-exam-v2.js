@@ -12,6 +12,61 @@ function teachingSelection(exam,title,hours){
  }
  return null;
 }
+// Static HTML owns the visible question text and choices. The authenticated
+// server still supplies the assigned question IDs, answer order and grading.
+const htmlBankCache=new Map();
+let htmlBankManifest=null;
+function htmlBankKind(exam){
+ if(exam==="English Proficiency Exam")return "english proficiency";
+ if(exam==="Expert Exam")return "expert";
+ const teaching=teachingSelection(exam,exam);
+ return teaching?"teaching:"+teaching.key.split("|")[0]:null;
+}
+function getHtmlBankManifest(){
+ if(htmlBankManifest)return htmlBankManifest;
+ try{
+  const item=document.getElementById("geti-html-exam-bank-manifest"),manifest=JSON.parse(item?.textContent||"null");
+  if(manifest?.version===1&&manifest.banks&&typeof manifest.banks==="object")htmlBankManifest=manifest;
+ }catch{}
+ return htmlBankManifest;
+}
+function prefetchHtmlBank(exam){
+ const kind=htmlBankKind(exam),entry=kind&&getHtmlBankManifest()?.banks[kind];
+ if(!entry||entry.steps!==10||entry.questions!==1500||!/^\/assets\/exam-banks-v1\/[a-z0-9-]+\.html$/.test(entry.path)||typeof fetch!=="function")return;
+ const existing=htmlBankCache.get(kind);
+ if(existing&&(existing.steps||existing.loading||Date.now()-existing.failedAt<60000))return;
+ const bank={steps:null,loading:true,failedAt:0};htmlBankCache.set(kind,bank);
+ (async()=>{
+  try{
+   const options={cache:"force-cache",credentials:"same-origin"};
+   if(typeof AbortSignal!=="undefined"&&typeof AbortSignal.timeout==="function")options.signal=AbortSignal.timeout(10000);
+   const response=await fetch(entry.path,options);
+   if(!response.ok)throw Error("HTML question bank unavailable");
+   const html=await response.text(),marker='<script type="application/json" id="geti-exam-bank">',start=html.indexOf(marker),end=html.indexOf("</script>",start+marker.length);
+   if(start<0||end<0)throw Error("Invalid HTML question bank");
+   const data=JSON.parse(html.slice(start+marker.length,end));
+   if(data.version!==1||data.kind!==kind||!Array.isArray(data.steps)||data.steps.length!==10)throw Error("Mismatched question bank");
+   const ids=new Set(),steps=data.steps.map(items=>{
+    if(!Array.isArray(items)||items.length!==150)throw Error("Incomplete step");
+    const map=new Map();
+    for(const row of items){
+     if(!Array.isArray(row)||row.length!==4||typeof row[0]!=="string"||ids.has(row[0])||typeof row[1]!=="string"||typeof row[2]!=="string"||!Array.isArray(row[3])||row[3].length!==4||row[3].some(v=>typeof v!=="string")||new Set(row[3]).size!==4)throw Error("Invalid question");
+     ids.add(row[0]);map.set(row[0],row);
+    }
+    return map;
+   });
+   bank.steps=steps;
+  }catch{bank.failedAt=Date.now();}
+  finally{bank.loading=false;}
+ })();
+}
+function htmlDisplayQuestion(remote,exam,step){
+ const kind=htmlBankKind(exam),row=htmlBankCache.get(kind)?.steps?.[step-1]?.get(remote.id);
+ // Match the server-assigned version before selecting the static text. A stale
+ // or missing HTML file can never change an answer choice or its index.
+ if(!row||row[1]!==remote.subject||row[2]!==remote.question||!Array.isArray(remote.options)||remote.options.length!==4||new Set(remote.options).size!==4||remote.options.some(v=>!row[3].includes(v)))return {question:remote,source:"server"};
+ return {question:{id:remote.id,subject:row[1],question:row[2],options:remote.options.map(v=>row[3].find(choice=>choice===v))},source:"html"};
+}
 let generation=0,timer=null,program="",state=null,position=0,busy=false,sessionUser=null,classicResume=null;
 const stepNames=()=>state?.step_names||names;
 const subjectNames=()=>state?.subject_names||subjects;
@@ -76,7 +131,7 @@ async function open(exam,classicFallback=null,prefill={}){
  sessionUser=cached?.user?.email_confirmed_at?cached.user:null;
  // Render the usable registration form synchronously, before starting the network check.
  // The action is still guarded until the server confirms this is a new attempt.
- const view=form(false,true,prefill);let checking=false;
+ const view=form(false,true,prefill);let checking=false;prefetchHtmlBank(exam);
  async function verify(){
   if(checking||!alive(g)||!view.box.isConnected)return;
   checking=true;view.pending();
@@ -162,8 +217,9 @@ function startCurrentStep(){
  position=unanswered;question();
 }
 function question(){
- const q=state.questions[position];if(!q)return review();
- const box=shell(null,null,"question"),total=Object.keys(state.answers).length;
+ const remote=state.questions[position];if(!remote)return review();
+ const display=htmlDisplayQuestion(remote,program,state.step),q=display.question;
+ const box=shell(null,null,"question"),total=Object.keys(state.answers).length;box.dataset.getiQuestionSource=display.source;
  box.classList.add("exam-question","geti-advanced-question-screen");
  const header=el("div",null,box,"exam-progress geti-advanced-question-header");
  [program.toUpperCase(),"Step "+state.step+" / 10","Subject "+(Math.floor(position/15)+1)+" / 10","Question "+(position%15+1)+" / 15"].forEach(label=>el("span",label,header));
@@ -253,6 +309,7 @@ if(typeof previous==="function")window.renderMyResults=function(results,user){
  return res;
 };
 })();
+
 
 
 
