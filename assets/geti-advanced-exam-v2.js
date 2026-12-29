@@ -47,8 +47,8 @@ function shell(title,subtitle,phase="steps"){
 }
 function error(box,err){let n=box.querySelector(".geti-advanced-error");if(!n)n=el("p",null,box,"geti-advanced-error");n.setAttribute("role","alert");n.textContent=String(err?.message||err||"Unable to connect. Please retry.");}
 async function api(action,data={}){
- const requestedProgram=program;const session=await getiRegistrationSession();
- sessionUser=session.user;
+ const requestedProgram=program,requestGeneration=generation;const session=await getiRegistrationSession(action==="advanced_start"?data.registration?.email:undefined);
+ if(requestGeneration===generation&&requestedProgram===program)sessionUser=session.user;
  return await getiFetchJson(GETI_EXAM_FUNCTION,{method:"POST",headers:{"Content-Type":"application/json","apikey":GETI_SUPABASE_KEY,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({action,program:requestedProgram,...data})});
 }
 function completedSteps(s){return Array.isArray(s.completed)?s.completed:[];}
@@ -69,29 +69,63 @@ function progress(box,s){
  const grid=el("div",null,box,"geti-advanced-step-grid");
  stepNames().forEach((name,i)=>{const current=i+1===s.step&&!s.finished,finished=i<done;const item=el("div",null,grid,"geti-advanced-step"+(finished?" completed":current&&!s.locked?" current":" locked"));el("strong","Step "+(i+1),item);el("small",finished?(s.completed[i].pending?"Pending":pct(s.completed[i].percentage)):current?(s.locked?"Waiting":"Available"):"Locked",item);});
 }
-async function open(exam,classicFallback=null){
- program=exam;classicResume=classicFallback;if(typeof getiPassedSelectionSequence!=="undefined")++getiPassedSelectionSequence;const g=++generation;busy=false;state=null;const box=shell(exam.toUpperCase(),null,"loading");
- el("p","Checking registration…",box);
- try{
-  const data=await api("advanced_status");
-  if(!alive(g))return;
-  if(data.legacy&&classicFallback){classicFallback();return;}
-  if(data.legacy)throw Error("Reopen your original examination selection.");
-  if(data.not_enabled)throw Error("The ten-step examination is temporarily unavailable. Please try again later.");
-  state=data;renderState();
- }catch(e){if(alive(g)){box.lastElementChild?.remove();error(box,e);button("TRY AGAIN",box,()=>open(exam,classicFallback));}}
+async function open(exam,classicFallback=null,prefill={}){
+ program=exam;classicResume=classicFallback;if(typeof getiPassedSelectionSequence!=="undefined")++getiPassedSelectionSequence;
+ const g=++generation;busy=false;state=null;
+ const cached=typeof getiUsableSession==="function"?getiUsableSession():null;
+ sessionUser=cached?.user?.email_confirmed_at?cached.user:null;
+ // Render the usable registration form synchronously, before starting the network check.
+ // The action is still guarded until the server confirms this is a new attempt.
+ const view=form(false,true,prefill);let checking=false;
+ async function verify(){
+  if(checking||!alive(g)||!view.box.isConnected)return;
+  checking=true;view.pending();
+  try{
+   const data=await api("advanced_status");
+   if(!alive(g)||!view.box.isConnected)return;
+   if(data.legacy&&classicFallback){classicFallback();return;}
+   if(data.legacy)throw Error("Reopen your original examination selection.");
+   if(data.not_enabled)throw Error("The ten-step examination is temporarily unavailable. Please try again later.");
+   state=data;
+   if(state.exists)renderState();else view.ready();
+  }catch(e){
+   if(alive(g)&&view.box.isConnected)view.failed(e,verify);
+  }finally{checking=false;}
+ }
+ await verify();
 }
-function form(restart=false){
- const box=shell(program.toUpperCase(),"10 steps · 24 hours between steps · Pass mark "+(state?.pass_mark||60)+"%","registration");
+function form(restart=false,initiallyPending=false,prefill={}){
+ const passMark=()=>state?.pass_mark??(dedicatedExam()?60:90);
+ const caption=()=>"10 steps · 24 hours between steps · Pass mark "+passMark()+"%";
+ const box=shell(program.toUpperCase(),caption(),"registration");
  const f=el("form",null,box,"registration-form geti-complete-registration-form");
  el("div","Personal Information",f,"geti-reg-section-title");
- const fields=[["full_name","Full Name","text",sessionUser?.user_metadata?.full_name||"","name"],["email","Email Address","email",sessionUser?.email||"","email"],["country","Country of Residence","text","","country-name"],["nationality","Nationality","text","","off"]];
- fields.forEach(([key,label,type,value,autocomplete])=>{const l=el("label",null,f,"geti-reg-field");el("span",label+" *",l);const i=el("input",null,l);i.name=key;i.type=type;i.value=value;i.placeholder=label;i.required=true;i.autocomplete=autocomplete;if(key==="email")i.readOnly=true;});
- const hours=Number(state?.exam_hours)||Number(getiPassedExamKey(program).split("|").pop());
- if(hours&&!dedicatedExam()){const l=el("label",null,f,"geti-reg-field geti-reg-hours");el("span","Exam Hours *",l);const i=el("input",null,l);i.type="text";i.value=hours+" Hours";i.readOnly=true;i.setAttribute("aria-label","Exam Hours");}
- const l=el("label",null,f,"geti-reg-consent"),check=el("input",null,l);check.type="checkbox";check.required=true;check.name="confirmed";el("span"," I confirm that the information provided is accurate and belongs to me. *",l);
+ const fields=[["full_name","Full Name","text",prefill.full_name||sessionUser?.user_metadata?.full_name||"","name"],["email","Email Address","email",sessionUser?.email||"","email"],["country","Country of Residence","text",prefill.country||"","country-name"],["nationality","Nationality","text",prefill.nationality||"","off"]];
+ const inputs={};
+ fields.forEach(([key,label,type,value,autocomplete])=>{const l=el("label",null,f,"geti-reg-field");el("span",label+" *",l);const i=el("input",null,l);i.name=key;i.type=type;i.value=value;i.placeholder=label;i.required=true;i.autocomplete=autocomplete;if(key==="email")i.readOnly=true;inputs[key]=i;});
+ const hours=Number(state?.exam_hours)||Number(getiPassedExamKey(program).split("|").pop());let hourInput=null;
+ if(hours&&!dedicatedExam()){const l=el("label",null,f,"geti-reg-field geti-reg-hours");el("span","Exam Hours *",l);hourInput=el("input",null,l);hourInput.type="text";hourInput.value=hours+" Hours";hourInput.readOnly=true;hourInput.setAttribute("aria-label","Exam Hours");}
+ const l=el("label",null,f,"geti-reg-consent"),check=el("input",null,l);check.type="checkbox";check.required=true;check.name="confirmed";check.checked=prefill.confirmed===true;el("span"," I confirm that the information provided is accurate and belongs to me. *",l);
+ const notice=el("div",null,f,"geti-sync-note geti-advanced-registration-status");notice.setAttribute("role","status");
  const b=el("button","REGISTER & START EXAM",f,"btn btn-gold");b.type="submit";
- f.onsubmit=async e=>{e.preventDefault();if(busy)return;const g=generation;busy=true;b.disabled=true;b.textContent="Registering…";try{const registration=Object.fromEntries(new FormData(f));registration.confirmed=check.checked;const data=await api("advanced_start",{registration,restart});if(alive(g)){state=data;busy=false;if(state.exists&&!state.locked&&!state.finished&&state.questions?.length)startCurrentStep();else renderState();}}catch(e){if(alive(g))error(box,e);}finally{if(g===generation){busy=false;b.disabled=false;b.textContent="REGISTER & START EXAM";}}};
+ let verified=!initiallyPending;
+ function pending(){
+  verified=false;b.disabled=true;b.setAttribute("aria-busy","true");notice.hidden=false;notice.textContent="Checking account…";
+ }
+ function ready(){
+  const text=box.querySelector(".exam-subtitle");if(text)text.textContent=caption();
+  if(sessionUser?.email)inputs.email.value=sessionUser.email;
+  if(!inputs.full_name.value&&sessionUser?.user_metadata?.full_name)inputs.full_name.value=sessionUser.user_metadata.full_name;
+  if(hourInput&&state?.exam_hours)hourInput.value=state.exam_hours+" Hours";
+  verified=true;b.disabled=false;b.setAttribute("aria-busy","false");notice.hidden=true;notice.textContent="";
+ }
+ function failed(err,retry){
+  verified=false;b.disabled=true;b.setAttribute("aria-busy","false");notice.hidden=false;notice.textContent=String(err?.message||"Unable to verify account.");
+  button("TRY AGAIN",notice,retry,"btn btn-gold");
+ }
+ if(initiallyPending)pending();else ready();
+ f.onsubmit=async e=>{e.preventDefault();if(busy||!verified||b.disabled)return;const g=generation;busy=true;b.disabled=true;b.textContent="Registering…";try{const registration=Object.fromEntries(new FormData(f));registration.confirmed=check.checked;const data=await api("advanced_start",{registration,restart});if(alive(g)){state=data;busy=false;if(state.exists&&!state.locked&&!state.finished&&state.questions?.length)startCurrentStep();else renderState();}}catch(e){if(alive(g))error(box,e);}finally{if(g===generation){busy=false;b.disabled=false;b.textContent="REGISTER & START EXAM";}}};
+ return {box,pending,ready,failed};
 }
 function renderState(){
  if(!state.exists){form();return;}
@@ -104,7 +138,7 @@ function renderState(){
   el("p",state.finished?"Final result available in 24 hours.":"Step "+state.step+" opens in 24 hours.",box);
   const next=el("p",null,box,"geti-advanced-countdown");const offset=Date.parse(state.server_now)-Date.now(),unlock=Date.parse(state.unlock_at);
   el("p",(state.finished?"Final result available: ":"Next access: ")+new Date(unlock).toLocaleString(),box);
-  const g=generation,refresh=button("CHECK AVAILABILITY",box,()=>open(program,classicResume));
+  const g=generation,refresh=button("CHECK AVAILABILITY",box,()=>refreshCurrent(box,refresh));
   const tick=()=>{if(!alive(g)){stopTimer();return;}const ms=Math.max(0,unlock-(Date.now()+offset)),n=Math.ceil(ms/1000);next.textContent=ms>0?String(Math.floor(n/3600)).padStart(2,"0")+":"+String(Math.floor(n/60)%60).padStart(2,"0")+":"+String(n%60).padStart(2,"0"):(state.finished?"Your final result is ready to check":"Step "+state.step+" is ready to check");if(!ms){stopTimer();refresh.textContent=state.finished?"VIEW FINAL RESULT":"OPEN STEP "+state.step;}};
   tick();if(unlock>Date.now()+offset)timer=setInterval(tick,1000);
  }else{
@@ -112,6 +146,15 @@ function renderState(){
   const count=Object.keys(state.answers||{}).length;el("p",count+" / 150 answers saved",box);
   button(count?"RESUME STEP "+state.step:"START STEP "+state.step,box,startCurrentStep);
  }
+}
+async function refreshCurrent(box,control){
+ if(busy||!control.isConnected)return;
+ const g=generation,original=control.textContent;busy=true;control.disabled=true;control.textContent="Checking…";
+ try{
+  const data=await api("advanced_status");
+  if(alive(g)&&box.isConnected){state=data;busy=false;renderState();}
+ }catch(e){if(alive(g)&&box.isConnected)error(box,e);}
+ finally{if(g===generation){busy=false;control.disabled=false;control.textContent=original;}}
 }
 function startCurrentStep(){
  const unanswered=state.questions.findIndex(q=>state.answers[q.id]===undefined);
@@ -137,6 +180,8 @@ function question(){
  const back=button("BACK TO STEPS",nav,renderState,"btn");back.disabled=busy;
  async function save(i){
   if(busy)return;const g=generation;busy=true;for(const b of box.querySelectorAll("button"))b.disabled=true;
+  const choices=box.querySelectorAll(".geti-advanced-option");choices.forEach((b,index)=>{b.classList.toggle("selected",index===i);b.setAttribute("aria-pressed",String(index===i));});
+  const saving=el("small","Saving answer…",status,"geti-advanced-saving");saving.setAttribute("role","status");
   try{const result=await api("advanced_answer",{candidate_id:state.candidate_id,step:state.step,question_id:q.id,answer:i});if(!result.saved)throw Error("Answer not saved");if(alive(g)){state.answers[q.id]=result.answer;busy=false;if(position<state.questions.length-1){position++;question();}else review();}}
   catch(e){if(alive(g)){busy=false;question();error(panel().querySelector(".geti-advanced-screen"),e);}}
   finally{if(g===generation)busy=false;}
@@ -182,19 +227,12 @@ if(typeof classicSubmit==="function")window.submitGeti30Registration=async funct
  const hours=Number(document.getElementById("g30Hours")?.value||0),exam=geti30State.exam;
  const selected=teachingSelection(exam,"",hours);
  if(!selected)return classicSubmit.apply(this,arguments);
- // An existing low-hour registration form also has an hours dropdown. Check eligibility
- // without destroying that form, and only route when the server confirms availability.
+ // An existing registration form can select a different duration. Carry over
+ // its entered fields and open the same verified form immediately, without two status requests.
  const before=panel()?.querySelector(".registration-form"),args=arguments,that=this;
  if(!before)return classicSubmit.apply(this,args);
- const btn=before.querySelector("button");if(btn?.disabled)return;if(btn)btn.disabled=true;
- try{
-  program=selected.title;const data=await api("advanced_status");
-  if(!before.isConnected)return;
-  if(data.legacy){if(btn)btn.disabled=false;return classicSubmit.apply(that,args);}
-  if(data.not_enabled)throw Error("The ten-step examination is temporarily unavailable. Please try again later.");
-  return open(selected.title,()=>{classicOpen.call(that,selected.exam,{title:selected.title,hours:selected.hours});});
- }catch(e){if(before.isConnected){let err=before.querySelector(".geti-advanced-error");if(!err)err=el("p",null,before,"geti-advanced-error");err.textContent=String(e?.message||e);err.setAttribute("role","alert");}}
- finally{if(btn?.isConnected)btn.disabled=false;}
+ const prefill={full_name:document.getElementById("g30Name")?.value||"",country:document.getElementById("g30Country")?.value||"",nationality:document.getElementById("g30Nationality")?.value||"",confirmed:!!document.getElementById("g30Consent")?.checked};
+ return open(selected.title,()=>classicOpen.call(that,selected.exam,{title:selected.title,hours:selected.hours}),prefill);
 };
 if(typeof GETI_TEYL_COURSES!=="undefined")for(const hours of teachingHours){
  if(!GETI_TEYL_COURSES.some(c=>c.hours===hours))GETI_TEYL_COURSES.push({hours,title:hours+"-Hour TEYL",description:"Advanced young learner teaching programme",level:hours>=300?"C2":"C1"});
@@ -215,6 +253,7 @@ if(typeof previous==="function")window.renderMyResults=function(results,user){
  return res;
 };
 })();
+
 
 
 
