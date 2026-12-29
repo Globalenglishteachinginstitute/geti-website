@@ -131,17 +131,16 @@ function finalScreen(){
 }
 // Route selected teaching courses through the authenticated, server-graded engine.
 const classicOpen=window.openGeti30Registration,classicSubmit=window.submitGeti30Registration;
-let legacyKey=null;
 if(typeof classicOpen==="function")window.openGeti30Registration=function(exam,course){
  const selected=teachingSelection(exam,course?.title,course?.hours);
  if(!selected)return classicOpen.apply(this,arguments);
  const args=arguments,that=this;
- return open(selected.title,()=>{legacyKey=selected.key;classicOpen.apply(that,args);});
+ return open(selected.title,()=>{classicOpen.apply(that,args);});
 };
 if(typeof classicSubmit==="function")window.submitGeti30Registration=async function(){
  const hours=Number(document.getElementById("g30Hours")?.value||0),exam=geti30State.exam;
  const selected=teachingSelection(exam,"",hours);
- if(!selected||selected.key===legacyKey)return classicSubmit.apply(this,arguments);
+ if(!selected)return classicSubmit.apply(this,arguments);
  // An existing low-hour registration form also has an hours dropdown. Check eligibility
  // without destroying that form, and only route when the server confirms availability.
  const before=panel()?.querySelector(".registration-form"),args=arguments,that=this;
@@ -150,8 +149,8 @@ if(typeof classicSubmit==="function")window.submitGeti30Registration=async funct
  try{
   program=selected.title;const data=await api("advanced_status");
   if(!before.isConnected)return;
-  if(data.legacy||data.not_enabled){legacyKey=selected.key;if(btn)btn.disabled=false;return classicSubmit.apply(that,args);}
-  return open(selected.title,()=>{legacyKey=selected.key;classicOpen.call(that,selected.exam,{title:selected.title,hours:selected.hours});});
+  if(data.legacy||data.not_enabled){if(btn)btn.disabled=false;return classicSubmit.apply(that,args);}
+  return open(selected.title,()=>{classicOpen.call(that,selected.exam,{title:selected.title,hours:selected.hours});});
  }catch(e){if(before.isConnected){let err=before.querySelector(".geti-advanced-error");if(!err)err=el("p",null,before,"geti-advanced-error");err.textContent=String(e?.message||e);err.setAttribute("role","alert");}}
  finally{if(btn?.isConnected)btn.disabled=false;}
 };
