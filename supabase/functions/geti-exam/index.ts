@@ -1,4 +1,5 @@
 import postgres from "npm:postgres@3.4.7";
+import {flatQuestions,publicFlatQuestions,scoreFlatSubject} from "./flat-bank.ts";
 import {teachingKindFromKey,teachingInfo,validateTeachingBank,TEACHING_STEPS} from "./teaching-config.ts";
 import {advancedQuestions, scoreAdvancedStep, finalAdvanced, advancedReleaseAt, releasedAdvancedSteps} from "./advanced-bank.ts";
 
@@ -1281,13 +1282,35 @@ async function advancedAction(req:Request,body:any,action:string){
    const now=(await tx`select now() as now`)[0].now;
    const passedRows=await tx`select * from public.exam_results where (user_id=${user.id}::uuid or lower(trim(email))=${email}) and status='PASSED' order by created_at desc`;
    const passed=passedRows.find(r=>advancedKind(r.program,r.exam_hours)===kind);
-   if(passed)return {status:200,data:{...advancedMetadata(kind),exists:true,finished:true,result:passed,already_passed:true,completed:Array.isArray(passed.subjects)&&passed.subjects.every(s=>s.step)?passed.subjects:[],server_now:new Date(now).toISOString()}};
+   if(passed){
+    if(await flatEnabled(tx)){
+     const flat=await tx`select 1 from public.geti_flat_exam_attempts where candidate_id=${passed.candidate_id} and user_id=${user.id}::uuid limit 1`;
+     if(flat.length)return {status:200,data:{flat:true,...flatMetadata(kind)}};
+    }
+    return {status:200,data:{...advancedMetadata(kind),exists:true,finished:true,result:passed,already_passed:true,completed:Array.isArray(passed.subjects)&&passed.subjects.every(s=>s.step)?passed.subjects:[],server_now:new Date(now).toISOString()}};
+   }
    let rows=await tx`select a.* from public.geti_advanced_exam_attempts a join public.exam_registrations r using(candidate_id) where a.user_id=${user.id}::uuid and a.kind=${kind} and r.deleted_at is null and lower(trim(r.email))=${email} order by a.created_at desc limit 1 for update of a`;
    let row=rows[0]||null;
    let result=row?(await tx`select * from public.exam_results where candidate_id=${row.candidate_id} and user_id=${user.id}::uuid limit 1`)[0]||null:null;
+   if(await flatEnabled(tx)){
+    const oldComplete=!!row&&!!row.finished_at&&result?.status==="FAILED";
+    if(!row||oldComplete){
+     if(action==="advanced_status"){
+      if(!row&&teachingInfo(kind)){
+       const flat=await tx`select 1 from public.geti_flat_exam_attempts a join public.exam_registrations r using(candidate_id) where a.user_id=${user.id}::uuid and a.kind=${kind} and r.deleted_at is null limit 1`;
+       if(!flat.length){
+        const regs=await tx`select r.candidate_id,r.exam_name,r.exam_hours from public.exam_registrations r where lower(trim(r.email))=${email} and r.deleted_at is null and r.status='REGISTERED' and not exists(select 1 from public.exam_results e where e.candidate_id=r.candidate_id) and not exists(select 1 from public.geti_advanced_exam_attempts a where a.candidate_id=r.candidate_id) and not exists(select 1 from public.geti_flat_exam_attempts a where a.candidate_id=r.candidate_id) order by r.created_at desc`;
+        if(regs.some(r=>advancedKind(r.exam_name,r.exam_hours)===kind))return {status:200,data:{exists:false,legacy:true,...advancedMetadata(kind)}};
+       }
+      }
+      return {status:200,data:{flat:true,...flatMetadata(kind)}};
+     }
+     return {status:409,data:{error:"New examinations use the subject-based format. Refresh the website."}};
+    }
+   }
    if(teachingInfo(kind)&&!row){
     // Preserve existing classic registrations. Allow the original frontend to resume them, never overwrite them.
-    const legacy=await tx`select r.candidate_id,r.exam_name,r.exam_hours from public.exam_registrations r where lower(trim(r.email))=${email} and r.deleted_at is null and r.status='REGISTERED' and not exists(select 1 from public.exam_results e where e.candidate_id=r.candidate_id) and not exists(select 1 from public.geti_advanced_exam_attempts a where a.candidate_id=r.candidate_id) order by r.created_at desc`;
+    const legacy=await tx`select r.candidate_id,r.exam_name,r.exam_hours from public.exam_registrations r where lower(trim(r.email))=${email} and r.deleted_at is null and r.status='REGISTERED' and not exists(select 1 from public.exam_results e where e.candidate_id=r.candidate_id) and not exists(select 1 from public.geti_advanced_exam_attempts a where a.candidate_id=r.candidate_id) and not exists(select 1 from public.geti_flat_exam_attempts a where a.candidate_id=r.candidate_id) order by r.created_at desc`;
     const hasLegacy=legacy.some(r=>advancedKind(r.exam_name,r.exam_hours)===kind);
     if(hasLegacy)return {status:200,data:{exists:false,legacy:true,...advancedMetadata(kind)}};
     if(!(await teachingEnabled(tx)))return {status:200,data:{exists:false,not_enabled:true,...advancedMetadata(kind)}};
@@ -1329,6 +1352,81 @@ async function advancedAction(req:Request,body:any,action:string){
  }catch(e:any){console.error("GETI advanced examination",action,e?.code||e?.name);return json({error:"Examination service temporarily unavailable. Your saved answers are retained. Please retry."},503);}
 }
 
+// One-sitting examinations: server-derived question order and subject scores.
+// The existing ten-step table and its in-progress attempts remain untouched.
+async function flatEnabled(tx:any){
+ const rows=await tx`select enabled from public.geti_flat_exam_control where id=true limit 1`;
+ return rows[0]?.enabled===true;
+}
+function flatMetadata(kind:string){
+ const info=teachingInfo(kind);
+ return {format:"subject-based-v1",subject_count:10,questions_per_subject:info?30:15,total_questions:info?300:150,pass_mark:info?90:60,program:advancedProgram(kind),exam_hours:advancedHours(kind)};
+}
+async function flatPublic(tx:any,row:any,kind:string,now:any,finalResult:any=null){
+ const meta=flatMetadata(kind);
+ if(!row)return {...meta,exists:false,server_now:new Date(now).toISOString()};
+ const groups=flatQuestions(kind,row.candidate_id),completed=Array.isArray(row.subject_results)?row.subject_results:[];
+ const subjectIndex=completed.length;
+ return {...meta,exists:true,candidate_id:row.candidate_id,subject_names:groups.map(g=>g.subject),current_subject:subjectIndex+1,subjects:completed,questions:subjectIndex<10?publicFlatQuestions(groups[subjectIndex]):[],finished:subjectIndex===10,result:finalResult,server_now:new Date(now).toISOString()};
+}
+async function flatAction(req:Request,body:any,action:string){
+ const token=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"").trim();
+ if(!token)return json({error:"Verified GETI account required"},401);
+ const {data,error}=await sb.auth.getUser(token),user=data?.user;
+ if(error||!user?.email||!user.email_confirmed_at)return json({error:"Verified GETI account required"},401);
+ const kind=advancedKind(body.program,body.exam_hours);
+ if(!kind)return json({error:"Invalid examination"},400);
+ if(!registrationSql)return json({error:"Examination database unavailable"},503);
+ const email=clean(user.email,254).toLowerCase(),candidate=clean(body.candidate_id,120),program=advancedProgram(kind),hours=advancedHours(kind);
+ try{
+  const response=await registrationSql.begin(async tx=>{
+   await tx`set local role service_role`;
+   await tx`select pg_advisory_xact_lock(hashtextextended(${user.id+"|advanced|"+kind},0))`;
+   if(!(await flatEnabled(tx)))return {status:409,data:{error:"This examination format is not yet available. Refresh the website."}};
+   const blocked=await tx`select 1 from public.exam_blocked_emails where lower(trim(email))=${email} limit 1`;
+   if(blocked.length)return {status:403,data:{error:"This account is blocked from examinations"}};
+   const now=(await tx`select now() as now`)[0].now;
+   const passedRows=await tx`select * from public.exam_results where (user_id=${user.id}::uuid or lower(trim(email))=${email}) and status='PASSED' order by created_at desc`;
+   const passed=passedRows.find(r=>advancedKind(r.program,r.exam_hours)===kind);
+   if(passed)return {status:200,data:{...flatMetadata(kind),exists:true,finished:true,result:passed,already_passed:true,subjects:passed.subjects||[]}};
+   // Keep the original four students on their existing server-graded attempt.
+   const oldRows=await tx`select a.candidate_id,a.finished_at,e.status as result_status from public.geti_advanced_exam_attempts a join public.exam_registrations r using(candidate_id) left join public.exam_results e on e.candidate_id=a.candidate_id where a.user_id=${user.id}::uuid and a.kind=${kind} and r.deleted_at is null and lower(trim(r.email))=${email} order by a.created_at desc limit 1`;
+   if(oldRows[0]&&(!oldRows[0].finished_at||!oldRows[0].result_status))return {status:200,data:{legacy_advanced:true}};
+   let row=(await tx`select a.* from public.geti_flat_exam_attempts a join public.exam_registrations r using(candidate_id) where a.user_id=${user.id}::uuid and a.kind=${kind} and r.deleted_at is null and lower(trim(r.email))=${email} order by a.created_at desc limit 1 for update of a`)[0]||null;
+   let result=row?(await tx`select * from public.exam_results where candidate_id=${row.candidate_id} and user_id=${user.id}::uuid limit 1`)[0]||null:null;
+   if(action==="flat_status")return {status:200,data:await flatPublic(tx,row,kind,now,result)};
+   if(action==="flat_start"){
+    if(row&&!(body.restart===true&&row.finished_at&&result?.status==="FAILED"))return {status:200,data:await flatPublic(tx,row,kind,now,result)};
+    const registration=body.registration||{},fullName=clean(registration.full_name,160),country=clean(registration.country,100),nationality=clean(registration.nationality,100);
+    if(!fullName||!country||!nationality)return {status:400,data:{error:"Full name, country and nationality are required."}};
+    const n=(await tx`select nextval('public.geti_registration_number_seq')::text as number`)[0].number;
+    const id="GETI-REG-"+n;
+    // Validate all ten groups before creating the registration.
+    const groups=flatQuestions(kind,id),expected=teachingInfo(kind)?30:15;
+    if(groups.length!==10||groups.some(g=>g.questions.length!==expected||new Set(g.questions.map(q=>q.id)).size!==expected))throw Error("Invalid examination bank");
+    const payload={candidate_id:id,full_name:fullName,email,country,nationality,phone:clean(registration.phone,60),institution:clean(registration.institution,180),exam_name:program,exam_category:"GETI Professional Examination",programme:program,option_track:hours+" Hours",subject:program,exam_hours:hours,status:"REGISTERED"};
+    await tx`insert into public.exam_registrations ${tx(payload)}`;
+    row=(await tx`insert into public.geti_flat_exam_attempts(candidate_id,user_id,kind) values(${id},${user.id}::uuid,${kind}) returning *`)[0];
+    return {status:200,data:await flatPublic(tx,row,kind,now)};
+   }
+   if(!row||candidate!==row.candidate_id)return {status:409,data:{error:"Resume your current registered examination."}};
+   if(action==="flat_submit_subject"){
+    const completed=Array.isArray(row.subject_results)?row.subject_results:[],index=Number(body.subject_index);
+    // A retry after a network interruption must not score the same subject twice.
+    if(Number.isInteger(index)&&index>=0&&index<completed.length)return {status:200,data:await flatPublic(tx,row,kind,now,result)};
+    if(row.finished_at||index!==completed.length||index>=10)return {status:409,data:{error:"This subject is not available."}};
+    const group=flatQuestions(kind,row.candidate_id)[index],answers=body.answers;
+    if(!answers||typeof answers!=="object"||Array.isArray(answers)||Object.keys(answers).length!==group.questions.length||group.questions.some(q=>!Object.hasOwn(answers,q.id)||(q.type==="listen"?(typeof answers[q.id]!=="string"||!answers[q.id].trim()||answers[q.id].length>500):(!Number.isInteger(answers[q.id])||answers[q.id]<0||answers[q.id]>3))))return {status:400,data:{error:"Answer every question in this subject before submitting."}};
+    const scored=scoreFlatSubject(group,answers),next=[...completed,scored],allAnswers={...row.answers,[String(index)]:answers};
+    row=(await tx`update public.geti_flat_exam_attempts set subject_results=${tx.json(next)},answers=${tx.json(allAnswers)},finished_at=case when ${next.length}=10 then now() else null end,updated_at=now() where candidate_id=${candidate} returning *`)[0];
+    return {status:200,data:await flatPublic(tx,row,kind,now)};
+   }
+   return {status:400,data:{error:"Invalid examination action"}};
+  });
+  return json(response.data,response.status);
+ }catch(e:any){console.error("GETI subject examination",action,e?.code||e?.name);return json({error:"Examination service temporarily unavailable. Your saved progress is retained. Please retry."},503);}
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: cors });
@@ -1348,6 +1446,7 @@ Deno.serve(async (req) => {
 
   const action = String(body?.action || "");
   if(["advanced_status","advanced_start","advanced_answer","advanced_submit"].includes(action))return advancedAction(req,body,action);
+  if(["flat_status","flat_start","flat_submit_subject"].includes(action))return flatAction(req,body,action);
 
   // Server-only scheduled release; the browser never controls the release time.
   if (action === "release_due_certificates") {
@@ -1377,7 +1476,7 @@ Deno.serve(async (req) => {
     const registering = action === "register_exam";
     const r = body?.registration || {};
     const targetAdvanced=advancedKind(r.exam_name,r.exam_hours);
-    if(registering&&targetAdvanced&&!teachingInfo(targetAdvanced))return json({error:"This examination now uses ten steps. Refresh the website to register."},409);
+    if(registering&&targetAdvanced&&!teachingInfo(targetAdvanced))return json({error:"Refresh the website to register for the current examination format."},409);
     const email = clean(registering ? r.email : body?.email,254).toLowerCase();
     const examName = clean(registering ? r.exam_name : body?.exam || body?.program,240);
     const fullName = clean(r.full_name,160);
@@ -1423,7 +1522,7 @@ Deno.serve(async (req) => {
         const existing=allowsTwentyHourRetake(examName,requestedHours)?null:previous.find(row=>passedExamKey(row.program,row.exam_hours)===passedExamKey(examName,requestedHours));
         if(existing)return {passed:existing,registration:null};
         if(teachingClassicRequested&&await teachingEnabled(tx)){
-          const legacy=await tx`select r.* from public.exam_registrations r where lower(trim(r.email))=${email} and r.deleted_at is null and r.status='REGISTERED' and not exists(select 1 from public.exam_results e where e.candidate_id=r.candidate_id) and not exists(select 1 from public.geti_advanced_exam_attempts a where a.candidate_id=r.candidate_id) order by r.created_at desc`;
+          const legacy=await tx`select r.* from public.exam_registrations r where lower(trim(r.email))=${email} and r.deleted_at is null and r.status='REGISTERED' and not exists(select 1 from public.exam_results e where e.candidate_id=r.candidate_id) and not exists(select 1 from public.geti_advanced_exam_attempts a where a.candidate_id=r.candidate_id) and not exists(select 1 from public.geti_flat_exam_attempts a where a.candidate_id=r.candidate_id) order by r.created_at desc`;
           const existingLegacy=legacy.find(r=>advancedKind(r.exam_name,r.exam_hours)===targetAdvanced);
           if(existingLegacy)return {passed:null,registration:existingLegacy,legacy:true};
           return {passed:null,registration:null,tenStepRequired:true};
@@ -1436,7 +1535,7 @@ Deno.serve(async (req) => {
         return {passed:null,registration:rows[0]};
       });
       if(saved.passed)return json({error:"You already passed this examination. A passed examination cannot be taken again.",exam_already_passed:true,certificate_id:saved.passed.certificate_id||null},409);
-      if(saved.tenStepRequired)return json({error:"This examination now uses ten steps. Refresh the website to register."},409);
+      if(saved.tenStepRequired)return json({error:"Refresh the website to register for the current examination format."},409);
       return json({success:true,candidate_id:saved.registration.candidate_id,registration:saved.registration,...(saved.legacy?{resumed:true}:{})});
     } catch (err:any) {
       console.error("GETI registration database error",err?.code||err?.name||"unknown");
@@ -1600,9 +1699,9 @@ Deno.serve(async (req) => {
       email_verification_required:requestedChange,pending_email:requestedChange?newEmail:null});
   }
 
-  if (action === "save_result" || action === "advanced_finalize") {
+  if (action === "save_result" || action === "advanced_finalize" || action==="flat_finalize") {
     let r = body?.result || {};
-    let advanced:any=null;
+    let advanced:any=null,flat=false;
     const authHeader = req.headers.get("Authorization") || "";
     if (!authHeader.startsWith("Bearer ")) return json({error:"Authentication required"},401);
     const {data: authData, error: authError} = await sb.auth.getUser(authHeader.slice(7).trim());
@@ -1610,6 +1709,19 @@ Deno.serve(async (req) => {
     if (authError || !user?.email || !user.email_confirmed_at) return json({error:"Verified GETI account required"},401);
     if (!registrationSql) return json({error:"Result database temporarily unavailable"},503);
 
+    if(action==="flat_finalize"){
+      try{
+        const candidate=clean(body.candidate_id,120);
+        const rows=await registrationSql.begin(async tx=>{
+          await tx`set local role service_role`;
+          return await tx`select a.*,r.email,r.full_name,r.nationality,r.country,r.phone,r.institution,r.exam_name,r.exam_hours from public.geti_flat_exam_attempts a join public.exam_registrations r using(candidate_id) where a.candidate_id=${candidate} and a.user_id=${user.id}::uuid and a.finished_at is not null and r.deleted_at is null limit 1`;
+        });
+        const a=rows[0],expected=a&&teachingInfo(a.kind)?30:15;
+        if(!a||advancedKind(a.exam_name,a.exam_hours)!==a.kind||!Array.isArray(a.subject_results)||a.subject_results.length!==10||a.subject_results.some(s=>Number(s.totalQuestions)!==expected||!Number.isInteger(s.score)||s.score<0||s.score>expected))return json({error:"Complete all ten examination subjects first."},409);
+        flat=true;
+        r={id:a.candidate_id,email:a.email,name:a.full_name,program:a.exam_name,percentage:Math.round(a.subject_results.reduce((n,s)=>n+s.score,0)/(10*expected)*100),subjects:a.subject_results,nationality:a.nationality,country:a.country,phone:a.phone,institution:a.institution};
+      }catch(e:any){console.error("GETI subject result finalization",e?.code||e?.name);return json({error:"Final result is not ready. Please retry."},503);}
+    }
     if(action==="advanced_finalize"){
       try{
         const candidate=clean(body.candidate_id,120);
@@ -1686,8 +1798,12 @@ Deno.serve(async (req) => {
       if(attempts.length)return json({error:"Complete all ten server-graded steps before saving this exam."},409);
     }
     const isA2 = rule.kind === "a2";
-    const expectedCount = advanced ? 10 : rule.expectedCount;
-    if(rule.special&&!advanced)return json({error:"Complete the server-graded ten-step examination before a final result can be saved."},409);
+    if(!flat&&!advanced&&teachingAssessment){
+      const rows=await registrationSql.begin(async tx=>{await tx`set local role service_role`;return await tx`select 1 from public.geti_flat_exam_attempts where candidate_id=${candidateId} limit 1`;});
+      if(rows.length)return json({error:"Submit all ten subjects for server-graded results."},409);
+    }
+    const expectedCount = advanced||flat ? 10 : rule.expectedCount;
+    if(rule.special&&!advanced&&!flat)return json({error:"Complete the server-graded ten-step examination before a final result can be saved."},409);
     if(advanced&&((!rule.special&&!teachingAssessment)||subjects.length!==10))return json({error:"Invalid advanced examination result"},400);
     if (isA2 && (String(subjects[0]?.subject||"").trim().toLowerCase() !== "english a2" ||
        Number(subjects[0]?.totalQuestions ?? subjects[0]?.total ?? subjects[0]?.questions) !== 2)) {
@@ -2144,4 +2260,5 @@ Deno.serve(async (req) => {
     error: "Unknown action"
   }, 400);
 });
+
 
