@@ -43,7 +43,7 @@ function progress(box,s){
  stepNames().forEach((name,i)=>{const current=i+1===s.step&&!s.finished,finished=i<done;const item=el("div",null,grid,"geti-advanced-step"+(finished?" completed":current&&!s.locked?" current":" locked"));el("strong","Step "+(i+1),item);el("span",name,item);el("small",finished?(s.completed[i].pending?"Result pending":pct(s.completed[i].percentage)):current?(s.locked?"Waiting":"Available"):"Locked",item);});
 }
 async function open(exam,classicFallback=null){
- program=exam;const g=++generation;busy=false;state=null;const box=shell(exam.toUpperCase(),"10 steps · 10 subjects per step · 15 questions per subject");
+ program=exam;if(typeof getiPassedSelectionSequence!=="undefined")++getiPassedSelectionSequence;const g=++generation;busy=false;state=null;const box=shell(exam.toUpperCase(),"10 steps · 10 subjects per step · 15 questions per subject");
  el("p","Checking your secure registration…",box);
  try{
   const data=await api("advanced_status");
@@ -52,7 +52,7 @@ async function open(exam,classicFallback=null){
 }
 function form(restart=false){
  const box=shell(program.toUpperCase(),"10 steps · 100 weighted subject assessments · 1,500 questions");
- el("p","Complete one step at a time. The next step opens 24 hours after submission. Your result for each step is available 24 hours after submission. The final weighted result is released 24 hours after Step 10.",box);
+ el("p","Complete one step at a time. The next step opens 24 hours after submission. Your result for each step is available 24 hours after submission. The final weighted result is released 24 hours after Step 10. Minimum overall passing mark: "+(state?.pass_mark||60)+"%.",box);
  const f=el("form",null,box,"registration-form geti-complete-registration-form");
  const fields=[["full_name","Full name","text",sessionUser?.user_metadata?.full_name||""],["email","Verified email address","email",sessionUser?.email||""],["country","Country of residence","text",""],["nationality","Nationality","text",""]];
  fields.forEach(([key,label,type,value])=>{const l=el("label",null,f,"geti-reg-field");el("span",label+" *",l);const i=el("input",null,l);i.name=key;i.type=type;i.value=value;i.required=true;i.autocomplete=key==="full_name"?"name":key==="email"?"email":"off";if(key==="email")i.readOnly=true;});
