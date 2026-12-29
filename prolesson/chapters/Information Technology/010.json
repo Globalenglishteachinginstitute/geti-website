@@ -1,0 +1,409 @@
+{
+  "title": "Systems Administration",
+  "subtitle": "Operating reliable, maintainable and secure information technology services",
+  "objectives": [
+    "Explain the responsibilities of a systems administrator across the service lifecycle.",
+    "Establish repeatable inventory, configuration, access and maintenance practices.",
+    "Interpret operational indicators and investigate service failures systematically.",
+    "Design backup verification, change control and recovery arrangements for an authorized environment."
+  ],
+  "sections": [
+    {
+      "heading": "Services rather than isolated machines",
+      "paragraphs": [
+        "Systems administration concerns the ongoing operation of computing systems that support people and organizational processes. A system may consist of physical servers, virtual machines, operating systems, storage, network connections and applications. The administrator ensures that these components can provide the intended service under agreed conditions. Installing software is only one part of the job. The continuing work includes monitoring, maintenance, access administration, documentation, recovery preparation and coordination with users and other technical teams.",
+        "Imagine a small college with a learning portal used by students and instructors. Users see a webpage, but behind that page are several dependencies: a web application, a database, a storage resource for course material, name resolution and network connectivity. A failure in any one component might prevent users from opening the portal. The administrator needs a service view, not merely a list of devices. What is the expected behavior from a user's perspective? Which systems are required to provide it? Who owns the application and the information? What is the agreed approach when maintenance is needed?",
+        "Service ownership and technical administration are distinct responsibilities. The owner of a learning portal can describe when access is essential and what disruption means to users. An administrator can determine how to monitor the system or test a supported update. Decisions affecting sensitive data or lengthy interruptions may require approval beyond the administrator's role. Record the division of responsibility in an accessible service document rather than relying on informal memory. A well maintained service should remain understandable when one administrator is absent."
+      ]
+    },
+    {
+      "heading": "Infrastructure inventory and baseline",
+      "paragraphs": [
+        "An inventory records assets and their relevant characteristics. For a managed computing service, this could include the approved system name, operational purpose, responsible owner, operating system family, support status, maintenance arrangements and dependencies. Sensitive technical details should be available only to people with appropriate authority. The aim is to know which resources exist, what they do and whether they remain supported.",
+        "A configuration baseline describes the approved state of a system or category of systems. A baseline can cover essential settings, approved software, identity configuration, logging and backup requirements. The actual configuration may differ for legitimate reasons, but changes should be controlled and exceptions documented. A baseline makes it possible to recognize drift, which is the gradual difference between the approved state and the actual state. Without a defined reference, a difference could be missed or mistakenly treated as an error.",
+        "In a small environment, these records might be a carefully maintained structured document. In a larger organization, an authorized inventory system and configuration management process can help ensure consistency. The exact technology is less important than the reliability of the information. Check for decommissioned systems that are still listed, new systems without owners and changes that were approved but not recorded. A device removed from active service may still contain information or require controlled disposal."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Inventory or baseline element",
+            "Purpose",
+            "Example of verification"
+          ],
+          "rows": [
+            [
+              "System identity and ownership",
+              "Establish responsibility",
+              "Confirm assigned service owner and support contact"
+            ],
+            [
+              "Operating environment",
+              "Identify supported maintenance path",
+              "Compare installed version with approved records"
+            ],
+            [
+              "Approved configuration",
+              "Detect unexplained differences",
+              "Compare documented settings with authorized inspection"
+            ],
+            [
+              "Service dependency",
+              "Understand effects of failure",
+              "Test an approved connection or dependency check"
+            ],
+            [
+              "Backup arrangement",
+              "Prepare for recovery",
+              "Inspect recent backup evidence and restoration test"
+            ],
+            [
+              "Maintenance and access history",
+              "Support accountability",
+              "Review approved change and access records"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Identity and access administration",
+      "paragraphs": [
+        "A system needs to distinguish who is using it from what that user may do. Authentication verifies an identity using approved mechanisms; authorization determines the permitted actions or accessible resources. A successfully authenticated user is not automatically entitled to administer every service. Role-based access can simplify administration by assigning privileges according to job responsibilities rather than independently granting arbitrary rights.",
+        "Consider a learning portal with instructors, course coordinators and system administrators. An instructor may publish material to an assigned course. A coordinator may manage enrollment under their authorized role. A systems administrator may maintain the infrastructure but may not need to read individual student submissions. Define permissions based on actual need and use separate privileged administrative access where appropriate. The principle of least privilege limits access to what is necessary for the task, helping reduce the consequences of mistakes or misuse.",
+        "Credentials and recovery mechanisms require careful protection. Do not ask users to send passwords through ordinary messages, and do not share privileged accounts merely for convenience. Use the organization's approved identity and recovery processes. Administrative actions should be attributable to authorized actors. Review service accounts as well as employee accounts; a service identity used by an automated process should have a defined purpose, owner and appropriate credential rotation arrangements. The specifics depend on the platform and approved architecture."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Lifecycle event",
+            "Administrative action",
+            "Control objective"
+          ],
+          "rows": [
+            [
+              "New authorized user",
+              "Confirm request and assign approved role",
+              "Grant only necessary access"
+            ],
+            [
+              "Change of responsibilities",
+              "Review old and new permissions",
+              "Prevent accumulation of obsolete privileges"
+            ],
+            [
+              "Departure or contract end",
+              "Remove access through approved process",
+              "Limit unauthorized continued access"
+            ],
+            [
+              "Temporary elevated access",
+              "Document scope, authorization and expiry",
+              "Restrict exceptional privileges"
+            ],
+            [
+              "Periodic review",
+              "Confirm continuing business need",
+              "Detect outdated or inappropriate access"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Monitoring and operational reasoning",
+      "paragraphs": [
+        "Monitoring turns observations into useful signals about service performance. Metrics are numerical measurements over time, logs are records of events, and traces can help follow a transaction across components in systems that support them. A monitoring strategy begins with the service behavior that matters. An application server responding to a simple internal check does not prove that students can sign in, open a document or submit assignments. A suitable authorized synthetic check could exercise a representative non-sensitive workflow using controlled test resources.",
+        "Common indicators include response time, error rate, processor usage, memory pressure, storage capacity and successful completion of scheduled tasks. Individual measurements need context. A processor working at high utilization during a planned batch process might be normal. A low utilization value during widespread request failures might indicate that traffic is not reaching the service. An administrator should compare patterns with normal baselines and correlated observations instead of reacting to each number in isolation.",
+        "Suppose an application receives one thousand requests during a five-minute interval and fifty fail according to a defined error criterion. That represents an error rate of five percent. A later interval has two thousand requests and forty failures, representing two percent. Although the second interval has more traffic and fewer failures, the overall rate for both intervals is ninety failures divided by three thousand requests, or three percent. A simple average of five and two would give three point five percent and would not weight the intervals according to their request counts.",
+        "Alert thresholds should reflect service needs and the consequences of a failure. Avoid overwhelming administrators with repeated alerts for expected activity, but do not suppress important signals merely to improve dashboard appearance. An alert should have an owner, an interpretation guide and an escalation path. Review detection quality after incidents: did the team notice the problem early enough, and did the alert identify a meaningful symptom?"
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Observation",
+            "Possible explanation",
+            "Appropriate next check"
+          ],
+          "rows": [
+            [
+              "Request latency increases with high storage wait",
+              "Storage pressure or a dependent query",
+              "Review authorized timing and storage metrics"
+            ],
+            [
+              "Memory usage grows steadily across ordinary workloads",
+              "Caching or an application problem",
+              "Compare memory pressure and service behavior"
+            ],
+            [
+              "Error rate rises after a release",
+              "Change may have introduced a defect",
+              "Inspect release records and relevant error patterns"
+            ],
+            [
+              "Disk capacity approaches an approved limit",
+              "Data growth or unexpected accumulation",
+              "Identify authorized retention and capacity factors"
+            ],
+            [
+              "User reports failure but basic service checks pass",
+              "The check may omit an important workflow",
+              "Reproduce safely with a controlled test account or sample"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Controlled change and maintenance",
+      "paragraphs": [
+        "Changes are necessary to correct problems, improve performance and keep systems supported. An uncontrolled change can also create an outage or undermine security. A maintenance plan should identify the requested change, affected systems, reason, expected impact, prerequisites, approval, verification method and recovery option. A change record should reflect what actually happened, including deviations and failures.",
+        "A software update can involve reviewing applicable updates and relevant support information, considering priority and dependencies, testing in a representative authorized environment, scheduling the change and verifying the resulting state. NIST describes enterprise patch management in terms of identifying, prioritizing, obtaining, installing and confirming updates. An installation message alone is not sufficient evidence that the service is functioning. Check the expected version and a representative service workflow after the approved change.",
+        "For example, a college plans a supported portal update during a time when submissions are not due. The administrator checks application compatibility, verifies that the recovery arrangements are usable and obtains the appropriate approval. After applying the update in the approved sequence, the team tests sign-in and access to sample course materials. If critical checks fail, the team uses the prearranged recovery or escalation procedure rather than improvising destructive changes. A recovery plan must consider application and database compatibility, since reverting one component may not restore the whole service.",
+        "Ordinary changes, routine approved maintenance and urgent corrective changes may have different authorization routes. An emergency does not remove the need for accountability. Document why urgency changed the procedure, who authorized the action and how the service was verified afterward. Avoid delaying an important security correction solely because a routine review is inconvenient; use the defined escalation process for priorities and maintenance exceptions."
+      ]
+    },
+    {
+      "heading": "Backups, restoration and continuity",
+      "paragraphs": [
+        "A backup is a retained copy intended to support recovery of information or system state. Replication creates another copy for availability or distribution, but replication alone may reproduce accidental deletion or corruption. A snapshot captures a point-in-time state under specified technical conditions, and its usefulness depends on consistency, retention and location. Do not assume that any one copy is adequate for every failure scenario.",
+        "Recovery point objective, commonly RPO, describes the amount of data loss in time that the service is designed to tolerate. Recovery time objective, or RTO, describes the target time to restore an intended service after disruption. Suppose a learning portal has a four-hour recovery point target and a six-hour recovery time target. A backup at eight in the morning followed by a disruptive failure at eleven leaves three hours of potential changes not represented by that backup. It might satisfy the recovery point target if the copy and relevant dependencies are recoverable, but the backup's existence alone does not establish that restoration meets the six-hour time target.",
+        "A restoration exercise should take place in a suitable authorized environment and avoid exposing production data unnecessarily. Define what success means: a recovered file opens correctly, a restored database passes relevant integrity checks, or a sample workflow functions with expected permissions. Document the actual time required, limitations and corrective actions. A successful test for one component does not guarantee recovery of every service."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Recovery question",
+            "Evidence to collect",
+            "Why it matters"
+          ],
+          "rows": [
+            [
+              "What is protected?",
+              "Scope of files, databases and configuration",
+              "Missing dependencies can prevent restoration"
+            ],
+            [
+              "When was the recoverable state captured?",
+              "Verified timestamp and consistency evidence",
+              "Estimates possible loss of recent changes"
+            ],
+            [
+              "Can the copy be restored?",
+              "Authorized restoration exercise and results",
+              "A successful backup report does not prove recovery"
+            ],
+            [
+              "How long does restoration take?",
+              "Measured elapsed time and service checks",
+              "Compares capability with recovery time target"
+            ],
+            [
+              "Who may access the copies?",
+              "Approved access and protection arrangements",
+              "Backup data can contain sensitive information"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Incident investigation and documentation",
+      "paragraphs": [
+        "When a user reports a failure, begin by establishing the symptom, time, affected scope and impact. Ask what was attempted and what was observed, without requesting unnecessary confidential information. Check whether others experience the same issue, whether known maintenance is occurring and whether recent changes align with the timing. A single symptom may have several potential causes. Form a hypothesis and choose the least disruptive authorized check that could support or weaken it.",
+        "Imagine an instructor reports that the learning portal displays its homepage but does not load uploaded documents. The administrator verifies that the issue occurs with a controlled sample document, checks relevant application messages and storage indicators, and reviews recent approved changes. If the authorized checks suggest a storage dependency failure, the administrator escalates to its owner with a clear record. Avoid making broad configuration changes across unrelated systems before understanding the problem. An incident with possible security implications should follow the organization's incident response procedures and evidence-preservation requirements.",
+        "The final service note should describe the impact, confirmed observations, timeline of operational actions, verified restoration and remaining tasks. Avoid unsupported blame and do not include unnecessary personal data. A retrospective review can identify improvements such as clearer dependency records, a better service check or more representative testing. Operational excellence is an ongoing process of learning from evidence and keeping services understandable.",
+        "For further reading, NIST's glossary entry on enterprise patch management defines its verification-oriented lifecycle: https://csrc.nist.gov/glossary/term/enterprise_patch_management. The service examples above describe fictional authorized environments and are not instructions for accessing systems without permission."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Distinguish the service owner from the system administrator.",
+          "answer": "The service owner establishes business needs and relevant priorities; the administrator operates and maintains authorized technical resources."
+        },
+        {
+          "question": "Why include dependencies in an inventory?",
+          "answer": "A service may fail when a supporting component fails even if its primary server is operating."
+        },
+        {
+          "question": "Define configuration drift.",
+          "answer": "A difference developing between a system's actual configuration and its approved baseline."
+        },
+        {
+          "question": "An instructor can access only assigned course materials. Which concept is illustrated?",
+          "answer": "Authorization consistent with least privilege."
+        },
+        {
+          "question": "A scheduled task needs temporary elevated access. What should be documented?",
+          "answer": "The reason, scope, authorized identity, approval, expiry and review or removal process."
+        },
+        {
+          "question": "Calculate an error rate for 25 failed requests out of 500.",
+          "answer": "Twenty five divided by five hundred equals five percent."
+        },
+        {
+          "question": "Two intervals have 20 failures out of 400 requests and 40 failures out of 1600. Compute combined error rate.",
+          "answer": "Sixty divided by two thousand equals three percent."
+        },
+        {
+          "question": "A system update shows successful installation but the application cannot start. Has maintenance verification succeeded?",
+          "answer": "No. Service behavior must be verified separately from installation status."
+        },
+        {
+          "question": "Why review a recovery option before changing a database-dependent application?",
+          "answer": "Reverting individual components may not restore compatible service state."
+        },
+        {
+          "question": "A backup was captured three hours before a failure. What is the possible loss window using that copy?",
+          "answer": "Three hours of changes, assuming the backup is consistent and no additional recovery source is used."
+        },
+        {
+          "question": "RTO is six hours and a restoration test takes eight. What is the issue?",
+          "answer": "Demonstrated recovery time exceeds the target and requires review or improvement."
+        },
+        {
+          "question": "Explain why replication does not substitute automatically for a backup.",
+          "answer": "It may replicate corruption or deletion, so recoverable historical copies and tested procedures remain important."
+        },
+        {
+          "question": "Users report document access failure while the homepage works. Suggest a relevant check.",
+          "answer": "Test the authorized document workflow and inspect the relevant dependency and application indicators."
+        },
+        {
+          "question": "What should a completed incident note contain?",
+          "answer": "Confirmed impact, observations, actions, verified restoration, limitations and assigned follow-up."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "Which best represents systems administration?",
+      "options": [
+        "Ongoing reliable operation and maintenance of authorized services",
+        "Installing software once and leaving it unchanged",
+        "Collecting passwords from every user",
+        "Managing only the appearance of websites"
+      ],
+      "correct": 0,
+      "explanation": "Administration includes continuing service responsibility."
+    },
+    {
+      "question": "What is a configuration baseline?",
+      "options": [
+        "An unverified user complaint",
+        "A documented approved system state",
+        "The output of every error message",
+        "A count of employees"
+      ],
+      "correct": 1,
+      "explanation": "The baseline provides a reference for controlled configuration."
+    },
+    {
+      "question": "What does authorization determine?",
+      "options": [
+        "Whether a message is legible",
+        "The length of a maintenance period",
+        "The actions and resources permitted to an identity",
+        "The location of every backup"
+      ],
+      "correct": 2,
+      "explanation": "Authorization concerns access rights after identity verification as appropriate."
+    },
+    {
+      "question": "Why might a successful homepage check be insufficient?",
+      "options": [
+        "It always proves database corruption",
+        "It proves every user workflow works",
+        "It eliminates monitoring needs",
+        "It may omit important dependent workflows"
+      ],
+      "correct": 3,
+      "explanation": "A simple check can miss failures in other components."
+    },
+    {
+      "question": "What is the combined rate for 30 failed requests out of 1500?",
+      "options": [
+        "Two percent",
+        "Three percent",
+        "Five percent",
+        "Thirty percent"
+      ],
+      "correct": 0,
+      "explanation": "Thirty divided by fifteen hundred equals zero point zero two."
+    },
+    {
+      "question": "Which is important in a maintenance plan?",
+      "options": [
+        "No documented verification",
+        "Approved change and recovery arrangements",
+        "Unrestricted credentials",
+        "Immediate removal of all logs"
+      ],
+      "correct": 1,
+      "explanation": "Controlled maintenance includes testing and recovery preparation."
+    },
+    {
+      "question": "What does RPO describe?",
+      "options": [
+        "The number of devices in use",
+        "The duration of staff training",
+        "The acceptable recovery-point window for data loss",
+        "The amount of disk memory purchased"
+      ],
+      "correct": 2,
+      "explanation": "The target concerns the age of recoverable data."
+    },
+    {
+      "question": "Which demonstrates that a backup is usable?",
+      "options": [
+        "A file name containing today's date",
+        "A purchase invoice",
+        "A screenshot of planned tasks",
+        "A successful authorized restoration exercise"
+      ],
+      "correct": 3,
+      "explanation": "Restoration provides direct evidence of recovery capability."
+    },
+    {
+      "question": "What should happen when access responsibilities change?",
+      "options": [
+        "Review and adjust permissions through the approved process",
+        "Keep all old privileges indefinitely",
+        "Share the administrator's account",
+        "Allow anyone to assign rights"
+      ],
+      "correct": 0,
+      "explanation": "Access must remain aligned with current responsibilities."
+    },
+    {
+      "question": "What is the first aim of incident investigation?",
+      "options": [
+        "Change all settings immediately",
+        "Establish the observed symptom, scope and impact",
+        "Assign blame before examining evidence",
+        "Delete records of the issue"
+      ],
+      "correct": 1,
+      "explanation": "Clear observations guide proportionate checks and escalation."
+    }
+  ],
+  "summary": [
+    "Systems administration is service-focused and depends on accurate inventories and ownership.",
+    "Controlled access, configuration baselines and maintenance reduce avoidable failures.",
+    "Monitoring must reflect user workflows and be interpreted in context.",
+    "Recovery capability must be demonstrated through suitable verification, documentation and review."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Think like a service administrator",
+      "lang": "en-US",
+      "transcript": "Imagine a teacher calls you because students can open the learning portal but cannot download their course documents. Is the whole server necessarily broken? Think for a moment. No. The homepage works, so we should investigate the specific document workflow and its dependencies. First record what is affected. Then check the relevant authorized application and storage indicators. If the issue began after an approved update, compare that timing with the change record, but do not jump to a conclusion. Now let's consider recovery. Suppose a system has a four-hour recovery point target. Your usable backup is three hours old. Is the target automatically met? Not quite. We still need evidence that the copy is consistent and that the required service can actually be restored. A common mistake is to see a successful backup message and assume everything is safe. A restoration test is how we establish much stronger evidence. We also need to measure how long it takes. A backup that contains the right data may still take longer to restore than the service can tolerate. Finally, remember that administration includes protecting access. Being able to change a system does not mean every change is authorized. Follow the agreed approval and recording process. Our approach is simple: understand the service, observe the evidence, make controlled decisions, verify the outcome and document what you learned.",
+      "src": "audio/information-technology-010-01.mp3"
+    }
+  ]
+}
