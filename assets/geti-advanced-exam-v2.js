@@ -244,7 +244,7 @@ function question(){
  const options=el("div",null,questionPanel,"geti-advanced-options"),selection=state.answers[q.id];
  q.options.forEach((v,i)=>{const b=button(null,options,()=>save(i),"option geti-advanced-option"+(selection===i?" selected":""));el("strong",String.fromCharCode(65+i)+". ",b);b.append(document.createTextNode(v));b.setAttribute("aria-pressed",String(selection===i));b.disabled=busy;});
  const nav=el("div",null,questionPanel,"exam-controls geti-advanced-nav");const prev=button("PREVIOUS",nav,()=>{position--;question();},"btn");prev.disabled=position===0||busy;
- const next=button(position===149?"REVIEW STEP":"NEXT",nav,()=>{if(position===149)review();else{position++;question();}});next.disabled=selection===undefined||busy;
+ // Like 120-hour exams, selecting an answer is the only forward action.
  const jump=button("REVIEW ANSWERS",nav,review,"btn");jump.disabled=busy;
  const back=button("BACK TO STEPS",nav,renderState,"btn");back.disabled=busy;
  async function save(i){
