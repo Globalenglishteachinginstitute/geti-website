@@ -13263,7 +13263,6 @@ async function getiGetPassedHistory(exam,title,hours,email){
  if(email&&String(email).trim().toLowerCase()!==account)throw new Error('Use the email address of your signed-in GETI account.');
  const dataResult=await getiFetchJson(GETI_EXAM_FUNCTION,{method:'POST',headers:{'Content-Type':'application/json','apikey':GETI_SUPABASE_KEY,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({action:'get_my_results'})});
  if(!Array.isArray(dataResult.results))throw new Error('Your examination history could not be verified. Please try again.');
- getiRegistrationIdentity(session.user,dataResult.results);
  const matches=dataResult.results.filter(r=>getiPassedRecordMatches(r,exam,title,hours));
  matches.sort((a,b)=>(Date.parse(b.completed_at||b.created_at||b.date)||0)-(Date.parse(a.completed_at||a.created_at||a.date)||0));
  const retakeAllowed=getiAllowsTwentyHourRetake(title||exam,hours);
@@ -16745,57 +16744,58 @@ async function getiRegistrationSession(email){
     if(lastError)throw new Error('Unable to restore your secure session: '+String(lastError.message||'Temporary connection error')+'. Your registration details are unchanged. Please retry.');
     throw new Error('No active secure GETI session was returned. Please sign in again. Your registration details are unchanged.');
 }
-// Exam identity belongs to the verified signed-in GETI account.
-const getiRegistrationProfiles=new Map(),getiRegistrationProfileRequests=new Map();
-function getiRegistrationIdentity(user,records){
- if(!user?.id||!user?.email||!user.email_confirmed_at)return {};
- const text=v=>typeof v==="string"?v.trim():"";
- const id=String(user.id),md=user.user_metadata||{},email=text(user.email);
- let saved={};try{saved=JSON.parse(localStorage.getItem("GETI_EXAM_PROFILE_V1_"+id)||"{}")||{};}catch(e){}
- if(saved.owner!==id)saved={};
- if(Array.isArray(records)){
-  const owned=records.filter(r=>r&&((r.user_id&&String(r.user_id)===id)||(!r.user_id&&text(r.email).toLowerCase()===email.toLowerCase())));
-  owned.sort((a,b)=>(Date.parse(b.created_at||b.completed_at||"")||0)-(Date.parse(a.created_at||a.completed_at||"")||0));
-  const latest=owned.find(r=>text(r.country)&&text(r.nationality))||owned.find(r=>text(r.country)||text(r.nationality));
-  if(latest)getiRegistrationProfiles.set(id,{country:text(latest.country),nationality:text(latest.nationality),full_name:text(latest.name||latest.full_name),at:Date.parse(latest.created_at||latest.completed_at||"")||0});
+// Exam registration: only the verified account email is prefilled.
+const GETI_COUNTRY_NATIONALITY=[["Afghanistan","Afghan","AF"],["Albania","Albanian","AL"],["Algeria","Algerian","DZ"],["Andorra","Andorran","AD"],["Angola","Angolan","AO"],["Antigua and Barbuda","Antiguan and Barbudan","AG"],["Argentina","Argentine","AR","Argentinian"],["Armenia","Armenian","AM"],["Australia","Australian","AU"],["Austria","Austrian","AT"],["Azerbaijan","Azerbaijani","AZ","Azeri"],["Bahamas","Bahamian","BS,The Bahamas"],["Bahrain","Bahraini","BH"],["Bangladesh","Bangladeshi","BD"],["Barbados","Barbadian","BB","Bajan"],["Belarus","Belarusian","BY"],["Belgium","Belgian","BE,Belgique"],["Belize","Belizean","BZ"],["Benin","Beninese","BJ"],["Bhutan","Bhutanese","BT"],["Bolivia","Bolivian","BO"],["Bosnia and Herzegovina","Bosnian and Herzegovinian","BA,Bosnia"],["Botswana","Botswanan","BW","Motswana"],["Brazil","Brazilian","BR,Brasil"],["Brunei","Bruneian","BN,Brunei Darussalam"],["Bulgaria","Bulgarian","BG"],["Burkina Faso","Burkinabè","BF","Burkinabe"],["Burundi","Burundian","BI"],["Cabo Verde","Cape Verdean","CV,Cape Verde","Cabo Verdean"],["Cambodia","Cambodian","KH"],["Cameroon","Cameroonian","CM,Cameroun"],["Canada","Canadian","CA"],["Central African Republic","Central African","CF,CAR"],["Chad","Chadian","TD,Tchad"],["Chile","Chilean","CL"],["China","Chinese","CN,PR China,People's Republic of China"],["Colombia","Colombian","CO"],["Comoros","Comorian","KM,Comores"],["Congo (Republic of the Congo)","Congolese (Republic of the Congo)","CG,Congo Brazzaville,Republic of the Congo"],["Congo (Democratic Republic of the Congo)","Congolese (Democratic Republic of the Congo)","CD,DR Congo,DRC,Congo Kinshasa,Democratic Republic of the Congo"],["Costa Rica","Costa Rican","CR"],["Côte d'Ivoire","Ivorian","CI,Ivory Coast,Cote d Ivoire","Ivoirian"],["Croatia","Croatian","HR"],["Cuba","Cuban","CU"],["Cyprus","Cypriot","CY"],["Czechia","Czech","CZ,Czech Republic"],["Denmark","Danish","DK"],["Djibouti","Djiboutian","DJ"],["Dominica","Dominican (Dominica)","DM"],["Dominican Republic","Dominican (Dominican Republic)","DO"],["Ecuador","Ecuadorian","EC"],["Egypt","Egyptian","EG"],["El Salvador","Salvadoran","SV","Salvadorean"],["Equatorial Guinea","Equatorial Guinean","GQ"],["Eritrea","Eritrean","ER"],["Estonia","Estonian","EE"],["Eswatini","Swazi","SZ,Swaziland","Eswatini"],["Ethiopia","Ethiopian","ET"],["Fiji","Fijian","FJ"],["Finland","Finnish","FI"],["France","French","FR","Français,Française"],["Gabon","Gabonese","GA"],["Gambia","Gambian","GM,The Gambia"],["Georgia","Georgian","GE"],["Germany","German","DE,Deutschland"],["Ghana","Ghanaian","GH"],["Greece","Greek","GR,Hellas"],["Grenada","Grenadian","GD"],["Guatemala","Guatemalan","GT"],["Guinea","Guinean","GN"],["Guinea-Bissau","Bissau-Guinean","GW,Guinea Bissau"],["Guyana","Guyanese","GY"],["Haiti","Haitian","HT,Haïti"],["Honduras","Honduran","HN"],["Hungary","Hungarian","HU"],["Iceland","Icelandic","IS","Icelander"],["India","Indian","IN"],["Indonesia","Indonesian","ID"],["Iran","Iranian","IR,Islamic Republic of Iran"],["Iraq","Iraqi","IQ"],["Ireland","Irish","IE,Republic of Ireland,Éire"],["Israel","Israeli","IL"],["Italy","Italian","IT,Italia"],["Jamaica","Jamaican","JM"],["Japan","Japanese","JP"],["Jordan","Jordanian","JO"],["Kazakhstan","Kazakhstani","KZ","Kazakh"],["Kenya","Kenyan","KE"],["Kiribati","I-Kiribati","KI","Kiribatian"],["Kuwait","Kuwaiti","KW"],["Kyrgyzstan","Kyrgyzstani","KG","Kyrgyz"],["Laos","Lao","LA,Lao PDR,Lao People's Democratic Republic","Laotian"],["Latvia","Latvian","LV"],["Lebanon","Lebanese","LB"],["Lesotho","Basotho","LS","Mosotho"],["Liberia","Liberian","LR"],["Libya","Libyan","LY"],["Liechtenstein","Liechtensteiner","LI"],["Lithuania","Lithuanian","LT"],["Luxembourg","Luxembourgish","LU","Luxembourger"],["Madagascar","Malagasy","MG,Madagasikara","Malgache"],["Malawi","Malawian","MW"],["Malaysia","Malaysian","MY"],["Maldives","Maldivian","MV"],["Mali","Malian","ML"],["Malta","Maltese","MT"],["Marshall Islands","Marshallese","MH"],["Mauritania","Mauritanian","MR"],["Mauritius","Mauritian","MU,Maurice","Mauricien,Mauricienne"],["Mexico","Mexican","MX,México"],["Micronesia","Micronesian","FM,Federated States of Micronesia"],["Moldova","Moldovan","MD,Republic of Moldova"],["Monaco","Monégasque","MC","Monegasque"],["Mongolia","Mongolian","MN"],["Montenegro","Montenegrin","ME"],["Morocco","Moroccan","MA,Maroc"],["Mozambique","Mozambican","MZ,Moçambique"],["Myanmar","Burmese","MM,Burma","Myanmar"],["Namibia","Namibian","NA"],["Nauru","Nauruan","NR"],["Nepal","Nepalese","NP","Nepali"],["Netherlands","Dutch","NL,The Netherlands,Holland"],["New Zealand","New Zealander","NZ","Kiwi"],["Nicaragua","Nicaraguan","NI"],["Niger","Nigerien","NE","Nigérien"],["Nigeria","Nigerian","NG"],["North Korea","North Korean","KP,DPR Korea,DPRK"],["North Macedonia","Macedonian","MK,Macedonia"],["Norway","Norwegian","NO"],["Oman","Omani","OM"],["Pakistan","Pakistani","PK"],["Palau","Palauan","PW"],["Palestine","Palestinian","PS,State of Palestine"],["Panama","Panamanian","PA"],["Papua New Guinea","Papua New Guinean","PG,PNG"],["Paraguay","Paraguayan","PY"],["Peru","Peruvian","PE"],["Philippines","Filipino","PH,The Philippines","Filipina"],["Poland","Polish","PL"],["Portugal","Portuguese","PT"],["Qatar","Qatari","QA"],["Romania","Romanian","RO"],["Russia","Russian","RU,Russian Federation"],["Rwanda","Rwandan","RW"],["Saint Kitts and Nevis","Kittitian and Nevisian","KN,St Kitts and Nevis"],["Saint Lucia","Saint Lucian","LC,St Lucia"],["Saint Vincent and the Grenadines","Vincentian","VC,St Vincent and the Grenadines"],["Samoa","Samoan","WS"],["San Marino","Sammarinese","SM"],["São Tomé and Príncipe","São Toméan","ST,Sao Tome and Principe","Sao Tomean"],["Saudi Arabia","Saudi Arabian","SA","Saudi"],["Senegal","Senegalese","SN,Sénégal"],["Serbia","Serbian","RS"],["Seychelles","Seychellois","SC"],["Sierra Leone","Sierra Leonean","SL"],["Singapore","Singaporean","SG"],["Slovakia","Slovak","SK"],["Slovenia","Slovenian","SI"],["Solomon Islands","Solomon Islander","SB"],["Somalia","Somali","SO","Somalian"],["South Africa","South African","ZA"],["South Korea","South Korean","KR,Republic of Korea,ROK"],["South Sudan","South Sudanese","SS"],["Spain","Spanish","ES,España"],["Sri Lanka","Sri Lankan","LK"],["Sudan","Sudanese","SD"],["Suriname","Surinamese","SR"],["Sweden","Swedish","SE"],["Switzerland","Swiss","CH,Suisse,Schweiz"],["Syria","Syrian","SY,Syrian Arab Republic"],["Taiwan","Taiwanese","TW"],["Tajikistan","Tajikistani","TJ","Tajik"],["Tanzania","Tanzanian","TZ,United Republic of Tanzania"],["Thailand","Thai","TH"],["Timor-Leste","Timorese","TL,East Timor"],["Togo","Togolese","TG"],["Tonga","Tongan","TO"],["Trinidad and Tobago","Trinidadian and Tobagonian","TT"],["Tunisia","Tunisian","TN,Tunisie"],["Türkiye","Turkish","TR,Turkey,Turkiye"],["Turkmenistan","Turkmen","TM"],["Tuvalu","Tuvaluan","TV"],["Uganda","Ugandan","UG"],["Ukraine","Ukrainian","UA"],["United Arab Emirates","Emirati","AE,UAE","Emirian"],["United Kingdom","British","GB,UK,Great Britain,Britain,United Kingdom of Great Britain and Northern Ireland"],["United States","American","US,USA,United States of America,U.S.A.,U.S.","US citizen"],["Uruguay","Uruguayan","UY"],["Uzbekistan","Uzbekistani","UZ","Uzbek"],["Vanuatu","Ni-Vanuatu","VU","Vanuatuan"],["Vatican City","Vatican citizen","VA,Holy See"],["Venezuela","Venezuelan","VE"],["Vietnam","Vietnamese","VN,Viet Nam"],["Yemen","Yemeni","YE"],["Zambia","Zambian","ZM"],["Zimbabwe","Zimbabwean","ZW"],["Kosovo","Kosovar","XK"]];
+const getiNormalizeCountryChoice=value=>String(value||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+const getiCountryChoiceIndex=new Map(),getiNationalityChoiceIndex=new Map();
+for(const [country,nationality,aliases="",nationalityAliases=""] of GETI_COUNTRY_NATIONALITY){
+ const row={country,nationality};
+ for(const [index,labels] of [[getiCountryChoiceIndex,[country,...aliases.split(",")]],[getiNationalityChoiceIndex,[nationality,...nationalityAliases.split(",")]]]){
+  for(const label of labels){const key=getiNormalizeCountryChoice(label);if(!key)continue;if(index.has(key)&&index.get(key)!==row)index.set(key,null);else if(!index.has(key))index.set(key,row);}
  }
- const history=getiRegistrationProfiles.get(id)||{};
- const recent=(Number(saved.at)||0)>=(Number(history.at)||0)?[saved,history]:[history,saved];
- return {email,full_name:text(md.full_name||md.name)||text(recent[0].full_name)||text(recent[1].full_name),
-  country:text(recent[0].country)||text(recent[1].country)||text(md.country||md.country_of_residence),
-  nationality:text(recent[0].nationality)||text(recent[1].nationality)||text(md.nationality)};
 }
-function getiRememberRegistrationIdentity(user,registration){
- if(!user?.id||!user?.email_confirmed_at||!registration?.country||!registration?.nationality)return;
- if(String(registration.email||"").trim().toLowerCase()!==String(user.email||"").trim().toLowerCase())return;
- const id=String(user.id),profile={owner:id,full_name:String(registration.full_name||"").trim(),country:String(registration.country).trim(),nationality:String(registration.nationality).trim(),at:Date.now()};
- getiRegistrationProfiles.set(id,profile);try{localStorage.setItem("GETI_EXAM_PROFILE_V1_"+id,JSON.stringify(profile));}catch(e){}
-}
-function getiFillRegistrationIdentity(panel,prefix,user,records){
- const profile=getiRegistrationIdentity(user,records),email=panel.querySelector("#"+prefix+"Email");
- const owner=profile.email?String(user.id):"",changed=!!(owner&&email?.dataset.getiProfileOwner&&email.dataset.getiProfileOwner!==owner);
- if(email){email.readOnly=true;if(profile.email){email.value=profile.email;email.dataset.getiProfileOwner=owner;}}
- for(const [suffix,key] of [["Name","full_name"],["Country","country"],["Nationality","nationality"]]){
-  const field=panel.querySelector("#"+prefix+suffix);if(field&&changed)field.value="";if(field&&!field.value.trim()&&profile[key])field.value=profile[key];
+function getiExamLocationChoices(){
+ for(const [id,column] of [["getiExamCountryChoices",0],["getiExamNationalityChoices",1]]){
+  if(document.getElementById(id))continue;
+  const list=document.createElement("datalist");list.id=id;
+  for(const value of [...new Set(GETI_COUNTRY_NATIONALITY.map(row=>row[column]))].sort((a,b)=>a.localeCompare(b,"en"))){const option=document.createElement("option");option.value=value;list.appendChild(option);}
+  (document.body||document.documentElement).appendChild(list);
  }
- return profile;
 }
-async function getiLoadRegistrationIdentity(user){
- const initial=getiRegistrationIdentity(user);
- if(!user?.id||!user.email_confirmed_at||(initial.country&&initial.nationality))return initial;
- const id=String(user.id);
- if(!getiRegistrationProfileRequests.has(id)){
-  const request=(async()=>{
-   try{
-    const session=await getiRegistrationSession(user.email);
-    if(String(session.user.id)!==id)return initial;
-    const data=await getiFetchJson(GETI_EXAM_FUNCTION,{method:"POST",headers:{"Content-Type":"application/json","apikey":GETI_SUPABASE_KEY,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({action:"get_my_results"})});
-    return getiRegistrationIdentity(session.user,Array.isArray(data.results)?data.results:[]);
-   }catch(e){return initial;}
-  })().finally(()=>getiRegistrationProfileRequests.delete(id));
-  getiRegistrationProfileRequests.set(id,request);
+function getiBindExamCountryNationality(country,nationality){
+ if(!country||!nationality)return;
+ getiExamLocationChoices();
+ country.setAttribute("list","getiExamCountryChoices");nationality.setAttribute("list","getiExamNationalityChoices");
+ country.autocomplete="off";nationality.autocomplete="off";
+ if(country.dataset.getiLinkedNationality==="yes")return;
+ country.dataset.getiLinkedNationality="yes";
+ const auto=new Map([[country,null],[nationality,null]]);
+ function synchronize(source,target,index,sourceKey,targetKey,canonical){
+  auto.set(source,null);
+  const match=index.get(getiNormalizeCountryChoice(source.value));
+  const mayReplace=!target.value.trim()||(auto.get(target)!==null&&target.value===auto.get(target));
+  if(match){
+   if(canonical)source.value=match[sourceKey];
+   if(mayReplace){target.value=match[targetKey];auto.set(target,target.value);}
+  }else if(auto.get(target)!==null&&target.value===auto.get(target)){
+   target.value="";auto.set(target,null);
+  }
  }
- return getiRegistrationProfileRequests.get(id);
+ for(const event of ["input","change"]){
+  country.addEventListener(event,()=>synchronize(country,nationality,getiCountryChoiceIndex,"country","nationality",event==="change"));
+  nationality.addEventListener(event,()=>synchronize(nationality,country,getiNationalityChoiceIndex,"nationality","country",event==="change"));
+ }
+ // Preserve explicitly entered values if the student has a different citizenship and residence.
+ if(country.value.trim()&&!nationality.value.trim())synchronize(country,nationality,getiCountryChoiceIndex,"country","nationality",false);
+ else if(nationality.value.trim()&&!country.value.trim())synchronize(nationality,country,getiNationalityChoiceIndex,"nationality","country",false);
+}
+function getiFillRegistrationIdentity(panel,prefix,user){
+ const email=panel.querySelector("#"+prefix+"Email"),country=panel.querySelector("#"+prefix+"Country"),nationality=panel.querySelector("#"+prefix+"Nationality");
+ const owner=user?.id&&user?.email&&user.email_confirmed_at?String(user.id):"";
+ const changed=!!(owner&&email?.dataset.getiProfileOwner&&email.dataset.getiProfileOwner!==owner);
+ if(email){email.readOnly=true;if(owner){email.value=user.email;email.dataset.getiProfileOwner=owner;}}
+ if(changed)for(const field of [panel.querySelector("#"+prefix+"Name"),country,nationality])if(field)field.value="";
+ getiBindExamCountryNationality(country,nationality);
 }
 
 async function getiRegisterExam(registration){
@@ -16830,7 +16830,6 @@ async function getiRegisterExam(registration){
         if(/jwt.*future|future.*jwt/i.test(message())) throw new Error("JWT issued at future: the server has temporarily rejected your session token. Your registration has not been submitted. Please check automatic date and time, then retry. If it persists, contact GETI support to check server clock synchronization.");
         throw new Error(message());
     }
-    if(result.data?.candidate_id)getiRememberRegistrationIdentity(session.user,registration);
     return result.data;
 }
 
@@ -28995,6 +28994,6 @@ window.addEventListener('pageshow',event=>{if(event.persisted){window.getiCaResu
 
 <link rel="stylesheet" href="/assets/geti-advanced-exam-v1.css?v=20261230-classiclayout">
 <script type="application/json" id="geti-html-exam-bank-manifest">{"version":1,"banks":{"english proficiency":{"path":"/assets/exam-banks-v1/english-proficiency.html","steps":10,"questions":1500},"expert":{"path":"/assets/exam-banks-v1/expert.html","steps":10,"questions":1500},"teaching:applied linguistics":{"path":"/assets/exam-banks-v1/teaching-applied-linguistics.html","steps":10,"questions":1500},"teaching:classroom management certificate":{"path":"/assets/exam-banks-v1/teaching-classroom-management-certificate.html","steps":10,"questions":1500},"teaching:early childhood education":{"path":"/assets/exam-banks-v1/teaching-early-childhood-education.html","steps":10,"questions":1500},"teaching:educational psychology":{"path":"/assets/exam-banks-v1/teaching-educational-psychology.html","steps":10,"questions":1500},"teaching:instructional design":{"path":"/assets/exam-banks-v1/teaching-instructional-design.html","steps":10,"questions":1500},"teaching:learning management systems":{"path":"/assets/exam-banks-v1/teaching-learning-management-systems.html","steps":10,"questions":1500},"teaching:online course creation":{"path":"/assets/exam-banks-v1/teaching-online-course-creation.html","steps":10,"questions":1500},"teaching:teaching english to adults certificate":{"path":"/assets/exam-banks-v1/teaching-teaching-english-to-adults-certificate.html","steps":10,"questions":1500},"teaching:teaching methodology":{"path":"/assets/exam-banks-v1/teaching-teaching-methodology.html","steps":10,"questions":1500},"teaching:teal teaching english as an additional language":{"path":"/assets/exam-banks-v1/teaching-teal-teaching-english-as-an-additional-language.html","steps":10,"questions":1500},"teaching:tefl":{"path":"/assets/exam-banks-v1/teaching-tefl.html","steps":10,"questions":1500},"teaching:tesl teaching english as a second language":{"path":"/assets/exam-banks-v1/teaching-tesl-teaching-english-as-a-second-language.html","steps":10,"questions":1500},"teaching:tesol":{"path":"/assets/exam-banks-v1/teaching-tesol.html","steps":10,"questions":1500},"teaching:teyl":{"path":"/assets/exam-banks-v1/teaching-teyl.html","steps":10,"questions":1500},"teaching:toefl preparation teaching certificate":{"path":"/assets/exam-banks-v1/teaching-toefl-preparation-teaching-certificate.html","steps":10,"questions":1500}}}</script>
-<script src="/assets/geti-advanced-exam-v2.js?v=20261230-registrationprofile"></script>
+<script src="/assets/geti-advanced-exam-v2.js?v=20261230-countrypair"></script>
 </body>
 </html>
