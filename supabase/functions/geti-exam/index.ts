@@ -1377,10 +1377,7 @@ Deno.serve(async (req) => {
     const registering = action === "register_exam";
     const r = body?.registration || {};
     const targetAdvanced=advancedKind(r.exam_name,r.exam_hours);
-    if(registering&&targetAdvanced){
-     try{if(!teachingInfo(targetAdvanced)||await teachingEnabled())return json({error:"This examination now uses ten steps. Refresh the website to register."},409);}
-     catch{return json({error:"Examination registration service temporarily unavailable. Please retry."},503);}
-    }
+    if(registering&&targetAdvanced&&!teachingInfo(targetAdvanced))return json({error:"This examination now uses ten steps. Refresh the website to register."},409);
     const email = clean(registering ? r.email : body?.email,254).toLowerCase();
     const examName = clean(registering ? r.exam_name : body?.exam || body?.program,240);
     const fullName = clean(r.full_name,160);
@@ -1405,7 +1402,8 @@ Deno.serve(async (req) => {
       if (passed) return registering ? json({error:"You already passed this examination. A passed examination cannot be taken again.",exam_already_passed:true,certificate_id:passed.certificate_id||null},409) : json({blocked:false,exam_passed:true,certificate_id:passed.certificate_id||null});
       if (!registering) return json({blocked:false,exam_passed:false,passed_result:null,certificate_id:null});
       if (!registrationSql) throw new Error("Registration database connection unavailable");
-      const candidateId = await registrationSql.begin(async tx => {
+      const teachingClassicRequested=!!teachingInfo(targetAdvanced);
+      const candidateId = teachingClassicRequested?null:await registrationSql.begin(async tx => {
         await tx`set local role service_role`;
         const rows = await tx`select nextval('public.geti_registration_number_seq')::text as number`;
         return "GETI-REG-" + rows[0].number;
@@ -1424,11 +1422,22 @@ Deno.serve(async (req) => {
         const previous=await tx`select candidate_id,certificate_id,program,exam_hours from public.exam_results where (lower(trim(email))=${email} or user_id=${userId}::uuid) and status='PASSED' order by created_at desc`;
         const existing=allowsTwentyHourRetake(examName,requestedHours)?null:previous.find(row=>passedExamKey(row.program,row.exam_hours)===passedExamKey(examName,requestedHours));
         if(existing)return {passed:existing,registration:null};
+        if(teachingClassicRequested&&await teachingEnabled(tx)){
+          const legacy=await tx`select r.* from public.exam_registrations r where lower(trim(r.email))=${email} and r.deleted_at is null and r.status='REGISTERED' and not exists(select 1 from public.exam_results e where e.candidate_id=r.candidate_id) and not exists(select 1 from public.geti_advanced_exam_attempts a where a.candidate_id=r.candidate_id) order by r.created_at desc`;
+          const existingLegacy=legacy.find(r=>advancedKind(r.exam_name,r.exam_hours)===targetAdvanced);
+          if(existingLegacy)return {passed:null,registration:existingLegacy,legacy:true};
+          return {passed:null,registration:null,tenStepRequired:true};
+        }
+        if(!payload.candidate_id){
+          const sequence=await tx`select nextval('public.geti_registration_number_seq')::text as number`;
+          payload.candidate_id="GETI-REG-"+sequence[0].number;
+        }
         const rows = await tx`insert into public.exam_registrations ${tx(payload)} returning *`;
         return {passed:null,registration:rows[0]};
       });
       if(saved.passed)return json({error:"You already passed this examination. A passed examination cannot be taken again.",exam_already_passed:true,certificate_id:saved.passed.certificate_id||null},409);
-      return json({success:true,candidate_id:candidateId,registration:saved.registration});
+      if(saved.tenStepRequired)return json({error:"This examination now uses ten steps. Refresh the website to register."},409);
+      return json({success:true,candidate_id:saved.registration.candidate_id,registration:saved.registration,...(saved.legacy?{resumed:true}:{})});
     } catch (err:any) {
       console.error("GETI registration database error",err?.code||err?.name||"unknown");
       return json({error:"Registration service temporarily unavailable. Please retry."},503);
