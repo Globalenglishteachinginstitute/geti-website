@@ -35,3 +35,11 @@ export function finalAdvanced(steps){
  const percentage=weightedScore/weightedMax*100;
  return {weightedScore,weightedMax,percentage,grade:grade(percentage),status:percentage>=60?"PASSED":"FAILED"};
 }
+
+// Each step's grade and final overall result are released exactly 24 hours after submission.
+export const ADVANCED_RELEASE_MS=24*60*60*1000;
+export function advancedReleaseAt(timestamp){const t=new Date(timestamp).getTime();if(!Number.isFinite(t))throw Error("Invalid step submission time");return t+ADVANCED_RELEASE_MS;}
+export function releasedAdvancedSteps(steps,now,alreadyPublished=false){
+ const clock=new Date(now).getTime();
+ return steps.map(s=>alreadyPublished||clock>=advancedReleaseAt(s.submitted_at)?s:{step:s.step,subject:s.subject,submitted_at:s.submitted_at,available_at:new Date(advancedReleaseAt(s.submitted_at)).toISOString(),pending:true});
+}

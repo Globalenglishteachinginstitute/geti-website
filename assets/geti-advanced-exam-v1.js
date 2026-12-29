@@ -32,7 +32,7 @@ function details(parent,steps){
 }
 function progress(box,s){
  const done=completedSteps(s).length,grid=el("div",null,box,"geti-advanced-step-grid");
- names.forEach((name,i)=>{const current=i+1===s.step&&!s.finished,finished=i<done;const item=el("div",null,grid,"geti-advanced-step"+(finished?" completed":current&&!s.locked?" current":" locked"));el("strong","Step "+(i+1),item);el("span",name,item);el("small",finished?pct(s.completed[i].percentage):current?(s.locked?"Waiting":"Available"):"Locked",item);});
+ names.forEach((name,i)=>{const current=i+1===s.step&&!s.finished,finished=i<done;const item=el("div",null,grid,"geti-advanced-step"+(finished?" completed":current&&!s.locked?" current":" locked"));el("strong","Step "+(i+1),item);el("span",name,item);el("small",finished?(s.completed[i].pending?"Result pending":pct(s.completed[i].percentage)):current?(s.locked?"Waiting":"Available"):"Locked",item);});
 }
 async function open(exam){
  program=exam;const g=++generation;busy=false;state=null;const box=shell(exam.toUpperCase(),"10 steps · 10 subjects per step · 15 questions per subject");
@@ -44,7 +44,7 @@ async function open(exam){
 }
 function form(restart=false){
  const box=shell(program.toUpperCase(),"10 steps · 100 weighted subject assessments · 1,500 questions");
- el("p","Complete one step at a time. The next step opens 24 hours after submission. Your result for each step is available immediately; the final weighted result is issued only after Step 10.",box);
+ el("p","Complete one step at a time. The next step opens 24 hours after submission. Your result for each step is available 24 hours after submission. The final weighted result is released 24 hours after Step 10.",box);
  const f=el("form",null,box,"registration-form geti-complete-registration-form");
  const fields=[["full_name","Full name","text",sessionUser?.user_metadata?.full_name||""],["email","Verified email address","email",sessionUser?.email||""],["country","Country of residence","text",""],["nationality","Nationality","text",""]];
  fields.forEach(([key,label,type,value])=>{const l=el("label",null,f,"geti-reg-field");el("span",label+" *",l);const i=el("input",null,l);i.name=key;i.type=type;i.value=value;i.required=true;i.autocomplete=key==="full_name"?"name":key==="email"?"email":"off";if(key==="email")i.readOnly=true;});
@@ -55,15 +55,17 @@ function form(restart=false){
 }
 function renderState(){
  if(!state.exists){form();return;}
- if(state.finished){if(state.result)finalScreen();else finalize();return;}
+ if(state.finished&&!state.locked){if(state.result)finalScreen();else finalize();return;}
  const title=program.toUpperCase(),box=shell(title,"Candidate ID: "+state.candidate_id);
  progress(box,state);const complete=completedSteps(state);if(complete.length)details(box,complete);
  if(state.locked){
-  el("h3","Step "+(state.step-1)+" submitted successfully",box);el("p","Your result is available above. Step "+state.step+" opens 24 hours after the previous submission.",box);
+  const submittedStep=state.finished?10:state.step-1;
+  el("h3","Step "+submittedStep+" submitted successfully",box);
+  el("p",state.finished?"Your final examination result is under verification and will be available 24 hours after Step 10.":"Your Step "+submittedStep+" result is under verification. The result and access to Step "+state.step+" will be available 24 hours after submission.",box);
   const next=el("p",null,box,"geti-advanced-countdown");const offset=Date.parse(state.server_now)-Date.now(),unlock=Date.parse(state.unlock_at);
-  el("p","Next access: "+new Date(unlock).toLocaleString(),box);
+  el("p",(state.finished?"Final result available: ":"Next access: ")+new Date(unlock).toLocaleString(),box);
   const g=generation,refresh=button("CHECK AVAILABILITY",box,()=>open(program));
-  const tick=()=>{if(!alive(g)){stopTimer();return;}const ms=Math.max(0,unlock-(Date.now()+offset)),n=Math.ceil(ms/1000);next.textContent=ms>0?String(Math.floor(n/3600)).padStart(2,"0")+":"+String(Math.floor(n/60)%60).padStart(2,"0")+":"+String(n%60).padStart(2,"0"):"Step "+state.step+" is ready to check";if(!ms){stopTimer();refresh.textContent="OPEN STEP "+state.step;}};
+  const tick=()=>{if(!alive(g)){stopTimer();return;}const ms=Math.max(0,unlock-(Date.now()+offset)),n=Math.ceil(ms/1000);next.textContent=ms>0?String(Math.floor(n/3600)).padStart(2,"0")+":"+String(Math.floor(n/60)%60).padStart(2,"0")+":"+String(n%60).padStart(2,"0"):(state.finished?"Your final result is ready to check":"Step "+state.step+" is ready to check");if(!ms){stopTimer();refresh.textContent=state.finished?"VIEW FINAL RESULT":"OPEN STEP "+state.step;}};
   tick();if(unlock>Date.now()+offset)timer=setInterval(tick,1000);
  }else{
   el("h3","Step "+state.step+" — "+names[state.step-1],box);
@@ -96,7 +98,7 @@ function review(){
  const count=Object.keys(state.answers).length;el("h3",count+" / 150 questions answered",box);
  const grid=el("div",null,box,"geti-advanced-review");
  state.questions.forEach((q,i)=>{const answered=state.answers[q.id]!==undefined,b=button(String(i+1),grid,()=>{position=i;question();},"geti-advanced-jump"+(answered?" answered":""));b.setAttribute("aria-label","Question "+(i+1)+(answered?", answered":", unanswered"));});
- el("p",state.step===10?"After submission, your final weighted result will be calculated from all ten steps.":"After submission, this step is permanently closed and the next unlocks in 24 hours.",box);
+ el("p",state.step===10?"After submission, your final weighted result will be available in 24 hours.":"After submission, this step is permanently closed. Your result and the next step are available in 24 hours.",box);
  const submit=button("SUBMIT STEP "+state.step,box,async()=>{
   if(busy||!confirm("Submit Step "+state.step+"? Submitted answers cannot be changed."))return;
   const g=generation;busy=true;submit.disabled=true;try{const data=await api("advanced_submit",{candidate_id:state.candidate_id,step:state.step});if(alive(g)){state=data;busy=false;renderState();}}catch(e){if(alive(g)){error(box,e);button("RELOAD SAVED PROGRESS",box,()=>open(program),"btn");}}finally{if(g===generation){busy=false;submit.disabled=false;}}

@@ -1,5 +1,5 @@
 import postgres from "npm:postgres@3.4.7";
-import {advancedQuestions, scoreAdvancedStep, finalAdvanced} from "./advanced-bank.ts";
+import {advancedQuestions, scoreAdvancedStep, finalAdvanced, advancedReleaseAt, releasedAdvancedSteps} from "./advanced-bank.ts";
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.112.4";
 
@@ -1241,10 +1241,13 @@ async function getAdvancedQuestions(tx:any,kind:string,step:number,candidate:str
 }
 async function advancedPublic(tx:any,row:any,now:any,finalResult:any=null){
  if(!row)return {exists:false,server_now:new Date(now).toISOString()};
- const completed=Array.isArray(row.step_results)?row.step_results:[];
- const finished=!!row.finished_at,locked=!finished&&new Date(row.unlock_at).getTime()>new Date(now).getTime();
+ const allSteps=Array.isArray(row.step_results)?row.step_results:[];
+ const finished=!!row.finished_at;
+ const unlockAt=finished?new Date(Math.max(new Date(row.unlock_at).getTime(),advancedReleaseAt(row.finished_at))).toISOString():row.unlock_at;
+ const locked=!finalResult&&new Date(unlockAt).getTime()>new Date(now).getTime();
+ const completed=releasedAdvancedSteps(allSteps,now,!!finalResult);
  const questions=finished||locked?[]:(await getAdvancedQuestions(tx,row.kind,Number(row.current_step),row.candidate_id)).map(({correct,...q})=>q);
- return {exists:true,candidate_id:row.candidate_id,kind:row.kind,step:Number(row.current_step),completed,answers:locked||finished?{}:row.answers,questions,locked,finished,unlock_at:row.unlock_at,server_now:new Date(now).toISOString(),result:finalResult,final:finished?finalAdvanced(completed):null};
+ return {exists:true,candidate_id:row.candidate_id,kind:row.kind,step:Number(row.current_step),completed,answers:locked||finished?{}:row.answers,questions,locked,finished,unlock_at:unlockAt,server_now:new Date(now).toISOString(),result:finalResult,final:finished&&!locked?finalAdvanced(allSteps):null};
 }
 async function advancedAction(req:Request,body:any,action:string){
  const token=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"").trim();
@@ -1294,7 +1297,7 @@ async function advancedAction(req:Request,body:any,action:string){
    if(action==="advanced_submit"){
     if(Object.keys(row.answers).length!==150)return {status:400,data:{error:"Answer all 150 questions before submitting this step"}};
     const scored={...scoreAdvancedStep(current,await getAdvancedQuestions(tx,kind,current,candidate),row.answers),submitted_at:new Date(now).toISOString()},steps=[...completed,scored];
-    row=(await tx`update public.geti_advanced_exam_attempts set step_results=${tx.json(steps)},answers='{}'::jsonb,current_step=${Math.min(10,current+1)},unlock_at=case when ${current}=10 then now() else now()+interval '24 hours' end,finished_at=case when ${current}=10 then now() else null end,updated_at=now() where candidate_id=${candidate} returning *`)[0];
+    row=(await tx`update public.geti_advanced_exam_attempts set step_results=${tx.json(steps)},answers='{}'::jsonb,current_step=${Math.min(10,current+1)},unlock_at=now()+interval '24 hours',finished_at=case when ${current}=10 then now() else null end,updated_at=now() where candidate_id=${candidate} returning *`)[0];
     return {status:200,data:await advancedPublic(tx,row,now)};
    }
    return {status:400,data:{error:"Invalid examination action"}};
@@ -1574,10 +1577,12 @@ Deno.serve(async (req) => {
         const candidate=clean(body.candidate_id,120);
         const rows=await registrationSql.begin(async tx=>{
           await tx`set local role service_role`;
-          return await tx`select a.*,r.email,r.full_name,r.nationality,r.country,r.phone,r.institution,r.exam_name,r.exam_hours from public.geti_advanced_exam_attempts a join public.exam_registrations r using(candidate_id) where a.candidate_id=${candidate} and a.user_id=${user.id}::uuid and a.finished_at is not null and r.deleted_at is null limit 1`;
+          return await tx`select a.*,r.email,r.full_name,r.nationality,r.country,r.phone,r.institution,r.exam_name,r.exam_hours,now() as db_now,exists(select 1 from public.exam_results e where e.candidate_id=a.candidate_id and e.user_id=a.user_id) as already_published from public.geti_advanced_exam_attempts a join public.exam_registrations r using(candidate_id) where a.candidate_id=${candidate} and a.user_id=${user.id}::uuid and a.finished_at is not null and r.deleted_at is null limit 1`;
         });
         const a=rows[0];
         if(!a||advancedKind(a.exam_name)!==a.kind)return json({error:"Complete all ten examination steps first"},409);
+        const releaseAt=Math.max(new Date(a.unlock_at).getTime(),advancedReleaseAt(a.finished_at));
+        if(!a.already_published&&new Date(a.db_now).getTime()<releaseAt)return json({error:"Your final result is under verification and will be available 24 hours after Step 10.",unlock_at:new Date(releaseAt).toISOString()},409);
         advanced=finalAdvanced(a.step_results);
         r={id:a.candidate_id,email:a.email,name:a.full_name,program:a.exam_name,percentage:Math.floor(advanced.percentage),subjects:a.step_results,nationality:a.nationality,country:a.country,phone:a.phone,institution:a.institution};
       }catch(e:any){console.error("GETI advanced finalization",e?.code||e?.name);return json({error:"Final result is not ready. Please retry."},503);}
