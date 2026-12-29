@@ -89,14 +89,15 @@ function returnToSelection(){
  window.getiExamStepBack?.();
 }
 function shell(title,subtitle,phase="steps"){
- stopTimer();const p=panel();p.classList.add("active");p.replaceChildren();const box=el("div",null,p,"geti-advanced-screen result-box");
+ stopTimer();const p=panel();p.classList.add("active");p.replaceChildren();const box=el("div",null,p,"geti-advanced-screen"+(["registration","question","loading"].includes(phase)?"":" result-box"));
  box.dataset.getiAdvancedPhase=phase;
  if(phase==="registration"||phase==="loading"||phase==="steps"){
-  const nav=el("div",null,box,"geti-advanced-entry");
-  nav.setAttribute("aria-label","Examination navigation");
+  const nav=el("nav",null,box,"geti-exam-progress");
+  nav.setAttribute("aria-label","Examination steps");
   const direct=dedicatedExam();
-  button(direct?"← BACK TO EXAMS":"← BACK TO HOURS",nav,returnToSelection,"btn geti-advanced-back");
-  el("p",(direct?"EXAMS  ›  ":"EXAMS  ›  HOURS  ›  ")+(phase==="steps"?"EXAM STEPS":"REGISTRATION"),nav,"geti-advanced-entry-label");
+  const labels=direct?["1. EXAMS","2. "+(phase==="steps"?"EXAM STEPS":"REGISTRATION")]:["1. EXAMS","2. HOURS","3. "+(phase==="steps"?"EXAM STEPS":"REGISTRATION")];
+  labels.forEach((label,i)=>{if(i)el("em","›",nav);el("span",label,nav,i===labels.length-1?"active":"");});
+  button(direct?"← BACK TO EXAMS":"← BACK TO HOURS",box,returnToSelection,"geti-exam-inline-back geti-advanced-back");
  }
  if(title)el("h2",title,box,"exam-title");if(subtitle)el("p",subtitle,box,"exam-subtitle");return box;
 }
@@ -152,14 +153,24 @@ async function open(exam,classicFallback=null,prefill={}){
 function form(restart=false,initiallyPending=false,prefill={}){
  const passMark=()=>state?.pass_mark??(dedicatedExam()?60:90);
  const caption=()=>"10 steps · 24 hours between steps · Pass mark "+passMark()+"%";
- const box=shell(program.toUpperCase(),caption(),"registration");
+ const box=shell(program,caption(),"registration");
+ const chips=el("div",null,box,"geti-advanced-subjects");
+ function renderChips(){
+  const selected=teachingSelection(program,program,state?.exam_hours);
+  const bank=htmlBankCache.get(htmlBankKind(program))?.steps?.[0];
+  const bankSubjects=bank?[...new Set([...bank.values()].map(row=>row[1]))]:[];
+  const classic=typeof GETI_30_EXAM_SUBJECTS!=="undefined"&&selected?GETI_30_EXAM_SUBJECTS[selected.exam]:null;
+  const list=state?.subject_names?.length?state.subject_names:bankSubjects.length?bankSubjects:dedicatedExam()?subjects:classic||[];
+  chips.replaceChildren();list.forEach(subject=>el("span",subject,chips,"exam30-subject-chip"));chips.hidden=!list.length;
+ }
+ renderChips();
  const f=el("form",null,box,"registration-form geti-complete-registration-form");
  el("div","Personal Information",f,"geti-reg-section-title");
  const fields=[["full_name","Full Name","text",prefill.full_name||sessionUser?.user_metadata?.full_name||"","name"],["email","Email Address","email",sessionUser?.email||"","email"],["country","Country of Residence","text",prefill.country||"","country-name"],["nationality","Nationality","text",prefill.nationality||"","off"]];
  const inputs={};
  fields.forEach(([key,label,type,value,autocomplete])=>{const l=el("label",null,f,"geti-reg-field");el("span",label+" *",l);const i=el("input",null,l);i.name=key;i.type=type;i.value=value;i.placeholder=label;i.required=true;i.autocomplete=autocomplete;if(key==="email")i.readOnly=true;inputs[key]=i;});
- const hours=Number(state?.exam_hours)||Number(getiPassedExamKey(program).split("|").pop());let hourInput=null;
- if(hours&&!dedicatedExam()){const l=el("label",null,f,"geti-reg-field geti-reg-hours");el("span","Exam Hours *",l);hourInput=el("input",null,l);hourInput.type="text";hourInput.value=hours+" Hours";hourInput.readOnly=true;hourInput.setAttribute("aria-label","Exam Hours");}
+ const hours=Number(state?.exam_hours)||Number(getiPassedExamKey(program).split("|").pop());let hourInput=null,hourOption=null;
+ if(hours&&!dedicatedExam()){const l=el("label",null,f,"geti-reg-field geti-reg-hours");el("span","Exam Hours *",l);hourInput=el("select",null,l);hourOption=el("option",hours+" Hours",hourInput);hourOption.value=String(hours);hourInput.value=String(hours);hourInput.setAttribute("aria-label","Exam Hours");}
  const l=el("label",null,f,"geti-reg-consent"),check=el("input",null,l);check.type="checkbox";check.required=true;check.name="confirmed";check.checked=prefill.confirmed===true;el("span"," I confirm that the information provided is accurate and belongs to me. *",l);
  const notice=el("div",null,f,"geti-sync-note geti-advanced-registration-status");notice.setAttribute("role","status");
  const b=el("button","REGISTER & START EXAM",f,"btn btn-gold");b.type="submit";
@@ -171,7 +182,8 @@ function form(restart=false,initiallyPending=false,prefill={}){
   const text=box.querySelector(".exam-subtitle");if(text)text.textContent=caption();
   if(sessionUser?.email)inputs.email.value=sessionUser.email;
   if(!inputs.full_name.value&&sessionUser?.user_metadata?.full_name)inputs.full_name.value=sessionUser.user_metadata.full_name;
-  if(hourInput&&state?.exam_hours)hourInput.value=state.exam_hours+" Hours";
+  if(hourInput&&state?.exam_hours){hourOption.value=String(state.exam_hours);hourOption.textContent=state.exam_hours+" Hours";hourInput.value=String(state.exam_hours);}
+  renderChips();
   verified=true;b.disabled=false;b.setAttribute("aria-busy","false");notice.hidden=true;notice.textContent="";
  }
  function failed(err,retry){
@@ -220,17 +232,18 @@ function question(){
  const remote=state.questions[position];if(!remote)return review();
  const display=htmlDisplayQuestion(remote,program,state.step),q=display.question;
  const box=shell(null,null,"question"),total=Object.keys(state.answers).length;box.dataset.getiQuestionSource=display.source;
- box.classList.add("exam-question","geti-advanced-question-screen");
+ box.classList.add("geti-advanced-question-screen");
  const header=el("div",null,box,"exam-progress geti-advanced-question-header");
- [program.toUpperCase(),"Step "+state.step+" / 10","Subject "+(Math.floor(position/15)+1)+" / 10","Question "+(position%15+1)+" / 15"].forEach(label=>el("span",label,header));
+ [program,"Step "+state.step+" / 10","Subject "+(Math.floor(position/15)+1)+" / 10","Question "+(position%15+1)+" / 15"].forEach(label=>el("span",label,header));
  el("h2",q.subject,box,"exam-title");
  const status=el("div",null,box,"geti-stage-progress");
  const label=el("div",null,status,"geti-stage-label");el("span",total+" / 150 answered",label);el("strong",Math.round(total/150*100)+"%",label);
  const bar=el("progress",null,status);bar.max=150;bar.value=total;bar.setAttribute("aria-label","Step progress");
- el("div",(position%15+1)+". "+q.question,box,"question-text geti-advanced-question");
- const options=el("div",null,box,"geti-advanced-options geti-special-options"),selection=state.answers[q.id];
- q.options.forEach((v,i)=>{const b=button(null,options,()=>save(i),"option expert-option geti-advanced-option"+(selection===i?" selected":""));el("strong",String.fromCharCode(65+i)+". ",b);b.append(document.createTextNode(v));b.setAttribute("aria-pressed",String(selection===i));b.disabled=busy;});
- const nav=el("div",null,box,"geti-advanced-nav");const prev=button("PREVIOUS",nav,()=>{position--;question();},"btn");prev.disabled=position===0||busy;
+ const questionPanel=el("div",null,box,"exam-question");
+ el("div",(position%15+1)+". "+q.question,questionPanel,"question-text");
+ const options=el("div",null,questionPanel,"geti-advanced-options"),selection=state.answers[q.id];
+ q.options.forEach((v,i)=>{const b=button(null,options,()=>save(i),"option geti-advanced-option"+(selection===i?" selected":""));el("strong",String.fromCharCode(65+i)+". ",b);b.append(document.createTextNode(v));b.setAttribute("aria-pressed",String(selection===i));b.disabled=busy;});
+ const nav=el("div",null,questionPanel,"exam-controls geti-advanced-nav");const prev=button("PREVIOUS",nav,()=>{position--;question();},"btn");prev.disabled=position===0||busy;
  const next=button(position===149?"REVIEW STEP":"NEXT",nav,()=>{if(position===149)review();else{position++;question();}});next.disabled=selection===undefined||busy;
  const jump=button("REVIEW ANSWERS",nav,review,"btn");jump.disabled=busy;
  const back=button("BACK TO STEPS",nav,renderState,"btn");back.disabled=busy;
@@ -309,6 +322,7 @@ if(typeof previous==="function")window.renderMyResults=function(results,user){
  return res;
 };
 })();
+
 
 
 
