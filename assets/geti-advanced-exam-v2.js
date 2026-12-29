@@ -166,12 +166,13 @@ function form(restart=false,initiallyPending=false,prefill={}){
  renderChips();
  const f=el("form",null,box,"registration-form geti-complete-registration-form");
  el("div","Personal Information",f,"geti-reg-section-title");
- const fields=[["full_name","Full Name","text",prefill.full_name||sessionUser?.user_metadata?.full_name||"","name"],["email","Email Address","email",sessionUser?.email||"","email"],["country","Country of Residence","text",prefill.country||"","country-name"],["nationality","Nationality","text",prefill.nationality||"","off"]];
+ const initialProfile=typeof getiRegistrationIdentity==="function"?getiRegistrationIdentity(sessionUser):{};
+ let identityOwner=sessionUser?.id||"";
+ const fields=[["full_name","Full Name","text",prefill.full_name||initialProfile.full_name||sessionUser?.user_metadata?.full_name||"","name"],["email","Email Address","email",initialProfile.email||sessionUser?.email||"","email"],["country","Country of Residence","text",prefill.country||initialProfile.country||"","country-name"],["nationality","Nationality","text",prefill.nationality||initialProfile.nationality||"","off"]];
  const inputs={};
  fields.forEach(([key,label,type,value,autocomplete])=>{const l=el("label",null,f,"geti-reg-field");el("span",label+" *",l);const i=el("input",null,l);i.name=key;i.type=type;i.value=value;i.placeholder=label;i.required=true;i.autocomplete=autocomplete;if(key==="email")i.readOnly=true;inputs[key]=i;});
  const hours=Number(state?.exam_hours)||Number(getiPassedExamKey(program).split("|").pop());let hourInput=null,hourOption=null;
  if(hours&&!dedicatedExam()){const l=el("label",null,f,"geti-reg-field geti-reg-hours");el("span","Exam Hours *",l);hourInput=el("select",null,l);hourOption=el("option",hours+" Hours",hourInput);hourOption.value=String(hours);hourInput.value=String(hours);hourInput.setAttribute("aria-label","Exam Hours");}
- const l=el("label",null,f,"geti-reg-consent"),check=el("input",null,l);check.type="checkbox";check.required=true;check.name="confirmed";check.checked=prefill.confirmed===true;el("span"," I confirm that the information provided is accurate and belongs to me. *",l);
  const notice=el("div",null,f,"geti-sync-note geti-advanced-registration-status");notice.setAttribute("role","status");
  const b=el("button","REGISTER & START EXAM",f,"btn btn-gold");b.type="submit";
  let verified=!initiallyPending;
@@ -180,8 +181,16 @@ function form(restart=false,initiallyPending=false,prefill={}){
  }
  function ready(){
   const text=box.querySelector(".exam-subtitle");if(text)text.textContent=caption();
-  if(sessionUser?.email)inputs.email.value=sessionUser.email;
-  if(!inputs.full_name.value&&sessionUser?.user_metadata?.full_name)inputs.full_name.value=sessionUser.user_metadata.full_name;
+  const owner=sessionUser;
+  if(owner?.id&&identityOwner&&owner.id!==identityOwner){for(const key of ["full_name","country","nationality"])inputs[key].value="";}
+  identityOwner=owner?.id||"";
+  function fill(profile){
+   if(!box.isConnected||sessionUser?.id!==owner?.id)return;
+   if(owner?.email)inputs.email.value=owner.email;
+   for(const key of ["full_name","country","nationality"])if(!inputs[key].value.trim()&&profile?.[key])inputs[key].value=profile[key];
+  }
+  fill(typeof getiRegistrationIdentity==="function"?getiRegistrationIdentity(owner):{full_name:owner?.user_metadata?.full_name});
+  if(typeof getiLoadRegistrationIdentity==="function"&&owner?.id&&(!inputs.country.value||!inputs.nationality.value))getiLoadRegistrationIdentity(owner).then(fill).catch(()=>{});
   if(hourInput&&state?.exam_hours){hourOption.value=String(state.exam_hours);hourOption.textContent=state.exam_hours+" Hours";hourInput.value=String(state.exam_hours);}
   renderChips();
   verified=true;b.disabled=false;b.setAttribute("aria-busy","false");notice.hidden=true;notice.textContent="";
@@ -191,7 +200,7 @@ function form(restart=false,initiallyPending=false,prefill={}){
   button("TRY AGAIN",notice,retry,"btn btn-gold");
  }
  if(initiallyPending)pending();else ready();
- f.onsubmit=async e=>{e.preventDefault();if(busy||!verified||b.disabled)return;const g=generation;busy=true;b.disabled=true;b.textContent="Registering…";try{const registration=Object.fromEntries(new FormData(f));registration.confirmed=check.checked;const data=await api("advanced_start",{registration,restart});if(alive(g)){state=data;busy=false;if(state.exists&&!state.locked&&!state.finished&&state.questions?.length)startCurrentStep();else renderState();}}catch(e){if(alive(g))error(box,e);}finally{if(g===generation){busy=false;b.disabled=false;b.textContent="REGISTER & START EXAM";}}};
+ f.onsubmit=async e=>{e.preventDefault();if(busy||!verified||b.disabled)return;const g=generation;busy=true;b.disabled=true;b.textContent="Registering…";try{const registration=Object.fromEntries(new FormData(f));registration.email=inputs.email.value;registration.confirmed=true;const data=await api("advanced_start",{registration,restart});if(alive(g)){if(data?.exists&&data.candidate_id&&typeof getiRememberRegistrationIdentity==="function")getiRememberRegistrationIdentity(sessionUser,registration);state=data;busy=false;if(state.exists&&!state.locked&&!state.finished&&state.questions?.length)startCurrentStep();else renderState();}}catch(e){if(alive(g))error(box,e);}finally{if(g===generation){busy=false;b.disabled=false;b.textContent="REGISTER & START EXAM";}}};
  return {box,pending,ready,failed};
 }
 function renderState(){
@@ -300,7 +309,7 @@ if(typeof classicSubmit==="function")window.submitGeti30Registration=async funct
  // its entered fields and open the same verified form immediately, without two status requests.
  const before=panel()?.querySelector(".registration-form"),args=arguments,that=this;
  if(!before)return classicSubmit.apply(this,args);
- const prefill={full_name:document.getElementById("g30Name")?.value||"",country:document.getElementById("g30Country")?.value||"",nationality:document.getElementById("g30Nationality")?.value||"",confirmed:!!document.getElementById("g30Consent")?.checked};
+ const prefill={full_name:document.getElementById("g30Name")?.value||"",country:document.getElementById("g30Country")?.value||"",nationality:document.getElementById("g30Nationality")?.value||""};
  return open(selected.title,()=>classicOpen.call(that,selected.exam,{title:selected.title,hours:selected.hours}),prefill);
 };
 if(typeof GETI_TEYL_COURSES!=="undefined")for(const hours of teachingHours){
