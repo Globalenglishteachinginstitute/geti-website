@@ -2,7 +2,15 @@
 "use strict";
 const names=["Foundations & accuracy","Operational communication","Education & training","Research & analysis","Professional correspondence","Policy & institutions","Technical communication","Cross-cultural communication","Academic argument","Integrated mastery"];
 const subjects=["Word formation","Collocation & phraseology","Grammar & usage","Lexical precision","Sentence transformation","Editing & cohesion","Reading comprehension","Pragmatics & register","Critical reasoning","Professional written communication"];
+const teachingPrograms={"tefl":"TEFL","tesol":"TESOL","teyl":"TEYL","tesl teaching english as a second language":"TESL – Teaching English as a Second Language","teal teaching english as an additional language":"TEAL – Teaching English as an Additional Language","toefl preparation teaching certificate":"TOEFL Preparation Teaching Certificate","classroom management certificate":"Classroom Management Certificate","teaching english to adults certificate":"Teaching English to Adults Certificate","early childhood education":"Early Childhood Education","teaching methodology":"Teaching Methodology","educational psychology":"Educational Psychology","applied linguistics":"Applied Linguistics","online course creation":"Online Course Creation","instructional design":"Instructional Design","learning management systems":"Learning Management Systems"};
+const teachingHours=[200,250,300,420];
+function teachingSelection(exam,title,hours){
+ const key=getiPassedExamKey(title||exam,hours),i=key.lastIndexOf("|"),base=key.slice(0,i),h=Number(key.slice(i+1));
+ return Object.prototype.hasOwnProperty.call(teachingPrograms,base)&&teachingHours.includes(h)?{title:h+"-Hour "+teachingPrograms[base],hours:h,exam:teachingPrograms[base]+" Exam",key}:null;
+}
 let generation=0,timer=null,program="",state=null,position=0,busy=false,sessionUser=null;
+const stepNames=()=>state?.step_names||names;
+const subjectNames=()=>state?.subject_names||subjects;
 const panel=()=>document.getElementById("geti30ExamPanel");
 const pct=n=>Number(n).toFixed(2)+"%";
 function stopTimer(){if(timer!==null){clearInterval(timer);timer=null;}}
@@ -32,15 +40,15 @@ function details(parent,steps){
 }
 function progress(box,s){
  const done=completedSteps(s).length,grid=el("div",null,box,"geti-advanced-step-grid");
- names.forEach((name,i)=>{const current=i+1===s.step&&!s.finished,finished=i<done;const item=el("div",null,grid,"geti-advanced-step"+(finished?" completed":current&&!s.locked?" current":" locked"));el("strong","Step "+(i+1),item);el("span",name,item);el("small",finished?(s.completed[i].pending?"Result pending":pct(s.completed[i].percentage)):current?(s.locked?"Waiting":"Available"):"Locked",item);});
+ stepNames().forEach((name,i)=>{const current=i+1===s.step&&!s.finished,finished=i<done;const item=el("div",null,grid,"geti-advanced-step"+(finished?" completed":current&&!s.locked?" current":" locked"));el("strong","Step "+(i+1),item);el("span",name,item);el("small",finished?(s.completed[i].pending?"Result pending":pct(s.completed[i].percentage)):current?(s.locked?"Waiting":"Available"):"Locked",item);});
 }
-async function open(exam){
+async function open(exam,classicFallback=null){
  program=exam;const g=++generation;busy=false;state=null;const box=shell(exam.toUpperCase(),"10 steps · 10 subjects per step · 15 questions per subject");
  el("p","Checking your secure registration…",box);
  try{
   const data=await api("advanced_status");
-  if(!alive(g))return;state=data;renderState();
- }catch(e){if(alive(g)){box.lastElementChild?.remove();error(box,e);button("TRY AGAIN",box,()=>open(exam));}}
+  if(!alive(g))return;if((data.legacy||data.not_enabled)&&classicFallback){classicFallback();return;}if(data.legacy||data.not_enabled)throw Error("Reopen your original examination selection.");state=data;renderState();
+ }catch(e){if(alive(g)){box.lastElementChild?.remove();error(box,e);button("TRY AGAIN",box,()=>open(exam,classicFallback));}}
 }
 function form(restart=false){
  const box=shell(program.toUpperCase(),"10 steps · 100 weighted subject assessments · 1,500 questions");
@@ -51,7 +59,7 @@ function form(restart=false){
  const l=el("label",null,f,"geti-reg-consent"),check=el("input",null,l);check.type="checkbox";check.required=true;check.name="confirmed";el("span"," I confirm that these details are accurate and belong to me.",l);
  const b=el("button","REGISTER AND START STEP 1",f,"btn btn-gold");b.type="submit";
  f.onsubmit=async e=>{e.preventDefault();if(busy)return;const g=generation;busy=true;b.disabled=true;b.textContent="Registering…";try{const registration=Object.fromEntries(new FormData(f));registration.confirmed=check.checked;const data=await api("advanced_start",{registration,restart});if(alive(g)){state=data;renderState();}}catch(e){if(alive(g))error(box,e);}finally{if(g===generation){busy=false;b.disabled=false;b.textContent="REGISTER AND START STEP 1";}}};
- const ledger=el("details",null,box,"geti-advanced-step-result");el("summary","Subjects and coefficients (each step)",ledger);subjects.forEach((s,i)=>el("p",s+" — coefficient "+(i+1),ledger));
+ const ledger=el("details",null,box,"geti-advanced-step-result");el("summary","Subjects and coefficients (each step)",ledger);subjectNames().forEach((s,i)=>el("p",s+" — coefficient "+(i+1),ledger));
 }
 function renderState(){
  if(!state.exists){form();return;}
@@ -68,14 +76,14 @@ function renderState(){
   const tick=()=>{if(!alive(g)){stopTimer();return;}const ms=Math.max(0,unlock-(Date.now()+offset)),n=Math.ceil(ms/1000);next.textContent=ms>0?String(Math.floor(n/3600)).padStart(2,"0")+":"+String(Math.floor(n/60)%60).padStart(2,"0")+":"+String(n%60).padStart(2,"0"):(state.finished?"Your final result is ready to check":"Step "+state.step+" is ready to check");if(!ms){stopTimer();refresh.textContent=state.finished?"VIEW FINAL RESULT":"OPEN STEP "+state.step;}};
   tick();if(unlock>Date.now()+offset)timer=setInterval(tick,1000);
  }else{
-  el("h3","Step "+state.step+" — "+names[state.step-1],box);
+  el("h3","Step "+state.step+" — "+stepNames()[state.step-1],box);
   const count=Object.keys(state.answers||{}).length;el("p",count+" / 150 answers saved. You can leave and return without losing saved progress.",box);
   button(count?"RESUME STEP "+state.step:"START STEP "+state.step,box,()=>{position=state.questions.findIndex(q=>state.answers[q.id]===undefined);if(position<0)position=state.questions.length-1;question();});
  }
 }
 function question(){
  const q=state.questions[position];if(!q)return review();
- const box=shell(program.toUpperCase(),"Step "+state.step+" / 10 · "+names[state.step-1]);
+ const box=shell(program.toUpperCase(),"Step "+state.step+" / 10 · "+stepNames()[state.step-1]);
  box.classList.add("exam-question");const total=Object.keys(state.answers).length;
  el("p","Subject "+(Math.floor(position/15)+1)+" / 10 · Question "+(position%15+1)+" / 15 · Coefficient "+q.coefficient,box,"geti-advanced-meta");
  el("h3",q.subject,box);
@@ -111,15 +119,44 @@ async function finalize(){
 }
 function finalScreen(){
  const r=state.result,steps=Array.isArray(r.subjects)&&r.subjects.length===10&&r.subjects.every(s=>s.step&&Array.isArray(s.details))?r.subjects:completedSteps(state);
- if(!steps.length&&state.already_passed){getiShowPassedHistory({record:r,user:sessionUser},program,program,0,panel().id);return;}
+ if(!steps.length&&state.already_passed){const selected=teachingSelection(program,program,r.exam_hours);getiShowPassedHistory({record:r,user:sessionUser},selected?.exam||program,program,selected?.hours||0,panel().id);return;}
  const box=shell("FINAL EXAMINATION RESULT",r.name+" · "+program+" · "+r.candidate_id);
  const max=steps.reduce((n,s)=>n+Number(s.weightedMax||0),0),points=steps.reduce((n,s)=>n+Number(s.weightedScore||0),0),value=max?points/max*100:Number(r.percentage);
  el("div",pct(value),box,"final-score");el("h2",r.status,box,r.status==="PASSED"?"pass":"fail");
  if(max){el("p","Total weighted points: "+points+" / "+max+" · Final grade / 20: "+(value/5).toFixed(2),box);el("p","Final score = sum of weighted subject points ÷ sum of maximum weighted points × 100.",box);}
  details(box,steps);
  if(r.status==="PASSED"){el("p","Your examination is complete. Open My Result to submit your certificate application. The existing verification and three-hour release rules apply.",box);button("GET MY CERTIFICATE",box,()=>window.openMyResult());}
- else{el("p","The existing 60% overall passing mark was not reached. You may register for a new ten-step attempt.",box);button("START A NEW ATTEMPT",box,()=>form(true));}
+ else{el("p","The required "+(state.pass_mark||60)+"% overall passing mark was not reached. You may register for a new ten-step attempt.",box);button("START A NEW ATTEMPT",box,()=>form(true));}
  button("MY RESULT",box,()=>window.openMyResult(),"btn");
+}
+// Route selected teaching courses through the authenticated, server-graded engine.
+const classicOpen=window.openGeti30Registration,classicSubmit=window.submitGeti30Registration;
+let legacyKey=null;
+if(typeof classicOpen==="function")window.openGeti30Registration=function(exam,course){
+ const selected=teachingSelection(exam,course?.title,course?.hours);
+ if(!selected)return classicOpen.apply(this,arguments);
+ const args=arguments,that=this;
+ return open(selected.title,()=>{legacyKey=selected.key;classicOpen.apply(that,args);});
+};
+if(typeof classicSubmit==="function")window.submitGeti30Registration=async function(){
+ const hours=Number(document.getElementById("g30Hours")?.value||0),exam=geti30State.exam;
+ const selected=teachingSelection(exam,"",hours);
+ if(!selected||selected.key===legacyKey)return classicSubmit.apply(this,arguments);
+ // An existing low-hour registration form also has an hours dropdown. Check eligibility
+ // without destroying that form, and only route when the server confirms availability.
+ const before=panel()?.querySelector(".registration-form"),args=arguments,that=this;
+ if(!before)return classicSubmit.apply(this,args);
+ const btn=before.querySelector("button");if(btn?.disabled)return;if(btn)btn.disabled=true;
+ try{
+  program=selected.title;const data=await api("advanced_status");
+  if(!before.isConnected)return;
+  if(data.legacy||data.not_enabled){legacyKey=selected.key;if(btn)btn.disabled=false;return classicSubmit.apply(that,args);}
+  return open(selected.title,()=>{legacyKey=selected.key;classicOpen.call(that,selected.exam,{title:selected.title,hours:selected.hours});});
+ }catch(e){if(before.isConnected){let err=before.querySelector(".geti-advanced-error");if(!err)err=el("p",null,before,"geti-advanced-error");err.textContent=String(e?.message||e);err.setAttribute("role","alert");}}
+ finally{if(btn?.isConnected)btn.disabled=false;}
+};
+if(typeof GETI_TEYL_COURSES!=="undefined")for(const hours of teachingHours){
+ if(!GETI_TEYL_COURSES.some(c=>c.hours===hours))GETI_TEYL_COURSES.push({hours,title:hours+"-Hour TEYL",description:"Advanced young learner teaching programme",level:hours>=300?"C2":"C1"});
 }
 window.openEnglishAchievementSelector=()=>open("English Proficiency Exam");
 window.openExpertExamRegistration=()=>open("Expert Exam");
