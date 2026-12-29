@@ -165,7 +165,11 @@ async function setup(r,official,title,marks=false){
 }
 export function isAdvancedStepTranscript(r){
   const family=[r?.program,r?.examTitle,r?.exam,r?.baseExam,r?.exam_name].map(v=>getiExamCertificateFamily(v)).find(v=>v==='ENGLISH PROFICIENCY'||v==='EXPERT');
-  return !!family&&Array.isArray(r?.subjects)&&r.subjects.length===10&&r.subjects.every((s,i)=>Number(s?.step)===i+1&&Array.isArray(s?.details));
+  const steps=Array.isArray(r?.subjects)&&r.subjects.length===10&&r.subjects.every((s,i)=>Number(s?.step)===i+1&&Array.isArray(s?.details));
+  if(!steps)return false;
+  // The teaching marker is emitted only by the new server scorer. Require the
+  // full detail shape to distinguish ten-step records from classic ten subjects.
+  return !!family||r.subjects.every(s=>s.assessment==="teaching-ten-step-v1"&&s.details.length===10&&s.details.every((d,i)=>d.coefficient===i+1&&d.totalQuestions===15));
 }
 function transcriptSubjectName(r,s,name){
   if(!isAdvancedStepTranscript(r))return name;
