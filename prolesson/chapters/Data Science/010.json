@@ -1,0 +1,384 @@
+{
+  "title": "Model Evaluation",
+  "subtitle": "Measuring predictive performance and generalization under realistic conditions",
+  "objectives": [
+    "Select evaluation measures based on the prediction task and its error costs.",
+    "Calculate classification and regression metrics from small worked datasets.",
+    "Design train, validation and test partitions without information leakage.",
+    "Compare models using baselines, uncertainty, calibration and subgroup evidence."
+  ],
+  "sections": [
+    {
+      "heading": "Why training performance is insufficient",
+      "paragraphs": [
+        "A prediction model estimates outcomes from inputs. Model evaluation asks how well that estimate works for the purpose for which the model is being developed. A model might memorize the training observations and appear perfect when tested on the same records, yet make unreliable predictions when presented with different examples. Evaluation aims to estimate performance under conditions relevant to intended use, not simply to produce a large number. Generalization is the ability to perform well on observations outside the training data.",
+        "Consider a warehouse that wants to predict whether an incoming order will need manual checking. The model might use order size, product categories and historical processing information. Its evaluation must define what counts as an order needing checking, when that outcome becomes known, and which predictors are available at the moment a decision is made. Using a field showing the final inspection result as an input would be circular. It is information about the target that becomes available only after the intended prediction time.",
+        "There are two separate questions: whether a model predicts the chosen outcome accurately and whether deploying that prediction helps the organization make better decisions. A probability estimate may be quite accurate but not produce an effective workflow if staff cannot respond before the orders are dispatched. Evaluation initially focuses on predictive quality and later on the proposed decision process. Never confuse a numerical benchmark with a guarantee that a particular operational intervention will succeed."
+      ]
+    },
+    {
+      "heading": "Partitions and independent evaluation",
+      "paragraphs": [
+        "A training set is used to estimate model parameters. A validation set supports choices such as model architecture, feature transformations, complexity and decision threshold. A held-out test set estimates the performance of the final selection on data not used for those decisions. Test results should not become another tuning signal. If researchers repeatedly select whichever model performs best on the same test set, they gradually adapt to its peculiarities even if they never directly train on it.",
+        "A common illustrative allocation might give seventy percent of examples to training, fifteen percent to validation and fifteen percent to testing. Those proportions are not rules. Small datasets, rare outcomes, grouping structures and time constraints may require different designs. For random sampling of independent examples, stratification can help preserve approximate target class proportions. For multiple observations belonging to the same customer, splitting by customer can avoid overly optimistic results when the intended application involves new customers. For a forecast, chronological splitting respects the actual information available at each prediction time.",
+        "Cross validation estimates performance by repeating training and validation on multiple partitions. In five fold cross validation, the development dataset is divided into five groups, one group becomes validation and the other four become training, and the process rotates until each group has been used for validation. The mean of fold scores summarizes results, while variation helps identify instability. The folds need not be random when the deployment scenario imposes grouping or chronology. Cross validation can become computationally costly, and if the same cross validation scores are repeatedly optimized, reported performance may be optimistic. Nested cross validation or a genuinely untouched test set can support more independent model selection and evaluation.",
+        "Data preparation must respect the same boundary. Suppose missing ages are filled with the training median and variables are standardized using their means and standard deviations. Estimate those quantities from each training partition and apply them unchanged to the corresponding validation or test partition. Estimating them using the entire dataset lets evaluation observations influence fitted transformations. This can become especially serious when feature selection uses the target variable. A pipeline can help ensure that every learned step is fitted inside the appropriate partition."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Evaluation split",
+            "Intended situation",
+            "Mistake to avoid"
+          ],
+          "rows": [
+            [
+              "Random",
+              "Independent observations from the intended population",
+              "Duplicate records across partitions"
+            ],
+            [
+              "Stratified",
+              "Classification with unequal class frequencies",
+              "Treating strata as a way to fix dependence"
+            ],
+            [
+              "Grouped",
+              "Many related observations from each source",
+              "Having observations from one group in both training and test when predicting new groups"
+            ],
+            [
+              "Chronological",
+              "Forecasting later outcomes from earlier records",
+              "Fitting transformations on future observations"
+            ],
+            [
+              "External validation",
+              "Use at a different site or period",
+              "Assuming one external set covers every future setting"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Classification: count the decisions first",
+      "paragraphs": [
+        "Suppose positive means that manual checking is required. A true positive is an order that genuinely needs checking and is flagged by the model. A false positive is an ordinary order flagged unnecessarily. A false negative is an order requiring checking that the model passes through. A true negative is an ordinary order correctly passed through. For a fictional test containing one hundred orders, the confusion matrix below records the decisions at a chosen threshold.",
+        "There are twenty four actual positive cases and seventy six actual negative cases. The model flags thirty orders, of which eighteen genuinely need checking. Accuracy is the number of correct predictions divided by all predictions, so the example accuracy is eighty two percent. Precision is the fraction of predicted positives that are actually positive, giving eighteen divided by thirty or sixty percent. Recall, sometimes called sensitivity, is the fraction of actual positives that are detected, giving eighteen divided by twenty four or seventy five percent. Specificity is the fraction of actual negatives correctly identified, giving sixty four divided by seventy six or about eighty four point two percent.",
+        "The F1 score is the harmonic mean of precision and recall. For the example it equals two times precision times recall divided by the sum of precision and recall. Substituting zero point six and zero point seven five gives approximately zero point six six seven. The harmonic mean rewards balance, but F1 ignores true negatives and does not explicitly represent financial or operational costs. No single metric is intrinsically best for all classification problems.",
+        "A model that predicts every order as ordinary would have seventy six percent accuracy in the example. It would have zero recall because it detects none of the positive cases. Accuracy can appear impressive when one class dominates. If there are no predicted positive cases, precision is mathematically undefined; software may report zero or a warning depending on the configured convention. Record how these special cases are handled instead of interpreting the output as ordinary evidence."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Actual outcome",
+            "Predicted checking needed",
+            "Predicted checking not needed"
+          ],
+          "rows": [
+            [
+              "Checking needed",
+              "18 true positives",
+              "6 false negatives"
+            ],
+            [
+              "Checking not needed",
+              "12 false positives",
+              "64 true negatives"
+            ]
+          ]
+        },
+        {
+          "headers": [
+            "Metric",
+            "Computation using counts",
+            "Meaning in the order example"
+          ],
+          "rows": [
+            [
+              "Accuracy",
+              "(TP plus TN) divided by all decisions",
+              "Share of all orders assigned correctly"
+            ],
+            [
+              "Precision",
+              "TP divided by (TP plus FP)",
+              "Share of flagged orders that needed checking"
+            ],
+            [
+              "Recall",
+              "TP divided by (TP plus FN)",
+              "Share of required checks successfully flagged"
+            ],
+            [
+              "Specificity",
+              "TN divided by (TN plus FP)",
+              "Share of ordinary orders not flagged"
+            ],
+            [
+              "F1",
+              "Two times TP divided by (two times TP plus FP plus FN)",
+              "Balance of precision and recall"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Thresholds, probabilities and costs",
+      "paragraphs": [
+        "Many models produce a score or a predicted probability rather than a final binary decision. The threshold maps that number into a class. Lowering a threshold generally increases or preserves the number of detected positives but may also increase false positives. Raising it can reduce the workload of reviewing flagged cases but risks missing more true positive cases. Choose thresholds using development data and the operational objective, not the final test set.",
+        "Assume the cost of an unnecessary check is two fictional units and the cost of missing a necessary check is twelve. The illustrated confusion matrix has twelve false positives and six false negatives. Its estimated error cost is twenty four plus seventy two, or ninety six units. A second threshold could produce twenty false positives and three false negatives, giving forty plus thirty six, or seventy six units. Even though the second approach flags more ordinary orders, it has a smaller estimated cost under these assumptions. The assumed costs should be checked with service owners, and capacity limitations may change which threshold is feasible.",
+        "Ranking measures examine performance across thresholds. The ROC curve plots true positive rate against false positive rate, while a precision recall curve emphasizes the relationship between positive detection and positive prediction quality. Their areas summarize ranking behavior in different ways and can favor different models under class imbalance. A high area under a curve does not tell you the chosen threshold's workload or whether its numerical probabilities are trustworthy.",
+        "Calibration is about whether predicted probabilities correspond to observed frequencies. If a well calibrated model assigns a probability near zero point eight to a reasonably large group of comparable orders, roughly eighty percent of those orders should actually require checking under stable conditions. This is a statement about groups, not a guarantee for an individual order. A calibration plot can compare mean predicted probability in bins with observed outcome frequencies. Sparse bins produce noisy estimates. Properly separated validation data can support calibration decisions without using the final test observations for fitting."
+      ]
+    },
+    {
+      "heading": "Regression metrics and baseline comparisons",
+      "paragraphs": [
+        "Regression predicts numerical outcomes, such as processing duration in minutes. Consider four actual durations of ten, twenty, thirty and forty minutes and predictions of twelve, eighteen, thirty three and thirty five. Define the error as prediction minus actual. The errors are two, negative two, three and negative five. The mean error is negative one half minute, but opposite errors cancel, so it does not describe typical magnitude.",
+        "Mean absolute error is twelve divided by four, or three minutes. Mean squared error is forty two divided by four, or ten point five squared minutes. Root mean squared error is the square root of ten point five, approximately three point two four minutes. Squaring gives larger errors relatively more influence. Choose a metric that reflects relevant consequences and report its units. Percentage errors may be inappropriate when actual values can be zero or very close to zero.",
+        "A baseline is a straightforward reference prediction. For numerical targets it could be a constant learned from training data, the previous observation in a forecast or a simple rule. Compare the new model and baseline on the same evaluation examples using identical metrics. Do not estimate the baseline constant from the test outcomes. A complicated model that improves only marginally over a simple baseline may not justify greater maintenance costs. Conversely, a meaningful improvement in the most important failures can justify extra complexity even if the average error changes little."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Observation",
+            "Actual",
+            "Prediction",
+            "Absolute error",
+            "Squared error"
+          ],
+          "rows": [
+            [
+              "First",
+              "10",
+              "12",
+              "2",
+              "4"
+            ],
+            [
+              "Second",
+              "20",
+              "18",
+              "2",
+              "4"
+            ],
+            [
+              "Third",
+              "30",
+              "33",
+              "3",
+              "9"
+            ],
+            [
+              "Fourth",
+              "40",
+              "35",
+              "5",
+              "25"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Reliability, subgroups and reporting",
+      "paragraphs": [
+        "An evaluation score is an estimate from a finite set of observations. A difference of one correct decision in a hundred may not be stable across new samples. Report sample sizes, uncertainty and how repeated observations were handled. Bootstrap intervals may help estimate uncertainty when resampling respects the data structure; for related observations, a method that resamples independent groups may be more suitable than resampling each row independently.",
+        "Break down performance for relevant conditions, such as product types, processing locations or unusually busy periods. A model may perform well overall but fail in a region with few training examples. Subgroup comparisons require adequate sample sizes and careful interpretation. Where evaluation involves personal information, collect and process only information that is appropriately authorized and relevant. Avoid using sensitive attributes simply because they are available. Distinguish diagnosing inequitable errors from using attributes as predictive inputs.",
+        "A useful evaluation report specifies intended use, target definition, prediction time, data period, partition design, exclusions, baseline, candidate models, metric definitions, threshold selection, uncertainty, subgroup limitations and remaining risks. After deployment, monitor changes in the distribution of inputs and outcomes, as well as feedback on decisions. New evidence can reveal that the originally measured relationship no longer holds. Monitoring should trigger investigation rather than automatic retraining without review."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "For 15 true positives, 5 false positives, 10 false negatives and 70 true negatives, calculate precision.",
+          "answer": "Fifteen divided by twenty equals seventy five percent."
+        },
+        {
+          "question": "Using the same counts calculate recall.",
+          "answer": "Fifteen divided by twenty five equals sixty percent."
+        },
+        {
+          "question": "Calculate accuracy for the same hundred observations.",
+          "answer": "Eighty five correct decisions divided by one hundred equals eighty five percent."
+        },
+        {
+          "question": "Calculate the F1 score for those counts.",
+          "answer": "Thirty divided by forty five equals about zero point six six seven."
+        },
+        {
+          "question": "A classifier has zero predicted positives. What is its precision mathematically?",
+          "answer": "Undefined because the denominator is zero; state the reporting convention."
+        },
+        {
+          "question": "Errors are negative four, two and zero. Calculate MAE.",
+          "answer": "Sum the magnitudes, six, then divide by three, giving two."
+        },
+        {
+          "question": "Calculate MSE for the preceding errors.",
+          "answer": "Sixteen plus four plus zero divided by three gives about six point six seven."
+        },
+        {
+          "question": "Which split is preferable when evaluating forecasts for future months?",
+          "answer": "Chronological splitting with earlier observations used for training and later ones for evaluation."
+        },
+        {
+          "question": "A dataset has six records for each machine, and the goal concerns unseen machines. What split helps?",
+          "answer": "Group by machine so observations from one machine do not cross training and test."
+        },
+        {
+          "question": "A model uses the actual final outcome recorded after prediction time. What is the problem?",
+          "answer": "Target leakage; that information is unavailable at the intended prediction moment."
+        },
+        {
+          "question": "A second model costs four false positives at two units each and seven false negatives at twelve units each. Calculate cost.",
+          "answer": "Eight plus eighty four equals ninety two units."
+        },
+        {
+          "question": "How should a standardization mean be estimated during cross validation?",
+          "answer": "Fit it on the training portion of each fold, applying that value to its validation portion."
+        },
+        {
+          "question": "Why could a higher recall model overwhelm a review team?",
+          "answer": "At its chosen threshold it may flag more ordinary cases as well, increasing the number to inspect."
+        },
+        {
+          "question": "A probability bin contains fifty cases given mean predicted probability zero point six and thirty observed positives. What does this show?",
+          "answer": "The observed proportion is thirty divided by fifty, or zero point six, matching that bin's mean prediction; other bins still require evaluation."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What is the principal purpose of a held-out test set?",
+      "options": [
+        "Train model coefficients",
+        "Estimate performance of a final selection independently",
+        "Repeatedly select features",
+        "Supply future target values"
+      ],
+      "correct": 1,
+      "explanation": "Independent evaluation reduces optimistic selection effects."
+    },
+    {
+      "question": "What does precision measure?",
+      "options": [
+        "Correct positives among predicted positives",
+        "Correct negatives among actual negatives",
+        "All correct decisions",
+        "Positive cases among all observations"
+      ],
+      "correct": 0,
+      "explanation": "Its denominator includes true and false positives."
+    },
+    {
+      "question": "Which measure equals TP divided by TP plus FN?",
+      "options": [
+        "Specificity",
+        "Precision",
+        "Recall",
+        "Accuracy"
+      ],
+      "correct": 2,
+      "explanation": "Recall measures detection of actual positives."
+    },
+    {
+      "question": "A dataset contains 99 ordinary cases and one positive. Predicting all ordinary gives:",
+      "options": [
+        "Zero accuracy",
+        "Perfect recall",
+        "Undefined accuracy",
+        "Ninety nine percent accuracy and zero recall"
+      ],
+      "correct": 3,
+      "explanation": "Majority prediction misses the positive case despite high accuracy."
+    },
+    {
+      "question": "Which partition respects dependence across records from one person?",
+      "options": [
+        "Unrestricted random row split",
+        "Grouped split by person",
+        "Alphabetical sorting by target",
+        "Use every row for test and training"
+      ],
+      "correct": 1,
+      "explanation": "Grouping avoids testing on related people already seen in training."
+    },
+    {
+      "question": "Which metric has the same units as the numerical target?",
+      "options": [
+        "Root mean squared error",
+        "Mean squared error",
+        "F1",
+        "ROC area"
+      ],
+      "correct": 0,
+      "explanation": "The square root restores the target's units."
+    },
+    {
+      "question": "Why is calibration different from discrimination?",
+      "options": [
+        "Calibration measures training time",
+        "Calibration always increases accuracy",
+        "Calibration concerns frequencies corresponding to predicted probabilities",
+        "Calibration is another name for data leakage"
+      ],
+      "correct": 2,
+      "explanation": "A ranking can be useful even if probability values are inaccurate."
+    },
+    {
+      "question": "Which decision should use validation rather than the final test set?",
+      "options": [
+        "Describe final test size",
+        "Record test outcomes once",
+        "Report uncertainty",
+        "Select the operating threshold"
+      ],
+      "correct": 3,
+      "explanation": "Tuning on test data compromises independent estimation."
+    },
+    {
+      "question": "When does data leakage occur?",
+      "options": [
+        "When test records are never seen during training",
+        "When unavailable future information influences the fitted predictor",
+        "When a baseline is included",
+        "When one reports sample size"
+      ],
+      "correct": 1,
+      "explanation": "Such influence can inflate evaluation performance."
+    },
+    {
+      "question": "Which comparison is most defensible?",
+      "options": [
+        "Candidate and baseline evaluated on the same held-out cases",
+        "Candidate on training and baseline on test",
+        "Different metrics for each model with no explanation",
+        "Candidate alone without context"
+      ],
+      "correct": 0,
+      "explanation": "Shared conditions make the performance comparison interpretable."
+    }
+  ],
+  "summary": [
+    "Model evaluation estimates generalization for a specified task and deployment setting.",
+    "Use independent partitions that respect chronology, grouping and prediction time.",
+    "Select metrics and thresholds according to consequences, compare against appropriate baselines and report uncertainty.",
+    "Evaluate numerical probabilities, subgroup behavior and performance changes after deployment."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Choosing the right evaluation measure",
+      "lang": "en-US",
+      "transcript": "Let's work with a small example. Imagine a model flags twenty packages for inspection. Fifteen really need checking and five do not. Precision answers a very practical question: of the packages the model flags, how many actually need checking? Fifteen divided by twenty is seventy five percent. But now imagine there were twenty five packages that needed attention in total. Recall asks a different question: of all the packages we needed to find, how many did we detect? That is fifteen divided by twenty five, or sixty percent. Think about it for a moment. Which measure would you care about if missing a required check was much more expensive than inspecting an ordinary package? Recall is particularly relevant, although we still need to consider workload and costs. A common mistake is to celebrate a high accuracy score without looking at the actual number of missed cases. Another is to try many thresholds on the test set and then report the best result as independent evidence. Choose your threshold on validation data. Save the test examples for the final estimate. Remember that the model is not good simply because a number is high. We need the right measure, the right evaluation data, and a decision that makes sense in practice.",
+      "src": "audio/data-science-010-01.mp3"
+    }
+  ]
+}
