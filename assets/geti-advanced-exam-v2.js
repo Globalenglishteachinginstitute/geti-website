@@ -16,12 +16,13 @@ let generation=0,timer=null,program="",state=null,position=0,busy=false,sessionU
 const stepNames=()=>state?.step_names||names;
 const subjectNames=()=>state?.subject_names||subjects;
 const panel=()=>document.getElementById("geti30ExamPanel");
+const dedicatedExam=()=>program==="English Proficiency Exam"||program==="Expert Exam";
 const pct=n=>Number(n).toFixed(2)+"%";
 function stopTimer(){if(timer!==null){clearInterval(timer);timer=null;}}
 function alive(g){return generation===g&&panel()?.classList.contains("active")&&!!panel()?.querySelector(".geti-advanced-screen");}
 function el(tag,value,parent,cls){const e=document.createElement(tag);if(value!=null)e.textContent=value;if(cls)e.className=cls;if(parent)parent.appendChild(e);return e;}
 function button(label,parent,fn,cls="btn btn-gold"){const b=el("button",label,parent,cls);b.type="button";b.onclick=fn;return b;}
-function returnToHours(){
+function returnToSelection(){
  const selected=teachingSelection(program,program,state?.exam_hours);
  ++generation;stopTimer();busy=false;state=null;
  if(selected){
@@ -30,8 +31,6 @@ function returnToHours(){
   if(typeof select==="function")return select();
   return window.openGeneralExamHourSelector?.(selected.exam);
  }
- if(program==="English Proficiency Exam")return window.getiOpenProficiencyHoursInside?.();
- if(program==="Expert Exam")return window.getiOpenExpertHoursInside?.();
  window.getiExamStepBack?.();
 }
 function shell(title,subtitle,phase="steps"){
@@ -40,8 +39,9 @@ function shell(title,subtitle,phase="steps"){
  if(phase==="registration"||phase==="loading"||phase==="steps"){
   const nav=el("div",null,box,"geti-advanced-entry");
   nav.setAttribute("aria-label","Examination navigation");
-  button("← BACK TO HOURS",nav,returnToHours,"btn geti-advanced-back");
-  el("p","EXAMS  ›  HOURS  ›  "+(phase==="steps"?"EXAM STEPS":"REGISTRATION"),nav,"geti-advanced-entry-label");
+  const direct=dedicatedExam();
+  button(direct?"← BACK TO EXAMS":"← BACK TO HOURS",nav,returnToSelection,"btn geti-advanced-back");
+  el("p",(direct?"EXAMS  ›  ":"EXAMS  ›  HOURS  ›  ")+(phase==="steps"?"EXAM STEPS":"REGISTRATION"),nav,"geti-advanced-entry-label");
  }
  if(title)el("h2",title,box,"exam-title");if(subtitle)el("p",subtitle,box,"exam-subtitle");return box;
 }
@@ -88,7 +88,7 @@ function form(restart=false){
  const fields=[["full_name","Full Name","text",sessionUser?.user_metadata?.full_name||"","name"],["email","Email Address","email",sessionUser?.email||"","email"],["country","Country of Residence","text","","country-name"],["nationality","Nationality","text","","off"]];
  fields.forEach(([key,label,type,value,autocomplete])=>{const l=el("label",null,f,"geti-reg-field");el("span",label+" *",l);const i=el("input",null,l);i.name=key;i.type=type;i.value=value;i.placeholder=label;i.required=true;i.autocomplete=autocomplete;if(key==="email")i.readOnly=true;});
  const hours=Number(state?.exam_hours)||Number(getiPassedExamKey(program).split("|").pop());
- if(hours){const l=el("label",null,f,"geti-reg-field geti-reg-hours");el("span","Exam Hours *",l);const i=el("input",null,l);i.type="text";i.value=hours+" Hours";i.readOnly=true;i.setAttribute("aria-label","Exam Hours");}
+ if(hours&&!dedicatedExam()){const l=el("label",null,f,"geti-reg-field geti-reg-hours");el("span","Exam Hours *",l);const i=el("input",null,l);i.type="text";i.value=hours+" Hours";i.readOnly=true;i.setAttribute("aria-label","Exam Hours");}
  const l=el("label",null,f,"geti-reg-consent"),check=el("input",null,l);check.type="checkbox";check.required=true;check.name="confirmed";el("span"," I confirm that the information provided is accurate and belongs to me. *",l);
  const b=el("button","REGISTER & START EXAM",f,"btn btn-gold");b.type="submit";
  f.onsubmit=async e=>{e.preventDefault();if(busy)return;const g=generation;busy=true;b.disabled=true;b.textContent="Registering…";try{const registration=Object.fromEntries(new FormData(f));registration.confirmed=check.checked;const data=await api("advanced_start",{registration,restart});if(alive(g)){state=data;busy=false;if(state.exists&&!state.locked&&!state.finished&&state.questions?.length)startCurrentStep();else renderState();}}catch(e){if(alive(g))error(box,e);}finally{if(g===generation){busy=false;b.disabled=false;b.textContent="REGISTER & START EXAM";}}};
@@ -201,6 +201,10 @@ if(typeof GETI_TEYL_COURSES!=="undefined")for(const hours of teachingHours){
 }
 window.openEnglishAchievementSelector=()=>open("English Proficiency Exam");
 window.openExpertExamRegistration=()=>open("Expert Exam");
+// Dedicated exams have no duration selection in the student interface.
+window.getiOpenProficiencyHoursInside=()=>window.openEnglishAchievementSelector();
+window.getiOpenExpertHoursInside=()=>window.openExpertExamRegistration();
+window.getiChooseExpertHoursInside=()=>window.openExpertExamRegistration();
 // Add weighted details to saved history without modifying the certificate application renderer.
 const previous=window.renderMyResults;
 if(typeof previous==="function")window.renderMyResults=function(results,user){
@@ -211,5 +215,6 @@ if(typeof previous==="function")window.renderMyResults=function(results,user){
  return res;
 };
 })();
+
 
 
