@@ -166,11 +166,11 @@ function form(restart=false,initiallyPending=false,prefill={}){
  renderChips();
  const f=el("form",null,box,"registration-form geti-complete-registration-form");
  el("div","Personal Information",f,"geti-reg-section-title");
- const initialProfile=typeof getiRegistrationIdentity==="function"?getiRegistrationIdentity(sessionUser):{};
  let identityOwner=sessionUser?.id||"";
- const fields=[["full_name","Full Name","text",prefill.full_name||initialProfile.full_name||sessionUser?.user_metadata?.full_name||"","name"],["email","Email Address","email",initialProfile.email||sessionUser?.email||"","email"],["country","Country of Residence","text",prefill.country||initialProfile.country||"","country-name"],["nationality","Nationality","text",prefill.nationality||initialProfile.nationality||"","off"]];
+ const fields=[["full_name","Full Name","text",prefill.full_name||"","name"],["email","Email Address","email",sessionUser?.email||"","email"],["country","Country of Residence","text",prefill.country||"","off"],["nationality","Nationality","text",prefill.nationality||"","off"]];
  const inputs={};
  fields.forEach(([key,label,type,value,autocomplete])=>{const l=el("label",null,f,"geti-reg-field");el("span",label+" *",l);const i=el("input",null,l);i.name=key;i.type=type;i.value=value;i.placeholder=label;i.required=true;i.autocomplete=autocomplete;if(key==="email")i.readOnly=true;inputs[key]=i;});
+ if(typeof getiBindExamCountryNationality==="function")getiBindExamCountryNationality(inputs.country,inputs.nationality);
  const hours=Number(state?.exam_hours)||Number(getiPassedExamKey(program).split("|").pop());let hourInput=null,hourOption=null;
  if(hours&&!dedicatedExam()){const l=el("label",null,f,"geti-reg-field geti-reg-hours");el("span","Exam Hours *",l);hourInput=el("select",null,l);hourOption=el("option",hours+" Hours",hourInput);hourOption.value=String(hours);hourInput.value=String(hours);hourInput.setAttribute("aria-label","Exam Hours");}
  const notice=el("div",null,f,"geti-sync-note geti-advanced-registration-status");notice.setAttribute("role","status");
@@ -184,13 +184,7 @@ function form(restart=false,initiallyPending=false,prefill={}){
   const owner=sessionUser;
   if(owner?.id&&identityOwner&&owner.id!==identityOwner){for(const key of ["full_name","country","nationality"])inputs[key].value="";}
   identityOwner=owner?.id||"";
-  function fill(profile){
-   if(!box.isConnected||sessionUser?.id!==owner?.id)return;
-   if(owner?.email)inputs.email.value=owner.email;
-   for(const key of ["full_name","country","nationality"])if(!inputs[key].value.trim()&&profile?.[key])inputs[key].value=profile[key];
-  }
-  fill(typeof getiRegistrationIdentity==="function"?getiRegistrationIdentity(owner):{full_name:owner?.user_metadata?.full_name});
-  if(typeof getiLoadRegistrationIdentity==="function"&&owner?.id&&(!inputs.country.value||!inputs.nationality.value))getiLoadRegistrationIdentity(owner).then(fill).catch(()=>{});
+  if(owner?.email)inputs.email.value=owner.email;
   if(hourInput&&state?.exam_hours){hourOption.value=String(state.exam_hours);hourOption.textContent=state.exam_hours+" Hours";hourInput.value=String(state.exam_hours);}
   renderChips();
   verified=true;b.disabled=false;b.setAttribute("aria-busy","false");notice.hidden=true;notice.textContent="";
@@ -200,7 +194,7 @@ function form(restart=false,initiallyPending=false,prefill={}){
   button("TRY AGAIN",notice,retry,"btn btn-gold");
  }
  if(initiallyPending)pending();else ready();
- f.onsubmit=async e=>{e.preventDefault();if(busy||!verified||b.disabled)return;const g=generation;busy=true;b.disabled=true;b.textContent="Registering…";try{const registration=Object.fromEntries(new FormData(f));registration.email=inputs.email.value;registration.confirmed=true;const data=await api("advanced_start",{registration,restart});if(alive(g)){if(data?.exists&&data.candidate_id&&typeof getiRememberRegistrationIdentity==="function")getiRememberRegistrationIdentity(sessionUser,registration);state=data;busy=false;if(state.exists&&!state.locked&&!state.finished&&state.questions?.length)startCurrentStep();else renderState();}}catch(e){if(alive(g))error(box,e);}finally{if(g===generation){busy=false;b.disabled=false;b.textContent="REGISTER & START EXAM";}}};
+ f.onsubmit=async e=>{e.preventDefault();if(busy||!verified||b.disabled)return;const g=generation;busy=true;b.disabled=true;b.textContent="Registering…";try{const registration=Object.fromEntries(new FormData(f));registration.email=inputs.email.value;registration.confirmed=true;const data=await api("advanced_start",{registration,restart});if(alive(g)){state=data;busy=false;if(state.exists&&!state.locked&&!state.finished&&state.questions?.length)startCurrentStep();else renderState();}}catch(e){if(alive(g))error(box,e);}finally{if(g===generation){busy=false;b.disabled=false;b.textContent="REGISTER & START EXAM";}}};
  return {box,pending,ready,failed};
 }
 function renderState(){
