@@ -12,7 +12,9 @@ const nation=(v:unknown)=>/^(MALAGASY|MALGACHE|MADAGASCAR|MADAGASIKARA)$/.test(n
 const programTitle=(v:unknown)=>String(v??"").split(/this\s+certificate\s+confirms/i)[0].trim();
 const hours=(v:unknown)=>{const t=norm(programTitle(v)),m=t.match(/(?:^|\D)(\d{1,4})\s*[-–—]?\s*(?:HOURS?|HRS?|H)\b/);return m?Number(m[1]):/^\d{1,4}$/.test(t)?Number(t):0;};
 function family(v:unknown){
- const t=norm(programTitle(v)).replace(/\b\d{1,4}\s*[-–—]?\s*(?:HOURS?|HRS?|H)\b/g," ").replace(/[^A-Z0-9]+/g," ").replace(/\b(?:GETI|OFFICIAL|CERTIFICATE|EXAMINATION|EXAM|PROGRAMME|PROGRAM|COURSE|TRAINING|CERTIFICATION|QUALIFICATION|PASSED|COMPLETION|ACHIEVEMENT)\b/g," ").replace(/\b(?:CEFR|LEVEL|[ABC][12])\b/g," ").trim().replace(/\s+/g," ");
+ const raw=norm(programTitle(v)).replace(/\b\d{1,4}\s*[-–—]?\s*(?:HOURS?|HRS?|H)\b/g," ").replace(/[^A-Z0-9]+/g," ").replace(/\b(?:GETI|OFFICIAL|CERTIFICATE|EXAMINATION|EXAM|PROGRAMME|PROGRAM|COURSE|TRAINING|CERTIFICATION|QUALIFICATION|PASSED|COMPLETION|ACHIEVEMENT)\b/g," ").trim().replace(/\s+/g," ");
+ if(/^(?:(?:CEFR|LEVEL|ENGLISH|LANGUAGE)\s+)*A2(?:\s+(?:CEFR|LEVEL|ENGLISH|LANGUAGE))*$/.test(raw))return "A2";
+ const t=raw.replace(/\b(?:CEFR|LEVEL|[ABC][12])\b/g," ").trim().replace(/\s+/g," ");
  if(/\bTEFL\b|TEACHING ENGLISH AS A FOREIGN LANGUAGE/.test(t)&&!/\b(TESOL|TESL|TEYL|TEAL|TOEFL)\b/.test(t))return "TEFL";
  if(/\bTESOL\b|TEACHING ENGLISH TO SPEAKERS OF OTHER LANGUAGES/.test(t)&&!/\b(TEFL|TESL|TEYL|TEAL|TOEFL)\b/.test(t))return "TESOL";
  const aliases:Record<string,string>={"TEACHING ENGLISH AS A SECOND LANGUAGE":"TESL","TESL TEACHING ENGLISH AS A SECOND LANGUAGE":"TESL","TEACHING ENGLISH AS A SECOND LANGUAGE TESL":"TESL","TEACHING ENGLISH AS AN ADDITIONAL LANGUAGE":"TEAL","TEAL TEACHING ENGLISH AS AN ADDITIONAL LANGUAGE":"TEAL","TEACHING ENGLISH AS AN ADDITIONAL LANGUAGE TEAL":"TEAL","TEACHING ENGLISH TO YOUNG LEARNERS":"TEYL","TEYL TEACHING ENGLISH TO YOUNG LEARNERS":"TEYL","TEACHING ENGLISH TO YOUNG LEARNERS TEYL":"TEYL","ENGLISH LANGUAGE PROFICIENCY":"ENGLISH PROFICIENCY","ENGLISH LANGUAGE PROFICIENCY IN":"ENGLISH PROFICIENCY","ENGLISH PROFICIENCY IN":"ENGLISH PROFICIENCY","INTERNATIONAL ENGLISH LANGUAGE PROFICIENCY":"ENGLISH PROFICIENCY","INTERNATIONAL ENGLISH LANGUAGE PROFICIENCY IN":"ENGLISH PROFICIENCY","INTERNATIONAL ENGLISH PROFICIENCY":"ENGLISH PROFICIENCY","EXPERT IN":"EXPERT","ENGLISH EXPERT IN":"EXPERT","EXPERT ENGLISH IN":"EXPERT","PROFICIENCY OF ENGLISH":"ENGLISH PROFICIENCY","ENGLISH PROFICIENCY ASSESSMENT":"ENGLISH PROFICIENCY","EXPERT ENGLISH":"EXPERT","ENGLISH EXPERT":"EXPERT","CALL CENTRE ENGLISH":"CALL CENTER ENGLISH","TOUR GUIDE":"TOUR GUIDE FORMATION","TOUR GUIDING":"TOUR GUIDE FORMATION"};
@@ -45,8 +47,8 @@ async function makePdf(r:any,official:any,type:string){
 // Preview, download and future mail all resolve the same current revision.
 const issuedBucket="geti-certificates";
 // Layout v2: uppercase holder, no candidate ID, matching TEFL/TESOL header.
-// Only the Official Certificate has changed; preserve other document paths.
-function documentFileName(type:string,r:any){if(isAdvancedStepTranscript(r)){if(type==="transcript")return "transcript-v4.pdf";if(type==="recommendation")return "recommendation-v2.pdf";}if(type==="transcript"&&!["TEFL","TESOL"].includes(getiExamCertificateFamily(r.program)))return "transcript-v2.pdf";return type==="certificate"?"certificate-v3.pdf":type==="premium"&&premiumFamily(r)==="TESOL"?"premium-tesol-v2.pdf":type+".pdf";}
+// Regenerate revised Official Certificates and non-TEFL/TESOL transcripts; preserve other document paths.
+function documentFileName(type:string,r:any){if(type==="certificate")return "certificate-verification-v6.pdf";if(type==="transcript"&&!["TEFL","TESOL"].includes(getiExamCertificateFamily(r.program)))return "transcript-v5.pdf";if(isAdvancedStepTranscript(r)){if(type==="transcript")return "transcript-v4.pdf";if(type==="recommendation")return "recommendation-v2.pdf";}return type==="premium"?(premiumFamily(r)==="TESOL"?"premium-tesol-quality-v3.pdf":"premium-tefl-quality-v2.pdf"):type+".pdf";}
 function missingObject(error:any){
  const status=String(error?.statusCode??error?.status??"");
  return status==="404"||/^(?:not_found|no_such_key|object_not_found)$/i.test(String(error?.code??""))||/object not found|no such key|not found/i.test(String(error?.message??""));
