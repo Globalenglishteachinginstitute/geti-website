@@ -1,6 +1,6 @@
 // Original GETI exam certificate PDF layout, derived from getiClassicTeflDocument.
 // Server-side data only: no student-generated certificate content is accepted.
-import {PDFDocument,StandardFonts,rgb} from "npm:pdf-lib@1.17.1";
+import {PDFDocument,StandardFonts,rgb,PDFName,PDFOperator,pushGraphicsState,popGraphicsState,rectangle,clip,endPath,PDFBool,PDFHexString,concatTransformationMatrix,drawObject} from "npm:pdf-lib@1.17.1";
 import QRCode from "npm:qrcode@1.5.4";
 import {LEFT,RIGHT} from "./signatures.ts";
 import {LOGO} from "./logo.ts";
@@ -8,6 +8,7 @@ import {AEC} from "./aec.ts";
 import {PRIME} from "./prime.ts";
 import {GEAB} from "./geab.ts";
 import {ITAC} from "./itac.ts";
+import {GRAY,ALPHA,WM_WIDTH,WM_HEIGHT} from "./watermark.ts";
 function getiDisplayWording(value){
   return String(value==null?'':value)
     .replace(/\bCPD Accreditation International\b/gi,'CPDAI')
@@ -32,6 +33,8 @@ return{title:text||"GETI Certificate",description:""};
 function getiExamCertificateFamily(value){
  let t=String(value??'').normalize('NFKC').toUpperCase().replace(/&/g,' AND ');
  t=splitCertificateVerificationText(t).title.replace(/\b\d{1,4}\s*[-–—]?\s*(?:HOURS?|HRS?)\b/g,' ').replace(/[^A-Z0-9]+/g,' ').trim();
+ const standalone=t.replace(/\b\d{1,4}\s*H\b/g,' ').replace(/\b(?:HOURS?|HRS?)\b/g,' ').replace(/\b(?:OFFICIAL|GETI|CERTIFICATE|EXAMINATION|EXAM|PROGRAMME|PROGRAM|COURSE|PASSED)\b/g,' ').replace(/\s+/g,' ').trim();
+ if(/^(?:(?:CEFR|LEVEL|ENGLISH|LANGUAGE)\s+)*A2(?:\s+(?:CEFR|LEVEL|ENGLISH|LANGUAGE))*$/.test(standalone))return 'A2';
  t=t.replace(/\b(?:CEFR\s*)?(?:LEVEL\s*)?[ABC][12]\b/g, m=>/^(?:A2)$/i.test(t.trim())?m:' ').replace(/\b\d{1,4}\s*H\b/g,' ').replace(/\b(?:HOURS?|HRS?)\b/g,' ').replace(/\b(?:OFFICIAL|GETI|CERTIFICATE|EXAMINATION|EXAM|PROGRAMME|PROGRAM|COURSE|PASSED)\b/g,' ').replace(/\s+/g,' ').trim();
  const aliases={
  'TEFL':'TEFL','TEACHING ENGLISH AS A FOREIGN LANGUAGE':'TEFL','TEACHING ENGLISH AS A FOREIGN LANGUAGE TEFL':'TEFL','TEFL TEACHING ENGLISH AS A FOREIGN LANGUAGE':'TEFL',
@@ -139,6 +142,12 @@ const color=(s)=>{
  const a=S*Math.min(L,1-L),f=n=>{let k=(n+h/30)%12;return L-a*Math.max(-1,Math.min(k-3,9-k,1));};
  return rgb(f(0),f(8),f(4));
 };
+// Keep the existing GETI dedicated-exam score bands (not the training duration).
+function getiCertificateCefrLevel(value){
+ const p=Number(value);
+ if(value==null||String(value).trim()===''||!Number.isFinite(p)||p<25||p>100)return '';
+ return p>=90?'C2':p>=80?'C1':p>=70?'B2':p>=60?'B1':'A2';
+}
 function certificateContent(r,official){
  const raw=String(official.program||official.certificate||r.program||"GETI Examination").trim();
  const program=raw.replace(/\s+(?:EXAM(?:INATION)?|CERTIFICATE)$/i,'').trim()||'GETI Examination';
@@ -161,10 +170,43 @@ function certificateContent(r,official){
  }
  const hue=rule?rule.hue:([...key].reduce((n,ch)=>(n*31+ch.charCodeAt(0))>>>0,7)%360),sat=exam==='EXPERT'?48:exam==='MANAGEMENT'?34:64;
  const palette=tefl?['#102b59','#2364ce','#164ca4','#123b7c','#2364ce','#edf4ff','#174ca4','#9db2d0','#2364ce']:tesol?['#064b3b','#15966b','#087b58','#075b46','#15966b','#e8f7ef','#087b58','#9acbb2','#15966b']:[`hsl(${hue} ${sat}% 23%)`,`hsl(${hue} ${sat}% 47%)`,`hsl(${hue} ${sat}% 33%)`,`hsl(${hue} ${sat}% 25%)`,`hsl(${hue} ${sat}% 47%)`,`hsl(${hue} 42% 91%)`,`hsl(${hue} ${sat}% 34%)`,`hsl(${hue} 32% 72%)`,`hsl(${hue} ${sat}% 41%)`];
- const dur=[r.exam_hours,r.hours,official.hours,official.exam_hours].map(v=>Number(String(v??'').match(/^\s*(\d{1,4})(?:\s*[-–—]?\s*(?:hours?|hrs?|h))?\s*$/i)?.[1])).find(n=>n>0)||Number(raw.match(/\b(\d{1,4})\s*[-–—]?\s*(?:hours?|hrs?|h)\b/i)?.[1])||0;
+ const dedicated=['ENGLISH PROFICIENCY','EXPERT'].includes(getiExamCertificateFamily(r.program||raw));
+ const cefr=dedicated?getiCertificateCefrLevel(r.percentage):'';
+ const dur=dedicated?0:[r.exam_hours,r.hours,official.hours,official.exam_hours].map(v=>Number(String(v??'').match(/^\s*(\d{1,4})(?:\s*[-–—]?\s*(?:hours?|hrs?|h))?\s*$/i)?.[1])).find(n=>n>0)||Number(raw.match(/\b(\d{1,4})\s*[-–—]?\s*(?:hours?|hrs?|h)\b/i)?.[1])||0;
  const d=official.issue_date||official.date_of_issue||official.issueDate||official.issued_date||official.issued_at||official.date||r.created_at||"";
  const dt=new Date(d),date=Number.isFinite(dt.getTime())?dt.toLocaleDateString("en-US",{year:"numeric",month:"long",day:"2-digit",timeZone:"UTC"}):String(d);
- return {palette,tefl,title,officialTitle,subtitle,first,last,course,desc,dur,date,eyebrow:teaching?'PROFESSIONAL TRAINING':language?'ENGLISH LANGUAGE ASSESSMENT':'PROFESSIONAL EXAMINATION',intro:teaching?'has successfully completed the professional training program in':'has successfully completed and passed the examination in'};
+ return {palette,tefl,hue,title,officialTitle,subtitle,first,last,course,desc,dur,cefr,date,eyebrow:teaching?'PROFESSIONAL TRAINING':language?'ENGLISH LANGUAGE ASSESSMENT':'PROFESSIONAL EXAMINATION',intro:teaching?'has successfully completed the professional training program in':'has successfully completed and passed the examination in'};
+}
+// The source logo is identical to the verification HTML. Reproduce its CSS
+// grayscale/sepia/hue-rotate/saturate filter as an indexed PDF colour palette.
+// A pre-compressed grayscale plane and 7% alpha mask preserve the original
+// logo pixels without a new image-decoding dependency or a rasterized page.
+function verificationWatermark(doc,page,hue,x,y,w,h){
+ const limit=n=>Math.max(0,Math.min(1,n));
+ const matrix=(a,m)=>m.map(row=>limit(row.reduce((sum,v,i)=>sum+v*a[i],0)));
+ const angle=(hue-45)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle),sat=2.4;
+ const sepia=[[.393,.769,.189],[.349,.686,.168],[.272,.534,.131]];
+ const rotate=[
+  [.213+.787*c-.213*s,.715-.715*c-.715*s,.072-.072*c+.928*s],
+  [.213-.213*c+.143*s,.715+.285*c+.140*s,.072-.072*c-.283*s],
+  [.213-.213*c-.787*s,.715-.715*c+.715*s,.072+.928*c+.072*s]];
+ const saturate=[[.213+.787*sat,.715-.715*sat,.072-.072*sat],[.213-.213*sat,.715+.285*sat,.072-.072*sat],[.213-.213*sat,.715-.715*sat,.072+.928*sat]];
+ const table=Array.from({length:256},(_,i)=>matrix(matrix(matrix([i/255,i/255,i/255],sepia),rotate),saturate).map(n=>Math.round(n*255).toString(16).padStart(2,'0')).join('')).join('');
+ const imageSpec={Type:'XObject',Subtype:'Image',Width:WM_WIDTH,Height:WM_HEIGHT,BitsPerComponent:8,Filter:'FlateDecode',Interpolate:true};
+ const mask=doc.context.register(doc.context.stream(decode(ALPHA),{...imageSpec,ColorSpace:'DeviceGray'}));
+ const image=doc.context.register(doc.context.stream(decode(GRAY),{...imageSpec,ColorSpace:[PDFName.of('Indexed'),PDFName.of('DeviceRGB'),255,PDFHexString.of(table)],SMask:mask}));
+ const key=page.node.newXObject('GETIVerificationWatermark',image);
+ const scale=Math.min(w/WM_WIDTH,h/WM_HEIGHT),iw=scale*WM_WIDTH,ih=scale*WM_HEIGHT;
+ page.pushOperators(pushGraphicsState(),concatTransformationMatrix(iw,0,0,ih,x+(w-iw)/2,page.getHeight()-y-(h+ih)/2),drawObject(key),popGraphicsState());
+}
+function useOriginalImageInterpolation(doc,images){
+ for(const image of images){
+  const stream=doc.context.lookup(image.ref);
+  if(!stream?.dict)continue;
+  stream.dict.set(PDFName.of('Interpolate'),PDFBool.True);
+  const mask=stream.dict.get(PDFName.of('SMask'));
+  if(mask){const alpha=doc.context.lookup(mask);alpha?.dict?.set(PDFName.of('Interpolate'),PDFBool.True);}
+ }
 }
 export async function makeOfficialCertificatePdf(r,official){
  const c=certificateContent(r,official),doc=await PDFDocument.create();
@@ -175,16 +217,20 @@ export async function makeOfficialCertificatePdf(r,official){
  const page=doc.addPage([W,H]);
  const rect=(x,y,w,h,fill)=>page.drawRectangle({x,y:H-y-h,width:w,height:h,color:fill});
  rect(0,0,W,H,color('#faf8f0'));rect(W*.61,0,W*.39,H,c.tefl?color('#e1e9f8'):hoursBg);
- for(let i=0;i<90;i++){const t=i/89;rect(0,H*i/90,mm(15),H/90+.15,rgb(railA.red+(railB.red-railA.red)*t,railA.green+(railB.green-railA.green)*t,railA.blue+(railB.blue-railA.blue)*t));}
+ // A single vector axial shading avoids rasterization seams between stacked rectangles.
+ const railShading=doc.context.register(doc.context.obj({ShadingType:2,ColorSpace:"DeviceRGB",Coords:[0,H,0,0],Function:{FunctionType:2,Domain:[0,1],C0:[railA.red,railA.green,railA.blue],C1:[railB.red,railB.green,railB.blue],N:1},Extend:[true,true]}));
+ page.node.normalizedEntries().Resources.set(PDFName.of("Shading"),doc.context.obj({GETIRail:railShading}));
+ page.pushOperators(pushGraphicsState(),rectangle(0,0,mm(15),H),clip(),endPath(),PDFOperator.of("sh",[PDFName.of("GETIRail")]),popGraphicsState());
  const drawImage=(im,x,y,w,h,opacity=1)=>{const z=im.scaleToFit(w,h);page.drawImage(im,{x:x+(w-z.width)/2,y:H-y-(h+z.height)/2,width:z.width,height:z.height,opacity});};
- drawImage(logo,mm(23),mm(92),mm(175),mm(155),.07);
+ if(c.tefl)drawImage(logo,mm(23),mm(92),mm(175),mm(155),.07);
+ else verificationWatermark(doc,page,c.hue,mm(23),mm(92),mm(175),mm(155));
  const rule=(x,y,w,col=ruleColor)=>page.drawLine({start:{x,y:H-y},end:{x:x+w,y:H-y},color:col,thickness:.75});
  const clean=s=>String(s??'').replace(/\s+/g,' ').trim();
  const wrap=(s,f,size,width)=>{let lines=[],row='';for(const word of clean(s).split(' ')){const next=row?row+' '+word:word;if(row&&f.widthOfTextAtSize(next,size)>width){lines.push(row);row=word;}else row=next;while(row&&f.widthOfTextAtSize(row,size)>width){let k=1;while(k<row.length&&f.widthOfTextAtSize(row.slice(0,k+1),size)<=width)k++;lines.push(row.slice(0,k));row=row.slice(k);}}if(row)lines.push(row);return lines;};
  const text=(s,x,y,width,size,f,align='left',leading=1.2)=>{for(const row of wrap(s,f,size,width)){const w=f.widthOfTextAtSize(row,size);page.drawText(row,{x:x+(align==='center'?(width-w)/2:0),y:H-y-size,size,font:f,color:black});y+=size*leading;}return y;};
  let y=mm(15), headY=y, headX=X+mm(28),headW=B-mm(55);
  for(const [str,font,size] of [['GLOBAL ENGLISH TEACHING INSTITUTE (GETI)',bold,14],[c.first,italic,12],[c.officialTitle,bold,12],[c.subtitle,sans,12],[c.last,italic,12],['www.getienglish.com',bold,12]])headY=text(str,headX,headY,headW,size,font,'center',1.15)+mm(.7);
- const headH=Math.max(mm(26),headY-y);drawImage(logo,X,y+(headH-mm(26))/2,mm(25),mm(26));drawImage(aec,R-mm(24),y+(headH-mm(26))/2,mm(24),mm(26));y+=headH+mm(4);rule(X,y,B);y+=mm(4);
+ const headH=Math.max(mm(26),headY-y-mm(.7));drawImage(logo,X,y+(headH-mm(26))/2,mm(25),mm(26));drawImage(aec,R-mm(24),y+(headH-mm(26))/2,mm(24),mm(26));y+=headH+mm(4);rule(X,y,B);y+=mm(4);
  // Keep all content within the original one-page A4 proportions. Shrink only
  // unusually long content, never stretch the artwork or overlap the signatures.
  const student=clean(official.name||r.name).toUpperCase();
@@ -193,7 +239,7 @@ export async function makeOfficialCertificatePdf(r,official){
  const renderBody=(draw)=>{let t=y;const block=(s,f,size,after=0,leading=1.2)=>{size*=contentScale;if(draw)t=text(s,X,t,B,size,f,'left',leading);else t+=wrap(s,f,size,B).length*size*leading;t+=mm(after)*contentScale;};
   block(c.eyebrow,bold,10,3);block(c.title,bold,28,4,1.15);block('This is to certify that',serif,12,3,1.25);
   block(student,serifBold,nameSize,5,1.15);block(c.intro,serif,12,3,1.25);block(c.course,serifBold,22,3,1.12);block(c.desc,serif,12,3,1.25);
-  if(c.dur){const str=c.dur+' HOURS · PASSED',hh=mm(4)+11*1.2*contentScale;if(draw){rect(X,t,bold.widthOfTextAtSize(str,11*contentScale)+mm(6),hh,hoursBg);rect(X,t,2.25,hh,hoursBorder);text(str,X+mm(3),t+mm(2),B-mm(3),11*contentScale,bold);}t+=hh;}
+  if(c.cefr||c.dur){const str=c.cefr?'CEFR LEVEL '+c.cefr:c.dur+' HOURS · PASSED',hh=mm(4)+11*1.2*contentScale;if(draw){rect(X,t,bold.widthOfTextAtSize(str,11*contentScale)+mm(6),hh,hoursBg);rect(X,t,2.25,hh,hoursBorder);text(str,X+mm(3),t+mm(2),B-mm(3),11*contentScale,bold);}t+=hh;}
   return t+mm(4);
  };
  const signatureFloor=H-mm(45), detailsHeight=mm(30), signHeight=mm(38);
@@ -205,7 +251,7 @@ export async function makeOfficialCertificatePdf(r,official){
  y=Math.max(a,b)+mm(4);rule(X,y,B);y+=mm(5);
  const signW=(B-mm(9))/2;
  for(const [im,xx,n,role,w,h,off] of [[left,X,'Moushi Amzara','Academic Director',34.538,17.269,-2.468],[right,X+signW+mm(9),'White Amzhou','Head of Certificate',36.402,24.594,-4.807]]){
-   const baseline=y+mm(16);drawImage(im,xx+(signW-mm(w))/2,baseline-mm(h)-mm(off),mm(w),mm(h));rule(xx,baseline,signW,accent);
+   const baseline=y+mm(16);drawImage(im,xx+signW/2-mm(w)*(n==='White Amzhou'?.468218:.500710),baseline-mm(h)-mm(off),mm(w),mm(h));rule(xx,baseline,signW,accent);
    let q=text(n,xx,baseline+mm(2),signW,12,serifBold,'center');q=text(role,xx,q+mm(1),signW,10,sans,'center');text('Global English Teaching Institute',xx,q,signW,10,sans,'center');
  }
  const qrSide=mm(25),qrX=R-qrSide,qrY=H-mm(17)-qrSide,link="https://getienglish.com/?verify="+encodeURIComponent(String(official.id));
@@ -216,5 +262,7 @@ export async function makeOfficialCertificatePdf(r,official){
  text('This certificate is valid only when officially issued and registered by GETI. Verify its authenticity using the QR code or Certificate ID at www.getienglish.com.',X,H-mm(8),B,7,sans,'center',1.2);
  doc.setTitle('GETI | '+c.title+' '+official.id);doc.setAuthor('Global English Teaching Institute');doc.setProducer('GETI Official Documents');
  const ts=new Date(r.created_at||'2000-01-01T00:00:00Z');if(Number.isFinite(ts.getTime())){doc.setCreationDate(ts);doc.setModificationDate(ts);}
+ await doc.flush();
+ useOriginalImageInterpolation(doc,[logo,aec,left,right,prime,geab,itac]);
  return doc.save();
 }
