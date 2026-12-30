@@ -29304,23 +29304,11 @@ function renderState(){
  if(!state?.exists){form();return;}
  if(state.finished){if(state.result)finalScreen();else readyToFinalize();return;}
  if(!Array.isArray(state.questions)||state.questions.length!==questionCount()||!state.questions.length){const box=shell(program);error(box,"Incomplete examination question set.");button("RETRY",box,()=>open(program,classicResume));return;}
- restoreAnswers();subjectMenu();
-}
-function subjectMenu(){
- const list=state.subject_names||[],box=shell(getiDisplayWording(program),null,"subjects"),done=(state.subjects||[]).length;
- progress(box);el("h2","Subjects",box);
- const cards=el("div",null,box,"geti-inline-subject-grid");
- list.forEach((name,i)=>{
-  const label=name+" ("+(i<done?questionCount():i===done?answeredCount():0)+"/"+questionCount()+")";
-  const b=button(label,cards,()=>question(),"tefl-course-card geti-inline-subject-card");b.disabled=i!==done;
-  if(i<done)b.setAttribute("aria-label",name+", completed");
- });
- if(answeredCount()===questionCount())button("SUBMIT SUBJECT",box,()=>submitSubject(box));
- button("BACK TO EXAMS",box,returnToSelection,"btn");
+ restoreAnswers();question();
 }
 function question(){
  const q=state.questions.find(item=>!validAnswer(item,answers[item.id]));
- if(!q){const box=shell(state.subject_names[state.current_subject-1]);button("SUBMIT SUBJECT",box,()=>submitSubject(box));return;}
+ if(!q){const box=shell(state.subject_names[state.current_subject-1],null,"subject-complete");submitSubject(box);return;}
  const pos=state.questions.indexOf(q)+1,box=shell(null,null,"question");box.classList.add("geti-advanced-question-screen");
  const header=el("div",null,box,"exam-progress geti-advanced-question-header");
  [getiDisplayWording(program),"Subject "+state.current_subject+"/10","Question "+pos+"/"+questionCount()].forEach(label=>el("span",label,header));
@@ -29337,7 +29325,7 @@ function question(){
   const options=el("div",null,qp,"geti-advanced-options");options.id="geti30Options";
   q.options.forEach((v,i)=>{const b=button(null,options,()=>choose(i),"option geti-advanced-option");el("strong",String.fromCharCode(65+i)+". ",b);b.append(document.createTextNode(v));});
  }
- const nav=el("div",null,qp,"exam-controls geti-advanced-nav");button("BACK TO SUBJECTS",nav,subjectMenu,"btn");
+ const nav=el("div",null,qp,"exam-controls geti-advanced-nav");button("BACK TO EXAMS",nav,returnToSelection,"btn");
 }
 async function submitSubject(box){
  if(busy||answeredCount()!==questionCount())return;
@@ -29355,10 +29343,10 @@ async function submitSubject(box){
   const view=shell(result.subject,null,"subject-complete");
   el("div",result.percentage+"%",view,"final-score");el("p",result.score+" / "+result.totalQuestions+" correct answers",view);
   const row=el("div",null,view,"subject-result");el("span","Status",row);el("strong","COMPLETED",row,"pass");
-  el("p",state.finished?"All subjects are complete. Submit your examination to view your result.":"Subject completed. You can continue immediately.",view);
+  if(state.finished)el("p","All subjects are complete. Submit your examination to view your result.",view);
   button(state.finished?"SUBMIT EXAM":"NEXT SUBJECT",view,state.finished?finalize:question);
-  if(!state.finished)button("BACK TO SUBJECTS",view,subjectMenu,"btn");
- }catch(e){if(alive(g)&&box.isConnected){busy=false;note.remove();error(box,e);button("RETRY SUBMISSION",box,()=>submitSubject(box));button("BACK TO SUBJECTS",box,subjectMenu,"btn");}}
+
+ }catch(e){if(alive(g)&&box.isConnected){busy=false;note.remove();error(box,e);button("RETRY SUBMISSION",box,()=>submitSubject(box));button("BACK TO EXAMS",box,returnToSelection,"btn");}}
  finally{if(g===generation)busy=false;}
 }
 function readyToFinalize(){const box=shell("FINAL EXAMINATION",null,"final");el("p","All subjects are complete. Submit your examination to view your result.",box);button("SUBMIT EXAM",box,finalize);button("BACK TO EXAMS",box,returnToSelection,"btn");}
