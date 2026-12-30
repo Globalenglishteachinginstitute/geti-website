@@ -29121,10 +29121,21 @@ window.addEventListener('pageshow',event=>{if(event.persisted){window.getiCaResu
 #geti30ExamPanel .geti-advanced-subjects{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:780px;margin:0 auto 20px}
 #geti30ExamPanel .geti-advanced-subjects .exam30-subject-chip{margin:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 #geti30ExamPanel .geti-advanced-screen .geti-live-progress{max-width:100%;text-align:left}
-#geti30ExamPanel .geti-flat-listen{display:block;width:100%;margin:0 0 14px}
-#geti30ExamPanel .geti-flat-listening-form{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);width:100%}
-#geti30ExamPanel .geti-flat-listening-form input{width:100%;min-width:0;min-height:48px;padding:12px;border:1px solid #ccd6e2;border-radius:7px;box-sizing:border-box;font:inherit;font-size:16px}
+/* Listening uses the same one-answer flow as the other examinations. */
+#geti30ExamPanel .geti-flat-listening-card{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;box-sizing:border-box;width:100%;min-width:0;max-width:820px;margin:0 auto;padding:clamp(16px,3vw,28px);background:#fff;border:1px solid #d6e1ec;border-radius:14px;text-align:left}
+#geti30ExamPanel .geti-flat-listening-card .question-text{margin:0;font-size:clamp(17px,2.3vw,21px);line-height:1.4;overflow-wrap:anywhere;color:#18334f}
+#geti30ExamPanel .geti-flat-listening-audio{display:flex;align-items:center;justify-content:flex-start;min-width:0;padding:10px 12px;background:#edf4fb;border:1px solid #dbe7f3;border-radius:10px}
+#geti30ExamPanel .geti-flat-listen{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:46px;min-width:155px;max-width:100%;padding:11px 18px;margin:0;border:1px solid #b5cce2;border-radius:8px;background:#fff;color:#174978;font:inherit;font-size:13px;font-weight:800;cursor:pointer;white-space:normal}
+#geti30ExamPanel .geti-flat-listen::before{content:"";width:0;height:0;flex:0 0 auto;border-top:7px solid transparent;border-bottom:7px solid transparent;border-left:11px solid currentColor}
+#geti30ExamPanel .geti-flat-listening-card .geti-advanced-options{display:grid;gap:10px;min-width:0;width:100%;margin:0}
+#geti30ExamPanel .geti-flat-listening-card .option{display:block;width:100%;min-width:0;min-height:52px;height:auto!important;max-width:100%;margin:0;padding:14px 16px;text-align:left;white-space:normal!important;overflow-wrap:anywhere;line-height:1.5;border-radius:8px}
+#geti30ExamPanel .geti-flat-listening-card .option:focus-visible,#geti30ExamPanel .geti-flat-listen:focus-visible{outline:3px solid #a3c9ed;outline-offset:2px}
+#geti30ExamPanel .geti-flat-listening-card .geti-advanced-nav{margin:2px 0 0;display:flex;justify-content:flex-start}
+#geti30ExamPanel .geti-flat-listening-card .geti-advanced-nav button{min-height:44px;max-width:100%;margin:0;white-space:normal;background:#fff;color:#34516d;border:1px solid #ccd9e6}
+#geti30ExamPanel .geti-flat-listening-form{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);width:100%;margin:0}
+#geti30ExamPanel .geti-flat-listening-form textarea{width:100%;min-width:0;min-height:105px;padding:12px;border:1px solid #ccd6e2;border-radius:7px;box-sizing:border-box;font:inherit;font-size:16px}
 #geti30ExamPanel .geti-flat-listening-form button{width:100%;margin:0;min-height:48px}
+@media(max-width:520px){#geti30ExamPanel .geti-flat-listening-card{padding:15px;gap:13px}#geti30ExamPanel .geti-flat-listen{width:100%;min-width:0}#geti30ExamPanel .geti-flat-listening-card .option{padding:13px 12px}#geti30ExamPanel .geti-flat-listening-card .geti-advanced-nav button{width:100%}}
 @media(max-width:700px){#geti30ExamPanel .geti-complete-registration-form{grid-template-columns:minmax(0,1fr);gap:13px;padding:16px}}
 
 .geti-advanced-screen.result-box{width:100%;margin:auto;box-sizing:border-box;overflow-wrap:anywhere}
@@ -29229,7 +29240,8 @@ async function api(action,data={}){
  return getiFetchJson(GETI_EXAM_FUNCTION,{method:"POST",...(action==="flat_status"?{signal:getiExamTimeoutSignal(12000)}:{}),headers:{"Content-Type":"application/json","apikey":GETI_SUPABASE_KEY,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({action,program:requestedProgram,...data})});
 }
 function questionCount(){return Number(state.questions_per_subject)||state.questions.length;}
-function validAnswer(q,a){return q.type==="listen"?typeof a==="string"&&!!a.trim()&&a.length<=500:Number.isInteger(a)&&a>=0&&a<4;}
+function hasListeningChoices(q){return q.type==="listen"&&Array.isArray(q.options)&&q.options.length===4;}
+function validAnswer(q,a){return q.type==="listen"&&!hasListeningChoices(q)?typeof a==="string"&&!!a.trim()&&a.length<=500:Number.isInteger(a)&&a>=0&&a<4;}
 function restoreAnswers(){
  const key="GETI_FLAT_ANSWERS_V1:"+encodeURIComponent(sessionUser?.id||"")+":"+encodeURIComponent(state.candidate_id)+":"+state.current_subject;
  if(key===answerKey)return;
@@ -29409,18 +29421,26 @@ function question(){
  [getiDisplayWording(program),"Subject "+state.current_subject+"/10","Question "+pos+"/"+questionCount()].forEach(label=>el("span",label,header));
  el("h2",getiDisplayWording(state.subject_names[state.current_subject-1]),box,"exam-title");
  progress(box);
- const qp=el("div",null,box,"exam-question"),qt=el("div",pos+". "+(q.question||"Listen and type what you hear."),qp,"question-text");qt.style.whiteSpace="pre-wrap";
+ const qp=el("div",null,box,"exam-question"),qt=el("div",pos+". "+(q.question||(hasListeningChoices(q)?"Listen and choose the sentence you hear.":"Listen and type what you hear.")),qp,"question-text");qt.style.whiteSpace="pre-wrap";
  let picked=false;
  function choose(a){if(picked||busy||!box.isConnected||!validAnswer(q,a))return;picked=true;stopListening();answers[q.id]=a;saveAnswers();if(answeredCount()===questionCount()){progress(box);submitSubject(box);}else question();}
- if(q.type==="listen"){
-  const listen=button("REPLAY AUDIO",qp,()=>playListening(q,box,listen),"geti-flat-listen btn btn-gold");
-  playListening(q,box,listen);
-  const f=el("form",null,qp,"geti-flat-listening-form"),input=el("input",null,f);input.type="text";input.required=true;input.maxLength=500;input.placeholder="Type what you hear";input.autocomplete="off";input.setAttribute("aria-label","Your answer");
-  const b=el("button","SUBMIT ANSWER",f,"btn btn-gold");b.type="submit";f.onsubmit=ev=>{ev.preventDefault();choose(input.value.trim());};
- }else{
+ function renderOptions(){
   const options=el("div",null,qp,"geti-advanced-options");options.id="geti30Options";
   q.options.forEach((v,i)=>{const b=button(null,options,()=>choose(i),"option geti-advanced-option");el("strong",String.fromCharCode(65+i)+". ",b);b.append(document.createTextNode(v));});
  }
+ if(q.type==="listen"){
+  qp.classList.add("geti-flat-listening-card");
+  const audioPanel=el("div",null,qp,"geti-flat-listening-audio");
+  const listen=button("LISTEN",audioPanel,()=>playListening(q,box,listen),"geti-flat-listen");
+  listen.setAttribute("aria-label","Listen to the audio");
+  if(hasListeningChoices(q))renderOptions();
+  else{
+   // Compatibility while an older examiner service is still being deployed.
+   const f=el("form",null,qp,"geti-flat-listening-form"),input=el("textarea",null,f);input.required=true;input.maxLength=500;input.rows=3;input.placeholder="Type what you hear";input.autocomplete="off";input.spellcheck=false;input.setAttribute("aria-label","Your answer");
+   const b=el("button","SUBMIT ANSWER",f,"btn btn-gold");b.type="submit";f.onsubmit=ev=>{ev.preventDefault();choose(input.value.trim());};
+  }
+  playListening(q,box,listen);
+ }else renderOptions();
  const nav=el("div",null,qp,"exam-controls geti-advanced-nav");button("BACK TO EXAMS",nav,returnToSelection,"btn");
 }
 async function submitSubject(box){
