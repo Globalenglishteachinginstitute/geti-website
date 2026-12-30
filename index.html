@@ -13250,6 +13250,12 @@ function getiIsDedicatedExam(title){
  const name=getiPassedExamKey(title).split('|')[0];
  return name==='english proficiency'||name==='expert';
 }
+// GETI's own examination level bands; other programme grading is unchanged.
+function getiDedicatedLevelForScore(value){
+ if(value==null||String(value).trim()===''||!Number.isFinite(Number(value)))return '';
+ const p=Number(value);
+ return p>=90?'C2':p>=80?'C1':p>=70?'B2':p>=60?'B1':p>=25?'A2':'A1';
+}
 function getiAllowsTwentyHourRetake(title,hours){
  const explicit=String(hours??'').trim().match(/^(\d{1,4})(?:\s*[- ]?\s*(?:hours?|hrs?|h))?$/i);
  return getiPassedExamKey(title,hours).endsWith('|20')&&(!explicit||Number(explicit[1])===0||Number(explicit[1])===20);
@@ -13304,7 +13310,7 @@ function getiShowPassedHistory(history,exam,title,hours,panelId){
  const esc=escapeHTML;
  const rows=record.subjects.map(a=>{const percentage=a.percentage??a.percent;return percentage!=null&&Number.isFinite(Number(percentage))?buildGetiSubjectGradeCard(a.subject||a.name||'Subject',percentage,a.grade):'<div class="subject-result"><span>'+esc(String(a.subject||a.name||'Subject'))+'</span><strong>'+esc(String(a.score??'Not available'))+(a.total?' / '+esc(String(a.total)):'')+'</strong></div>';}).join('');
  p.classList.add('active');
- p.innerHTML='<div class="result-box geti-passed-history"><h2>FINAL EXAMINATION RESULT</h2><p><strong>'+esc(record.name)+'</strong></p><p>Candidate ID: <strong>'+esc(String(record.id||''))+'</strong></p><p>Exam: <strong>'+esc(String(record.exam))+'</strong></p><div class="final-score">'+esc(String(record.percentage??'—'))+'%</div><h2 class="pass">PASSED</h2><div class="exam-message">You have already passed this examination. Your saved result is displayed below. Retaking this exact examination is not permitted.</div><h3>Subject Results</h3>'+(rows||'<p>Detailed subject results are not available in the saved record.</p>')+(record.certificate_id?'<p>Certificate ID: <strong>'+esc(String(record.certificate_id))+'</strong></p>':'')+'<div class="geti-passed-mail-action"><button type="button" class="geti-passed-email-retry" data-geti-candidate="'+esc(String(record.id||''))+'" onclick="getiRetryPassedEmail(this)">RESEND PASSED EMAIL</button><p class="geti-passed-mail-note" aria-live="polite"></p></div><button type="button" class="btn geti-final-view-results" onclick="openMyResult()">VIEW MY RESULTS</button></div>';
+ p.innerHTML='<div class="result-box geti-passed-history"><h2>FINAL EXAMINATION RESULT</h2><p><strong>'+esc(record.name)+'</strong></p><p>Candidate ID: <strong>'+esc(String(record.id||''))+'</strong></p><p>Exam: <strong>'+esc(String(record.exam))+'</strong></p>'+(getiIsDedicatedExam(record.exam)&&getiDedicatedLevelForScore(record.percentage)?'<p>GETI Level: <strong>'+esc(getiDedicatedLevelForScore(record.percentage))+'</strong></p>':'')+'<div class="final-score">'+esc(String(record.percentage??'—'))+'%</div><h2 class="pass">PASSED</h2><div class="exam-message">You have already passed this examination. Your saved result is displayed below. Retaking this exact examination is not permitted.</div><h3>Subject Results</h3>'+(rows||'<p>Detailed subject results are not available in the saved record.</p>')+(record.certificate_id?'<p>Certificate ID: <strong>'+esc(String(record.certificate_id))+'</strong></p>':'')+'<div class="geti-passed-mail-action"><button type="button" class="geti-passed-email-retry" data-geti-candidate="'+esc(String(record.id||''))+'" onclick="getiRetryPassedEmail(this)">RESEND PASSED EMAIL</button><p class="geti-passed-mail-note" aria-live="polite"></p></div><button type="button" class="btn geti-final-view-results" onclick="openMyResult()">VIEW MY RESULTS</button></div>';
  if(String(record.status).toUpperCase()==='PASSED')getiMountFinalDocuments(p,record);else if(typeof window.getiAppendExamTranscript==='function')window.getiAppendExamTranscript(p.id,record);
  p.scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -17156,10 +17162,11 @@ function renderMyResults(results,user){
         const pending=state==="PENDING REVIEW";
         const duration=String(getiRecordedExamHours(result)||'');
         const dedicated=getiIsDedicatedExam(result.program||result.exam||'');
+        const examLevel=dedicated&&(passed||Number(result.percentage)<25)?getiDedicatedLevelForScore(result.percentage):'';
         const resultDate=result.completed_at||result.created_at||result.date;
         const date=resultDate&&Number.isFinite(Date.parse(resultDate))?new Date(resultDate).toLocaleDateString("en-GB",{year:"numeric",month:"long",day:"2-digit"}):"Not available";
         html+='<article class="myresult-card '+(passed?'passed':'failed')+'"><div class="myresult-card-head"><h3>'+escapeHTML(getiDisplayWording(result.program||result.exam||"GETI Examination"))+'</h3><span class="myresult-status '+(passed?'passed':'failed')+'">'+(passed?'PASSED':pending?'PENDING REVIEW':'NOT PASSED')+'</span></div>'+
-            '<div class="myresult-meta">'+(dedicated?'':'<span>Duration<strong>'+escapeHTML(duration?(duration+(/hours?|hrs?|h$/i.test(duration)?'':' Hours')):'Not recorded')+'</strong></span>')+'<span>Final Score<strong>'+escapeHTML(String(result.percentage??'—'))+(result.percentage==null?'':'%')+'</strong></span><span>Candidate ID<strong>'+escapeHTML(result.candidate_id||"")+'</strong></span>'+(result.certificate_id?'<span>Certificate ID<strong>'+escapeHTML(result.certificate_id)+'</strong></span>':'')+'<span>Completion Date<strong>'+escapeHTML(date)+'</strong></span></div>'+(passed?'<div class="geti-passed-mail-action"><button type="button" class="geti-passed-email-retry" data-geti-candidate="'+escapeHTML(result.candidate_id||'')+'" onclick="getiRetryPassedEmail(this)">RESEND PASSED EMAIL</button><p class="geti-passed-mail-note" aria-live="polite">Email is sent from certificate@getienglish.com after a verified PASSED result. Use resend if you did not receive it. Check spam first.</p></div>':'')+'</article>';
+            '<div class="myresult-meta">'+(dedicated?'':'<span>Duration<strong>'+escapeHTML(duration?(duration+(/hours?|hrs?|h$/i.test(duration)?'':' Hours')):'Not recorded')+'</strong></span>')+'<span>Final Score<strong>'+escapeHTML(String(result.percentage??'—'))+(result.percentage==null?'':'%')+'</strong></span>'+(examLevel?'<span>GETI Level<strong>'+escapeHTML(examLevel)+'</strong></span>':'')+'<span>Candidate ID<strong>'+escapeHTML(result.candidate_id||"")+'</strong></span>'+(result.certificate_id?'<span>Certificate ID<strong>'+escapeHTML(result.certificate_id)+'</strong></span>':'')+'<span>Completion Date<strong>'+escapeHTML(date)+'</strong></span></div>'+(passed?'<div class="geti-passed-mail-action"><button type="button" class="geti-passed-email-retry" data-geti-candidate="'+escapeHTML(result.candidate_id||'')+'" onclick="getiRetryPassedEmail(this)">RESEND PASSED EMAIL</button><p class="geti-passed-mail-note" aria-live="polite">Email is sent from certificate@getienglish.com after a verified PASSED result. Use resend if you did not receive it. Check spam first.</p></div>':'')+'</article>';
     });
     body.innerHTML=html+'</div>';
     const cards=body.querySelectorAll('.myresult-card');
@@ -21630,7 +21637,7 @@ function getiResetSpecialRetry(state,items){
 (function(){
   "use strict";
 
-  const P_PASS=60;
+  const P_PASS=25;
   const P_SUBJECTS=[
     "Listening Comprehension",
     "Pronunciation",
@@ -21896,7 +21903,7 @@ function getiResetSpecialRetry(state,items){
       const pct=Math.round(scores[s].score/12*100);
       return {subject:s,score:scores[s].score,total:12,percentage:pct,grade:pct>=90?"A":pct>=80?"B":pct>=70?"C":"F"};
     });
-    const record={id:pState.id,name:pState.name,email:pState.email,nationality:pState.nationality,country:pState.country,city:pState.city,postalCode:pState.postalCode,address:pState.address,phone:pState.phone,employment:pState.employment,job:pState.job,institution:pState.institution,education:pState.education,language:pState.language,exam:"English Proficiency Exam",baseExam:"English Proficiency Exam",level:(percentage>=90?"C2":percentage>=80?"C1":percentage>=70?"B2":percentage>=60?"B1":percentage>=40?"A2":"A1"),hours:120,passMark:P_PASS,percentage:percentage,status:status,date:new Date().toISOString(),totalScore:correct,totalQuestions:60,subjects:subjects};
+    const record={id:pState.id,name:pState.name,email:pState.email,nationality:pState.nationality,country:pState.country,city:pState.city,postalCode:pState.postalCode,address:pState.address,phone:pState.phone,employment:pState.employment,job:pState.job,institution:pState.institution,education:pState.education,language:pState.language,exam:"English Proficiency Exam",baseExam:"English Proficiency Exam",level:getiDedicatedLevelForScore(percentage),hours:120,passMark:P_PASS,percentage:percentage,status:status,date:new Date().toISOString(),totalScore:correct,totalQuestions:60,subjects:subjects};
     
     const subjectHtml='<div class="geti-final-subject-grid">'+subjects.map(s=>buildGetiSubjectGradeCard(s.subject,s.percentage,s.grade)).join("")+'</div>';
     const wrongHtml=status==="FAILED"?'<p>'+wrong.length+' incorrect or unanswered questions.</p>':wrong.length?'<div class="expert-wrong-list"><h3>Incorrect Answers</h3>'+wrong.map(function(w){return '<div class="subject-result"><span>Question '+w.number+' — '+pEsc(w.subject)+'</span><strong>Your answer: '+pEsc(w.submitted||"(no answer)")+'<br>Correct: '+pEsc(w.correct)+'</strong></div>';}).join("")+'</div>':'<div class="exam-message">All answers were correct.</div>';
@@ -21926,7 +21933,7 @@ function getiResetSpecialRetry(state,items){
   /* EXPERT EXAM — 5 subjects × 12 questions = 60 questions.
      Certificate Verification code is outside this script and is not modified. */
 
-  const PASS = 60;
+  const PASS = 25;
   const SUBJECTS = [
     "Listening Comprehension",
     "Pronunciation",
@@ -22229,7 +22236,7 @@ function getiResetSpecialRetry(state,items){
 
     const record={
       id:state.id,name:state.name,email:state.email,nationality:state.nationality,country:state.country,city:state.city,postalCode:state.postalCode,address:state.address,phone:state.phone,employment:state.employment,job:state.job,institution:state.institution,education:state.education,language:state.language,
-      exam:"Expert Exam",baseExam:"Expert Exam",level:(percentage>=90?"C2":percentage>=80?"C1":percentage>=70?"B2":percentage>=60?"B1":percentage>=40?"A2":"A1"),hours:420,
+      exam:"Expert Exam",baseExam:"Expert Exam",level:getiDedicatedLevelForScore(percentage),hours:420,
       passMark:PASS,percentage:percentage,status:status,date:new Date().toISOString(),
       totalScore:correct,totalQuestions:60,subjects:subjects
     };
@@ -29461,7 +29468,7 @@ async function open(exam,classicFallback=null,prefill={}){
  await verify();
 }
 function form(restart=false,initiallyPending=false,prefill={}){
- const passMark=()=>state?.pass_mark??(dedicatedExam()?60:90);
+ const passMark=()=>state?.pass_mark??(dedicatedExam()?25:90);
  const caption=()=>"Register once to begin. Your progress is saved automatically. If you leave, choose the same examination again to continue. 10 Steps, 10 Subjects per Step, 15 Questions per Subject. Wait 24 hours between Steps. Pass mark: "+passMark()+"%.";
  const box=shell(getiDisplayWording(program),caption(),"registration");
  const chips=el("div",null,box,"geti-advanced-subjects");
@@ -29682,7 +29689,8 @@ function finalScreen(){
  const value=max?points/max*100:Number(r.percentage);
  if(Number.isFinite(value))el("div",pct(value),box,"final-score");
  el("h2",passed?"PASSED":"FAILED",box,passed?"pass":"fail");
- const mark=Number(state.pass_mark)||(dedicatedExam()?60:90);
+ if(dedicatedExam()&&(passed||Number(r.percentage)<25)){const level=getiDedicatedLevelForScore(r.percentage);if(level)el("p","GETI Level: "+level,box);}
+ const mark=Number(state.pass_mark)||(dedicatedExam()?25:90);
  el("div",passed?"Congratulations! You reached the required overall passing score of "+mark+"%.":"You have not reached the required "+mark+"%.",box,passed?"exam-message":"exam-fail-message");
  if(max)el("p","Final grade: "+(value/5).toFixed(2)+" / 20",box);
  if(steps.length)el("h3","Subject Results",box);
