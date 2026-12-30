@@ -12319,52 +12319,7 @@ function showFinalResult(timeExpired){
     rows+='</div>';
 
     if(status==="PASSED"){
-
-        panel.innerHTML=
-
-        '<div class="result-box">'+
-
-        '<h2>🎉 FINAL EXAMINATION RESULT</h2>'+
-
-        '<p><strong>'+
-        escapeHTML(student.name)+
-        '</strong></p>'+
-
-        '<p>Candidate ID: <strong>'+
-        escapeHTML(student.id)+
-        '</strong></p>'+
-
-        '<div class="final-score">'+
-        percentage+
-        '%'+
-        '</div>'+
-
-        (timeExpired ? '<div class="exam-fail-message"><strong>TIME EXPIRED.</strong> The 1-hour examination period has ended. The examination was submitted automatically.</div>' : '')+
-
-        '<h2 class="pass">PASSED</h2>'+
-
-        '<div class="exam-message">'+
-
-        'Congratulations! You have successfully passed the '+
-        student.program+
-        ' examination. Please check your email regularly for further information regarding your result and certificate.'+
-
-        '</div>'+
-
-        getiFinalCertificateActionSlot()+
-
-        '<h3>Subject Results</h3>'+
-
-        rows+
-
-        '<br>'+
-
-        '<p>'+
-        'You cannot take this same GETI examination again after passing.'+
-        '</p>'+
-
-        '</div>';
-
+        panel.innerHTML='<div class="result-box">'+getiPassedExamResultMarkup(record,{timedOut:timeExpired})+'</div>';
     }else{
 
         panel.innerHTML=
@@ -13301,9 +13256,8 @@ function getiShowPassedHistory(history,exam,title,hours,panelId){
   getiDisableExamLock();
  }
  const esc=escapeHTML;
- const rows=record.subjects.map(a=>{const percentage=a.percentage??a.percent;return percentage!=null&&Number.isFinite(Number(percentage))?buildGetiSubjectGradeCard(a.subject||a.name||'Subject',percentage,a.grade):'<div class="subject-result"><span>'+esc(String(a.subject||a.name||'Subject'))+'</span><strong>'+esc(String(a.score??'Not available'))+(a.total?' / '+esc(String(a.total)):'')+'</strong></div>';}).join('');
  p.classList.add('active');
- p.innerHTML='<div class="result-box geti-passed-history"><h2>FINAL EXAMINATION RESULT</h2><p><strong>'+esc(record.name)+'</strong></p><p>Candidate ID: <strong>'+esc(String(record.id||''))+'</strong></p><p>Exam: <strong>'+esc(String(record.exam))+'</strong></p>'+(getiIsDedicatedExam(record.exam)&&getiDedicatedLevelForScore(record.percentage)?'<p>GETI Level: <strong>'+esc(getiDedicatedLevelForScore(record.percentage))+'</strong></p>':'')+'<div class="final-score">'+esc(String(record.percentage??'—'))+'%</div><h2 class="pass">PASSED</h2><div class="exam-message">You have already passed this examination. Your saved result is displayed below. Retaking this exact examination is not permitted.</div><h3>Subject Results</h3>'+(rows||'<p>Detailed subject results are not available in the saved record.</p>')+(record.certificate_id?'<p>Certificate ID: <strong>'+esc(String(record.certificate_id))+'</strong></p>':'')+'<div class="geti-passed-mail-action"><button type="button" class="geti-passed-email-retry" data-geti-candidate="'+esc(String(record.id||''))+'" onclick="getiRetryPassedEmail(this)">RESEND PASSED EMAIL</button><p class="geti-passed-mail-note" aria-live="polite"></p></div><button type="button" class="btn geti-final-view-results" onclick="openMyResult()">VIEW MY RESULTS</button></div>';
+ p.innerHTML='<div class="result-box geti-passed-history">'+getiPassedExamResultMarkup(record)+'<div class="geti-passed-mail-action"><button type="button" class="geti-passed-email-retry" data-geti-candidate="'+esc(String(record.id||''))+'" onclick="getiRetryPassedEmail(this)">RESEND PASSED EMAIL</button><p class="geti-passed-mail-note" aria-live="polite"></p></div><button type="button" class="btn geti-final-view-results" onclick="openMyResult()">VIEW MY RESULTS</button></div>';
  if(String(record.status).toUpperCase()==='PASSED')getiMountFinalDocuments(p,record);else if(typeof window.getiAppendExamTranscript==='function')window.getiAppendExamTranscript(p.id,record);
  p.scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -17161,7 +17115,7 @@ function renderMyResults(results,user){
         const examLevel=dedicated&&(passed||Number(result.percentage)<25)?getiDedicatedLevelForScore(result.percentage):'';
         const resultDate=result.completed_at||result.created_at||result.date;
         const date=resultDate&&Number.isFinite(Date.parse(resultDate))?new Date(resultDate).toLocaleDateString("en-GB",{year:"numeric",month:"long",day:"2-digit"}):"Not available";
-        html+='<article class="myresult-card '+(passed?'passed':'failed')+'"><div class="myresult-card-head"><h3>'+escapeHTML(getiDisplayWording(result.program||result.exam||"GETI Examination"))+'</h3><span class="myresult-status '+(passed?'passed':'failed')+'">'+(passed?'PASSED':pending?'PENDING REVIEW':'NOT PASSED')+'</span></div>'+
+        html+='<article class="myresult-card '+(passed?'passed':'failed')+'"><div class="myresult-card-head"><h3>'+escapeHTML(getiPublicExamTitle(result.program||result.exam||"GETI Examination"))+'</h3><span class="myresult-status '+(passed?'passed':'failed')+'">'+(passed?'PASSED':pending?'PENDING REVIEW':'NOT PASSED')+'</span></div>'+
             '<div class="myresult-meta">'+(dedicated?'':'<span>Duration<strong>'+escapeHTML(duration?(duration+(/hours?|hrs?|h$/i.test(duration)?'':' Hours')):'Not recorded')+'</strong></span>')+'<span>Final Score<strong>'+escapeHTML(String(result.percentage??'—'))+(result.percentage==null?'':'%')+'</strong></span>'+(examLevel?'<span>GETI Level<strong>'+escapeHTML(examLevel)+'</strong></span>':'')+'<span>Candidate ID<strong>'+escapeHTML(result.candidate_id||"")+'</strong></span>'+(result.certificate_id?'<span>Certificate ID<strong>'+escapeHTML(result.certificate_id)+'</strong></span>':'')+'<span>Completion Date<strong>'+escapeHTML(date)+'</strong></span></div>'+(passed?'<div class="geti-passed-mail-action"><button type="button" class="geti-passed-email-retry" data-geti-candidate="'+escapeHTML(result.candidate_id||'')+'" onclick="getiRetryPassedEmail(this)">RESEND PASSED EMAIL</button><p class="geti-passed-mail-note" aria-live="polite">Email is sent from certificate@getienglish.com after a verified PASSED result. Use resend if you did not receive it. Check spam first.</p></div>':'')+'</article>';
     });
     body.innerHTML=html+'</div>';
@@ -17199,6 +17153,8 @@ function getiMountDocumentCenter(card,raw,user,options={}){
         const candidate=String(raw.candidate_id||raw.id||'');
         const state=String(raw.status||'').trim().toUpperCase();
         if(state==='PENDING REVIEW'||state==='PENDING ACADEMIC REVIEW')return;
+        // A PASSED result without an issued ID must go through the authenticated application.
+        if(state==='PASSED'&&!/^GETI-CERT\d{5,12}$/i.test(String(raw.certificate_id||raw.certificateId||'').trim()))return getiMountCertificateApplication(card,raw,user);
         const record=Object.assign({},raw,{exam_result_id:raw.exam_result_id||raw.id,id:candidate,candidate_id:candidate,name:getiNormalizePublicRecord(raw).name,nationality:getiNormalizePublicRecord(raw).nationality,program:getiNormalizePublicRecord(raw).program||'GETI Examination',hours:getiRecordedExamHours(raw),date:raw.date||raw.completed_at||raw.created_at,historyReadOnly:true,certificate_id:String(raw.certificate_id||raw.certificateId||'').trim().toUpperCase(),status:String(raw.status||'').trim().toUpperCase()});
         const host=document.createElement('div');host.id='geti-my-result-documents-'+(++getiDocumentHostSequence);host.className='geti-my-result-documents';host.dataset.getiCertificateCandidate=candidate;host.dataset.getiCertificateStatus=state;host.style.cssText='min-width:0;max-width:100%;';
         let bar=card.querySelector('.geti-history-document-bar');
@@ -17388,7 +17344,7 @@ function getiMountDocumentCenter(card,raw,user,options={}){
           actions['tefl-download']=()=>exactView('certificate',true);
         }
         bar.classList.add('geti-document-center');bar.removeAttribute('style');
-        bar.innerHTML='<header><h3>Your Official Documents</h3><p>'+escapeHTML(record.program||'GETI Examination')+(record.hours?' · '+escapeHTML(String(record.hours))+' Training Hours':'')+'</p></header>'+documents.map(([key,title,desc,icon])=>'<section class="geti-document-tile"><div class="geti-document-info"><span aria-hidden="true">'+icon+'</span><div><strong>'+title+'</strong><small>'+desc+'</small></div></div><div class="geti-document-buttons"><button type="button" data-geti-doc="'+key+'-view" aria-label="Preview '+title+'">Preview</button><button type="button" data-geti-doc="'+key+'-download" aria-label="Download '+title+' PDF">PDF</button></div></section>').join('');
+        bar.innerHTML='<header><h3>Your Official Documents</h3><p>'+escapeHTML(getiPublicExamTitle(record.program))+(record.hours&&!getiIsDedicatedExam(record.program)?' · '+escapeHTML(String(record.hours))+' Training Hours':'')+'</p></header>'+documents.map(([key,title,desc,icon])=>'<section class="geti-document-tile"><div class="geti-document-info"><span aria-hidden="true">'+icon+'</span><div><strong>'+title+'</strong><small>'+desc+'</small></div></div><div class="geti-document-buttons"><button type="button" data-geti-doc="'+key+'-view" aria-label="Preview '+title+'">Preview</button><button type="button" data-geti-doc="'+key+'-download" aria-label="Download '+title+' PDF">PDF</button></div></section>').join('');
         bar.querySelectorAll('button[data-geti-doc]').forEach(btn=>{const action=actions[btn.dataset.getiDoc];if(action)btn.addEventListener('click',()=>Promise.resolve().then(action).catch(error=>{console.warn('GETI document action:',error);note.textContent='Document temporarily unavailable. Please retry.';}));});
         if(passed){
           if(card.classList.contains('geti-final-document-center')){
@@ -17412,7 +17368,7 @@ function getiMountCertificateApplication(card,raw,user){
  const candidate=String(raw.candidate_id||raw.id||'').trim();
  if(!candidate)return;
  card.classList.add('geti-certificate-application');card.dataset.caCandidate=candidate;
- card.innerHTML='<div class="geti-ca-intro"><button class="btn btn-gold" type="button" data-ca-start disabled style="display:none">TAKE MY CERTIFICATE</button><p data-ca-note role="status"></p></div>';
+ card.innerHTML='<div class="geti-ca-intro"><button class="btn btn-gold" type="button" data-ca-start disabled>TAKE MY CERTIFICATE</button><p data-ca-note role="status"></p></div>';
  let view=card,dialog=null,draft={},queue=Promise.resolve(),localKey='';
  const note=()=>view.querySelector('[data-ca-note]');
  const say=t=>{const n=note();if(n)n.textContent=t;};
@@ -17493,7 +17449,7 @@ function getiMountCertificateApplication(card,raw,user){
  function startView(){
   if(applicationCompleted||submissionPending)return;
   if(validApplication()){openDocuments();return;}
-  showWizard();const r=canonical;const fields=[['Full Name',r.name],['Email Address',r.email],['Country of Residence',r.country],['Nationality',r.nationality],['Examination',r.program],['Training Hours',r.exam_hours||'Not recorded']];
+  showWizard();const r=canonical;const fields=[['Full Name',r.name],['Email Address',r.email],['Country of Residence',r.country],['Nationality',r.nationality],['Examination',getiPublicExamTitle(r.program)]];if(!getiIsDedicatedExam(r.program))fields.push(['Training Hours',r.exam_hours||'Not recorded']);
   view.innerHTML='<div class="geti-ca-intro"><h3>Certificate Application</h3><p>The GETI team reviews completed applications. Official documents are released no earlier than 3 hours after submission, if all requirements are met.</p>'+(application?.status==='CORRECTION_REQUESTED'?'<p class="geti-ca-warning">Correction requested: '+esc(application.review_note||'Please check your application.')+'</p>':'')+'<form data-ca-form><div class="geti-ca-grid">'+fields.map(([k,val])=>'<label>'+k+'<input readonly value="'+esc(String(val||''))+'"></label>').join('')+'<label>Purpose of Certificate<select name="purpose" required><option value="">Select purpose</option>'+['Employment','Further Studies','Professional Development','Personal Use','Other'].map(v=>'<option'+(String(draft.purpose||application?.purpose||'')===v?' selected':'')+'>'+v+'</option>').join('')+'</select></label></div><label class="geti-ca-check"><input type="checkbox" name="confirmed" required> I confirm my certificate information is accurate.</label><button class="btn btn-gold" type="submit">CONTINUE</button></form><p data-ca-note role="status"></p></div>';
   const form=view.querySelector('form');form.elements.confirmed.checked=!!draft.confirmed;
   form.onchange=()=>{save({stage:'details',purpose:form.elements.purpose.value,confirmed:form.elements.confirmed.checked});};
@@ -17542,14 +17498,14 @@ function getiMountCertificateApplication(card,raw,user){
  const button=card.querySelector('[data-ca-start]');
  let statusConfirmed=false;
  async function checkApplicationStatus(){
-  button.disabled=true;button.style.display='none';
+  button.disabled=true;
   try{
    const response=await api({action:'status',candidate_id:candidate});
    if(!card.isConnected||!button.isConnected)return;
    canonical=response.result;application=response.application;draft=response.draft||{};
    if(validApplication()){localKey='GETI_CA_DRAFT:'+canonical.user_id+':'+candidate;openDocuments(true);return;}
    statusConfirmed=true;button.textContent=response.draft?'CONTINUE CERTIFICATE APPLICATION':'TAKE MY CERTIFICATE';
-   button.style.removeProperty('display');button.disabled=false;say('');
+   button.style.removeProperty('display');button.disabled=false;say('Complete your certificate application to receive your official documents.');
    if(response.draft)setTimeout(()=>window.getiResumeCertificateApplication?.(),0);
   }catch(error){
    if(!card.isConnected||!button.isConnected)return;
@@ -17576,8 +17532,39 @@ function getiMountCertificateApplication(card,raw,user){
  checkApplicationStatus();
 }
 
+// One PASSED result layout for the classic, teaching, language and saved examinations.
+function getiPublicExamTitle(title){
+    const key=getiPassedExamKey(title).split('|')[0];
+    return key==='english proficiency'?'English Proficiency Exam':key==='expert'?'Expert Exam':getiDisplayWording(title||'GETI Examination');
+}
 function getiFinalCertificateActionSlot(){
-    return '<section class="geti-final-certificate-action" data-geti-final-certificate-slot></section>';
+    return '<section class="geti-final-certificate-action" data-geti-final-certificate-slot><button type="button" class="btn btn-gold geti-result-cert-btn" disabled>TAKE MY CERTIFICATE</button></section>';
+}
+function getiPassedExamResultMarkup(record,options={}){
+    const esc=escapeHTML, program=record.program||record.exam||record.examTitle||options.program||'GETI Examination';
+    const candidate=String(record.candidate_id||record.id||''), percentage=record.percentage;
+    let subjects=record.subjects;
+    if(typeof subjects==='string'){try{subjects=JSON.parse(subjects);}catch{subjects=[];}}
+    const list=Array.isArray(subjects)?subjects.flatMap(s=>Array.isArray(s?.details)?s.details:[s]).filter(Boolean):[];
+    const level=getiIsDedicatedExam(program)?getiDedicatedLevelForScore(percentage):'';
+    const rows=list.map(s=>{
+        const title=String(s.subject||s.name||'Subject');
+        const total=Number(s.totalQuestions??s.total??s.questions??0);
+        const score=s.percentage??s.percent??(s.score!=null&&total>0?Number(s.score)/total*100:null);
+        if(score!=null&&String(score).trim()!==''&&Number.isFinite(Number(score)))return buildGetiSubjectGradeCard(title,Math.round(Number(score)*10)/10,s.grade||'');
+        return '<div class="subject-result"><span>'+esc(title)+'</span><strong>'+esc(String(s.score??'Not available'))+'</strong></div>';
+    }).join('');
+    return '<h2>FINAL EXAMINATION RESULT</h2>'+
+        '<p><strong>'+esc(String(record.name||record.full_name||'Candidate'))+'</strong></p>'+
+        '<p>Candidate ID: <strong>'+esc(candidate)+'</strong></p>'+
+        '<p>Exam: <strong>'+esc(getiPublicExamTitle(program))+'</strong></p>'+
+        '<div class="final-score">'+esc(percentage==null?'—':String(percentage)+'%')+'</div>'+
+        '<h2 class="pass">PASSED</h2>'+
+        (level?'<p>GETI Level: <strong>'+esc(level)+'</strong></p>':'')+
+        (options.timedOut?'<p class="exam-message">Time expired. The examination was submitted automatically.</p>':'')+
+        '<h3>Subject Results</h3>'+
+        (rows?'<div class="geti-final-subject-grid">'+rows+'</div>':'<p>Detailed subject results are not available in the saved record.</p>')+
+        getiFinalCertificateActionSlot();
 }
 function getiMountFinalDocuments(panel,record){
     if(!panel||String(record.status||'').trim().toUpperCase()!=='PASSED')return;
@@ -18946,6 +18933,10 @@ function showGeti30ActualResult(){
     if(!record)return;
 
     const status=record.status;
+    if(status==="PASSED"){
+        document.getElementById("geti30ExamPanel").innerHTML='<div class="result-box">'+getiPassedExamResultMarkup(record,{timedOut:geti30State.timedOut})+'</div>';
+        return;
+    }
     const percentage=record.percentage;
     const passMark=Number(record.passMark)||getGetiExamPolicy(record.hours).passMark;
 
@@ -21509,16 +21500,8 @@ body.geti-second-area-open:not(.geti-inside-portal-open) #getiSecondArea #geti-l
  }
  function display(panel,record,exam,paid){
   if(!panel)return;
-  const subjects=Array.isArray(record?.subjects)?record.subjects:[];
   panel.classList.add('active');
-  panel.innerHTML='<div class="result-box geti-special-history"><h2>FINAL EXAMINATION RESULT</h2>'+
-    '<p><strong>'+safe(record?.name||'Candidate')+'</strong></p>'+
-    (record?.id?'<p>Candidate ID: <strong>'+safe(record.id)+'</strong></p>':'')+
-    '<p>Exam: <strong>'+safe(getiDisplayWording(exam))+'</strong></p>'+
-    '<div class="final-score">'+safe(record?.percentage??'—')+'%</div><h2 class="pass">PASSED</h2>'+
-    '<div class="exam-message">Your examination is PASSED. Your result remains available in MY RESULT.</div>'+
-    '<h3>Subject Results</h3>'+
-    (subjects.length?subjects.map(a=>'<div class="subject-result"><span>'+safe(a.subject)+'</span><strong>'+safe(a.score??'—')+'/'+safe(a.total??12)+' — '+safe(a.percentage??'—')+'%</strong></div>').join(''):'<p>Detailed subject results are not stored on this device.</p>')+'</div>';
+  panel.innerHTML='<div class="result-box geti-special-history">'+getiPassedExamResultMarkup(record||{},{program:exam})+'</div>';
   certificate(panel,record,exam,paid);
   if(record && record.id && typeof window.getiAppendExamTranscript==="function"){
     if(record.serverConfirmed===true) getiMountFinalDocuments(panel,record);
@@ -21903,7 +21886,7 @@ function getiResetSpecialRetry(state,items){
     const subjectHtml='<div class="geti-final-subject-grid">'+subjects.map(s=>buildGetiSubjectGradeCard(s.subject,s.percentage,s.grade)).join("")+'</div>';
     const wrongHtml=status==="FAILED"?'<p>'+wrong.length+' incorrect or unanswered questions.</p>':wrong.length?'<div class="expert-wrong-list"><h3>Incorrect Answers</h3>'+wrong.map(function(w){return '<div class="subject-result"><span>Question '+w.number+' — '+pEsc(w.subject)+'</span><strong>Your answer: '+pEsc(w.submitted||"(no answer)")+'<br>Correct: '+pEsc(w.correct)+'</strong></div>';}).join("")+'</div>':'<div class="exam-message">All answers were correct.</div>';
     const mail=pMail(record);
-    pPanel().innerHTML='<div class="result-box">'+
+    pPanel().innerHTML=status==="PASSED"?'<div class="result-box">'+getiPassedExamResultMarkup(record,{program:'English Proficiency Exam'})+'</div>':'<div class="result-box">'+
       '<h2>FINAL EXAMINATION RESULT</h2><p><strong>'+pEsc(record.name)+'</strong></p><p>Candidate ID: <strong>'+pEsc(record.id)+'</strong></p><p>Exam: <strong>English Proficiency Exam</strong></p><p>Level: <strong>'+record.level+'</strong></p>'+
       '<div class="final-score">'+percentage+'%</div><h2 class="'+(status==="PASSED"?"pass":"fail")+'">'+status+'</h2>'+
       '<div class="'+(status==="PASSED"?"exam-message":"exam-fail-message")+'">'+(status==="PASSED"?"Congratulations! You reached the required overall passing score of "+P_PASS+"%.":"Your final result did not reach the required passing score of "+P_PASS+"%. "+(pState.failureCount>=3?"Restart the complete examination with the same registration.":"Only incorrect and unanswered questions will be repeated (retry "+pState.failureCount+"/2)."))+'</div>'+
@@ -22250,7 +22233,7 @@ function getiResetSpecialRetry(state,items){
 
     const mail=resultMail(record);
 
-    panel().innerHTML='<div class="result-box">'+
+    panel().innerHTML=status==="PASSED"?'<div class="result-box">'+getiPassedExamResultMarkup(record,{program:'Expert Exam'})+'</div>':'<div class="result-box">'+
       '<h2>FINAL EXAMINATION RESULT</h2>'+
       '<p><strong>'+esc(record.name)+'</strong></p>'+
       '<p>Candidate ID: <strong>'+esc(record.id)+'</strong></p>'+
@@ -29475,6 +29458,11 @@ async function finalize(){
 }
 function finalScreen(){
  const r=state.result,passed=String(r.status).trim().toUpperCase()==="PASSED",candidate=r.candidate_id||r.id||state.candidate_id;
+ if(passed){
+  const record={...r,candidate_id:candidate,email:r.email||sessionUser?.email,program:r.program||r.exam||program,status:"PASSED"};
+  const box=shell(null,null,"final");box.innerHTML=getiPassedExamResultMarkup(record);
+  getiMountFinalDocuments(box,record);button("BACK TO EXAMS",box,returnToSelection,"btn");return;
+ }
  const box=shell("FINAL EXAMINATION RESULT",null,"final"),name=r.name||r.full_name||"";
  if(name)el("strong",name,el("p",null,box));el("strong",candidate,el("p","Candidate ID: ",box));el("strong",getiDisplayWording(r.program||r.exam||program),el("p","Exam: ",box));
  if(Number.isFinite(Number(r.percentage)))el("div",Number(r.percentage)+"%",box,"final-score");
@@ -29482,8 +29470,7 @@ function finalScreen(){
  if(dedicatedExam()&&(passed||Number(r.percentage)<25)){const level=getiDedicatedLevelForScore(r.percentage);if(level)el("p","GETI Level: "+level,box);}
  const list=Array.isArray(r.subjects)?r.subjects.flatMap(v=>Array.isArray(v.details)?v.details:[v]):[];
  if(list.length){el("h3","Subject Results",box);const grid=el("div",null,box,"geti-final-subject-grid");for(const item of list){const score=Number(item.percentage??(Number(item.score)/Number(item.totalQuestions||item.total||15)*100));grid.insertAdjacentHTML("beforeend",buildGetiSubjectGradeCard(item.subject||"",score,item.grade||""));}}
- if(passed){box.insertAdjacentHTML("beforeend",getiFinalCertificateActionSlot());getiMountFinalDocuments(box,{...r,candidate_id:candidate,email:r.email||sessionUser?.email,program:r.program||program,status:"PASSED"});}
- else button("START A NEW ATTEMPT",box,()=>form(true),"btn btn-gold geti-result-cert-btn");
+ button("START A NEW ATTEMPT",box,()=>form(true),"btn btn-gold geti-result-cert-btn");
  button("BACK TO EXAMS",box,returnToSelection,"btn");
 }
 // Route selected teaching courses through the authenticated, server-graded engine.
