@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="en">
 <head>
+<script src="/geti-action-progress.js?v=20261231"></script>
+
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GETI Admin</title>
 <link rel="icon" href="/geti-logo.png">
@@ -125,4 +127,5 @@ $("createUserForm").onsubmit=async e=>{e.preventDefault();const {data:{session:s
 window.deleteUser=async id=>{if(!confirm("Delete this account permanently?"))return;const {data:{session:s}}=await sb.auth.getSession();const res=await fetch(SUPABASE_URL+"/functions/v1/geti-admin-user",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+s.access_token,"apikey":SUPABASE_KEY},body:JSON.stringify({action:"delete",user_id:id})});const data=await res.json();if(!res.ok)return alert(data.error||"Delete failed.");await refreshAll()};
 init();
 </script>
+<script id="geti-action-progress-bindings">(["refreshAll"]).forEach(name=>window.getiWaitProgress?.wrap(name));</script>
 </body></html>

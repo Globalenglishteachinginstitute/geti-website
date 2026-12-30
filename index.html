@@ -17,189 +17,7 @@
 
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
-<style id="geti-action-progress-style">
-/* Small, non-blocking feedback for deliberate actions; never affects exam timing. */
-#geti-action-progress[hidden]{display:none!important}
-#geti-action-progress{position:fixed!important;left:50%!important;bottom:calc(14px + env(safe-area-inset-bottom,0px))!important;transform:translateX(-50%)!important;z-index:2147483647!important;box-sizing:border-box!important;width:min(284px,calc(100vw - 28px))!important;max-width:284px!important;min-width:0!important;padding:10px 13px!important;margin:0!important;border:1px solid #d7e4f0!important;border-radius:12px!important;background:#fff!important;color:#123451!important;box-shadow:0 5px 24px #12345124!important;pointer-events:none!important;font:600 12px/1.45 Arial,sans-serif!important;text-align:left!important}
-#geti-action-progress .geti-action-progress-head{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;margin:0 0 5px!important;padding:0!important;color:#123451!important}
-#geti-action-progress .geti-action-percent{font-weight:800!important;font-variant-numeric:tabular-nums!important;color:#09539c!important}
-#geti-action-progress .geti-action-progress-rail{width:100%!important;height:6px!important;overflow:hidden!important;border-radius:10px!important;background:#e6eef6!important;margin:0!important}
-#geti-action-progress .geti-action-progress-fill{height:100%!important;border-radius:inherit!important;background:#1763ad!important;width:0%;transition:width .15s linear}
-#geti-action-progress[data-complete="true"] .geti-action-progress-fill{background:#14834a!important}
-#geti-action-progress[data-complete="true"] .geti-action-percent{color:#14834a!important}
-@media(prefers-reduced-motion:reduce){#geti-action-progress .geti-action-progress-fill{transition:none}}
-</style>
-
-<script id="geti-action-progress-runtime">
-(function(){
- "use strict";
- if(window.getiWaitProgress)return;
- const SHOW_AFTER=180,QUIET=120,LINK_WINDOW=1600,MAX_BUSY_ONLY=60000;
- const clock=()=>performance.now();
- const selector='button,input[type="button"],input[type="submit"],[role="button"],a.btn,a.button';
- let current=null,displayOwner=null,view=null;
- const busyWords=/\b(?:loading|opening|checking|verifying|registering|saving|preparing|submitting|sending|processing|downloading|generating|connecting|authenticating|signing|working|updating|exporting|creating|please wait)\b/i;
- function textOf(control){return String(control?.textContent||control?.value||"").trim();}
- function controlBusy(a){
-  const b=a.control;
-  if(!b?.isConnected)return false;
-  if(b.getAttribute("aria-busy")==="true")return true;
-  return (b.disabled===true||b.getAttribute("aria-disabled")==="true")&&busyWords.test(textOf(b))&&textOf(b)!==a.initialText;
- }
- function ensureView(){
-  if(view?.root?.isConnected)return view;
-  if(!document.body)return null;
-  const root=document.createElement("div");root.id="geti-action-progress";root.hidden=true;
-  const head=document.createElement("div");head.className="geti-action-progress-head";
-  const label=document.createElement("span");label.className="geti-action-progress-label";label.setAttribute("role","status");label.textContent="Processing…";
-  const percent=document.createElement("span");percent.className="geti-action-percent";percent.setAttribute("aria-hidden","true");percent.textContent="0%";
-  const rail=document.createElement("div");rail.className="geti-action-progress-rail";rail.setAttribute("role","progressbar");rail.setAttribute("aria-label","Estimated processing progress");rail.setAttribute("aria-valuemin","0");rail.setAttribute("aria-valuemax","100");rail.setAttribute("aria-valuenow","0");
-  const fill=document.createElement("div");fill.className="geti-action-progress-fill";
-  head.append(label,percent);rail.append(fill);root.append(head,rail);document.body.append(root);
-  view={root,label,percent,rail,fill};return view;
- }
- function paint(a,value,label){
-  const v=ensureView();if(!v)return;
-  if(displayOwner!==a){
-   displayOwner=a;v.root.hidden=false;v.root.dataset.complete="false";v.fill.style.width="0%";v.percent.textContent="0%";v.rail.setAttribute("aria-valuenow","0");
-   a.shownAt=clock();a.shown=true;
-  }
-  if(label&&v.label.textContent!==label)v.label.textContent=label;
-  if(value!==a.percent){
-   a.percent=value;v.fill.style.width=value+"%";v.percent.textContent=value+"%";v.rail.setAttribute("aria-valuenow",String(value));
-  }
- }
- function hide(a){
-  if(displayOwner===a&&view){view.root.hidden=true;displayOwner=null;}
- }
- function stop(a,success){
-  if(a.stopped)return;
-  a.stopped=true;clearInterval(a.interval);clearTimeout(a.expiry);
-  if(current===a)current=null;
-  if(a.shown&&success&&displayOwner===a){
-   paint(a,100,"Complete");view.root.dataset.complete="true";
-   setTimeout(()=>hide(a),350);
-  }else hide(a);
- }
- function tick(a){
-  if(current!==a||a.stopped){stop(a,false);return;}
-  const t=clock(),pending=a.pending>0||controlBusy(a);
-  if(pending){
-   if(a.workAt===null)a.workAt=t;
-   a.idleAt=null;
-   // A busy attribute without a tracked request must not leave a stale bar forever.
-   if(a.pending===0&&t-a.workAt>MAX_BUSY_ONLY){stop(a,false);return;}
-   if(t-a.workAt>=SHOW_AFTER){
-    if(!a.shown)paint(a,0,"Processing…");
-    else{
-     // True byte-level progress is not available for ordinary requests.
-     // This estimate never reaches 100 while anything is still pending.
-     const elapsed=Math.max(0,t-a.shownAt),estimated=Math.min(94,Math.floor(95*(1-Math.exp(-elapsed/3300))));
-     paint(a,Math.max(a.percent,estimated),t-a.workAt>12000?"Still processing…":"Processing…");
-    }
-   }
-  }else{
-   if(a.workAt===null){return;}
-   if(a.idleAt===null)a.idleAt=t;
-   if(t-a.idleAt>=QUIET)stop(a,!a.failed);
-  }
- }
- function monitor(a){
-  if(a.stopped||current!==a)return;
-  if(a.workAt===null)a.workAt=clock();
-  a.idleAt=null;
-  if(a.interval===null){a.interval=setInterval(()=>tick(a),80);}
-  tick(a);
- }
- function actionFor(control){
-  if(!control||control.disabled===true||control.getAttribute("aria-disabled")==="true")return;
-  if(current&&!current.stopped&&current.control===control&&(current.pending>0||controlBusy(current)||clock()-current.created<100))return;
-  if(current)stop(current,false);
-  if(displayOwner)hide(displayOwner);
-  const a={control,initialText:textOf(control),created:clock(),workAt:null,idleAt:null,pending:0,interval:null,expiry:null,shown:false,shownAt:0,percent:-1,failed:false,stopped:false};
-  current=a;
-  // Fast local actions have no progress indicator and no ongoing timer.
-  setTimeout(()=>{if(current===a&&!a.stopped&&controlBusy(a))monitor(a);},0);
-  a.expiry=setTimeout(()=>{if(current===a&&a.workAt===null)stop(a,false);},LINK_WINDOW);
- }
- function observeHandler(element,property){
-  // Dynamically assigned async handlers (including local PDF generation) may
-  // have no network request or busy flag. Observe their existing return value.
-  try{
-   const original=element?.[property];
-   if(typeof original!=="function"||original.getiWaitHandler)return;
-   function wrapped(){
-    const a=eligible(),result=original.apply(this,arguments);
-    return track(result,a);
-   }
-   Object.defineProperty(wrapped,"getiWaitHandler",{value:true});
-   element[property]=wrapped;
-  }catch{}
- }
- document.addEventListener("click",event=>{
-  if(event.isTrusted===false||event.button>0)return;
-  const control=event.target?.closest?.(selector);
-  if(control){actionFor(control);observeHandler(control,"onclick");}
- },true);
- document.addEventListener("submit",event=>{
-  if(event.isTrusted===false)return;
-  const control=event.submitter||event.target?.querySelector?.('button[type="submit"],input[type="submit"],button:not([type])');
-  if(control){actionFor(control);observeHandler(event.target,"onsubmit");}
- },true);
- window.addEventListener("pagehide",()=>{if(current)stop(current,false);if(displayOwner)hide(displayOwner);});
- function eligible(){
-  const a=current;
-  return a&&!a.stopped&&(a.workAt!==null||clock()-a.created<LINK_WINDOW)?a:null;
- }
- function classify(value){
-  if(value&&typeof value==="object"){
-   if(typeof value.ok==="boolean"&&typeof value.status==="number"){
-    if(value.type==="opaque")return null;
-    return value.ok;
-   }
-   if(value.success===false||value.error)return false;
-   if(value.success===true)return true;
-  }
-  return null; // "false" often means preventDefault, not a failed operation.
- }
- function track(promise,a=eligible()){
-  if(!a||a.stopped||!promise||typeof promise.then!=="function")return promise;
-  a.pending++;monitor(a);
-  // Observe the same promise; preserve its identity, result, and rejection.
-  Promise.resolve(promise).then(
-   value=>{a.pending=Math.max(0,a.pending-1);const outcome=classify(value);if(outcome!==null)a.failed=!outcome;if(current===a&&!a.stopped)tick(a);},
-   ()=>{a.pending=Math.max(0,a.pending-1);a.failed=true;if(current===a&&!a.stopped)tick(a);}
-  ).catch(()=>{});
-  return promise;
- }
- function relevantRequest(input,init){
-  let url="";
-  try{url=typeof input==="string"?input:String(input?.url||input);}catch{return true;}
-  if(/^(?:blob:|data:)/i.test(url)||/\bgeti[-_]analytics\b/i.test(url)||/\/(?:assets|images|videos|fonts)\//i.test(url)||/\.(?:png|jpe?g|webp|gif|svg|ico|mp4|webm|woff2?|css|js)(?:[?#]|$)/i.test(url))return false;
-  if(/geti-daily-preferences/i.test(url)&&typeof init?.body==="string"&&/"action"\s*:\s*"account_timezone"/.test(init.body))return false;
-  return true;
- }
- // Install before the Supabase SDK captures fetch; no network requests are added.
- const nativeFetch=window.fetch;
- if(typeof nativeFetch==="function"){
-  window.fetch=function(input,init){
-   const a=eligible(),promise=nativeFetch.apply(window,arguments);
-   if(a&&relevantRequest(input,init))track(promise,a);
-   return promise;
-  };
- }
- function wrap(name){
-  const original=window[name];if(typeof original!=="function"||original.getiWaitWrapped)return;
-  function wrapped(){
-   const a=eligible(),result=original.apply(this,arguments);
-   return track(result,a);
-  }
-  Object.defineProperty(wrapped,"getiWaitWrapped",{value:true});
-  window[name]=wrapped;
- }
- window.getiWaitProgress={track,wrap};
-})();
-</script>
+<script src="/geti-action-progress.js?v=20261231"></script>
 
 <script src="/geti-page-zoom-lock.js?v=20261220" defer></script>
 <meta name="google" content="notranslate">
@@ -11608,8 +11426,8 @@ document.addEventListener("touchmove",function(){
 
 function classicCheckpointKey(program,owner){return "GETI_CLASSIC_RESUME_V1_"+owner+"_"+program;}
 function saveClassicCheckpoint(){
-    if((!examState.started&&!examState.retryReady)||!examState.student||!examState.ownerId)return;
-    try{const {timerInterval,retryBusy,...state}=examState;localStorage.setItem(classicCheckpointKey(state.program,state.ownerId),JSON.stringify({...state,bank:state.program==="TEFL"?TEFL_DATA:TESOL_DATA}));}catch(e){console.warn("Exam checkpoint unavailable",e);}
+    if((!examState.started&&!examState.retryReady&&!examState.pendingResult)||!examState.student||!examState.ownerId)return;
+    try{const {timerInterval,retryBusy,resultSync,finalizing,...state}=examState;localStorage.setItem(classicCheckpointKey(state.program,state.ownerId),JSON.stringify({...state,bank:state.program==="TEFL"?TEFL_DATA:TESOL_DATA}));}catch(e){console.warn("Exam checkpoint unavailable",e);}
 }
 function clearClassicCheckpoint(){try{localStorage.removeItem(classicCheckpointKey(examState.program,examState.ownerId));}catch(e){}}
 window.addEventListener("pagehide",saveClassicCheckpoint);
@@ -11618,7 +11436,7 @@ function getiExamPanelFeedback(panel,message,retry){
  if(!panel)return;panel.classList.add('active');panel.replaceChildren();
  const box=document.createElement('div');box.className='result-box';const text=document.createElement('p');text.setAttribute('role','status');text.textContent=String(message);box.append(text);
  if(retry){const b=document.createElement('button');b.type='button';b.className='btn btn-gold';b.textContent='TRY AGAIN';b.onclick=retry;box.append(b);}
- panel.append(box);
+ panel.append(box);window.getiWaitProgress?.status(text);
 }
 function getiExamBusyButton(button,label){
  if(!button)return ()=>{};const old=button.textContent;button.disabled=true;button.setAttribute('aria-busy','true');button.textContent=label;
@@ -11666,13 +11484,14 @@ async function openExamRegistration(program){
     getiFillRegistrationIdentity(panel,'reg',session.user);
     try{
         const saved=JSON.parse(localStorage.getItem(classicCheckpointKey(program,session.user.id))||"null");
-        if(saved&&(saved.started||saved.retryReady)&&saved.student&&saved.bank&&saved.ownerId===session.user.id){
+        if(saved&&(saved.started||saved.retryReady||saved.pendingResult)&&saved.student&&saved.bank&&saved.ownerId===session.user.id){
             clearInterval(examState.timerInterval);
             const bank=program==="TEFL"?TEFL_DATA:TESOL_DATA;
             Object.keys(saved.bank).forEach(k=>{bank[k]=saved.bank[k];});
-            const {bank:ignored,...state}=saved;examState={...state,timerInterval:null,retryBusy:false};
+            const {bank:ignored,...state}=saved;examState={...state,timerInterval:null,retryBusy:false,finalizing:false};
             examState.student.email=session.user.email;
             document.getElementById("examPanel").classList.add("active");
+            if(examState.pendingResult){await showFinalResult(!!examState.timeExpired);return false;}
             if(examState.retryReady){document.getElementById("examPanel").innerHTML='<div class="result-box"><h2>CONTINUE YOUR EXAMINATION</h2><p>Your registration is saved.</p><button class="btn btn-gold" onclick="getiRetryClassicExam()">CONTINUE EXAM</button></div>';await getiRetryClassicExam();return false;}
             enableExamProtection();startExamTimer();showQuestion();return false;
         }
@@ -12418,7 +12237,8 @@ function buildGetiSubjectGradeCard(subject,percentage,grade){
     '</div>';
 }
 
-function showFinalResult(timeExpired){
+async function showFinalResult(timeExpired){
+    const state=examState;
     if(examState.finalizing)return;
     examState.finalizing=true;
     calculateAllSubjectScores();
@@ -12456,11 +12276,10 @@ function showFinalResult(timeExpired){
         ? "PASSED"
         : "FAILED";
 
-    examState.retryReady=status==="FAILED";
-    if(examState.retryReady){examState.failureCount=Number(examState.failureCount||0)+1;saveClassicCheckpoint();}else clearClassicCheckpoint();
+    // Preserve the checkpoint and do not increment the retry counter twice.
     let student=examState.student;
 
-    let record={
+    let record=state.pendingResult||{
 
         id:student.id,
         name:student.name,
@@ -12488,10 +12307,28 @@ function showFinalResult(timeExpired){
 
     };
 
-    saveExamRecord(record);
-
-    let panel=
-        document.getElementById("examPanel");
+    state.pendingResult=record;state.timeExpired=!!timeExpired;saveClassicCheckpoint();
+    let panel=document.getElementById("examPanel");
+    getiExamPanelFeedback(panel,"Submitting your examination…");
+    const anchor=panel?.querySelector('[role="status"]');
+    const wait=window.getiWaitProgress?.begin({anchor,label:"Submitting your examination…",immediate:true});
+    wait?.stage(15,"Saving your examination result…");
+    try{
+       state.resultSync=Promise.resolve(window.saveGetiResultToSupabase(record));
+       record=getiConfirmedSubmission(await state.resultSync,record);
+    }catch(e){
+       wait?.fail();state.finalizing=false;
+       if(examState===state&&anchor?.isConnected)getiExamPanelFeedback(panel,"Your result has not been confirmed. Your answers are retained. Check your connection and try again.",()=>showFinalResult(timeExpired));
+       return;
+    }
+    if(examState!==state){wait?.cancel();state.finalizing=false;return;}
+    percentage=record.percentage;status=record.status;state.pendingResult=null;
+    state.retryReady=status==="FAILED";
+    if(state.retryReady){state.failureCount=Number(state.failureCount||0)+1;saveClassicCheckpoint();}else clearClassicCheckpoint();
+    try{saveExamRecord(record,true);}catch(e){console.warn("Local examination history unavailable",e);}
+    state.finalizing=false;
+    if(!anchor?.isConnected){wait?.cancel();return;}
+    wait?.success();
 
     let rows='<div class="geti-final-subject-grid">';
 
@@ -13089,7 +12926,7 @@ function saveGeti30Session(phase){
         answers:geti30State.answers,subjectScores:geti30State.subjectScores,questionSets:geti30State.questionSets,questionBankVersion:Number(geti30State.questionBankVersion)||0,questionsPinned:!!geti30State.questionsPinned,totalAttempts:Number(geti30State.totalAttempts||0),
         failureCount:Number(geti30State.failureCount||0),retryMode:!!geti30State.retryMode,
         retryQuestionIndexes:geti30State.retryQuestionIndexes,timeRemaining:geti30State.timeRemaining,
-        ownerId:geti30State.ownerId||null,speakingProgress:geti30State.sessionPhase==="speaking"?{index:getiSpeakingState.index,answers:getiSpeakingState.answers}:null, speakingResult:geti30State.speakingResult||null,savedAt:new Date().toISOString()
+        ownerId:geti30State.ownerId||null,speakingProgress:geti30State.sessionPhase==="speaking"?{index:getiSpeakingState.index,answers:getiSpeakingState.answers}:null, speakingResult:geti30State.speakingResult||null,pendingResult:geti30State.pendingResult||null,timedOut:!!geti30State.timedOut,savedAt:new Date().toISOString()
     };
     try{localStorage.setItem(geti30SessionKey(data.exam,data.examTitle,data.ownerId),JSON.stringify(data));}catch(e){}
 }
@@ -13099,7 +12936,7 @@ function loadGeti30Session(examName,examTitle,user){
     for(const key of keys){
         try{
             const data=JSON.parse(localStorage.getItem(key)||"null");
-            if(!data||data.version!==2||!data.student||!["question","subjectComplete","speaking","retryReady"].includes(data.phase))continue;
+            if(!data||data.version!==2||!data.student||!["question","subjectComplete","speaking","retryReady","submissionPending"].includes(data.phase))continue;
             if(data.ownerId?data.ownerId!==user.id:String(data.student.email||"").trim().toLowerCase()!==String(user.email||"").trim().toLowerCase())continue;
             return data;
         }catch(e){}
@@ -13124,6 +12961,7 @@ async function resumeGeti30Session(data){
     clearTimeout(window.geti30AutoAdvanceTimer);clearInterval(geti30State.timerInterval);
     const resultSync=geti30State.student?.id===data.student?.id?geti30State.resultSync:null;
     geti30State=Object.assign({},geti30State,data,{started:data.phase!=="retryReady",timerInterval:null,sessionPhase:data.phase,finalizing:false,retryBusy:false,resultSync,questionsPinned:!!data.questionsPinned,questionBankVersion:Number(data.questionBankVersion)||0});
+    if(data.phase==="submissionPending"&&data.pendingResult){geti30State.started=false;await showGeti30FinalResult();return;}
     if(data.phase!=="retryReady"&&!geti30State.questionsPinned)geti30PinResolvedQuestions();
     if(data.phase==="retryReady"){
         document.getElementById("geti30ExamPanel").innerHTML='<div class="result-box"><h2>CONTINUE YOUR EXAMINATION</h2><p>Your registration and previous answers are saved.</p><button class="btn btn-gold" onclick="restartGetiExamRegistration()">'+(Number(data.failureCount||0)>=3?"RESTART FULL EXAM":"RETRY INCORRECT QUESTIONS ("+Number(data.failureCount||1)+"/2)")+'</button></div>';
@@ -19074,24 +18912,26 @@ const GETI_THIRD_FAILURE_MESSAGE=
 let geti30PendingFinalRecord=null;
 let geti30PendingFinalRows="";
 
-function showGeti30FinalResult(){
-    if(geti30State.finalizing||geti30State.sessionPhase==="retryReady"||geti30State.sessionPhase==="passed")return;
-    geti30State.finalizing=true;
-    clearInterval(geti30State.timerInterval);
-    geti30State.timerInterval=null;
-    getiDisableExamLock();
-    geti30State.started=false;
-
+// A result is official only after the authenticated database transaction confirms it.
+function getiConfirmedSubmission(response,requested){
+ const saved=response?.result, key=String(requested.id||requested.candidate_id||"").trim().toUpperCase(), returned=String(saved?.candidate_id||"").trim().toUpperCase();
+ if(response?.success!==true||response.error||!key||!returned||!["PASSED","FAILED"].includes(String(saved?.status||"").toUpperCase())||saved.percentage==null||!Number.isFinite(Number(saved.percentage))||Number(saved.percentage)<0||Number(saved.percentage)>100|| (returned!==key&&!(response.already_passed===true&&String(saved.status).toUpperCase()==="PASSED")))throw Error("The server has not confirmed your result. Your answers are retained. Please retry.");
+ return {...requested,...saved,...(requested.serverConfirmed&&returned===key?{certificate_id:requested.certificate_id,certificate_source:requested.certificate_source,sheetVerifiedCertificate:requested.sheetVerifiedCertificate}:{}),id:returned,candidate_id:returned,percentage:Number(saved.percentage),status:String(saved.status).toUpperCase(),exam:saved.program||requested.exam||requested.program,serverConfirmed:true};
+}
+async function showGeti30FinalResult(){
+    const state=geti30State;
+    if(state.finalizing||state.sessionPhase==="retryReady"||state.sessionPhase==="passed")return;
+    state.finalizing=true;clearInterval(state.timerInterval);state.timerInterval=null;getiDisableExamLock();state.started=false;
+    let record=state.pendingResult;
+    if(!record){
     const percentage=calculateGeti30OverallPercentage();
     const policy=getCurrentGetiExamPolicy();
     const theoryPassed=percentage>=policy.passMark;
     const status=theoryPassed ? "PASSED" : "FAILED";
     if(status==="FAILED")geti30State.failureCount=Number(geti30State.failureCount||0)+1;
     geti30State.totalAttempts=Number(geti30State.totalAttempts||0)+1;
-    if(status==="FAILED")saveGeti30Session("retryReady");
-    else{geti30State.sessionPhase="passed";clearGeti30Session();}
 
-    const record={
+    record={
         id:geti30State.student.id,
         name:geti30State.student.name,
         email:geti30State.student.email,
@@ -19114,37 +18954,37 @@ function showGeti30FinalResult(){
 
     record.attempt=geti30State.totalAttempts;
 
-    if(true){
-        let localRecords=[];
-        try{localRecords=JSON.parse(localStorage.getItem("GETI_30_EXAM_RECORDS"))||[];}catch(e){}
-        localRecords=localRecords.filter(r=>String(r.id)!==String(record.id));
-        localRecords.push(record);
-        try{localStorage.setItem("GETI_30_EXAM_RECORDS",JSON.stringify(localRecords));}catch(e){}
-        geti30State.resultSync=Promise.resolve(saveGetiResultToSupabase(record));
-        saveGetiResultToGoogleSheet(record);
+
+       state.pendingResult=record;
     }
-
-    geti30PendingFinalRecord=record;
-
-    geti30PendingFinalRows='<div class="geti-final-subject-grid">'+
-        geti30State.subjectScores.map(function(s){
-            return buildGetiSubjectGradeCard(
-                s.subject,
-                s.percentage,
-                s.grade
-            );
-        }).join("")+
-    '</div>';
-
-    // Always display the complete result immediately after submission.
-    // The registration check locks all already-passed exams, including 20-hour exams.
-    // The result page itself provides the admin email action.
-    showGeti30ActualResult();
-
-    /* Manual scrolling only during examinations. */
-
-
-
+    saveGeti30Session("submissionPending");
+    const panel=document.getElementById("geti30ExamPanel");
+    getiExamPanelFeedback(panel,"Submitting your examination…");
+    const anchor=panel?.querySelector('[role="status"]');
+    const wait=window.getiWaitProgress?.begin({anchor,label:"Submitting your examination…",immediate:true});
+    wait?.stage(15,"Saving your examination result…");
+    let persisted=false;
+    try{
+       state.resultSync=Promise.resolve(window.saveGetiResultToSupabase(record));
+       const confirmed=getiConfirmedSubmission(await state.resultSync,record);persisted=true;
+       let localRecords=[];try{localRecords=JSON.parse(localStorage.getItem("GETI_30_EXAM_RECORDS"))||[];}catch(e){}
+       localRecords=localRecords.filter(r=>String(r.id)!==String(record.id)&&String(r.id)!==String(confirmed.id));
+       localRecords.push(confirmed);try{localStorage.setItem("GETI_30_EXAM_RECORDS",JSON.stringify(localRecords));}catch(e){}
+       if(geti30State!==state){wait?.cancel();return;}
+       state.pendingResult=null;
+       if(confirmed.status==="FAILED"){saveGeti30Session("retryReady");}else{state.sessionPhase="passed";clearGeti30Session();}
+       saveGetiResultToGoogleSheet(confirmed);
+       if(!anchor?.isConnected){wait?.cancel();return;}
+       geti30PendingFinalRecord=confirmed;
+       geti30PendingFinalRows='<div class="geti-final-subject-grid">'+(Array.isArray(confirmed.subjects)?confirmed.subjects:state.subjectScores).map(function(s){
+           return buildGetiSubjectGradeCard(s.subject,s.percentage,s.grade);
+       }).join("")+'</div>';
+       wait?.success();
+       showGeti30ActualResult();
+    }catch(e){
+       if(persisted){wait?.success();if(geti30State===state&&panel?.isConnected)getiExamPanelFeedback(panel,"Your result is saved. Open My Results to view it.",()=>window.openMyResult());}
+       else{wait?.fail();if(geti30State===state&&anchor?.isConnected)getiExamPanelFeedback(panel,"Your result has not been confirmed. Your answers are retained. Check your connection and try again.",()=>showGeti30FinalResult());}
+    }finally{state.finalizing=false;}
 }
 
 function showGeti30ActualResult(){
@@ -22716,9 +22556,9 @@ function getiResetSpecialRetry(state,items){
     /* The older examination engine now also uses Supabase, so permanent same-exam pass locking applies to every exam engine. */
     const originalSaveExamRecord=window.saveExamRecord;
     if(typeof originalSaveExamRecord==="function"){
-        window.saveExamRecord=function(record){
+        window.saveExamRecord=function(record,alreadySynced){
             originalSaveExamRecord(record);
-            try{window.saveGetiResultToSupabase(record);}catch(e){}
+            if(!alreadySynced)try{window.saveGetiResultToSupabase(record);}catch(e){}
         };
     }
 
@@ -29435,7 +29275,7 @@ function shell(title,subtitle,phase="subjects"){
  }else if(phase==="loading"){
   button(dedicatedExam()?"← BACK TO EXAMS":"← BACK TO HOURS",box,returnToSelection,"geti-exam-inline-back geti-advanced-back");
  }
- if(title)el("h2",title,box,"exam-title");if(subtitle)el("p",subtitle,box,"exam-subtitle");return box;
+ if(title)el("h2",title,box,"exam-title");if(subtitle){const note=el("p",subtitle,box,"exam-subtitle");note.setAttribute("role","status");window.getiWaitProgress?.status(note);}return box;
 }
 function error(box,err){let n=box.querySelector(".geti-advanced-error");if(!n)n=el("p",null,box,"geti-advanced-error");n.setAttribute("role","alert");n.textContent=String(err?.message||err||"Unable to connect. Please retry.");}
 async function api(action,data={}){
@@ -29673,11 +29513,12 @@ function question(){
 async function submitSubject(box){
  if(busy||answeredCount()!==questionCount())return;
  const g=generation,prior=state.current_subject,key=answerKey;busy=true;box.querySelectorAll("button").forEach(b=>b.disabled=true);
- const note=el("p","Submitting subject…",box,"geti-sync-note");note.setAttribute("role","status");
+ const note=el("p","Submitting subject…",box,"geti-sync-note");note.setAttribute("role","status");const wait=window.getiWaitProgress?.begin({anchor:note,label:"Submitting subject…"});
  try{
   const data=await api("flat_submit_subject",{candidate_id:state.candidate_id,subject_index:prior-1,answers:{...answers}});
-  if(!alive(g)||!box.isConnected)return;
+  if(!alive(g)||!box.isConnected){wait?.cancel();return;}
   if(!data.exists||(!data.finished&&data.current_subject<=prior))throw Error("Subject not saved. Please retry.");
+  wait?.success();
   try{localStorage.removeItem(key);}catch{}
   state=data;answers={};answerKey="";busy=false;
   if(state.result){finalScreen();return;}
@@ -29690,14 +29531,16 @@ async function submitSubject(box){
   if(state.finished)el("p","All subjects are complete. Submit your examination to view your result.",view);
   button(state.finished?"SUBMIT EXAM":"NEXT SUBJECT",view,state.finished?finalize:question);
 
- }catch(e){if(alive(g)&&box.isConnected){busy=false;note.remove();error(box,e);button("RETRY SUBMISSION",box,()=>submitSubject(box));button("BACK TO EXAMS",box,returnToSelection,"btn");}}
+ }catch(e){wait?.fail();if(alive(g)&&box.isConnected){busy=false;note.remove();error(box,e);button("RETRY SUBMISSION",box,()=>submitSubject(box));button("BACK TO EXAMS",box,returnToSelection,"btn");}}
  finally{if(g===generation)busy=false;}
 }
 function readyToFinalize(){const box=shell("FINAL EXAMINATION",null,"final");progress(box);el("p","All subjects are complete. Submit your examination to view your result.",box);button("SUBMIT EXAM",box,finalize);button("BACK TO EXAMS",box,returnToSelection,"btn");}
 async function finalize(){
- if(busy)return;busy=true;const box=shell("FINAL EXAMINATION RESULT","Preparing your result…","final"),g=generation;
- try{const data=await api("flat_finalize",{candidate_id:state.candidate_id});if(!data.result)throw Error("The final result has not yet been saved.");if(alive(g)){state.result=data.result;busy=false;finalScreen();}}
- catch(e){if(alive(g)){error(box,e);button("RETRY FINAL RESULT",box,finalize);}}
+ if(busy)return;busy=true;const box=shell("FINAL EXAMINATION RESULT","Submitting your examination…","final"),g=generation;
+ const wait=window.getiWaitProgress?.begin({anchor:box.querySelector(".exam-subtitle"),label:"Calculating and saving your result…",immediate:true});
+ wait?.stage(15,"Calculating and saving your result…");
+ try{const data=await api("flat_finalize",{candidate_id:state.candidate_id});const confirmed=getiConfirmedSubmission(data,{id:state.candidate_id,program});if(alive(g)&&box.isConnected){state.result=confirmed;busy=false;wait?.success();try{finalScreen();}catch(renderError){const view=shell("RESULT SAVED",null,"final");error(view,Error("Your result is saved. Open My Results to view it."));button("VIEW MY RESULTS",view,()=>window.openMyResult());}}else wait?.cancel();}
+ catch(e){wait?.fail();if(alive(g)){box.querySelector(".exam-subtitle")?.remove();error(box,e);button("RETRY FINAL RESULT",box,finalize);button("BACK TO EXAMS",box,returnToSelection,"btn");}}
  finally{if(g===generation)busy=false;}
 }
 function finalScreen(){

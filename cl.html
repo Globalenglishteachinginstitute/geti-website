@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script src="/geti-action-progress.js?v=20261231"></script>
+
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1, maximum-scale=1, user-scalable=no">
 <script src="/geti-page-zoom-lock.js?v=20261220" defer></script>
 <title>GETI | Collaboration Portal</title>
@@ -92,4 +94,5 @@ $('logout').addEventListener('click',async()=>{const b=$('logout');if(b.disabled
 async function init(){if(!configured){notice('GETI setup required: configure SUPABASE_URL and SUPABASE_ANON_KEY (publishable key) in this HTML. Real accounts cannot work before that.');return;}try{const c=await getClient();recovering=location.hash.includes('type=recovery')||new URLSearchParams(location.search).get('type')==='recovery';c.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'){recovering=true;currentUser=null;show('reset');}else if(event==='SIGNED_OUT'&&!recovering){currentUser=null;show('login');}});const {data,error}=await c.auth.getUser();if(recovering){show('reset');return;}if(error||!data.user){show('login');return;}currentUser=data.user;portal();}catch(err){notice(err.message||'Supabase connection error.');}}
 init();
 </script><script src="/geti-wording.js?v=20261228" defer></script>
+<script id="geti-action-progress-bindings">(["submit","refreshApplication"]).forEach(name=>window.getiWaitProgress?.wrap(name));</script>
 </body></html>
