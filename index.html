@@ -27791,7 +27791,7 @@ body.geti-inside-portal-open #geti30ExamPanel .registration-form{max-width:100%!
 
   function paint(kind){
     const panel=document.getElementById(kind==="modern"?"geti30ExamPanel":"examPanel");
-    if(!panel)return;
+    if(!panel||kind==="modern"&&panel.querySelector(".geti-advanced-screen"))return;
     const metrics=measure(kind);
     if(!metrics)return;
     let box=panel.querySelector(".geti-live-progress");
@@ -29109,6 +29109,24 @@ window.addEventListener('pageshow',event=>{if(event.persisted){window.getiCaResu
 </style>
 
 <style id="geti-inline-advanced-css">
+/* Shared, compact and responsive exam registration layout. */
+#geti30ExamPanel .geti-complete-registration-form{width:100%;max-width:780px;min-width:0;box-sizing:border-box;margin:0 auto;padding:clamp(15px,3vw,25px);gap:16px;align-items:start}
+#geti30ExamPanel .geti-complete-registration-form .geti-reg-section-title{margin:0 0 2px;font-size:13px;border-radius:7px}
+#geti30ExamPanel .geti-reg-field{min-width:0;gap:7px}
+#geti30ExamPanel .geti-reg-field>span{font-size:13px;line-height:1.35}
+#geti30ExamPanel .geti-reg-field input,#geti30ExamPanel .geti-reg-field select{min-width:0;max-width:100%;width:100%;font-size:16px;min-height:49px}
+#geti30ExamPanel .geti-reg-field input[readonly]{background:#f2f5f9;color:#41556b;cursor:default}
+#geti30ExamPanel .geti-reg-hours{grid-column:1/-1}
+#geti30ExamPanel .geti-complete-registration-form>button{width:100%;min-height:50px;margin:2px 0 0}
+#geti30ExamPanel .geti-advanced-subjects{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:780px;margin:0 auto 20px}
+#geti30ExamPanel .geti-advanced-subjects .exam30-subject-chip{margin:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#geti30ExamPanel .geti-advanced-screen .geti-live-progress{max-width:100%;text-align:left}
+#geti30ExamPanel .geti-flat-listen{display:block;width:100%;margin:0 0 14px}
+#geti30ExamPanel .geti-flat-listening-form{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);width:100%}
+#geti30ExamPanel .geti-flat-listening-form input{width:100%;min-width:0;min-height:48px;padding:12px;border:1px solid #ccd6e2;border-radius:7px;box-sizing:border-box;font:inherit;font-size:16px}
+#geti30ExamPanel .geti-flat-listening-form button{width:100%;margin:0;min-height:48px}
+@media(max-width:700px){#geti30ExamPanel .geti-complete-registration-form{grid-template-columns:minmax(0,1fr);gap:13px;padding:16px}}
+
 .geti-advanced-screen.result-box{width:100%;margin:auto;box-sizing:border-box;overflow-wrap:anywhere}
 .geti-advanced-screen[data-geti-advanced-phase="subjects"].result-box{max-width:980px!important;text-align:left!important;background:#fff!important;color:#173452!important;padding:clamp(14px,3vw,30px)!important}
 .geti-advanced-screen[data-geti-advanced-phase="subjects"].result-box h2,.geti-advanced-screen[data-geti-advanced-phase="subjects"].result-box h3,.geti-advanced-screen[data-geti-advanced-phase="subjects"].result-box p{color:inherit}
@@ -29178,19 +29196,21 @@ function teachingSelection(exam,title,hours){
 }
 
 const languageSubjects=["Listening Comprehension","Pronunciation","Grammar & Usage","Vocabulary","Professional English","Reading & Inference","Academic Writing & Editing","Discourse & Pragmatics","Register & Style","Critical Language Analysis"];
-let generation=0,program="",state=null,busy=false,sessionUser=null,classicResume=null,answers={},answerKey="";
+let generation=0,program="",state=null,busy=false,sessionUser=null,classicResume=null,answers={},answerKey="",listeningUtterance=null,listeningObserver=null;
 const panel=()=>document.getElementById("geti30ExamPanel");
 const dedicatedExam=()=>program==="English Proficiency Exam"||program==="Expert Exam";
 function alive(g){return generation===g&&panel()?.classList.contains("active")&&!!panel()?.querySelector(".geti-advanced-screen");}
 function el(tag,value,parent,cls){const e=document.createElement(tag);if(value!=null)e.textContent=value;if(cls)e.className=cls;if(parent)parent.appendChild(e);return e;}
 function button(label,parent,fn,cls="btn btn-gold"){const b=el("button",label,parent,cls);b.type="button";b.onclick=fn;return b;}
 function returnToSelection(){
+ stopListening();
  const selected=teachingSelection(program,program,state?.exam_hours);
  ++generation;busy=false;state=null;answers={};answerKey="";
  if(selected){const base=selected.key.split("|")[0];const select=({tefl:window.openTeflCourseSelector,tesol:window.openTesolCourseSelector,teyl:window.openTeylCourseSelector})[base];if(typeof select==="function")return select();return window.openGeneralExamHourSelector?.(selected.exam);}
  window.getiExamStepBack?.(true);
 }
 function shell(title,subtitle,phase="subjects"){
+ stopListening();
  const p=panel();p.classList.add("active");p.replaceChildren();
  const box=el("div",null,p,"geti-advanced-screen"+(["registration","question","loading"].includes(phase)?"":" result-box"));
  box.dataset.getiAdvancedPhase=phase;
@@ -29219,12 +29239,71 @@ function restoreAnswers(){
 function saveAnswers(){
  try{localStorage.setItem(answerKey,JSON.stringify({ids:state.questions.map(q=>[q.id,q.type,q.question,q.audio,q.options]),answers}));return true;}catch{return false;}
 }
-function answeredCount(){return state.questions.filter(q=>validAnswer(q,answers[q.id])).length;}
+// Play each listening prompt automatically once; retain Replay for browsers that require a gesture.
+function stopListening(){
+ const previous=listeningUtterance;listeningUtterance=null;
+ if(listeningObserver){listeningObserver.disconnect();listeningObserver=null;}
+ if(previous&&window.speechSynthesis){try{window.speechSynthesis.cancel();}catch{}}
+}
+function playListening(q,box,control){
+ if(!box.isConnected||!q.audio)return;
+ if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){
+  control.textContent="LISTEN";error(box,"Audio playback is unavailable in this browser.");return;
+ }
+ stopListening();
+ const speech=window.speechSynthesis,u=new window.SpeechSynthesisUtterance(q.audio);
+ u.lang="en-US";u.rate=.88;u.pitch=1;listeningUtterance=u;
+ const end=()=>{
+  if(listeningUtterance!==u)return false;
+  listeningUtterance=null;if(listeningObserver){listeningObserver.disconnect();listeningObserver=null;}return true;
+ };
+ u.onstart=()=>{if(listeningUtterance===u&&box.isConnected)control.textContent="REPLAY AUDIO";};
+ u.onend=()=>end();
+ u.onerror=e=>{if(!end()||!box.isConnected||e?.error==="canceled"||e?.error==="interrupted")return;control.textContent="LISTEN";};
+ const p=panel(),section=document.getElementById("geti-30-exams"),portalOpen=section?.classList.contains("geti-portal-active");
+ if(typeof MutationObserver==="function"&&p){
+  listeningObserver=new MutationObserver(()=>{if(!box.isConnected||!p.classList.contains("active")||(portalOpen&&!section.classList.contains("geti-portal-active")))stopListening();});
+  listeningObserver.observe(p,{childList:true,attributes:true,attributeFilter:["class"]});
+  if(section)listeningObserver.observe(section,{attributes:true,attributeFilter:["class"]});
+ }
+ try{speech.speak(u);}catch(e){if(end())control.textContent="LISTEN";}
+}
+window.addEventListener("pagehide",stopListening);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)stopListening();});
+function answeredCount(){return (state.questions||[]).filter(q=>validAnswer(q,answers[q.id])).length;}
+function flatProgressMetrics(s,pending){
+ const total=Number(s.total_questions)||Number(s.questions_per_subject)*10||0;
+ let graded=0,correct=0;
+ for(const item of (s.subjects||[])){
+  const n=Number(item.totalQuestions??item.total),c=Number(item.score);
+  if(n>0&&Number.isFinite(c)&&c>=0&&c<=n){graded+=n;correct+=c;}
+ }
+ const wrong=graded-correct,answered=Math.min(total,graded+Math.max(0,pending));
+ const percent=n=>total?Math.round(n/total*1000)/10:0;
+ const mark=Number(s.pass_mark)||(dedicatedExam()?25:90);
+ const maximum=total?(correct+Math.max(0,total-graded))/total*100:100;
+ return {mark,graded,correct,wrong,answered,total,completed:percent(answered),correctPct:percent(correct),wrongPct:percent(wrong),maximum:Math.round(maximum*10)/10,impossible:maximum+1e-8<mark,red:maximum+1e-8<mark||wrong>correct,final:total>0&&graded===total,pending:Math.max(0,answered-graded)};
+}
 function progress(box){
- const done=(state.subjects||[]).length,count=answeredCount(),total=Number(state.total_questions)||questionCount()*10;
- const n=done*questionCount()+count,group=el("div",null,box,"geti-stage-progress"),label=el("div",null,group,"geti-stage-label");
- el("span","Examination progress",label);el("strong",n+" / "+total,label);
- const bar=el("progress",null,group);bar.max=total;bar.value=n;bar.setAttribute("aria-label","Examination progress");
+ const m=flatProgressMetrics(state,answeredCount());
+ let widget=box.querySelector(".geti-live-progress");
+ if(!widget){
+  widget=el("div",null,null,"geti-live-progress green");widget.setAttribute("role","status");widget.setAttribute("aria-live","polite");
+  const anchor=box.querySelector(".exam-progress");if(anchor)anchor.insertAdjacentElement("afterend",widget);else box.appendChild(widget);
+  widget.innerHTML='<div class="geti-live-progress-header"><span>EXAM PROGRESS</span><span class="geti-live-progress-percentage"></span></div>'+
+    '<div class="geti-live-progress-rail" role="progressbar" aria-label="Examination completed" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="geti-live-progress-fill"></div></div>'+
+    '<div class="geti-live-progress-stats"><span>Completed: <strong data-geti-stat="completed"></strong></span><span>Correct: <strong data-geti-stat="correct"></strong></span><span>Incorrect: <strong data-geti-stat="wrong"></strong></span><span>Maximum possible: <strong data-geti-stat="possible"></strong></span></div>'+
+    '<div class="geti-live-progress-message"></div>';
+ }
+ const format=n=>String(Math.round(n*10)/10).replace(/\.0$/,"")+"%";
+ widget.classList.toggle("red",m.red);widget.classList.toggle("green",!m.red);
+ widget.querySelector(".geti-live-progress-percentage").textContent=format(m.completed);
+ widget.querySelector(".geti-live-progress-fill").style.width=Math.max(0,Math.min(100,m.completed))+"%";
+ widget.querySelector(".geti-live-progress-rail").setAttribute("aria-valuenow",String(Math.round(m.completed)));
+ const values={completed:m.completed,correct:m.correctPct,wrong:m.wrongPct,possible:m.maximum};
+ for(const [key,value] of Object.entries(values))widget.querySelector('[data-geti-stat="'+key+'"]').textContent=format(value);
+ const label=m.impossible?"FAILED TRAJECTORY":m.final?(m.correct/m.total*100>=m.mark?"PASS REQUIREMENT MET":"BELOW PASS MARK"):m.red?"MORE INCORRECT THAN CORRECT":"ON TRACK";
+ widget.querySelector(".geti-live-progress-message").textContent=label+(m.pending?" · "+m.pending+" awaiting subject scoring.":"");
 }
 async function open(exam,classicFallback=null,prefill={}){
  program=exam;classicResume=classicFallback;if(typeof getiPassedSelectionSequence!=="undefined")++getiPassedSelectionSequence;
@@ -29332,10 +29411,11 @@ function question(){
  progress(box);
  const qp=el("div",null,box,"exam-question"),qt=el("div",pos+". "+(q.question||"Listen and type what you hear."),qp,"question-text");qt.style.whiteSpace="pre-wrap";
  let picked=false;
- function choose(a){if(picked||busy||!box.isConnected||!validAnswer(q,a))return;picked=true;answers[q.id]=a;saveAnswers();if(answeredCount()===questionCount())submitSubject(box);else question();}
+ function choose(a){if(picked||busy||!box.isConnected||!validAnswer(q,a))return;picked=true;stopListening();answers[q.id]=a;saveAnswers();if(answeredCount()===questionCount()){progress(box);submitSubject(box);}else question();}
  if(q.type==="listen"){
-  button("LISTEN",qp,()=>{if(!("speechSynthesis" in window)){error(box,"Audio playback is unavailable in this browser.");return;}window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(q.audio);u.lang="en-US";window.speechSynthesis.speak(u);});
-  const f=el("form",null,qp),input=el("input",null,f);input.type="text";input.required=true;input.maxLength=500;input.placeholder="Type what you hear";input.autocomplete="off";input.setAttribute("aria-label","Your answer");
+  const listen=button("REPLAY AUDIO",qp,()=>playListening(q,box,listen),"geti-flat-listen btn btn-gold");
+  playListening(q,box,listen);
+  const f=el("form",null,qp,"geti-flat-listening-form"),input=el("input",null,f);input.type="text";input.required=true;input.maxLength=500;input.placeholder="Type what you hear";input.autocomplete="off";input.setAttribute("aria-label","Your answer");
   const b=el("button","SUBMIT ANSWER",f,"btn btn-gold");b.type="submit";f.onsubmit=ev=>{ev.preventDefault();choose(input.value.trim());};
  }else{
   const options=el("div",null,qp,"geti-advanced-options");options.id="geti30Options";
@@ -29357,6 +29437,7 @@ async function submitSubject(box){
   if(!state.finished)restoreAnswers();
   const result=state.subjects?.[prior-1];if(!result){renderState();return;}
   const view=shell(result.subject,null,"subject-complete");
+  progress(view);
   el("div",result.percentage+"%",view,"final-score");el("p",result.score+" / "+result.totalQuestions+" correct answers",view);
   const row=el("div",null,view,"subject-result");el("span","Status",row);el("strong","COMPLETED",row,"pass");
   if(state.finished)el("p","All subjects are complete. Submit your examination to view your result.",view);
@@ -29365,7 +29446,7 @@ async function submitSubject(box){
  }catch(e){if(alive(g)&&box.isConnected){busy=false;note.remove();error(box,e);button("RETRY SUBMISSION",box,()=>submitSubject(box));button("BACK TO EXAMS",box,returnToSelection,"btn");}}
  finally{if(g===generation)busy=false;}
 }
-function readyToFinalize(){const box=shell("FINAL EXAMINATION",null,"final");el("p","All subjects are complete. Submit your examination to view your result.",box);button("SUBMIT EXAM",box,finalize);button("BACK TO EXAMS",box,returnToSelection,"btn");}
+function readyToFinalize(){const box=shell("FINAL EXAMINATION",null,"final");progress(box);el("p","All subjects are complete. Submit your examination to view your result.",box);button("SUBMIT EXAM",box,finalize);button("BACK TO EXAMS",box,returnToSelection,"btn");}
 async function finalize(){
  if(busy)return;busy=true;const box=shell("FINAL EXAMINATION RESULT","Preparing your result…","final"),g=generation;
  try{const data=await api("flat_finalize",{candidate_id:state.candidate_id});if(!data.result)throw Error("The final result has not yet been saved.");if(alive(g)){state.result=data.result;busy=false;finalScreen();}}
