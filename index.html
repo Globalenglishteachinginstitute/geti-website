@@ -3,6 +3,9 @@
 <html lang="en" translate="no" class="notranslate">
 <head>
 
+
+
+
 <meta name="description" content="Global English Teaching Institute (GETI) provides online English learning, TEFL and TESOL training, examinations and GETI certificate verification. GETI lists a CPDAI Approved Provider membership (CPD-10029); verify current provider status directly with CPDAI.">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <meta property="og:site_name" content="Global English Teaching Institute">
@@ -14,6 +17,190 @@
 
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<style id="geti-action-progress-style">
+/* Small, non-blocking feedback for deliberate actions; never affects exam timing. */
+#geti-action-progress[hidden]{display:none!important}
+#geti-action-progress{position:fixed!important;left:50%!important;bottom:calc(14px + env(safe-area-inset-bottom,0px))!important;transform:translateX(-50%)!important;z-index:2147483647!important;box-sizing:border-box!important;width:min(284px,calc(100vw - 28px))!important;max-width:284px!important;min-width:0!important;padding:10px 13px!important;margin:0!important;border:1px solid #d7e4f0!important;border-radius:12px!important;background:#fff!important;color:#123451!important;box-shadow:0 5px 24px #12345124!important;pointer-events:none!important;font:600 12px/1.45 Arial,sans-serif!important;text-align:left!important}
+#geti-action-progress .geti-action-progress-head{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;margin:0 0 5px!important;padding:0!important;color:#123451!important}
+#geti-action-progress .geti-action-percent{font-weight:800!important;font-variant-numeric:tabular-nums!important;color:#09539c!important}
+#geti-action-progress .geti-action-progress-rail{width:100%!important;height:6px!important;overflow:hidden!important;border-radius:10px!important;background:#e6eef6!important;margin:0!important}
+#geti-action-progress .geti-action-progress-fill{height:100%!important;border-radius:inherit!important;background:#1763ad!important;width:0%;transition:width .15s linear}
+#geti-action-progress[data-complete="true"] .geti-action-progress-fill{background:#14834a!important}
+#geti-action-progress[data-complete="true"] .geti-action-percent{color:#14834a!important}
+@media(prefers-reduced-motion:reduce){#geti-action-progress .geti-action-progress-fill{transition:none}}
+</style>
+
+<script id="geti-action-progress-runtime">
+(function(){
+ "use strict";
+ if(window.getiWaitProgress)return;
+ const SHOW_AFTER=180,QUIET=120,LINK_WINDOW=1600,MAX_BUSY_ONLY=60000;
+ const clock=()=>performance.now();
+ const selector='button,input[type="button"],input[type="submit"],[role="button"],a.btn,a.button';
+ let current=null,displayOwner=null,view=null;
+ const busyWords=/\b(?:loading|opening|checking|verifying|registering|saving|preparing|submitting|sending|processing|downloading|generating|connecting|authenticating|signing|working|updating|exporting|creating|please wait)\b/i;
+ function textOf(control){return String(control?.textContent||control?.value||"").trim();}
+ function controlBusy(a){
+  const b=a.control;
+  if(!b?.isConnected)return false;
+  if(b.getAttribute("aria-busy")==="true")return true;
+  return (b.disabled===true||b.getAttribute("aria-disabled")==="true")&&busyWords.test(textOf(b))&&textOf(b)!==a.initialText;
+ }
+ function ensureView(){
+  if(view?.root?.isConnected)return view;
+  if(!document.body)return null;
+  const root=document.createElement("div");root.id="geti-action-progress";root.hidden=true;
+  const head=document.createElement("div");head.className="geti-action-progress-head";
+  const label=document.createElement("span");label.className="geti-action-progress-label";label.setAttribute("role","status");label.textContent="Processing…";
+  const percent=document.createElement("span");percent.className="geti-action-percent";percent.setAttribute("aria-hidden","true");percent.textContent="0%";
+  const rail=document.createElement("div");rail.className="geti-action-progress-rail";rail.setAttribute("role","progressbar");rail.setAttribute("aria-label","Estimated processing progress");rail.setAttribute("aria-valuemin","0");rail.setAttribute("aria-valuemax","100");rail.setAttribute("aria-valuenow","0");
+  const fill=document.createElement("div");fill.className="geti-action-progress-fill";
+  head.append(label,percent);rail.append(fill);root.append(head,rail);document.body.append(root);
+  view={root,label,percent,rail,fill};return view;
+ }
+ function paint(a,value,label){
+  const v=ensureView();if(!v)return;
+  if(displayOwner!==a){
+   displayOwner=a;v.root.hidden=false;v.root.dataset.complete="false";v.fill.style.width="0%";v.percent.textContent="0%";v.rail.setAttribute("aria-valuenow","0");
+   a.shownAt=clock();a.shown=true;
+  }
+  if(label&&v.label.textContent!==label)v.label.textContent=label;
+  if(value!==a.percent){
+   a.percent=value;v.fill.style.width=value+"%";v.percent.textContent=value+"%";v.rail.setAttribute("aria-valuenow",String(value));
+  }
+ }
+ function hide(a){
+  if(displayOwner===a&&view){view.root.hidden=true;displayOwner=null;}
+ }
+ function stop(a,success){
+  if(a.stopped)return;
+  a.stopped=true;clearInterval(a.interval);clearTimeout(a.expiry);
+  if(current===a)current=null;
+  if(a.shown&&success&&displayOwner===a){
+   paint(a,100,"Complete");view.root.dataset.complete="true";
+   setTimeout(()=>hide(a),350);
+  }else hide(a);
+ }
+ function tick(a){
+  if(current!==a||a.stopped){stop(a,false);return;}
+  const t=clock(),pending=a.pending>0||controlBusy(a);
+  if(pending){
+   if(a.workAt===null)a.workAt=t;
+   a.idleAt=null;
+   // A busy attribute without a tracked request must not leave a stale bar forever.
+   if(a.pending===0&&t-a.workAt>MAX_BUSY_ONLY){stop(a,false);return;}
+   if(t-a.workAt>=SHOW_AFTER){
+    if(!a.shown)paint(a,0,"Processing…");
+    else{
+     // True byte-level progress is not available for ordinary requests.
+     // This estimate never reaches 100 while anything is still pending.
+     const elapsed=Math.max(0,t-a.shownAt),estimated=Math.min(94,Math.floor(95*(1-Math.exp(-elapsed/3300))));
+     paint(a,Math.max(a.percent,estimated),t-a.workAt>12000?"Still processing…":"Processing…");
+    }
+   }
+  }else{
+   if(a.workAt===null){return;}
+   if(a.idleAt===null)a.idleAt=t;
+   if(t-a.idleAt>=QUIET)stop(a,!a.failed);
+  }
+ }
+ function monitor(a){
+  if(a.stopped||current!==a)return;
+  if(a.workAt===null)a.workAt=clock();
+  a.idleAt=null;
+  if(a.interval===null){a.interval=setInterval(()=>tick(a),80);}
+  tick(a);
+ }
+ function actionFor(control){
+  if(!control||control.disabled===true||control.getAttribute("aria-disabled")==="true")return;
+  if(current&&!current.stopped&&current.control===control&&(current.pending>0||controlBusy(current)||clock()-current.created<100))return;
+  if(current)stop(current,false);
+  if(displayOwner)hide(displayOwner);
+  const a={control,initialText:textOf(control),created:clock(),workAt:null,idleAt:null,pending:0,interval:null,expiry:null,shown:false,shownAt:0,percent:-1,failed:false,stopped:false};
+  current=a;
+  // Fast local actions have no progress indicator and no ongoing timer.
+  setTimeout(()=>{if(current===a&&!a.stopped&&controlBusy(a))monitor(a);},0);
+  a.expiry=setTimeout(()=>{if(current===a&&a.workAt===null)stop(a,false);},LINK_WINDOW);
+ }
+ function observeHandler(element,property){
+  // Dynamically assigned async handlers (including local PDF generation) may
+  // have no network request or busy flag. Observe their existing return value.
+  try{
+   const original=element?.[property];
+   if(typeof original!=="function"||original.getiWaitHandler)return;
+   function wrapped(){
+    const a=eligible(),result=original.apply(this,arguments);
+    return track(result,a);
+   }
+   Object.defineProperty(wrapped,"getiWaitHandler",{value:true});
+   element[property]=wrapped;
+  }catch{}
+ }
+ document.addEventListener("click",event=>{
+  if(event.isTrusted===false||event.button>0)return;
+  const control=event.target?.closest?.(selector);
+  if(control){actionFor(control);observeHandler(control,"onclick");}
+ },true);
+ document.addEventListener("submit",event=>{
+  if(event.isTrusted===false)return;
+  const control=event.submitter||event.target?.querySelector?.('button[type="submit"],input[type="submit"],button:not([type])');
+  if(control){actionFor(control);observeHandler(event.target,"onsubmit");}
+ },true);
+ window.addEventListener("pagehide",()=>{if(current)stop(current,false);if(displayOwner)hide(displayOwner);});
+ function eligible(){
+  const a=current;
+  return a&&!a.stopped&&(a.workAt!==null||clock()-a.created<LINK_WINDOW)?a:null;
+ }
+ function classify(value){
+  if(value&&typeof value==="object"){
+   if(typeof value.ok==="boolean"&&typeof value.status==="number"){
+    if(value.type==="opaque")return null;
+    return value.ok;
+   }
+   if(value.success===false||value.error)return false;
+   if(value.success===true)return true;
+  }
+  return null; // "false" often means preventDefault, not a failed operation.
+ }
+ function track(promise,a=eligible()){
+  if(!a||a.stopped||!promise||typeof promise.then!=="function")return promise;
+  a.pending++;monitor(a);
+  // Observe the same promise; preserve its identity, result, and rejection.
+  Promise.resolve(promise).then(
+   value=>{a.pending=Math.max(0,a.pending-1);const outcome=classify(value);if(outcome!==null)a.failed=!outcome;if(current===a&&!a.stopped)tick(a);},
+   ()=>{a.pending=Math.max(0,a.pending-1);a.failed=true;if(current===a&&!a.stopped)tick(a);}
+  ).catch(()=>{});
+  return promise;
+ }
+ function relevantRequest(input,init){
+  let url="";
+  try{url=typeof input==="string"?input:String(input?.url||input);}catch{return true;}
+  if(/^(?:blob:|data:)/i.test(url)||/\bgeti[-_]analytics\b/i.test(url)||/\/(?:assets|images|videos|fonts)\//i.test(url)||/\.(?:png|jpe?g|webp|gif|svg|ico|mp4|webm|woff2?|css|js)(?:[?#]|$)/i.test(url))return false;
+  if(/geti-daily-preferences/i.test(url)&&typeof init?.body==="string"&&/"action"\s*:\s*"account_timezone"/.test(init.body))return false;
+  return true;
+ }
+ // Install before the Supabase SDK captures fetch; no network requests are added.
+ const nativeFetch=window.fetch;
+ if(typeof nativeFetch==="function"){
+  window.fetch=function(input,init){
+   const a=eligible(),promise=nativeFetch.apply(window,arguments);
+   if(a&&relevantRequest(input,init))track(promise,a);
+   return promise;
+  };
+ }
+ function wrap(name){
+  const original=window[name];if(typeof original!=="function"||original.getiWaitWrapped)return;
+  function wrapped(){
+   const a=eligible(),result=original.apply(this,arguments);
+   return track(result,a);
+  }
+  Object.defineProperty(wrapped,"getiWaitWrapped",{value:true});
+  window[name]=wrapped;
+ }
+ window.getiWaitProgress={track,wrap};
+})();
+</script>
+
 <script src="/geti-page-zoom-lock.js?v=20261220" defer></script>
 <meta name="google" content="notranslate">
 <!-- Google Search Console verification -->
@@ -29585,6 +29772,30 @@ window.getiChooseExpertHoursInside=()=>window.openExpertExamRegistration();
     Promise.resolve(result).then(opened=>{if(opened!==false)void syncLearningTimezone();}).catch(()=>{});
     return result;
   };
+})();
+</script>
+
+<script id="geti-action-progress-bindings">
+(function(){
+ const progress=window.getiWaitProgress;if(!progress)return;
+ // Track full async operations in addition to fetch (including response parsing,
+ // exam opening/resume, PDF preparation, authentication and administration).
+ [
+  "getiFetchJson","getiReadSession","getiRegistrationSession","getiRegisterExam","getiGetPassedHistory",
+  "openGeti30Registration","submitGeti30Registration","restartGetiExamRegistration",
+  "openExamRegistration","submitRegistration","getiRetryClassicExam",
+  "openEnglishAchievementSelector","openExpertExamRegistration","getiOpenProficiencyHoursInside","getiOpenExpertHoursInside",
+  "getiOpenSecondArea","enterGetiPortal","getiFirstAreaSignIn","getiFirstAreaCreateAccount",
+  "getiFirstAreaResetPasswordInline","getiResetFirstAreaPassword","getiLogoutToFirstArea",
+  "verifyCertificate","openMyResult","loadMyResults","openGetMyCertificate","getiRetryPassedEmail",
+  "getiResumeCertificateApplication","getiDisplayIssuedPdf","getiGetCurrentStudent","loginGetCertAccount","createGetCertAccount","logoutGetCertAccount",
+  "showGetCertAdminChat","sendGetCertMessage","baamLogin","showBaamAnalytics","showBaamMessages",
+  "openBaamConversation","sendBaamReply","showBaamResults","showBaamRegistrations","trashBaamRegistration",
+  "showBaamRegistrationTrash","restoreBaamRegistration","purgeBaamRegistration","showBaamBlocks",
+  "addBaamBlockFromInput","blockBaamEmail","unblockBaamEmail","registerBaamCertificate",
+  "showBaamGoogleSheetStudents","loadBaamSheetStudents","saveBaamSheetStudent","publishBaamImage","deleteBaamPublishedImage",
+  "openPaymentNotifications"
+ ].forEach(progress.wrap);
 })();
 </script>
 </body>
