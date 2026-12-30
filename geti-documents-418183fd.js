@@ -88,7 +88,12 @@ function getiClassicTeflDocument(c,details){
  const tefl=examKey==='TEFL';
  const tesol=examKey==='TESOL';
  const teaching=['TEFL','TESOL','TESL','TEAL','TEYL','TOEFL PREPARATION','CLASSROOM MANAGEMENT','TEACHING ENGLISH TO ADULTS'].includes(examKey);
- const hours=getiRecordedExamHours(c)||null;
+ const dedicated=['ENGLISH PROFICIENCY','EXPERT'].includes(colourKey);
+ const hours=dedicated?null:(getiRecordedExamHours(c)||null);
+ // Use the recorded result; public verification exposes only the confirmed level.
+ const p=c.percentage==null||String(c.percentage).trim()===''?NaN:Number(c.percentage);
+ const confirmedLevel=String(c.cefr_level||'').trim().toUpperCase();
+ const cefr=dedicated?(Number.isFinite(p)&&p>=25&&p<=100?(p>=90?'C2':p>=80?'C1':p>=70?'B2':p>=60?'B1':'A2'):/^(?:A2|B1|B2|C1|C2)$/.test(confirmedLevel)?confirmedLevel:''):'';
 
  doc.title='GETI | '+displayProgram+' Certificate';
  const official=[...doc.querySelectorAll('b')].find(el=>/OFFICIAL\s+TEFL\s+CERTIFICATE/i.test(el.textContent));
@@ -114,7 +119,8 @@ function getiClassicTeflDocument(c,details){
    :'This certificate is awarded in recognition of the successful completion of the prescribed examination requirements and achievement of the required passing standard.';
  const hoursEl=doc.getElementById('hours')||doc.querySelector('.hours');
  if(hoursEl){
-   if(hours&&hours>0){hoursEl.hidden=false;hoursEl.textContent=hours+' HOURS · PASSED';}
+   if(dedicated&&cefr){hoursEl.hidden=false;hoursEl.textContent='CEFR LEVEL '+cefr;}
+   else if(hours&&hours>0){hoursEl.hidden=false;hoursEl.textContent=hours+' HOURS · PASSED';}
    else hoursEl.remove();
  }
 
