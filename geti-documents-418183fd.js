@@ -245,7 +245,7 @@ function getiExamCertificateFamily(value){
  'TESL':'TESL','TEACHING ENGLISH AS A SECOND LANGUAGE':'TESL','TESL TEACHING ENGLISH AS A SECOND LANGUAGE':'TESL','TEACHING ENGLISH AS A SECOND LANGUAGE TESL':'TESL',
  'TEAL':'TEAL','TEACHING ENGLISH AS AN ADDITIONAL LANGUAGE':'TEAL','TEAL TEACHING ENGLISH AS AN ADDITIONAL LANGUAGE':'TEAL','TEACHING ENGLISH AS AN ADDITIONAL LANGUAGE TEAL':'TEAL',
  'TOUR GUIDE':'TOUR GUIDE FORMATION','TOUR GUIDING':'TOUR GUIDE FORMATION','TOUR GUIDE TRAINING':'TOUR GUIDE FORMATION',
- 'CALL CENTRE ENGLISH':'CALL CENTER ENGLISH','ENGLISH LANGUAGE PROFICIENCY':'ENGLISH PROFICIENCY','PROFICIENCY OF ENGLISH':'ENGLISH PROFICIENCY','OF ENGLISH PROFICIENCY':'ENGLISH PROFICIENCY','OF PROFICIENCY':'ENGLISH PROFICIENCY',
+ 'CALL CENTRE ENGLISH':'CALL CENTER ENGLISH','ENGLISH LANGUAGE PROFICIENCY':'ENGLISH PROFICIENCY','ENGLISH LANGUAGE PROFICIENCY IN':'ENGLISH PROFICIENCY','GLOBAL ENGLISH LANGUAGE PROFICIENCY':'ENGLISH PROFICIENCY','GLOBAL ENGLISH LANGUAGE PROFICIENCY IN':'ENGLISH PROFICIENCY','PROFICIENCY OF ENGLISH':'ENGLISH PROFICIENCY','OF ENGLISH PROFICIENCY':'ENGLISH PROFICIENCY','OF PROFICIENCY':'ENGLISH PROFICIENCY',
  'ENGLISH PROFICIENCY ASSESSMENT':'ENGLISH PROFICIENCY','EXPERT ENGLISH':'EXPERT','ENGLISH EXPERT':'EXPERT'};
  const legacy=t.replace(/\b(?:CERTIFICATION|CERTIFICATIONS|TRAINING|QUALIFICATION|OF COMPLETION|OF ACHIEVEMENT|OF PROFICIENCY)\b/g,' ').replace(/\s+/g,' ').trim().replace(/\bSPEAKERS OF OTHER LANGUAGE\b/g,'SPEAKERS OF OTHER LANGUAGES');
  const teaching=aliases[legacy];
@@ -262,7 +262,12 @@ function getiNormalizePublicRecord(c){
  const fields=[c.exam_title,c.examTitle,c.exam,c.program,c.programme,c.baseExam,c.exam_name,c.course_name,c.course,c.certificate,c.type,c.certificate_title,c.certificateTitle,c.examName,c.courseTitle,c.course_title,c.option_track].filter(v=>String(v??'').trim()).map(v=>splitCertificateVerificationText(v).title).filter(v=>v&&!/^(?:GETI\s+)?(?:(?:OFFICIAL|PROFESSIONAL|PREMIUM|EXAMINATION|ENGLISH)\s+)*(?:CERTIFICATE|EXAM|PASSED)$/i.test(v));
  const known=new Set(['TEFL','TESOL','TEYL','ENGLISH PROFICIENCY','EXPERT','BUSINESS ENGLISH','CALL CENTER ENGLISH','TESL','TEAL','CLASSROOM MANAGEMENT','TEACHING ENGLISH TO ADULTS','TOUR GUIDE FORMATION','INTERNATIONAL CUISINE','DIGITAL MARKETING','BUSINESS COMMUNICATION','TOURISM','MANAGEMENT','COMPUTER SCIENCE','LEADERSHIP','ENTREPRENEURSHIP','EDUCATIONAL PSYCHOLOGY']);
  const chosen=fields.find(v=>known.has(getiExamCertificateFamily(v)))||fields[0]||'';
- return {...c,id:first(c.certificate_id,c.certificateId,c.id),certificate_id:first(c.certificate_id,c.certificateId,c.id),name:first(c.name,c.full_name,c.student_name,c.certificate_holder,c.fullName,c.studentName),nationality:first(c.nationality,c.country,c.country_name,c.countryName),program:chosen,certificate:first(c.certificate,chosen),exam_hours:first(c.exam_hours,c.hours,c.examHours,c.course_hours,c.training_hours,c.duration_hours,c.program_hours,c.duration)};
+ const family=getiExamCertificateFamily(chosen);
+ const dedicated=['ENGLISH PROFICIENCY','EXPERT'].includes(family);
+ const canonical=family==='ENGLISH PROFICIENCY'?'English Proficiency':family==='EXPERT'?'Expert':'';
+ const details=splitCertificateVerificationText(c.certificate||chosen);
+ const publicTitle=dedicated?canonical+' Certificate'+(details.description?' '+details.description:''):first(c.certificate,chosen);
+ return {...c,id:first(c.certificate_id,c.certificateId,c.id),certificate_id:first(c.certificate_id,c.certificateId,c.id),name:first(c.name,c.full_name,c.student_name,c.certificate_holder,c.fullName,c.studentName),nationality:first(c.nationality,c.country,c.country_name,c.countryName),program:dedicated?canonical+' Exam':chosen,certificate:publicTitle,exam_hours:dedicated?'':first(c.exam_hours,c.hours,c.examHours,c.course_hours,c.training_hours,c.duration_hours,c.program_hours,c.duration)};
 }
 function getiPaperArt(k){
  const blue='#064da3',navy='#102958',gold='#ae7828',ctx=document.createElement('canvas').getContext('2d');
