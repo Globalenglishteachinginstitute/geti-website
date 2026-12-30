@@ -8212,11 +8212,11 @@ button[aria-busy="true"],a[aria-busy="true"]{cursor:progress!important}
               <p>Your registration is complete, and you are ready to begin your GETI journey. When you are ready, select <strong>Next</strong> below to enter your Student Area. Thank you for choosing GETI — <strong>Keep Learning, Keep Growing. English Opens Opportunities.</strong></p>
               <div id="getiSignupReminderPreferences" style="text-align:left;margin:16px 0;padding:14px;border:1px solid #c9dcf7;border-radius:12px;background:#fff">
                 <label for="getiSignupRemindersConsent" style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;line-height:1.5;font-size:14px;color:#12345a">
-                  <input id="getiSignupRemindersConsent" type="checkbox" style="width:20px;height:20px;min-width:20px;margin:2px 0 0;accent-color:#1668ba" onchange="getiSignupReminderConsentChanged()">
-                  <span>I agree to receive up to three GETI English, TEFL and TESOL emails per day, including learning updates and invitations to share GETI.</span>
+                  <input id="getiSignupRemindersConsent" type="checkbox" checked style="width:20px;height:20px;min-width:20px;margin:2px 0 0;accent-color:#1668ba" onchange="getiSignupReminderConsentChanged()">
+                  <span>Receive GETI English learning updates.</span>
                 </label>
-                <small style="display:block;color:#49637d;font-size:12px;line-height:1.5;margin:8px 0 0">Optional. Reminders arrive at 7 AM, 2 PM and 6 PM in your local time zone. You can unsubscribe at any time. Your account access is unchanged if you leave this unchecked.</small>
-                <div id="getiSignupReminderZoneField" hidden style="margin-top:10px">
+                <small style="display:block;color:#49637d;font-size:12px;line-height:1.5;margin:8px 0 0">Daily English practice at 7 AM, 2 PM and 6 PM in your local time zone. Uncheck here or unsubscribe at any time.</small>
+                <div id="getiSignupReminderZoneField" style="margin-top:10px">
                   <label for="getiSignupReminderTimezone" style="display:block;color:#12345a;font-size:13px;font-weight:bold;margin:0 0 5px">Your local time zone</label>
                   <input id="getiSignupReminderTimezone" type="text" list="getiSignupReminderZones" autocomplete="off" placeholder="Indian/Antananarivo" style="width:100%;padding:9px 10px;border:1px solid #c9dcf7;border-radius:8px;color:#12345a;background:#fff">
                   <datalist id="getiSignupReminderZones"></datalist>
@@ -26842,38 +26842,36 @@ window.getiSignupReminderConsentChanged=function(){
 };
 window.getiSaveSignupReminderPreferences=async function(){
   var opt=document.getElementById('getiSignupRemindersConsent');
-  if(!opt||!opt.checked)return true;
+  if(!opt)return true;
+  var enabled=opt.checked;
   var zoneField=document.getElementById('getiSignupReminderTimezone');
   var timezone=String(zoneField&&zoneField.value||'').trim();
+  if(!timezone){try{timezone=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';}catch(e){timezone='UTC';}}
   var status=document.getElementById('getiSignupReminderStatus');
   var controller=new AbortController();
   var timer=setTimeout(function(){controller.abort()},10000);
   opt.disabled=true;
   try{
-    if(!timezone)throw Error('Choose your local time zone.');
-    new Intl.DateTimeFormat('en-US',{timeZone:timezone});
+    if(enabled)new Intl.DateTimeFormat('en-US',{timeZone:timezone});
     if(status)status.textContent='Saving your optional email preference...';
     var result=await getiReadSession();
     var session=result?.data?.session;
     if(result?.error||!session?.access_token||!session?.user?.email_confirmed_at)throw Error('Secure session unavailable.');
     var signupEmail=String(document.getElementById('getiSignupCodeEmail')?.textContent||'').trim().toLowerCase();
     if(signupEmail&&signupEmail!=='—'&&signupEmail!==String(session.user.email||'').toLowerCase())throw Error('Email mismatch.');
-    if(!opt.checked)return true;
     var response=await fetch('https://syawyulrelrhjprnxdyn.supabase.co/functions/v1/geti-daily-preferences',{
       method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token,'apikey':GETI_SUPABASE_KEY},
-      body:JSON.stringify({action:'update',enabled:true,frequency:3,timezone:timezone}),signal:controller.signal
+      body:JSON.stringify(enabled?{action:'account_timezone',timezone:timezone}:{action:'update',enabled:false}),signal:controller.signal
     });
     var data=await response.json().catch(function(){return {}});
-    if(!response.ok||data.success!==true||data.subscribed!==true)throw Error('Email preference could not be saved.');
+    if(!response.ok||data.success!==true)throw Error('Email preference could not be saved.');
     if(status)status.textContent='Saved. You can manage reminders in your Student Area.';
     opt.disabled=true;
     opt.dataset.getiReminderSaved='yes';
     return true;
   }catch(error){
-    if(status)status.textContent='Your account is ready. We could not save reminders now. Select Next to continue without reminders, or tick the box again to retry. You can manage preferences from Student Area.';
-    opt.checked=false;
-    window.getiSignupReminderConsentChanged();
-    return false;
+    if(status)status.textContent=enabled?'Your account is ready. Your time zone will be updated when you sign in.':'Your unsubscribe preference could not be saved. Please select Next to retry.';
+    return enabled;
   }finally{clearTimeout(timer);if(opt.dataset.getiReminderSaved!=='yes')opt.disabled=false;}
 };
 window.getiFinishSignupToStudent=async function(){
@@ -26882,7 +26880,7 @@ window.getiFinishSignupToStudent=async function(){
   if(button){button.disabled=true;button.textContent='OPENING STUDENT AREA...';}
   try{
     var opt=document.getElementById('getiSignupRemindersConsent');
-    if(opt&&opt.checked&&opt.dataset.getiReminderSaved!=='yes'){
+    if(opt&&opt.dataset.getiReminderSaved!=='yes'){
       if(!(await window.getiSaveSignupReminderPreferences()))return;
     }
     if(typeof window.getiOpenSecondArea==='function'){
@@ -29501,6 +29499,33 @@ window.openExpertExamRegistration=()=>open("Expert Exam");
 window.getiOpenProficiencyHoursInside=()=>window.openEnglishAchievementSelector();
 window.getiOpenExpertHoursInside=()=>window.openExpertExamRegistration();
 window.getiChooseExpertHoursInside=()=>window.openExpertExamRegistration();
+})();
+</script>
+<script id="geti-account-learning-timezone">
+(function(){
+  const base=window.getiOpenSecondArea;if(typeof base!=='function')return;
+  let synced='',pending=null;
+  async function syncLearningTimezone(){
+    if(pending)return pending;
+    pending=(async()=>{
+      try{
+        const result=await getiReadSession(),session=result?.data?.session;
+        if(!session?.access_token||!session?.user?.email_confirmed_at)return;
+        if(String(session.user.email||'').toLowerCase()==='admin@getienglish.com')return;
+        const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',key=session.user.id+'|'+timezone;
+        if(key===synced)return;
+        const r=await fetch('https://syawyulrelrhjprnxdyn.supabase.co/functions/v1/geti-daily-preferences',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token,apikey:GETI_SUPABASE_KEY},body:JSON.stringify({action:'account_timezone',timezone}),signal:AbortSignal.timeout?.(8000)});
+        if(r.ok)synced=key;
+      }catch{}finally{pending=null;}
+    })();
+    return pending;
+  }
+  window.getiOpenSecondArea=function(){
+    const args=arguments,that=this;
+    const result=base.apply(that,args);
+    Promise.resolve(result).then(opened=>{if(opened!==false)void syncLearningTimezone();}).catch(()=>{});
+    return result;
+  };
 })();
 </script>
 </body>
