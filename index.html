@@ -29421,19 +29421,19 @@ function question(){
  [getiDisplayWording(program),"Subject "+state.current_subject+"/10","Question "+pos+"/"+questionCount()].forEach(label=>el("span",label,header));
  el("h2",getiDisplayWording(state.subject_names[state.current_subject-1]),box,"exam-title");
  progress(box);
- const qp=el("div",null,box,"exam-question"),qt=el("div",pos+". "+(q.question||(hasListeningChoices(q)?"Listen and choose the sentence you hear.":"Listen and type what you hear.")),qp,"question-text");qt.style.whiteSpace="pre-wrap";
+ const qp=el("div",null,box,"exam-question"),qt=el("div",pos+". "+(q.question||(q.type==="pronounce"?"Listen and choose the word you hear.":hasListeningChoices(q)?"Listen and choose the sentence you hear.":"Listen and type what you hear.")),qp,"question-text");qt.style.whiteSpace="pre-wrap";
  let picked=false;
  function choose(a){if(picked||busy||!box.isConnected||!validAnswer(q,a))return;picked=true;stopListening();answers[q.id]=a;saveAnswers();if(answeredCount()===questionCount()){progress(box);submitSubject(box);}else question();}
  function renderOptions(){
   const options=el("div",null,qp,"geti-advanced-options");options.id="geti30Options";
   q.options.forEach((v,i)=>{const b=button(null,options,()=>choose(i),"option geti-advanced-option");el("strong",String.fromCharCode(65+i)+". ",b);b.append(document.createTextNode(v));});
  }
- if(q.type==="listen"){
+ if(q.type==="listen"||q.type==="pronounce"){
   qp.classList.add("geti-flat-listening-card");
   const audioPanel=el("div",null,qp,"geti-flat-listening-audio");
   const listen=button("LISTEN",audioPanel,()=>playListening(q,box,listen),"geti-flat-listen");
   listen.setAttribute("aria-label","Listen to the audio");
-  if(hasListeningChoices(q))renderOptions();
+  if(q.type==="pronounce"||hasListeningChoices(q))renderOptions();
   else{
    // Compatibility while an older examiner service is still being deployed.
    const f=el("form",null,qp,"geti-flat-listening-form"),input=el("textarea",null,f);input.required=true;input.maxLength=500;input.rows=3;input.placeholder="Type what you hear";input.autocomplete="off";input.spellcheck=false;input.setAttribute("aria-label","Your answer");
