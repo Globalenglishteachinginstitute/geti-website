@@ -1,0 +1,425 @@
+{
+  "title": "Computational Thinking — Core Concepts and Terminology",
+  "subtitle": "Specifying, tracing, evaluating and refining solutions to computational problems",
+  "objectives": [
+    "Translate a practical problem into explicit inputs, constraints, outputs and acceptance criteria.",
+    "Distinguish abstraction, representation, state, condition, invariant and algorithm.",
+    "Trace deterministic procedures and recognize common boundary or termination mistakes.",
+    "Compare alternative solutions based on correctness, resource use and maintainability."
+  ],
+  "sections": [
+    {
+      "heading": "From an informal request to a computational task",
+      "paragraphs": [
+        "Computational thinking includes ways of describing a problem so that a solution can be expressed, examined and carried out systematically. A person can use these methods without immediately writing computer code. Start with an informal request such as Find the first available study room. Before designing an algorithm, determine what available means. Does the user need a room for a particular interval? Must the room have a specified capacity? Does first mean earliest in a timetable, lowest room number or closest to the entrance? Different interpretations produce different answers even if the software performs its instructions exactly.",
+        "A problem specification describes what constitutes a successful solution rather than prescribing every detail of its implementation. Identify inputs and their permitted forms, the desired outputs, relevant constraints and how to handle exceptional situations. In a fictional room-selection problem, each room record has a label, available seat count and a Boolean value indicating whether the room is free during the requested period. The input includes an ordered list of those records and a positive required seat count. The output is the first label in that order that satisfies both requirements, or an explicit no-match result if none qualifies. We assume the availability values are accurate for the task, and do not allow the algorithm to make a real reservation.",
+        "The specification exposes assumptions. If the list is already sorted by preference, the first qualifying room is meaningful. If the records are unordered, the result might not match the user's desired priority. The program should not quietly claim to optimize distance or capacity waste when the specification merely requests the first eligible entry. Computational thinking involves identifying such ambiguities and asking whether additional requirements are necessary."
+      ]
+    },
+    {
+      "heading": "Vocabulary for a precise solution",
+      "paragraphs": [
+        "The representation is not the physical object. A room record contains selected information about the actual room. If the selected information is outdated, a correct algorithm may still produce an unsuitable recommendation. For example, a room whose record indicates twenty seats while only twelve are available in practice can pass a fifteen-person requirement on paper. Testing the procedure proves something about how it handles represented inputs, not necessarily that the input represents reality correctly.",
+        "Abstraction removes detail selectively, not indiscriminately. Wall color is irrelevant to the original requirement, but it might become relevant if the room must support a video recording with a particular background. Accessibility features, equipment and booking conditions may be essential in a realistic application. In that case, represent them explicitly and adjust the specification. Avoid assuming one representation works for every version of a problem."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Concept",
+            "Working meaning",
+            "Room selection example"
+          ],
+          "rows": [
+            [
+              "Input",
+              "Information supplied to the procedure",
+              "Ordered room records and required seat count"
+            ],
+            [
+              "Output",
+              "Result produced by the procedure",
+              "A room label or no matching room"
+            ],
+            [
+              "Constraint",
+              "A condition limiting allowable data or results",
+              "Required seat count must be positive"
+            ],
+            [
+              "Representation",
+              "The way information is encoded or organized",
+              "A room record with label, capacity and availability"
+            ],
+            [
+              "Abstraction",
+              "Selecting details relevant to the task",
+              "Omit wall color when only capacity and availability matter"
+            ],
+            [
+              "Predicate",
+              "A condition evaluated as true or false",
+              "Room is free and its capacity is at least the required count"
+            ],
+            [
+              "State",
+              "Current values relevant to the execution",
+              "Index of the room currently being examined"
+            ],
+            [
+              "Invariant",
+              "A property that remains true at a specified stage",
+              "All earlier examined rooms have failed the eligibility test"
+            ],
+            [
+              "Termination",
+              "The procedure eventually stops under stated conditions",
+              "Stop after finding a match or exhausting the finite list"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Predicates, state and structured procedures",
+      "paragraphs": [
+        "A predicate is a test that returns true or false. For the room example, the eligibility condition is free AND capacity greater than or equal to needed. Both conditions must hold. Using OR instead would accept a room that is free but too small, or a room that has enough seats but is unavailable. The difference is not stylistic; it changes the logical behavior of the procedure.",
+        "State tells us where execution currently stands. A loop that examines one record at a time may use an index. Before processing any record, the index points to the first entry. After a rejected record, the index advances to the next. When a qualifying entry is found, the procedure returns the label immediately. When the index reaches the length of the list without finding a match, the procedure returns no match. This sequence ensures that every earlier eligible candidate would have been discovered first.",
+        "Here is language-independent pseudocode expressed in sentences. Set the index to zero. While the index is smaller than the number of records, read the record at that index. If its availability is true and its capacity is at least the requirement, return its label. Otherwise increase the index by one. After the loop, return no match. The use of zero as a first index is a chosen convention for this illustration; other systems may count from one, provided the boundaries are handled consistently."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Free?",
+            "Capacity sufficient?",
+            "Eligible with AND",
+            "Eligible with OR"
+          ],
+          "rows": [
+            [
+              "True",
+              "True",
+              "True",
+              "True"
+            ],
+            [
+              "True",
+              "False",
+              "False",
+              "True"
+            ],
+            [
+              "False",
+              "True",
+              "False",
+              "True"
+            ],
+            [
+              "False",
+              "False",
+              "False",
+              "False"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Worked trace: the first eligible room",
+      "paragraphs": [
+        "A list contains four rooms in preference order. The requirement is twelve seats. Room Pine is free with eight seats, Cedar is occupied with sixteen, Birch is free with twelve, and Elm is free with twenty. Trace the procedure from the start. At index zero, Pine fails because its capacity is insufficient. At index one, Cedar fails because it is occupied. At index two, Birch passes both tests and its label is returned. Elm is not examined because the task specifies the first eligible record, not the largest room.",
+        "The exact equality in Birch's capacity is important. If the programmer uses greater than twelve instead of greater than or equal to twelve, the algorithm wrongly rejects Birch and returns Elm. This is a boundary error. Small examples deliberately chosen around a constraint often reveal mistakes that ordinary examples do not. Check one below, exactly at and one above an important threshold where the input domain permits.",
+        "An invariant provides another way to reason about correctness. At the start of each iteration, all entries with a smaller index have been examined and failed eligibility. Initially, no entries precede index zero, so the property holds. If the current entry fails and the index advances, all earlier entries still satisfy the property. When a matching entry is found, the invariant explains why it is the first eligible entry. If the loop ends after examining every entry, it explains why no match can be reported within the stated inputs.",
+        "Termination is a separate issue. A procedure may describe the correct result but fail to reach it if a loop never advances. In the example, whenever a record fails, the index increases by one and the list has finite length. Consequently the loop cannot continue indefinitely under those conditions. A bug that advances the index only when the room is eligible would become stuck on the first rejected record. Test such control-flow paths explicitly."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Index",
+            "Room",
+            "Capacity",
+            "Free",
+            "Outcome"
+          ],
+          "rows": [
+            [
+              "0",
+              "Pine",
+              "8",
+              "Yes",
+              "Reject: too small"
+            ],
+            [
+              "1",
+              "Cedar",
+              "16",
+              "No",
+              "Reject: unavailable"
+            ],
+            [
+              "2",
+              "Birch",
+              "12",
+              "Yes",
+              "Return Birch"
+            ],
+            [
+              "3",
+              "Elm",
+              "20",
+              "Yes",
+              "Not reached because the task is complete"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Decomposition, interfaces and reusable parts",
+      "paragraphs": [
+        "Decomposition divides a problem into smaller related tasks. Room selection could be separated into validating the requirement, checking a record's eligibility, finding the first eligible record and displaying the result. The eligibility function should accept a record and a requirement and return a Boolean. The search function can use that result without needing to know how eligibility was implemented internally. This separation makes the logical test easier to examine and reuse.",
+        "An interface describes the information passed between components and the expected behavior. The caller needs to know that the search function returns a room label or an explicit no-match indication. It should not assume the function returns the entire record. If a later requirement includes displaying capacity and location, either return a richer agreed result or use the label to retrieve the necessary appropriate information. Renaming an output while leaving callers expecting its old type can break an otherwise correct program.",
+        "Reusable components are useful when different tasks share a meaningful structure. For example, selecting an available room and selecting an available equipment kit both involve checking eligibility and returning a suitable item. A shared search routine could accept a collection and an eligibility test, while task-specific components define the actual rules. However, generalizing too early can make a small problem unnecessarily complicated. Reuse should simplify the design and preserve explicit requirements."
+      ]
+    },
+    {
+      "heading": "Comparing solution strategies and resource use",
+      "paragraphs": [
+        "An algorithm describes a procedure that achieves a specified computational task. Different algorithms may satisfy the same specification but require different resources. A sequential search through an unordered list of one hundred records might need one comparison if the first record matches, or up to one hundred if the match occurs at the end or none exists. In general, the worst-case number of examined records grows linearly as the collection grows. We commonly describe that growth as O(n), using n for the number of entries and focusing on the growth pattern rather than exact elapsed time.",
+        "If a task instead seeks a specific label in a list sorted consistently by that label, binary search can repeatedly eliminate about half the remaining candidates. A list of sixteen distinct sorted labels requires at most five midpoint comparisons under a typical binary search implementation. Its worst-case comparison growth is logarithmic, often written O(log n). But applying binary search to an arbitrary eligibility predicate is not necessarily valid: the true and false values may be scattered throughout the list. In the room example, eligible rooms need not occupy one contiguous part of a list ordered by preference.",
+        "Efficiency includes time, memory, preprocessing, updates and maintenance. Sorting a changing collection just to make a single lookup faster may add more work than a straightforward scan. Returning the first result can avoid unnecessary processing if the specification needs only one result. Returning every result may be important if a user must choose among options. Do not select a strategy simply because its theoretical growth rate looks better without examining whether its assumptions fit the problem."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Strategy",
+            "Required conditions",
+            "Main benefit",
+            "Limitation"
+          ],
+          "rows": [
+            [
+              "Sequential scan",
+              "Finite collection and an eligibility test",
+              "Works with arbitrary ordering and predicates",
+              "May examine every record"
+            ],
+            [
+              "Binary search by label",
+              "Collection sorted by the searched key",
+              "Efficient repeated key lookups",
+              "Sorting and key assumptions must hold"
+            ],
+            [
+              "Precomputed eligible list",
+              "Stable criteria and updated underlying records",
+              "Fast repeated selection from prepared results",
+              "Must refresh when inputs or criteria change"
+            ],
+            [
+              "Full filtering",
+              "All relevant records can be examined",
+              "Returns every eligible item for comparison",
+              "Does more work than necessary if only the first match is wanted"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Testing, debugging and evaluating",
+      "paragraphs": [
+        "A test case supplies an input together with an expected output or other acceptance condition. Develop cases from the specification before relying on the implementation. For the room selection task, useful cases include an empty collection, a first room that fits, two eligible rooms, no eligible rooms, exact capacity equality and an occupied room with ample capacity. Where inputs can be invalid, define expected handling rather than leaving the behavior accidental. For example, the requirement must be positive; a missing or negative value ought to produce the specified validation outcome, not be accepted as an ordinary room request.",
+        "Testing can reveal a mistake but a few successful tests cannot prove the absence of all errors in a general program. Combine examples with reasoning about invariants, boundaries and assumptions. A debugger or trace can reveal where actual state begins to differ from expected state. If a program returns Elm instead of Birch, inspect the eligibility result for Birch before changing the search order. A precise hypothesis reduces the chance of introducing unrelated failures through random edits.",
+        "A regression test is repeated after changes to check that previously working behavior remains intact. Suppose the requirement changes so that rooms must also have a projector. Add a predicate for the new requirement, update the representation and create test cases that expose the new condition. Retain relevant previous tests, revised where the specification legitimately changes. If a room meets capacity and availability but lacks a projector, it must now fail, whereas a qualifying room with a projector can still pass. Document the revised assumptions so callers know which version of the problem the procedure solves."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Identify the ambiguity in Find a good room.",
+          "answer": "Good has no specified criteria. Clarify required capacity, availability, relevant facilities and ordering or optimization preferences."
+        },
+        {
+          "question": "Write a predicate for a free room with at least six seats.",
+          "answer": "Free is true AND capacity is greater than or equal to six."
+        },
+        {
+          "question": "A free room has exactly six seats, and six are needed. Should it pass the stated predicate?",
+          "answer": "Yes. Equality satisfies at least six."
+        },
+        {
+          "question": "Two free rooms have seven and ten seats in that order. Five seats are required. Which does first-match search return?",
+          "answer": "The first room, with seven seats, because the specification prioritizes order rather than highest capacity."
+        },
+        {
+          "question": "A list is empty. What should the described search return?",
+          "answer": "No match, because there are no records to examine and the loop condition is false initially."
+        },
+        {
+          "question": "A loop fails to increase its index after a rejection. What could occur?",
+          "answer": "It may repeatedly examine the same record and fail to terminate."
+        },
+        {
+          "question": "State the invariant at the start of the fourth iteration using zero-based indexing.",
+          "answer": "The index is three and entries zero, one and two have already failed the eligibility predicate."
+        },
+        {
+          "question": "Explain why an occupied room of sufficient size fails the predicate.",
+          "answer": "The AND condition requires both sufficient capacity and availability, and availability is false."
+        },
+        {
+          "question": "Describe an appropriate representation for the room problem.",
+          "answer": "An ordered collection of records containing room label, capacity and availability, with a separate positive required seat count."
+        },
+        {
+          "question": "Why is binary search inappropriate for arbitrary unsorted eligibility values?",
+          "answer": "Its elimination step depends on a suitable ordering property, which arbitrary Boolean eligibility does not necessarily provide."
+        },
+        {
+          "question": "Give a case that tests the distinction between first match and largest capacity.",
+          "answer": "Use two eligible rooms where the first has fewer seats than the second; expect the first label."
+        },
+        {
+          "question": "What is the worst-case number of records examined by sequential search of fourteen entries?",
+          "answer": "Fourteen, if no record matches or the first match is last."
+        },
+        {
+          "question": "A new projector condition is added. What should change besides the predicate?",
+          "answer": "The representation, specification, appropriate tests and interface documentation may need updating."
+        },
+        {
+          "question": "Why does a correct algorithm still need accurate input data?",
+          "answer": "It operates on represented information; incorrect availability or capacity values can lead to unsuitable real-world results."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What does a specification define?",
+      "options": [
+        "The required problem behavior and outputs",
+        "An arbitrary coding style only",
+        "A user's private thoughts",
+        "A guarantee of accurate real-world data"
+      ],
+      "correct": 0,
+      "explanation": "A specification establishes what the solution must accomplish."
+    },
+    {
+      "question": "What is an invariant?",
+      "options": [
+        "A random input",
+        "A property maintained at a specified execution stage",
+        "The final screen color",
+        "An optional comment"
+      ],
+      "correct": 1,
+      "explanation": "Invariants help reason about algorithm behavior."
+    },
+    {
+      "question": "Which predicate accepts a free room with capacity at least ten?",
+      "options": [
+        "Free OR capacity greater than ten",
+        "Not free AND capacity ten",
+        "Free AND capacity at least ten",
+        "Capacity less than ten"
+      ],
+      "correct": 2,
+      "explanation": "Both required conditions must hold, including equality."
+    },
+    {
+      "question": "If first-match search reaches an eligible record, what should it do?",
+      "options": [
+        "Continue until the largest room",
+        "Restart from index zero",
+        "Reject all later records manually",
+        "Return that record's label"
+      ],
+      "correct": 3,
+      "explanation": "The specified result is the first eligible entry."
+    },
+    {
+      "question": "Which is an example of abstraction?",
+      "options": [
+        "Omit irrelevant wall color from the room record",
+        "Omit every required capacity value",
+        "Hide the specification",
+        "Make the input impossible to interpret"
+      ],
+      "correct": 0,
+      "explanation": "Abstraction retains information needed for the task."
+    },
+    {
+      "question": "What does a boundary test examine?",
+      "options": [
+        "Only typical inputs far from constraints",
+        "Values near important limits, including equality",
+        "The designer's preferences",
+        "Unrelated screen settings"
+      ],
+      "correct": 1,
+      "explanation": "Boundary tests expose mistakes at thresholds."
+    },
+    {
+      "question": "Which condition supports termination of the room scan?",
+      "options": [
+        "The list grows forever",
+        "The index remains zero",
+        "The index increases after every rejection in a finite list",
+        "The first record is always occupied"
+      ],
+      "correct": 2,
+      "explanation": "Advancing through finite entries prevents endless repetition."
+    },
+    {
+      "question": "What is the worst-case growth of a sequential scan?",
+      "options": [
+        "Constant regardless of collection length",
+        "Quadratic in every implementation",
+        "Zero",
+        "Linear in the number of entries"
+      ],
+      "correct": 3,
+      "explanation": "It may examine all n records."
+    },
+    {
+      "question": "When is binary search by label appropriate?",
+      "options": [
+        "When the collection is ordered by the searched label",
+        "Whenever the first item is free",
+        "With arbitrary unordered eligibility",
+        "Whenever there is no specification"
+      ],
+      "correct": 0,
+      "explanation": "The ordered key enables elimination of candidates."
+    },
+    {
+      "question": "What is the purpose of a regression test?",
+      "options": [
+        "Replace all prior evidence",
+        "Check relevant existing behavior after changes",
+        "Guarantee every possible input",
+        "Remove the new feature"
+      ],
+      "correct": 1,
+      "explanation": "Repeated tests can reveal unintended effects of changes."
+    }
+  ],
+  "summary": [
+    "Specify inputs, representations, outputs and assumptions before implementing a procedure.",
+    "Use predicates, state, invariants and termination reasoning to trace and explain correctness.",
+    "Compare resource costs within the assumptions of the task and use relevant tests to guide revision."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Thinking computationally about precise problems",
+      "lang": "en-US",
+      "transcript": "Imagine we need the first free study room with twelve seats. Before writing anything in a programming language, ask what we mean by first. We'll use the order of the room list. Each record contains a label, capacity and availability. That's the representation of the information our procedure needs.\nNow our test says the room must be free and have at least twelve seats. Try two examples. A free room has eight seats. Another room has twenty seats but is occupied. Do either qualify? Pause and decide.\nNeither qualifies. Both parts of the condition must be true. Using or instead of and would create a logic error. A room with exactly twelve seats does qualify, because at least includes equality.\nLet's imagine the procedure examines each room in order. After a rejected room, increase the index. If a room passes the test, return its label. At every new iteration we know the earlier rooms have all failed. We call that an invariant. It explains why the returned room is the first match. If the list is finite and the index keeps advancing, we also know the procedure will end.\nA common mistake is to judge an algorithm by speed alone. Binary search is helpful for an appropriately ordered key, but it cannot automatically skip arbitrary rooms with different availability. Choose a solution whose assumptions fit the problem. Then trace boundary cases, empty inputs and no-match results. Good computational thinking makes the reasoning visible before we depend on the code.",
+      "src": "audio/computer-science-011-01.mp3"
+    }
+  ]
+}
