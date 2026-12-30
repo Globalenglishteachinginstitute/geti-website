@@ -13246,6 +13246,10 @@ function getiPassedExamKey(title,hours){
  const h=m?Number(m[1]):Number(explicit?.[1])||fixed[t]||0;
  return t+'|'+h;
 }
+function getiIsDedicatedExam(title){
+ const name=getiPassedExamKey(title).split('|')[0];
+ return name==='english proficiency'||name==='expert';
+}
 function getiAllowsTwentyHourRetake(title,hours){
  const explicit=String(hours??'').trim().match(/^(\d{1,4})(?:\s*[- ]?\s*(?:hours?|hrs?|h))?$/i);
  return getiPassedExamKey(title,hours).endsWith('|20')&&(!explicit||Number(explicit[1])===0||Number(explicit[1])===20);
@@ -17151,10 +17155,11 @@ function renderMyResults(results,user){
         const passed=state==="PASSED";
         const pending=state==="PENDING REVIEW";
         const duration=String(getiRecordedExamHours(result)||'');
+        const dedicated=getiIsDedicatedExam(result.program||result.exam||'');
         const resultDate=result.completed_at||result.created_at||result.date;
         const date=resultDate&&Number.isFinite(Date.parse(resultDate))?new Date(resultDate).toLocaleDateString("en-GB",{year:"numeric",month:"long",day:"2-digit"}):"Not available";
         html+='<article class="myresult-card '+(passed?'passed':'failed')+'"><div class="myresult-card-head"><h3>'+escapeHTML(getiDisplayWording(result.program||result.exam||"GETI Examination"))+'</h3><span class="myresult-status '+(passed?'passed':'failed')+'">'+(passed?'PASSED':pending?'PENDING REVIEW':'NOT PASSED')+'</span></div>'+
-            '<div class="myresult-meta"><span>Duration<strong>'+escapeHTML(duration?(duration+(/hours?|hrs?|h$/i.test(duration)?'':' Hours')):'Not recorded')+'</strong></span><span>Final Score<strong>'+escapeHTML(String(result.percentage??'—'))+(result.percentage==null?'':'%')+'</strong></span><span>Candidate ID<strong>'+escapeHTML(result.candidate_id||"")+'</strong></span>'+(result.certificate_id?'<span>Certificate ID<strong>'+escapeHTML(result.certificate_id)+'</strong></span>':'')+'<span>Completion Date<strong>'+escapeHTML(date)+'</strong></span></div>'+(passed?'<div class="geti-passed-mail-action"><button type="button" class="geti-passed-email-retry" data-geti-candidate="'+escapeHTML(result.candidate_id||'')+'" onclick="getiRetryPassedEmail(this)">RESEND PASSED EMAIL</button><p class="geti-passed-mail-note" aria-live="polite">Email is sent from certificate@getienglish.com after a verified PASSED result. Use resend if you did not receive it. Check spam first.</p></div>':'')+'</article>';
+            '<div class="myresult-meta">'+(dedicated?'':'<span>Duration<strong>'+escapeHTML(duration?(duration+(/hours?|hrs?|h$/i.test(duration)?'':' Hours')):'Not recorded')+'</strong></span>')+'<span>Final Score<strong>'+escapeHTML(String(result.percentage??'—'))+(result.percentage==null?'':'%')+'</strong></span><span>Candidate ID<strong>'+escapeHTML(result.candidate_id||"")+'</strong></span>'+(result.certificate_id?'<span>Certificate ID<strong>'+escapeHTML(result.certificate_id)+'</strong></span>':'')+'<span>Completion Date<strong>'+escapeHTML(date)+'</strong></span></div>'+(passed?'<div class="geti-passed-mail-action"><button type="button" class="geti-passed-email-retry" data-geti-candidate="'+escapeHTML(result.candidate_id||'')+'" onclick="getiRetryPassedEmail(this)">RESEND PASSED EMAIL</button><p class="geti-passed-mail-note" aria-live="polite">Email is sent from certificate@getienglish.com after a verified PASSED result. Use resend if you did not receive it. Check spam first.</p></div>':'')+'</article>';
     });
     body.innerHTML=html+'</div>';
     const cards=body.querySelectorAll('.myresult-card');
@@ -27169,17 +27174,19 @@ body.geti-inside-portal-open #geti30ExamPanel .registration-form{max-width:100%!
   function active(){return !!(document.body.classList.contains('geti-portal-mode')&&section()&&section().classList.contains('geti-portal-active'));}
   function refresh(){
     var p=panel();if(!p||!active())return;
-    var step=phase==='list'?1:phase==='hours'?2:3;
+    var direct=getiIsDedicatedExam(selectedExam);
+    var step=phase==='list'?1:phase==='hours'&&!direct?2:3;
     var bar='<nav class="geti-exam-progress" aria-label="Examination steps">'+
       '<span class="'+(step===1?'active':'')+'">1. EXAMS</span><em>›</em>'+
+      (direct?'<span class="active">2. REGISTRATION</span>':
       '<span class="'+(step===2?'active':'')+'">2. HOURS</span><em>›</em>'+
-      '<span class="'+(step===3?'active':'')+'">3. REGISTRATION</span></nav>';
+      '<span class="'+(step===3?'active':'')+'">3. REGISTRATION</span>')+'</nav>';
     var existing=p.querySelector(':scope > .geti-exam-progress');if(existing)existing.remove();
     if(phase==='list') return;
     p.insertAdjacentHTML('afterbegin',bar);
     var back=p.querySelector(':scope > .geti-exam-inline-back');if(back)back.remove();
     var btn=document.createElement('button');btn.type='button';btn.className='geti-exam-inline-back';
-    btn.textContent=phase==='registration'?'← BACK TO HOURS':'← BACK TO EXAMS';
+    btn.textContent=phase==='registration'&&!direct?'← BACK TO HOURS':'← BACK TO EXAMS';
     btn.onclick=function(){ window.getiExamStepBack(); };
     p.querySelector('.geti-exam-progress').insertAdjacentElement('afterend',btn);
     var block=p.querySelector('.geti-exam-stage-shell');if(block){block.style.maxWidth='100%';}
@@ -27200,11 +27207,11 @@ body.geti-inside-portal-open #geti30ExamPanel .registration-form{max-width:100%!
       if(match){field.value=selectedHours;field.setAttribute('data-geti-selected-hour',selectedHours);}
     }
   }
-  window.getiExamStepBack=function(){
+  window.getiExamStepBack=function(forceList){
     if(!active())return;
     ++getiPassedSelectionSequence;
     var p=panel();if(!p)return;
-    if(phase==='registration'&&hoursSnapshot){
+    if(forceList!==true&&phase==='registration'&&hoursSnapshot&&!getiIsDedicatedExam(selectedExam)){
       phase='hours';p.classList.add('active');p.innerHTML=hoursSnapshot;refresh();p.scrollIntoView({behavior:'smooth',block:'start'});return;
     }
     phase='list';selectedExam='';selectedHours='';hoursSnapshot='';
@@ -27239,16 +27246,10 @@ body.geti-inside-portal-open #geti30ExamPanel .registration-form{max-width:100%!
       selectedExam=btn.textContent.trim();
     },true);
   }
-  // Both dedicated assessments keep the official fixed training hours registered by the server.
-  function showSpecialHours(name,hours,start){
-    var p=panel();if(!p)return;
-    p.classList.add('active');
-    p.innerHTML='<h2 class="exam-title">CHOOSE YOUR '+escapeHTML(name.toUpperCase())+'</h2><p class="exam-subtitle">Select your certificate examination programme.</p><div class="tefl-course-grid"><button type="button" class="tefl-course-card" onclick="'+start+'()"><strong>'+hours+'-Hour '+escapeHTML(name.replace(/ Exam$/,''))+'</strong><span>Certificate examination programme</span></button></div>';
-    activateHours(name);p.scrollIntoView({behavior:'instant',block:'start'});
-  }
-  window.getiOpenExpertHoursInside=function(){showSpecialHours('Expert Exam',420,'openExpertExamRegistration');};
-  window.getiOpenProficiencyHoursInside=function(){showSpecialHours('English Proficiency Exam',120,'openEnglishAchievementSelector');};
-  window.getiChooseExpertHoursInside=function(){window.openExpertExamRegistration();};
+  // Dedicated English assessments open registration directly; their internal result keys stay unchanged.
+  window.getiOpenExpertHoursInside=function(){phase='registration';selectedExam='Expert Exam';hoursSnapshot='';selectedHours='';return window.openExpertExamRegistration();};
+  window.getiOpenProficiencyHoursInside=function(){phase='registration';selectedExam='English Proficiency Exam';hoursSnapshot='';selectedHours='';return window.openEnglishAchievementSelector();};
+  window.getiChooseExpertHoursInside=function(){return window.getiOpenExpertHoursInside();};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);else setup();
 })();
 </script>
@@ -29266,7 +29267,7 @@ function returnToSelection(){
   if(typeof select==="function")return select();
   return window.openGeneralExamHourSelector?.(selected.exam);
  }
- window.getiExamStepBack?.();
+ window.getiExamStepBack?.(true);
 }
 function shell(title,subtitle,phase="steps"){
  stopTimer();const p=panel();p.classList.add("active");p.replaceChildren();const box=el("div",null,p,"geti-advanced-screen"+(["registration","question","loading"].includes(phase)?"":" result-box"));
@@ -29275,7 +29276,7 @@ function shell(title,subtitle,phase="steps"){
   const nav=el("nav",null,box,"geti-exam-progress");
   nav.setAttribute("aria-label","Examination steps");
   const direct=dedicatedExam();
-  const labels=["1. EXAMS","2. HOURS","3. "+(phase==="steps"?"EXAM STEPS":"REGISTRATION")];
+  const labels=direct?["1. EXAMS","2. "+(phase==="steps"?"EXAM STEPS":"REGISTRATION")]:["1. EXAMS","2. HOURS","3. "+(phase==="steps"?"EXAM STEPS":"REGISTRATION")];
   labels.forEach((label,i)=>{if(i)el("em","›",nav);el("span",label,nav,i===labels.length-1?"active":"");});
   button(direct?"← BACK TO EXAMS":"← BACK TO HOURS",box,returnToSelection,"geti-exam-inline-back geti-advanced-back");
  }
@@ -29480,7 +29481,7 @@ function form(restart=false,initiallyPending=false,prefill={}){
  const inputs={};
  fields.forEach(([key,label,type,value,autocomplete])=>{const l=el("label",null,f,"geti-reg-field");el("span",label+" *",l);const i=el("input",null,l);i.name=key;i.id="getiAdvanced"+({full_name:"Name",email:"Email",country:"Country",nationality:"Nationality"}[key]);i.type=type;i.value=value;i.placeholder=key==="country"?"Country":label;i.required=true;i.autocomplete=autocomplete;if(key==="email")i.readOnly=true;inputs[key]=i;});
  if(typeof getiBindExamCountryNationality==="function")getiBindExamCountryNationality(inputs.country,inputs.nationality);
- const hours=Number(state?.exam_hours)||Number(getiPassedExamKey(program).split("|").pop())||(program==="Expert Exam"?420:program==="English Proficiency Exam"?120:0);let hourInput=null,hourOption=null;
+ const hours=dedicatedExam()?0:(Number(state?.exam_hours)||Number(getiPassedExamKey(program).split("|").pop())||0);let hourInput=null,hourOption=null;
  if(hours){const l=el("label",null,f,"geti-reg-field geti-reg-hours");l.htmlFor="getiAdvancedHours";el("span","Exam Hours *",l);hourInput=el("select",null,l);hourInput.id="getiAdvancedHours";hourInput.required=true;hourInput.setAttribute("aria-required","true");hourOption=el("option",hours+" Hours",hourInput);hourOption.value=String(hours);hourInput.value=String(hours);hourInput.setAttribute("aria-label","Exam Hours");}
  const notice=el("div",null,f,"geti-sync-note geti-advanced-registration-status");notice.setAttribute("role","status");
  const b=el("button","REGISTER & START EXAM",f,"btn btn-gold");b.type="submit";
