@@ -43,7 +43,7 @@ function getiExamCertificateFamily(value){
  'TESL':'TESL','TEACHING ENGLISH AS A SECOND LANGUAGE':'TESL','TESL TEACHING ENGLISH AS A SECOND LANGUAGE':'TESL','TEACHING ENGLISH AS A SECOND LANGUAGE TESL':'TESL',
  'TEAL':'TEAL','TEACHING ENGLISH AS AN ADDITIONAL LANGUAGE':'TEAL','TEAL TEACHING ENGLISH AS AN ADDITIONAL LANGUAGE':'TEAL','TEACHING ENGLISH AS AN ADDITIONAL LANGUAGE TEAL':'TEAL',
  'TOUR GUIDE':'TOUR GUIDE FORMATION','TOUR GUIDING':'TOUR GUIDE FORMATION','TOUR GUIDE TRAINING':'TOUR GUIDE FORMATION',
- 'CALL CENTRE ENGLISH':'CALL CENTER ENGLISH','ENGLISH LANGUAGE PROFICIENCY':'ENGLISH PROFICIENCY','PROFICIENCY OF ENGLISH':'ENGLISH PROFICIENCY','OF ENGLISH PROFICIENCY':'ENGLISH PROFICIENCY','OF PROFICIENCY':'ENGLISH PROFICIENCY',
+ 'CALL CENTRE ENGLISH':'CALL CENTER ENGLISH','ENGLISH LANGUAGE PROFICIENCY':'ENGLISH PROFICIENCY','ENGLISH LANGUAGE PROFICIENCY IN':'ENGLISH PROFICIENCY','GLOBAL ENGLISH LANGUAGE PROFICIENCY':'ENGLISH PROFICIENCY','GLOBAL ENGLISH LANGUAGE PROFICIENCY IN':'ENGLISH PROFICIENCY','PROFICIENCY OF ENGLISH':'ENGLISH PROFICIENCY','OF ENGLISH PROFICIENCY':'ENGLISH PROFICIENCY','OF PROFICIENCY':'ENGLISH PROFICIENCY',
  'ENGLISH PROFICIENCY ASSESSMENT':'ENGLISH PROFICIENCY','EXPERT ENGLISH':'EXPERT','ENGLISH EXPERT':'EXPERT'};
  const legacy=t.replace(/\b(?:CERTIFICATION|CERTIFICATIONS|TRAINING|QUALIFICATION|OF COMPLETION|OF ACHIEVEMENT|OF PROFICIENCY)\b/g,' ').replace(/\s+/g,' ').trim().replace(/\bSPEAKERS OF OTHER LANGUAGE\b/g,'SPEAKERS OF OTHER LANGUAGES');
  const teaching=aliases[legacy];
@@ -149,7 +149,8 @@ function getiCertificateCefrLevel(value){
  return p>=90?'C2':p>=80?'C1':p>=70?'B2':p>=60?'B1':'A2';
 }
 function certificateContent(r,official){
- const raw=String(official.program||official.certificate||r.program||"GETI Examination").trim();
+ const family=getiExamCertificateFamily(r.program);
+ const raw=family==='ENGLISH PROFICIENCY'?'English Proficiency Exam':family==='EXPERT'?'Expert Exam':String(official.program||official.certificate||r.program||"GETI Examination").trim();
  const program=raw.replace(/\s+(?:EXAM(?:INATION)?|CERTIFICATE)$/i,'').trim()||'GETI Examination';
  const display=getiDisplayWording(program.replace(/\b\d{1,4}\s*[- ]?\s*hours?\b/gi,'').replace(/^[\s–—-]+|[\s–—-]+$/g,'').replace(/\s+/g,' ').trim()||program);
  const key=getiExamCertificateFamily(program)||program.normalize('NFKC').toUpperCase().replace(/&/g,' AND ').replace(/[^A-Z0-9]+/g,' ').trim();
