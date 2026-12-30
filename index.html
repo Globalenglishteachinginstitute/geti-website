@@ -28978,7 +28978,19 @@ html body .geti-academic-transcript svg tspan { fill: #000000 !important; }
    task=lib.getDocument({data:new Uint8Array(await blob.arrayBuffer()),standardFontDataUrl:viewerRoot+'standard_fonts/',isEvalSupported:false,useSystemFonts:true});
    const documentPdf=await task.promise;
    for(let i=1;i<=documentPdf.numPages;i++){
-    const page=await documentPdf.getPage(i);const viewport=page.getViewport({scale:2});
+    const page=await documentPdf.getPage(i);
+    // Certificate previews retain the full-colour, original-resolution PDF
+    // artwork. Adapt the canvas to the actual screen density, with a memory
+    // cap; other documents keep their existing rendering configuration.
+    let renderScale=2;
+    if(type==='certificate'||type==='premium'){
+     const native=page.getViewport({scale:1});
+     const visibleWidth=Math.min(900,Math.max(280,body.clientWidth||panel.clientWidth||window.innerWidth));
+     const targetWidth=visibleWidth*Math.max(1,Math.min(3,window.devicePixelRatio||1));
+     const pixelBudget=window.innerWidth<=600?4500000:8000000;
+     renderScale=Math.min(4,Math.sqrt(pixelBudget/(native.width*native.height)),Math.max(3,targetWidth/native.width));
+    }
+    const viewport=page.getViewport({scale:renderScale});
     const canvas=document.createElement('canvas');canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
     canvas.setAttribute('aria-label','Official PDF page '+i);canvas.setAttribute('role','img');
     await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
