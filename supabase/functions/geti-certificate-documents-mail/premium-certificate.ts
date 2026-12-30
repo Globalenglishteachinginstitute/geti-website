@@ -1,7 +1,7 @@
 // GETI Premium certificate: original TEFL/TESOL landscape paper artwork
 // (base, logo overlays, and original signatures) from the current index.html.
 // Only verified database and official-register values are rendered.
-import {PDFDocument,StandardFonts,rgb} from "npm:pdf-lib@1.17.1";
+import {PDFDocument,StandardFonts,rgb,PDFName,PDFBool} from "npm:pdf-lib@1.17.1";
 import QRCode from "npm:qrcode@1.5.4";
 import {TEFL_ART} from "./premium-tefl-art.ts";
 import {TESOL_ART} from "./premium-tesol-art.ts";
@@ -72,5 +72,8 @@ export async function makePremiumCertificatePdf(r,o,family){
  }
  doc.setTitle('GETI '+family+' Premium Certificate - '+id);doc.setAuthor('Global English Teaching Institute');doc.setProducer('GETI Official Documents');
  const ts=new Date(r.created_at||'2000-01-01T00:00:00Z');if(Number.isFinite(ts.getTime())){doc.setCreationDate(ts);doc.setModificationDate(ts);}
+ await doc.flush();
+ const image=doc.context.lookup(bg.ref);
+ if(image?.dict){image.dict.set(PDFName.of("Interpolate"),PDFBool.True);const mask=image.dict.get(PDFName.of("SMask"));if(mask){const alpha=doc.context.lookup(mask);alpha?.dict?.set(PDFName.of("Interpolate"),PDFBool.True);}}
  return doc.save();
 }
