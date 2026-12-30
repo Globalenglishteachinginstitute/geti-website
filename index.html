@@ -9909,9 +9909,11 @@ function getiDisplayWording(value){
       return word===word.toUpperCase()?replacement.toUpperCase():word.charAt(0)===word.charAt(0).toUpperCase()?replacement.charAt(0).toUpperCase()+replacement.slice(1):replacement;
     });
 }
-function displayVerificationResults(data){
+let getiVerificationNameRenderRevision=0;
+async function displayVerificationResults(data){
 
 var box=document.getElementById("verifyResult");
+const nameRenderRevision=++getiVerificationNameRenderRevision;
 
 if(!data){
 
@@ -9955,6 +9957,10 @@ return;
 }
 
 var searchValue=getiGetVerifyValue(verifyType);
+const nameRenderType=verifyType;
+// Load the embedded font before measuring the names in the verification-only preview.
+if(typeof getiPrepareVerificationNameFont==='function')await getiPrepareVerificationNameFont();
+if(nameRenderRevision!==getiVerificationNameRenderRevision||nameRenderType!==verifyType||searchValue!==getiGetVerifyValue(verifyType))return;
 var resultLabel=' certificate(s) found.';
 if(verifyType==="name"){
 resultLabel=' matching certificate holder(s) found for "'+escapeHTML(searchValue)+'".';
@@ -28496,7 +28502,7 @@ try{GETI_SB.auth.onAuthStateChange((event)=>{if(['SIGNED_IN','TOKEN_REFRESHED','
 read();wake();
 })();
 </script>
-<script id="geti-classic-tefl-template" src="./geti-documents-418183fd.js?v=cefr-certificate-v1"></script><style>
+<script id="geti-classic-tefl-template" src="./geti-documents-418183fd.js?v=verification-holder-cormorant-v1"></script><style>
 geti-a4-view{display:block;position:relative;box-sizing:border-box;width:100%;padding:clamp(16px,3vw,32px);background:#f2f3f5;cursor:zoom-in;overflow:hidden;overflow:clip;min-width:0;isolation:isolate;touch-action:manipulation}
 geti-a4-view>.geti-paper-body{position:absolute;left:50%;width:210mm;height:297mm;transform-origin:top center;text-align:left;background:white;box-shadow:none}
 geti-a4-view>.geti-paper-body>article,geti-a4-view>.geti-paper-body>.geti-academic-transcript{margin:0!important;box-shadow:none!important}
