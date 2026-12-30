@@ -13346,6 +13346,22 @@ function getiExamImmediateCheck(panel,button,check){
  };
  return run();
 }
+// Shared registration form for all GETI certificate and dedicated language examinations.
+function getiSharedRegistrationFields(prefix,selectedHours,showHours,submitType){
+    const isNative=submitType==="submit";
+    const required=isNative?' required':'';
+    const hourOptions=GETI_REGISTRATION_EXAM_HOURS.map(function(hours){
+        return '<option value="'+hours+'" '+(String(hours)===String(selectedHours)?'selected':'')+'>'+hours+' Hours</option>';
+    }).join("");
+    return '<div class="geti-reg-section-title">Personal Information</div>'+
+        '<label class="geti-reg-field"><span>Full Name *</span><input id="'+prefix+'Name" name="full_name" type="text" autocomplete="name" placeholder="Full Name"'+required+'></label>'+
+        '<label class="geti-reg-field"><span>Email Address *</span><input id="'+prefix+'Email" name="email" type="email" readonly autocomplete="email" placeholder="Email Address"'+required+'></label>'+
+        '<label class="geti-reg-field"><span>Country of Residence *</span><input id="'+prefix+'Country" name="country" type="text" autocomplete="country-name" placeholder="Country"'+required+'></label>'+
+        '<label class="geti-reg-field"><span>Nationality *</span><input id="'+prefix+'Nationality" name="nationality" type="text" placeholder="Nationality"'+required+'></label>'+
+        (showHours?'<label for="'+prefix+'Hours" class="geti-reg-field geti-reg-hours"><span>Exam Hours *</span><select id="'+prefix+'Hours" required aria-required="true"><option value="">Select the exam hours — required</option>'+hourOptions+'</select></label>':'')+
+        (isNative?'<button class="btn btn-gold" type="submit">REGISTER & START EXAM</button>':'<button class="btn btn-gold" type="button" onclick="submitGeti30Registration()">REGISTER & START EXAM</button>');
+}
+
 async function openGeti30Registration(examName,course){
     const sequence=++getiPassedSelectionSequence;
     const selectedTitle=course?course.title:examName;
@@ -13360,23 +13376,11 @@ async function openGeti30Registration(examName,course){
     }).join("");
 
     const selectedHours=course&&course.hours ? String(course.hours) : "";
-    const hourOptions=GETI_REGISTRATION_EXAM_HOURS.map(function(hours){
-        return '<option value="'+hours+'" '+(String(hours)===selectedHours?'selected':'')+'>'+hours+' Hours</option>';
-    }).join("");
-
     panel.innerHTML=
         '<h2 class="exam-title">'+escapeHTML(getiDisplayWording(selectedTitle))+'</h2>'+
         '<div style="text-align:center;margin-bottom:22px;">'+chips+'</div>'+
         '<div class="registration-form geti-complete-registration-form">'+
-        '<div class="geti-reg-section-title">Personal Information</div>'+
-        '<label class="geti-reg-field"><span>Full Name *</span><input id="g30Name" type="text" autocomplete="name" placeholder="Full Name"></label>'+
-        '<label class="geti-reg-field"><span>Email Address *</span><input id="g30Email" type="email" readonly autocomplete="email" placeholder="Email Address"></label>'+
-        '<label class="geti-reg-field"><span>Country of Residence *</span><input id="g30Country" type="text" autocomplete="country-name" placeholder="Country"></label>'+
-'<label class="geti-reg-field"><span>Nationality *</span><input id="g30Nationality" type="text" placeholder="Nationality"></label>'+
-'<label for="g30Hours" class="geti-reg-field geti-reg-hours"><span>Exam Hours *</span><select id="g30Hours" required aria-required="true">'+
-            '<option value="">Select the exam hours — required</option>'+hourOptions+
-        '</select></label>'+
-        '<button class="btn btn-gold" type="button" onclick="submitGeti30Registration()">REGISTER & START EXAM</button>'+
+        getiSharedRegistrationFields("g30",selectedHours,true,"button")+
         '</div>';
 
     const accountEmail=panel.querySelector('#g30Email');
@@ -29252,16 +29256,28 @@ function form(restart=false,initiallyPending=false,prefill={}){
  }
  renderChips();
  const f=el("form",null,box,"registration-form geti-complete-registration-form");
- el("div","Personal Information",f,"geti-reg-section-title");
+ const hours=dedicatedExam()?0:(Number(state?.exam_hours)||Number(getiPassedExamKey(program).split("|").pop())||0);
+ f.innerHTML=getiSharedRegistrationFields("getiAdvanced",hours,!dedicatedExam(),"submit");
+ const inputs={full_name:f.querySelector("#getiAdvancedName"),email:f.querySelector("#getiAdvancedEmail"),country:f.querySelector("#getiAdvancedCountry"),nationality:f.querySelector("#getiAdvancedNationality")};
+ inputs.full_name.value=prefill.full_name||"";inputs.country.value=prefill.country||"";inputs.nationality.value=prefill.nationality||"";
  let identityOwner=sessionUser?.id||"";
- const fields=[["full_name","Full Name","text",prefill.full_name||"","name"],["email","Email Address","email",sessionUser?.email||"","email"],["country","Country of Residence","text",prefill.country||"","country-name"],["nationality","Nationality","text",prefill.nationality||"","off"]];
- const inputs={};
- fields.forEach(([key,label,type,value,autocomplete])=>{const l=el("label",null,f,"geti-reg-field");el("span",label+" *",l);const i=el("input",null,l);i.name=key;i.id="getiAdvanced"+({full_name:"Name",email:"Email",country:"Country",nationality:"Nationality"}[key]);i.type=type;i.value=value;i.placeholder=key==="country"?"Country":label;i.required=true;i.autocomplete=autocomplete;if(key==="email")i.readOnly=true;inputs[key]=i;});
- if(typeof getiBindExamCountryNationality==="function")getiBindExamCountryNationality(inputs.country,inputs.nationality);
- const hours=dedicatedExam()?0:(Number(state?.exam_hours)||Number(getiPassedExamKey(program).split("|").pop())||0);let hourInput=null,hourOption=null;
- if(hours){const l=el("label",null,f,"geti-reg-field geti-reg-hours");l.htmlFor="getiAdvancedHours";el("span","Exam Hours *",l);hourInput=el("select",null,l);hourInput.id="getiAdvancedHours";hourInput.required=true;hourInput.setAttribute("aria-required","true");hourOption=el("option",hours+" Hours",hourInput);hourOption.value=String(hours);hourInput.value=String(hours);hourInput.setAttribute("aria-label","Exam Hours");}
- const notice=el("div",null,f,"geti-sync-note geti-advanced-registration-status");notice.setAttribute("role","status");
- const b=el("button","REGISTER & START EXAM",f,"btn btn-gold");b.type="submit";
+ getiFillRegistrationIdentity(f,"getiAdvanced",sessionUser);
+ const hourInput=f.querySelector("#getiAdvancedHours"),b=f.querySelector('button[type="submit"]');
+ if(hourInput){
+  hourInput.value=String(hours);
+  hourInput.addEventListener("change",()=>{
+   const selected=teachingSelection(program,program,state?.exam_hours),chosen=Number(hourInput.value);
+   if(!selected||!chosen||chosen===selected.hours)return;
+   const base=selected.key.split("|")[0],title=chosen+"-Hour "+teachingPrograms[base];
+   const values={full_name:inputs.full_name.value,country:inputs.country.value,nationality:inputs.nationality.value};
+   if(teachingHours.includes(chosen)){open(title,()=>classicOpen.call(window,selected.exam,{title,hours:chosen}),values);return;}
+   // Match the existing 40-hour selector: changing to a shorter exam uses its original registration.
+   ++generation;busy=false;state=null;answers={};answerKey="";
+   classicOpen.call(window,selected.exam,{title,hours:chosen});
+   const original=panel();for(const [id,value] of [["g30Name",values.full_name],["g30Country",values.country],["g30Nationality",values.nationality]]){const input=original?.querySelector("#"+id);if(input)input.value=value;}
+  });
+ }
+ const notice=el("p",null,null,"geti-sync-note geti-advanced-registration-status");notice.setAttribute("role","status");b.before(notice);
  let verified=!initiallyPending,checking=initiallyPending,queued=false,retryCheck=null;
  function showChecking(){
   b.disabled=queued;b.textContent=queued?"VERIFYING…":"REGISTER & START EXAM";
@@ -29275,8 +29291,8 @@ function form(restart=false,initiallyPending=false,prefill={}){
   const owner=sessionUser;
   if(owner?.id&&identityOwner&&owner.id!==identityOwner){queued=false;for(const key of ["full_name","country","nationality"])inputs[key].value="";}
   identityOwner=owner?.id||"";
-  if(owner?.email)inputs.email.value=owner.email;
-  if(hourInput&&state?.exam_hours){hourOption.value=String(state.exam_hours);hourOption.textContent=state.exam_hours+" Hours";hourInput.value=String(state.exam_hours);}
+  getiFillRegistrationIdentity(f,"getiAdvanced",owner);
+  if(hourInput&&state?.exam_hours)hourInput.value=String(state.exam_hours);
   renderChips();
   verified=true;const start=queued;queued=false;b.disabled=false;b.textContent="REGISTER & START EXAM";b.setAttribute("aria-busy","false");notice.hidden=true;notice.textContent="";
   if(start&&f.isConnected)f.requestSubmit(b);
