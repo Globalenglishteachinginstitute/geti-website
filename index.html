@@ -16668,17 +16668,26 @@ function getiRefreshPauseUntil(){
     let shared=0;try{shared=Number(localStorage.getItem('GETI_AUTH_REFRESH_PAUSE_UNTIL')||0);}catch(e){}
     return Math.max(getiRefreshCooldownUntil,Math.min(shared||0,Date.now()+300000));
 }
+// Bound Auth HTTP requests; a stalled request must not hold the SDK session lock indefinitely.
+function getiBoundedAuthFetch(input,init){
+    const controller=new AbortController(),previous=init?.signal||(typeof Request!=="undefined"&&input instanceof Request?input.signal:null);
+    const cancel=()=>controller.abort();
+    if(previous?.aborted)cancel();else previous?.addEventListener("abort",cancel,{once:true});
+    const timer=setTimeout(cancel,15000);
+    return fetch(input,{...(init||{}),signal:controller.signal}).finally(()=>{clearTimeout(timer);previous?.removeEventListener("abort",cancel);});
+}
 async function getiAuthTransport(input, init){
     const url = new URL(typeof input === 'string' ? input : input.url || String(input), location.href);
     const refresh = url.origin === new URL(GETI_SUPABASE_URL).origin &&
         url.pathname === '/auth/v1/token' && url.searchParams.get('grant_type') === 'refresh_token';
-    if (!refresh) return fetch(input, init);
+    const isAuth=url.origin===new URL(GETI_SUPABASE_URL).origin&&url.pathname.startsWith('/auth/v1/');
+    if (!refresh) return isAuth?getiBoundedAuthFetch(input,init):fetch(input,init);
     const temporary = () => new Response(JSON.stringify({message:'Session refresh temporarily rate limited; please retry later.'}), {
         status:503, headers:{'Content-Type':'application/json','Retry-After':String(Math.max(1,Math.ceil((getiRefreshCooldownUntil-Date.now())/1000)))}
     });
     if (Date.now() < getiRefreshPauseUntil()) return temporary();
     if (getiLastRefreshSuccess && Date.now()-getiLastRefreshSuccess<10000) return temporary();
-    const response = await fetch(input, init);
+    const response = await getiBoundedAuthFetch(input, init);
     if (response.status === 429){
         const retry = response.headers.get('Retry-After');
         const seconds = retry && /^\d+$/.test(retry) ? Number(retry) : 60;
@@ -16691,12 +16700,15 @@ async function getiAuthTransport(input, init){
     if(response.ok)getiLastRefreshSuccess=Date.now();
     return response;
 }
+// Keep exactly the SDK default storage key so existing signed-in accounts are preserved.
+const GETI_AUTH_STORAGE_KEY='sb-'+new URL(GETI_SUPABASE_URL).hostname.split('.')[0]+'-auth-token';
 const GETI_SB = window.supabase.createClient(
     GETI_SUPABASE_URL,
     GETI_SUPABASE_KEY,
     {
         auth:{
             persistSession:true,
+            storageKey:GETI_AUTH_STORAGE_KEY,
             autoRefreshToken:false,
             detectSessionInUrl:true
         },
@@ -16729,35 +16741,95 @@ async function getiFetchJson(url, options){
     return data;
 }
 
-// Share in-flight SDK session checks. Never substitute a UI flag for authentication.
+// Share one bounded session check. Recover an existing SDK token only after server verification.
 let getiSessionReadPending=null;
 let getiRecentSession=null;
-GETI_SB.auth.onAuthStateChange((event,session)=>{getiRecentSession=session||null;});
+let getiAuthEvent="";
+let getiAuthRevision=0;
+GETI_SB.auth.onAuthStateChange((event,session)=>{
+    getiAuthEvent=event;getiAuthRevision++;
+    getiRecentSession=session||null;
+});
+function getiSessionUsable(s){
+    return !!(s?.access_token&&s?.user?.id&&Number(s.expires_at)>Date.now()/1000+30);
+}
 function getiUsableSession(){
-    const s=getiRecentSession;
-    return s?.access_token && s?.user?.id && Number(s.expires_at)>Date.now()/1000+30 ? s : null;
+    return getiSessionUsable(getiRecentSession)?getiRecentSession:null;
 }
-function getiReadSession(){
-    const current=getiUsableSession();
-    if(current)return Promise.resolve({data:{session:current},error:null});
-    if(Date.now()<getiRefreshPauseUntil())return Promise.resolve({data:{session:null},error:Object.assign(new Error('Session refresh rate limited. Retry after the cooldown.'),{status:429})});
-    if(!getiSessionReadPending){
-        getiSessionReadPending=Promise.resolve().then(()=>GETI_SB.auth.getSession()).then(r=>{if(!r.error)getiRecentSession=r.data?.session||null;return r;}).finally(()=>{getiSessionReadPending=null;});
-    }
-    return getiSessionReadPending;
+function getiReadStoredSdkSession(){
+    if(getiAuthEvent==="SIGNED_OUT")return null;
+    try{
+        const stored=JSON.parse(localStorage.getItem(GETI_AUTH_STORAGE_KEY)||"null");
+        return getiSessionUsable(stored)?stored:null;
+    }catch(e){return null;}
 }
-// Registration preflight has a bounded wait; the SDK's shared session request remains intact.
 function getiRegistrationReadWithDeadline(promise,ms){
     return new Promise((resolve,reject)=>{
-        const timer=setTimeout(()=>reject(Object.assign(new Error('Account verification timed out. Check your connection, then try again or sign in again.'),{code:'GETI_REGISTRATION_TIMEOUT'})),ms);
+        const timer=setTimeout(()=>reject(Object.assign(new Error('Account service is taking too long. Your registration details are retained. Please try again.'),{code:'GETI_REGISTRATION_TIMEOUT'})),Math.max(1,ms));
         Promise.resolve(promise).then(value=>{clearTimeout(timer);resolve(value);},error=>{clearTimeout(timer);reject(error);});
     });
 }
+function getiSessionResponse(session,error=null){return {data:{session:session||null},error};}
+function getiReadSession(){
+    const current=getiUsableSession();
+    if(current)return Promise.resolve(getiSessionResponse(current));
+    if(getiSessionReadPending)return getiSessionReadPending;
+    const revision=getiAuthRevision;
+    let active=true;
+    const deadline=Date.now()+18000;
+    const operation=(async()=>{
+        // An explicit token validation uses Supabase Auth, not a local UI flag.
+        // Supplying the existing JWT to getUser avoids waiting on a stuck getSession lock.
+        const stored=getiReadStoredSdkSession();
+        let rejectedToken=null;
+        if(stored){
+            try{
+                const verified=await getiRegistrationReadWithDeadline(GETI_SB.auth.getUser(stored.access_token),6000);
+                const user=verified?.data?.user;
+                if(verified?.error&&[401,403].includes(Number(verified.error.status))){
+                    rejectedToken=stored.access_token;
+                    if(getiRecentSession?.access_token===rejectedToken)getiRecentSession=null;
+                }
+                if(active&&!verified?.error&&user?.id&&user.id===stored.user.id&&getiReadStoredSdkSession()?.access_token===stored.access_token&&getiAuthEvent!=="SIGNED_OUT"){
+                    const newer=getiUsableSession();
+                    if(newer&&newer.access_token!==stored.access_token)return getiSessionResponse(newer);
+                    // The confirmed identity comes from the Auth server, not from local storage.
+                    const restored={...stored,user};
+                    getiRecentSession=restored;
+                    return getiSessionResponse(restored);
+                }
+            }catch(e){/* Let the normal SDK session check handle a transient failure. */}
+        }
+        const latest=getiUsableSession();
+        if(latest&&latest.access_token!==rejectedToken)return getiSessionResponse(latest);
+        if(getiAuthRevision!==revision&&getiAuthEvent==="SIGNED_OUT")return getiSessionResponse(null);
+        if(Date.now()<getiRefreshPauseUntil())return getiSessionResponse(null,Object.assign(new Error('Session refresh rate limited. Retry after the cooldown.'),{status:429}));
+        if(typeof navigator!=="undefined"&&navigator.onLine===false)return getiSessionResponse(null,Object.assign(new Error('You are offline. Reconnect and try again.'),{code:'GETI_OFFLINE'}));
+        try{
+            const remaining=deadline-Date.now();
+            const result=await getiRegistrationReadWithDeadline(GETI_SB.auth.getSession(),remaining);
+            if(!active)return getiSessionResponse(null,Object.assign(new Error('Account check expired. Try again.'),{code:'GETI_REGISTRATION_TIMEOUT'}));
+            if(getiAuthRevision!==revision){
+                const changed=getiUsableSession();
+                if(changed&&changed.access_token!==rejectedToken)return getiSessionResponse(changed);
+                if(getiAuthEvent==="SIGNED_OUT")return getiSessionResponse(null);
+            }
+            const resolved=result?.data?.session;
+            if(rejectedToken&&resolved?.access_token===rejectedToken){if(getiRecentSession?.access_token===rejectedToken)getiRecentSession=null;return getiSessionResponse(null,Object.assign(new Error('Your secure session is no longer valid. Please sign in again.'),{code:'session_not_found',status:401}));}
+            if(!result?.error)getiRecentSession=resolved||null;
+            return result||getiSessionResponse(null);
+        }catch(error){return getiSessionResponse(null,error);}
+    })();
+    const pending=getiRegistrationReadWithDeadline(operation,18000).catch(error=>getiSessionResponse(null,error));
+    getiSessionReadPending=pending;
+    pending.finally(()=>{active=false;if(getiSessionReadPending===pending)getiSessionReadPending=null;});
+    return pending;
+}
 async function getiRegistrationSession(email){
     const expected=String(email||'').trim().toLowerCase();
-    const deadline=Date.now()+8000;
+    const deadline=Date.now()+22000;
     let lastError=null;
-    for(const delay of [0,500,1500]){
+    for(const delay of [0,350]){
         if(delay){const remaining=deadline-Date.now();if(remaining<=0)break;await new Promise(resolve=>setTimeout(resolve,Math.min(delay,remaining)));}
         let result;
         try{
@@ -16774,6 +16846,7 @@ async function getiRegistrationSession(email){
         }
         lastError=result?.error;
         const detail=String(lastError?.code||'')+' '+String(lastError?.message||'');
+        if(lastError?.code==='GETI_REGISTRATION_TIMEOUT'||lastError?.code==='GETI_OFFLINE')throw lastError;
         if(/refresh_token_not_found|refresh_token_already_used|session_not_found|user_banned|user_not_found/i.test(detail))throw new Error('Your secure session is no longer valid. Please sign in again.');
         if(Date.now()<getiRefreshCooldownUntil || Number(lastError?.status)===429 || /rate.limit/i.test(detail)){
             const seconds=Math.max(1,Math.ceil((getiRefreshCooldownUntil-Date.now())/1000));
