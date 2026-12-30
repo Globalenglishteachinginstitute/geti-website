@@ -1,0 +1,379 @@
+{
+  "title": "Web Security",
+  "subtitle": "Building secure boundaries into web applications and verifying defensive controls",
+  "objectives": [
+    "Identify assets, trust boundaries and threats in a web application's request flow.",
+    "Distinguish validation, authorization, encoding, parameterized queries and browser controls.",
+    "Explain why secure transport, session protection and dependency maintenance work together.",
+    "Design a defensive test plan using a local authorized environment and synthetic records."
+  ],
+  "sections": [
+    {
+      "heading": "Security belongs in the design",
+      "paragraphs": [
+        "A web application accepts data, processes it and provides responses over a network. Some applications display only public information; others store personal records, accept submissions or allow users to change shared resources. Security requirements depend on the assets and operations involved. A small public noticeboard does not have the same risk profile as an application that can issue private account records, but both need appropriate protection.",
+        "Three useful security objectives are confidentiality, integrity and availability. Confidentiality concerns access by authorized parties only. Integrity concerns preserving reliable information and preventing unauthorized modification. Availability concerns keeping a service usable for its intended participants. For a fictional lesson portal, public course descriptions may need integrity and availability, while private notes also require confidentiality. Even information intended for public display must not be editable by arbitrary visitors.",
+        "A threat is a potential cause of harm, while a vulnerability is a weakness that can contribute to harm. A control reduces the likelihood or effect of a harmful event. Risk analysis considers assets, plausible events and consequences in context. It does not merely enumerate security terminology. A team should identify which data passes between the browser, application server, database and any external service. Each transition where assumptions about trust or authority change deserves attention.",
+        "The browser is controlled by the user's environment. A developer can improve the experience through interface restrictions, but the server must not assume that a request automatically originated from the intended button, form or screen. An interface may hide a sensitive operation from a user; that does not enforce access unless the server also verifies permission. Similarly, a value included in an invisible form field or stored in browser memory is not automatically trustworthy."
+      ]
+    },
+    {
+      "heading": "Input, output and the meaning of data",
+      "paragraphs": [
+        "Validation checks whether a value meets expected conditions. Suppose a reservation service expects a requested number of seats between one and six. The server should check whether the quantity is an integer within the supported range, whether the service exists and whether the required authorizations are satisfied. Browser-side checks can give immediate feedback but cannot replace server enforcement. The server should also handle missing and unexpected fields according to its design.",
+        "Input validation alone does not ensure that data can safely be passed to every interpreter. A user might enter a name containing punctuation that is legitimate in the name but meaningful in another language used by the application. Rejecting every punctuation mark can exclude legitimate names and still fail to address the underlying problem. The correct method depends on where the value is used.",
+        "SQL injection is a class of vulnerability in which untrusted input is handled in a way that alters the intended structure of a database command. A defensive design uses parameterized queries or suitable library interfaces so the database receives query structure and data values separately. For example, a fictional application looks up a lesson by a verified numeric identifier using a fixed query with a bound value. The identifier remains a value rather than becoming part of a dynamically assembled instruction. Query parameters are not a general mechanism for arbitrary SQL syntax, so dynamic identifiers such as sort columns need a carefully constrained design.",
+        "Cross-site scripting, usually abbreviated XSS, concerns untrusted content being interpreted as active browser content when it should remain ordinary data. A comment intended to be displayed as text should be inserted using a text-oriented interface or a framework that appropriately escapes the output context. If the application genuinely needs to accept rich markup, use a maintained sanitization solution following its documented configuration. Do not construct your own general-purpose filter by simply deleting a few selected characters.",
+        "Output encoding is context dependent. Displaying text inside a regular HTML element is different from placing a value in a URL, an attribute or a script context. Prefer designs that avoid inserting untrusted data into contexts that interpret code. Verify links against the allowed schemes and destinations relevant to the application when appropriate. A control suitable for one context does not automatically secure every other context."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Security concept",
+            "Main purpose",
+            "Defensive example"
+          ],
+          "rows": [
+            [
+              "Input validation",
+              "Enforce expected data format and meaning",
+              "Check a requested quantity on the server"
+            ],
+            [
+              "Parameterized query",
+              "Separate database instruction structure from supplied values",
+              "Bind a lesson identifier through a supported database interface"
+            ],
+            [
+              "Output encoding",
+              "Preserve the intended meaning of data in an output context",
+              "Render a visitor comment as ordinary text"
+            ],
+            [
+              "Sanitization",
+              "Permit a restricted set of markup using a maintained tool",
+              "Process user-authored formatted descriptions under an approved policy"
+            ],
+            [
+              "Authorization",
+              "Verify permission for a particular operation and resource",
+              "Check whether the current user may edit the selected record"
+            ],
+            [
+              "Content Security Policy",
+              "Restrict permitted browser behavior and resource sources",
+              "Configure a policy suited to the application's documented requirements"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Identity, permission and requests",
+      "paragraphs": [
+        "Authentication establishes an identity according to the application's supported mechanisms. Authorization determines what that identity is permitted to do. A successfully authenticated learner may be able to read their own notes but not change another learner's notes or an instructor's public description. The authorization decision must consider the requested operation, the target resource and the current user's permitted relationship to it.",
+        "Use a deny-by-default approach where protected actions require explicit permission. Centralize or consistently apply authorization logic so a new route cannot accidentally omit necessary checks. Avoid relying on a role name alone if operations also depend on ownership or other resource-specific conditions. A request to read a record and a request to delete it may require different permissions.",
+        "Suppose an application has synthetic records belonging to two test learners, Alex and Kim. The test design should verify that Alex can view a record they own and cannot view or modify Kim's private record through an unauthorized request. The application should also deny anonymous access to protected operations. These checks should be conducted in an isolated authorized environment using synthetic identities and records, not against real services without permission.",
+        "A session cookie may allow a browser to present a session identifier to an application. Cookie settings can limit certain exposures: Secure restricts transmission to secure contexts under browser rules, HttpOnly limits direct script access to the cookie, and SameSite controls some cross-site sending behavior. These attributes have specific roles and do not replace authorization or properly configured session management. Session identifiers and other credentials should not be recorded in ordinary diagnostic logs or exposed in URLs.",
+        "Cross-site request forgery, or CSRF, concerns unwanted actions caused through a user's browser when credentials such as session cookies are automatically included. Applications relying on cookies for authentication should use their framework's appropriate CSRF defenses and validate required protections on the server for state-changing operations. SameSite settings can help but should not be treated as a universal replacement for the applicable defense. Read-only operations should not unexpectedly alter important state."
+      ]
+    },
+    {
+      "heading": "Transport and browser protections",
+      "paragraphs": [
+        "HTTPS uses TLS to protect network communication against important forms of interception and modification and to authenticate the server to the client when certificate verification succeeds. It should cover the application and its resources, not just the login page. Do not teach users to bypass certificate warnings. Even correct HTTPS does not guarantee that an application has safe authorization or output handling. A protected network connection can still carry an application request that violates its business rules.",
+        "A Content Security Policy, or CSP, provides browser-enforced restrictions on specified content and behaviors. It can reduce the impact of certain content injection problems and can control whether other pages may embed the application. It is a supporting layer rather than a substitute for safe code. A suitable policy depends on the site's resources, features and supported browsers. Review policies carefully in a controlled environment, including the effect on legitimate functionality, before deployment.",
+        "The browser's same-origin policy restricts certain interactions between resources from different origins. An origin is characterized by scheme, host and port. Cross-Origin Resource Sharing, or CORS, is a browser mechanism through which a server can indicate that selected cross-origin reading is permitted. A CORS configuration does not authenticate a user and does not prevent every type of cross-origin request. Server-side authorization remains essential regardless of the browser policy."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Area",
+            "Correct security question",
+            "Misleading assumption"
+          ],
+          "rows": [
+            [
+              "HTTPS",
+              "Is communication protected and the server identity verified?",
+              "A secure connection proves the application has no vulnerabilities"
+            ],
+            [
+              "Session cookies",
+              "Are cookie exposure and lifecycle controls appropriate?",
+              "One cookie attribute solves every session risk"
+            ],
+            [
+              "CSRF protection",
+              "Are authenticated state changes protected by the intended framework controls?",
+              "A hidden interface button prevents unwanted requests"
+            ],
+            [
+              "CORS",
+              "Which origins may read the relevant responses in the browser?",
+              "A CORS restriction replaces server authorization"
+            ],
+            [
+              "CSP",
+              "Does the policy restrict unwanted browser behavior without breaking intended resources?",
+              "CSP makes output encoding unnecessary"
+            ],
+            [
+              "Access control",
+              "Is the actor permitted to perform this operation on this record?",
+              "Any signed-in user may access every private resource"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Safe storage, dependencies and operational safeguards",
+      "paragraphs": [
+        "Data protection begins by deciding what should be stored at all. If an application can deliver a service without collecting a sensitive identifier, collecting it introduces unnecessary responsibility. Document storage purposes, access boundaries, retention arrangements and approved deletion procedures. Use appropriate protections for data at rest according to the threat model. Encryption and access controls have complementary roles; encryption does not make an authorized application's inappropriate disclosure harmless.",
+        "Secrets used by the server should not be embedded in public JavaScript, static configuration delivered to browsers or public repositories. Keep secrets in the organization's approved protected configuration and limit the privileges associated with them. If a secret is exposed, follow the authorized incident procedure, including appropriate revocation or rotation. Simply removing it from the newest version of a file may leave earlier copies or other exposure paths.",
+        "Third-party libraries provide useful functionality but can also introduce vulnerabilities or unexpected behavior. Maintain a record of dependencies and supported versions, review relevant security advisories and apply tested updates under the application's change procedures. Removing an unused dependency reduces unnecessary exposure. A lockfile helps make installations reproducible, but it is not evidence that every locked version is secure.",
+        "Logging supports diagnosis and incident investigation. An appropriate log may record a request identifier, operation category, relevant outcome and timestamp, while avoiding passwords, session credentials and unnecessary personal details. Limit access to logs themselves and define retention under applicable procedures. Avoid returning detailed internal failures to arbitrary users; a useful public response can identify the problem category or reference number without exposing database commands or sensitive configuration.",
+        "Backups support recovery but should be protected against unauthorized access and inappropriate alteration. Test restoration in an authorized setting using appropriate data handling. An untested backup may not support the recovery assumptions made in an operational plan. Monitoring, recovery and secure development complement preventative controls because no single measure eliminates every threat."
+      ]
+    },
+    {
+      "heading": "Worked defensive review of a fictional lesson portal",
+      "paragraphs": [
+        "Imagine a local practice portal displaying public course titles and allowing signed-in learners to maintain private study notes. An instructor can edit public descriptions after receiving an assigned permission. The browser sends requests to a server, and the server reads and writes an application database. The team wants to verify security before an internal demonstration using fictional identities and records.",
+        "First define the assets: public descriptions need integrity, private notes need confidentiality and integrity, and the service needs appropriate availability. Next identify the boundaries: data from form fields enters the server; permission checks occur before database access; values returned from the database are rendered in the browser. For each boundary, ask what could happen if the value is malformed, interpreted incorrectly or supplied by someone without authority.",
+        "A reasonable defensive test plan begins with intended behavior. A learner can create an ordinary note using valid data and see it rendered as text. An instructor with the correct permission can update an approved description. Then check negative cases: missing required data is rejected appropriately, unauthorized access to a synthetic private record is denied and a state-changing request fails when the applicable CSRF protection is missing. Verify that these rejections do not modify the data. Use harmless synthetic text containing ordinary punctuation to confirm text rendering and query handling, without using live credentials or testing a service outside your authorization.",
+        "Test results should identify the environment, the version of the application, the expected observation and the actual result. Include relevant limitations, such as a browser configuration not yet reviewed or an external service outside the test scope. If a problem is discovered, record it through the approved internal channel, avoid revealing sensitive details in public, correct the underlying control and rerun the relevant test. A passing test demonstrates the tested behavior under those conditions; it does not establish that an application is immune to every possible threat."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Test in the authorized local portal",
+            "Expected result",
+            "Evidence to examine"
+          ],
+          "rows": [
+            [
+              "Valid learner note",
+              "Note is stored and displayed as ordinary text",
+              "Record and displayed text match the expected content"
+            ],
+            [
+              "Missing required value",
+              "Request is rejected consistently",
+              "No unintended record is created"
+            ],
+            [
+              "Different synthetic learner requests a private record",
+              "Access is denied",
+              "Private content is not returned or modified"
+            ],
+            [
+              "Authorized instructor edits a public description",
+              "Approved change succeeds",
+              "Stored description and audit information reflect the action"
+            ],
+            [
+              "State change without required CSRF defense",
+              "Request fails under applicable controls",
+              "Intended record remains unchanged"
+            ],
+            [
+              "Public error response",
+              "Appropriate message without internal secrets",
+              "Response contains no confidential configuration details"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Name one asset requiring confidentiality in a private study-notes application.",
+          "answer": "A learner's nonpublic notes, accessible only under the authorized arrangements."
+        },
+        {
+          "question": "Explain why confidential information must not be embedded in public browser code.",
+          "answer": "Browser-delivered content is accessible to its recipients and is not a protected server secret."
+        },
+        {
+          "question": "A browser form limits a quantity to six. What further check is needed?",
+          "answer": "The server must validate the received quantity and enforce applicable authorization and business rules."
+        },
+        {
+          "question": "Why use a parameterized database query for a supplied identifier?",
+          "answer": "It separates the fixed query structure from the data value through the database interface."
+        },
+        {
+          "question": "A visitor comment contains ordinary punctuation. How should the portal display it?",
+          "answer": "Render it through an appropriate text-safe interface or contextual output protection instead of interpreting it as code."
+        },
+        {
+          "question": "Distinguish authentication and authorization.",
+          "answer": "Authentication establishes the identity; authorization determines whether the actor may perform a particular action on a resource."
+        },
+        {
+          "question": "What does HttpOnly help protect?",
+          "answer": "It limits direct browser-script access to the cookie under browser rules, rather than preventing every form of misuse."
+        },
+        {
+          "question": "Why does HTTPS not prove that a portal has correct access control?",
+          "answer": "TLS protects the connection; permission enforcement is an application responsibility."
+        },
+        {
+          "question": "What is the purpose of CSP?",
+          "answer": "It instructs the browser to enforce specified restrictions on resources and behaviors as another security layer."
+        },
+        {
+          "question": "Why should the app not rely solely on CORS to protect private records?",
+          "answer": "CORS governs certain browser cross-origin interactions but does not enforce application-level permission."
+        },
+        {
+          "question": "Give one appropriate defensive CSRF test.",
+          "answer": "In an authorized local environment verify that a synthetic state-changing request without required protection is rejected and leaves data unchanged."
+        },
+        {
+          "question": "A library is no longer used by the application. What should the team consider?",
+          "answer": "Remove it through the tested dependency maintenance process to reduce unnecessary exposure."
+        },
+        {
+          "question": "Why should a test report describe limitations?",
+          "answer": "Results demonstrate particular observed conditions, not comprehensive immunity to every possible weakness."
+        },
+        {
+          "question": "An application accidentally records session identifiers in logs. What is the responsible response?",
+          "answer": "Use the authorized incident process, remove the inappropriate logging, protect affected information and address exposed sessions according to procedure."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "Which objective concerns preventing unauthorized modification?",
+      "options": [
+        "Integrity",
+        "Availability only",
+        "Presentation",
+        "Page speed"
+      ],
+      "correct": 0,
+      "explanation": "Integrity concerns reliable information and authorized changes."
+    },
+    {
+      "question": "Where must a protected operation's authorization be enforced?",
+      "options": [
+        "Only in a hidden button",
+        "On the server or trusted enforcement boundary",
+        "Only in the color scheme",
+        "In an unrelated help message"
+      ],
+      "correct": 1,
+      "explanation": "Browser controls do not constitute trusted authorization."
+    },
+    {
+      "question": "Which practice helps separate database commands from supplied data?",
+      "options": [
+        "Concatenation of arbitrary input",
+        "Removing every space",
+        "Parameterized queries",
+        "Displaying the input in a warning"
+      ],
+      "correct": 2,
+      "explanation": "Binding parameters helps preserve the query structure."
+    },
+    {
+      "question": "What is the correct treatment for ordinary user comments in an HTML page?",
+      "options": [
+        "Interpret all comments as script",
+        "Disable all punctuation",
+        "Permit unchecked markup",
+        "Render them as data through appropriate safe interfaces"
+      ],
+      "correct": 3,
+      "explanation": "Data must not become active browser content unintentionally."
+    },
+    {
+      "question": "What is the role of HTTPS?",
+      "options": [
+        "Protect network communication and verify the server under certificate rules",
+        "Guarantee every application decision is authorized",
+        "Replace all backup arrangements",
+        "Prove every dependency is secure"
+      ],
+      "correct": 0,
+      "explanation": "HTTPS provides transport protection rather than universal application security."
+    },
+    {
+      "question": "Which statement about CSRF is appropriate?",
+      "options": [
+        "A read-only button is the only defense",
+        "Cookie-authenticated state changes need applicable server-validated protections",
+        "Every logged-in request must be accepted",
+        "CORS authorizes every action"
+      ],
+      "correct": 1,
+      "explanation": "Proper CSRF defenses protect state-changing operations in the relevant authentication context."
+    },
+    {
+      "question": "Which control can restrict browser resource loading?",
+      "options": [
+        "Plaintext password storage",
+        "A public database key",
+        "Content Security Policy",
+        "A hidden navigation link"
+      ],
+      "correct": 2,
+      "explanation": "CSP communicates browser-enforced restrictions."
+    },
+    {
+      "question": "Why maintain a dependency inventory?",
+      "options": [
+        "To guarantee that no updates are required",
+        "To expose secrets",
+        "To replace an authorization check",
+        "To review components and apply tested security maintenance"
+      ],
+      "correct": 3,
+      "explanation": "Dependency awareness supports timely responsible maintenance."
+    },
+    {
+      "question": "Which practice is safe for security testing?",
+      "options": [
+        "Use authorized local resources and synthetic identities",
+        "Test unrelated sites without permission",
+        "Record real user passwords",
+        "Publish private vulnerability details immediately"
+      ],
+      "correct": 0,
+      "explanation": "Authorized controlled testing minimizes unintended impact."
+    },
+    {
+      "question": "What does a passing test establish?",
+      "options": [
+        "Complete immunity from all threats",
+        "Observed behavior in the tested conditions",
+        "Permanent availability",
+        "Permission to bypass future checks"
+      ],
+      "correct": 1,
+      "explanation": "A test has a defined scope and limitations."
+    }
+  ],
+  "summary": [
+    "Web security combines trustworthy boundaries, safe data handling, authentication, resource-specific authorization and protected transport.",
+    "Browser controls, secure cookies, CSRF protection, dependency maintenance and logging complement core application defenses.",
+    "Verify both intended functionality and denial cases in an authorized environment, document limitations and protect sensitive information."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Web security boundaries",
+      "lang": "en-US",
+      "transcript": "Welcome to this mini-lesson. Let's imagine a little web portal where students can save their private notes. The screen shows a button for editing your own note. Does hiding that button from other students guarantee that nobody else can edit it? Think for a moment. No. The screen is an interface, but the server must decide whether an authenticated user has permission to edit that particular record.\nNow consider a note that contains punctuation. We want the portal to display the words exactly as written, not interpret the note as a browser instruction. A safe text-rendering interface helps keep data as data. For a database lookup, a parameterized query similarly separates a supplied value from the command structure. Notice that these controls address different interpreters.\nHere's a common mistake: saying that a site is secure just because HTTPS is enabled. HTTPS protects the connection and helps authenticate the server, but it cannot decide whether a learner owns a note or whether output is rendered safely. Those are application responsibilities.\nIn a local authorized practice environment, create two fictional learners. Check that the first can read their own note and that the other cannot read it without permission. Then check that denied changes leave the stored note unchanged. We are testing a specific defensive behavior, not proving immunity to every possible problem.\nRemember the key questions: what are we protecting, where does untrusted data enter, who may do this operation, and what evidence shows that the control works? Start with those questions whenever you design a web feature.",
+      "src": "audio/web-development-011-01.mp3"
+    }
+  ]
+}
