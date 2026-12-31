@@ -1701,10 +1701,11 @@ async function refreshNextCert(){
     if(st)st.innerHTML=notice(e.message,"error")
   }
 }
-function sendCertificate(){
+function sendCertificateLegacy(){
+  if(manualBusy)return;
   setActive("sendcert");
   content(
-    pageHead("Send Certificate","Register up to 10 certificates at the same time in the official GETI Google Sheet.",'<button class="btn" onclick="sendCertificate()">RESET</button>')+
+    pageHead("Send Certificate — Google Sheet only","Existing Google Sheet-only registration.",'<button class="btn" onclick="sendCertificate()">VERIFIED ASSESSMENTS</button> <button class="btn" onclick="sendCertificateLegacy()">RESET</button>')+
     '<div class="card"><div class="panel-body">'+
       '<div class="form-grid"><div><label>NEXT CERTIFICATE ID — AUTOMATIC</label><input id="nextCertId" readonly value="Checking Google Sheet…"></div>'+
       '<div><label>DATE — AUTOMATIC</label><input id="nextCertDate" readonly value="'+esc(certLocalDate())+'"></div></div>'+
@@ -1718,6 +1719,98 @@ function sendCertificate(){
     '</div></div>'
   );
   refreshNextCert();updateCertCount()
+}
+
+let manualProgrammes=[],manualBusy=false,manualSaved=[];
+function manualRowsHtml(){
+  return Array.from({length:10},(_,i)=>'<details class="card manual-assessment-row" '+(i===0?'open':'')+' style="padding:12px;margin:8px 0" data-index="'+i+'"><summary style="cursor:pointer;font-weight:700">Student '+(i+1)+' <span class="manual-row-state" style="font-weight:400;color:#576675"></span></summary><div class="form-grid" style="margin-top:12px">'+
+   '<div><label>FULL NAME</label><input class="manualName" maxlength="160" placeholder="Full name" oninput="manualUpdateCount()"></div>'+
+   '<div><label>EMAIL</label><input class="manualEmail" type="email" maxlength="254" placeholder="Email address" oninput="manualUpdateCount()"></div>'+
+   '<div><label>COUNTRY</label><input class="manualCountry" maxlength="100" placeholder="Country" oninput="manualUpdateCount()"></div>'+
+   '<div><label>NATIONALITY</label><input class="manualNationality" maxlength="100" placeholder="Nationality" oninput="manualUpdateCount()"></div>'+
+   '<div><label>PROGRAMME</label><select class="manualProgramme" onchange="manualSelectProgramme(this.closest(\'.manual-assessment-row\'))"><option value="">Select programme</option>'+manualProgrammes.map(p=>'<option value="'+esc(p.name)+'">'+esc(p.name)+'</option>').join('')+'</select></div>'+
+   '<div class="manualHoursWrap"><label>TRAINING HOURS</label><select class="manualHours" onchange="manualUpdateCount()" disabled><option value="">Select hours</option></select></div>'+
+   '</div><div class="manualSubjects" style="margin:12px 0"></div><div class="form-grid"><div><label>ASSESSMENT RECORD / EVIDENCE REFERENCE</label><input class="manualReference" maxlength="240" placeholder="Reference of verified assessment" oninput="manualUpdateCount()"></div><div style="display:flex;align-items:end;padding-bottom:5px"><label style="display:flex;align-items:center;gap:8px"><input class="manualVerified" type="checkbox" style="width:auto" onchange="manualUpdateCount()"> Confirm verified assessment and authorize issuance</label></div></div>'+
+   '<div class="manualScore" aria-live="polite" style="margin-top:8px;font-weight:700"></div></details>').join('');
+}
+function manualSelectProgramme(row){
+ const p=manualProgrammes.find(x=>x.name===row.querySelector('.manualProgramme').value),hours=row.querySelector('.manualHours'),wrap=row.querySelector('.manualHoursWrap'),sub=row.querySelector('.manualSubjects');
+ wrap.hidden=!!(p&&(p.dedicated||p.fixed));hours.disabled=!p;hours.innerHTML='<option value="">Select hours</option>'+(p?p.hours.map(h=>'<option value="'+h+'">'+h+' Hours</option>').join(''):'');
+ if(p&&(p.dedicated||p.fixed))hours.value=p.hours[0];
+ sub.innerHTML=p?'<label>VERIFIED SUBJECT SCORES (%)</label><div style="font-size:12px;color:#627183;margin-bottom:8px">Use verified percentage marks (100-point scale per subject).</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:8px">'+p.subjects.map(s=>'<label style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:500"><span>'+esc(s)+'</span><input type="number" class="manualPercent" min="0" max="100" step="1" inputmode="numeric" aria-label="'+esc(s)+' percentage" style="width:76px;flex-shrink:0" oninput="manualUpdateCount()" placeholder="%"></label>').join('')+'</div>':'';
+ manualUpdateCount();
+}
+function manualGetRow(row){
+ const get=c=>row.querySelector('.'+c),p=manualProgrammes.find(x=>x.name===get('manualProgramme').value),percentInputs=[...row.querySelectorAll('.manualPercent')];
+ const data={name:get('manualName').value.trim(),email:get('manualEmail').value.trim(),country:get('manualCountry').value.trim(),nationality:get('manualNationality').value.trim(),programme:get('manualProgramme').value,hours:Number(get('manualHours').value),evidence_reference:get('manualReference').value.trim(),verified:get('manualVerified').checked,request_id:row.dataset.requestId,percentages:percentInputs.map(x=>x.value===''?null:Number(x.value))};
+ const touched=!!(data.name||data.email||data.country||data.nationality||data.programme||data.evidence_reference||data.verified);
+ const validPct=!!p&&data.percentages.length===p.subjects.length&&data.percentages.every(n=>Number.isInteger(n)&&n>=0&&n<=100);
+ const score=validPct?(p.dedicated||p.flat_hours?.includes(data.hours)?Math.floor:Math.round)(data.percentages.reduce((a,b)=>a+b,0)/data.percentages.length):null;
+ const ready=!!(touched&&data.name&&get('manualEmail').validity.valid&&data.email&&data.country&&data.nationality&&p&&p.hours.includes(data.hours)&&data.evidence_reference.length>=3&&data.verified&&validPct&&score>=p.pass_mark);
+ return {data,touched,ready,score,p};
+}
+function manualUpdateCount(){
+ let ready=0;
+ for(const row of document.querySelectorAll('.manual-assessment-row')){
+  if(row.dataset.saved==='true')continue;
+  const r=manualGetRow(row);if(r.ready)ready++;
+  row.querySelector('.manualScore').textContent=row.dataset.lastError|| (r.score===null?'':('Final score: '+r.score+'% — '+(r.score>=r.p.pass_mark?'PASSED':'BELOW PASS MARK ('+r.p.pass_mark+'%)')));
+  row.querySelector('.manualScore').style.color=row.dataset.lastError?'#b42318':r.score===null?'':r.score>=r.p.pass_mark?'#16803d':'#b42318';
+  row.querySelector('.manual-row-state').textContent=r.ready?'— Ready':r.touched?'— Incomplete':'';
+ }
+ const el=document.getElementById('manualFormCount');if(el)el.textContent=ready+' of 10 rows ready to register.';
+}
+async function sendCertificate(){
+ if(manualBusy)return;
+ setActive('sendcert');
+ content(pageHead('Send Certificate','Record verified results. The official certificate and email are released after the existing 3-hour waiting period.','<button class="btn" onclick="sendCertificateLegacy()">GOOGLE SHEET ONLY</button> <button class="btn" onclick="sendCertificate()">RESET</button>')+
+ '<div class="card"><div class="panel-body"><div class="form-grid"><div><label>NEXT CERTIFICATE ID — AUTOMATIC</label><input readonly value="Generated by official register"></div><div><label>DATE — AUTOMATIC</label><input readonly value="'+esc(certLocalDate())+'"></div></div><div id="manualFormCount" class="cert-count">Loading programmes…</div><div id="manualAssessmentRows"></div><div id="manualAssessmentStatus" class="status" aria-live="polite"></div><div id="manualAssessmentProgress" hidden style="margin:12px 0"><progress id="manualAssessmentBar" max="100" value="0" style="width:100%;accent-color:#16803d"></progress><span id="manualAssessmentPct">0%</span></div><button class="btn primary" id="manualAssessmentSubmit" onclick="registerManualAssessments()" disabled>REGISTER VERIFIED RESULTS & QUEUE EMAIL</button><button class="btn" id="manualAssessmentCheck" onclick="checkManualAssessments()" hidden>CHECK DELIVERY</button></div></div>');
+ const holder=document.getElementById('manualAssessmentRows'),st=document.getElementById('manualAssessmentStatus');
+ manualSaved=[];
+ try{
+  const r=await admin('manual_assessment_config');
+  if(!r||r.success!==true||!Array.isArray(r.programmes)||!r.programmes.length)throw Error('Programmes are unavailable.');
+  if(!holder.isConnected)return;
+  manualProgrammes=r.programmes.sort((a,b)=>a.name.localeCompare(b.name));holder.innerHTML=manualRowsHtml();
+  holder.querySelectorAll('.manual-assessment-row').forEach(el=>{el.dataset.requestId=crypto.randomUUID();el.addEventListener('input',()=>{delete el.dataset.lastError;manualUpdateCount()})});
+  document.getElementById('manualAssessmentSubmit').disabled=false;manualUpdateCount();
+ }catch(e){if(st.isConnected)st.innerHTML=notice(e.message||'Unable to load programmes. Use Reset to retry.','error')}
+}
+function manualSetProgress(done,total){
+ const box=document.getElementById('manualAssessmentProgress'),bar=document.getElementById('manualAssessmentBar'),label=document.getElementById('manualAssessmentPct');
+ if(!box||!bar||!label)return;
+ box.hidden=false;const value=total?Math.floor(done*100/total):0;bar.value=value;label.textContent=value+'% — '+done+' of '+total+' saved';
+}
+function manualResultText(r){return (r.certificate_id?'Certificate '+r.certificate_id:'Certificate issuance queued')+' · Email: '+(r.email_status==='SENT'?'Sent':r.email_status==='FAILED'?'Failed — review required':String(r.email_status||'QUEUED').replaceAll('_',' ').toLowerCase());}
+async function registerManualAssessments(){
+ if(manualBusy)return;
+ const rows=[...document.querySelectorAll('.manual-assessment-row')].filter(x=>x.dataset.saved!=='true').map(row=>({row,...manualGetRow(row)})).filter(x=>x.touched);
+ const st=document.getElementById('manualAssessmentStatus'),btn=document.getElementById('manualAssessmentSubmit');
+ if(!rows.length){st.innerHTML=notice('Complete at least one assessment row.','error');return}
+ if(rows.some(r=>!r.ready)){const bad=rows.filter(r=>!r.ready);bad.forEach(r=>r.row.open=true);st.innerHTML=notice('Complete all required values and verify the pass mark on student row(s) '+bad.map(r=>Number(r.row.dataset.index)+1).join(', ')+'.','error');return}
+ if(!confirm('Register '+rows.length+' genuine verified assessment(s) and authorize official certificate delivery to the entered email addresses?'))return;
+ manualBusy=true;btn.disabled=true;manualSetProgress(0,rows.length);let saved=0,failed=0;
+ rows.forEach(r=>r.row.querySelectorAll('input,select').forEach(el=>el.disabled=true));
+ try{
+  for(const item of rows){
+   try{
+    const r=await admin('manual_assessment_register',{record:item.data});
+    if(!r||r.success!==true)throw Error(r?.error||'Registration not confirmed.');
+    saved++;delete item.row.dataset.lastError;item.row.dataset.saved='true';item.row.querySelector('.manual-row-state').textContent='— '+r.candidate_id;
+    item.row.querySelector('.manualScore').textContent=r.percentage+'% — PASSED · '+manualResultText(r);
+    manualSaved.push({row:item.row,data:item.data});
+    manualSetProgress(saved,rows.length);
+   }catch(e){failed++;item.row.dataset.lastError=e.message||'Save not confirmed. Retry this row.';item.row.querySelector('.manualScore').textContent=item.row.dataset.lastError;item.row.querySelector('.manualScore').style.color='#b42318';item.row.querySelectorAll('input,select').forEach(el=>el.disabled=false);item.row.open=true;}
+  }
+  if(st.isConnected)st.innerHTML=notice(saved+' saved; '+failed+' not confirmed. '+(saved?'Certificate and email issuance is queued after the existing 3-hour waiting period. Use Check delivery to see the actual status.':''),failed?'error':'success-note');
+  const check=document.getElementById('manualAssessmentCheck');if(check)check.hidden=!manualSaved.length;
+ }finally{manualBusy=false;if(btn.isConnected)btn.disabled=false;manualUpdateCount()}
+}
+async function checkManualAssessments(){
+ if(manualBusy||!manualSaved.length)return;
+ manualBusy=true;const btn=document.getElementById('manualAssessmentCheck');btn.disabled=true;
+ try{for(const item of manualSaved){try{const r=await admin('manual_assessment_register',{record:item.data});if(r?.success===true)item.row.querySelector('.manualScore').textContent=r.percentage+'% — PASSED · '+manualResultText(r);}catch(e){item.row.querySelector('.manualScore').textContent='Unable to check delivery. Retry.';}}}
+ finally{manualBusy=false;if(btn.isConnected)btn.disabled=false;}
 }
 async function registerCertificates(){
   if(certBusy)return;
