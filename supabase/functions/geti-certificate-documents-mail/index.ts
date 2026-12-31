@@ -53,9 +53,18 @@ function missingObject(error:any){
  const status=String(error?.statusCode??error?.status??"");
  return status==="404"||/^(?:not_found|no_such_key|object_not_found)$/i.test(String(error?.code??""))||/object not found|no such key|not found/i.test(String(error?.message??""));
 }
+// Verify the server-created administration provenance before allowing accountless documents.
+async function manualDocumentOwner(r:any){
+ if(!Array.isArray(r?.subjects)||!r.subjects.length||!r.subjects.every((s:any)=>s.assessment_basis==="VERIFIED_PERCENTAGE"))return null;
+ const {data,error}=await sb.from("exam_registrations").select("candidate_id,metadata,full_name,email,exam_name,exam_hours,status,deleted_at").eq("candidate_id",r.candidate_id).maybeSingle();
+ if(error)throw error;
+ const meta=data?.metadata;
+ if(!data||data.deleted_at||data.status!=="COMPLETED"||meta?.source!=="ADMIN_VERIFIED_ASSESSMENT"||meta.verified!==true||String(meta.evidence_reference||"").length<3||! /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(meta.request_id||""))||clean(data.email).toLowerCase()!==clean(r.email).toLowerCase()||data.full_name!==r.name||data.exam_name!==r.program||data.exam_hours!==r.exam_hours)return null;
+ return "manual-"+String(meta.request_id);
+}
 function documentFolder(r:any,official:any){
- const id=norm(official.id),owner=String(r.user_id??''),resultId=String(r.id??'');
- if(!/^[a-f0-9-]{36}$/i.test(owner)||!/^\d+$/.test(resultId)||!/^GETI-CERT\d{5,12}$/.test(id))throw Error('Invalid issued document identity');
+ const id=norm(official.id),owner=String(r._manualOwner??r.user_id??''),resultId=String(r.id??'');
+ if(!/^(?:manual-)?[a-f0-9-]{36}$/i.test(owner)||!/^\d+$/.test(resultId)||!/^GETI-CERT\d{5,12}$/.test(id))throw Error('Invalid issued document identity');
  return 'official-pdf-v1/'+owner+'/'+resultId+'/'+id;
 }
 async function exactDocument(r:any,official:any,type:string,allowGenerate=true){
@@ -102,6 +111,7 @@ async function downloadOfficialCertificate(req:Request){
   if(!candidate||candidate.length>120)return pdfJson({error:"Invalid candidate"},400);
   const {data:r,error}=await sb.from("exam_results").select("id,user_id,candidate_id,name,email,nationality,country,program,exam_hours,percentage,status,certificate_id,subjects,created_at").eq("candidate_id",candidate).eq("user_id",user.id).eq("status","PASSED").maybeSingle();
   if(error)throw error;if(!r)return pdfJson({error:"Certificate not available"},404);
+  const manualOwner=await manualDocumentOwner(r);if(manualOwner)(r as any)._manualOwner=manualOwner;
   if(type==="premium"&&!premiumFamily(r))return pdfJson({error:"Premium certificate is available only for TEFL and TESOL examinations"},404);
   const {data:app,error:ae}=await sb.from("geti_certificate_applications").select("id,status").eq("exam_result_id",r.id).eq("user_id",user.id).maybeSingle();if(ae)throw ae;
   if((!app||!["SUBMITTED","APPROVED"].includes(app.status))&&!/^GETI-CERT\d{5,12}$/i.test(clean(r.certificate_id)))return pdfJson({error:"Certificate application required"},403);
@@ -123,7 +133,7 @@ function certificateEmail(r:any,official:any,links:Record<string,string>={}){
   premium:["Premium Certificate","Your additional premium-format certificate for the TEFL or TESOL programme."]
  };
  const types=documentTypes(r), docs=types.map(type=>documentInfo[type as keyof typeof documentInfo]);
- const fields=[["Candidate name",name],["Programme / examination",program],...(duration?[["Training hours",duration+" hours"]]:[]),["Final score",score],["Examination result","PASSED"],["Candidate ID",candidate],["Certificate ID",id]];
+ const fields=[["Candidate name",name],["Programme / examination",program],...(duration&&!(r._manualOwner&&/^(expert|english proficiency)(?: exam)?$/i.test(program))?[["Training hours",duration+" hours"]]:[]),["Final score",score],["Examination result","PASSED"],["Candidate ID",candidate],["Certificate ID",id]];
  const rows=fields.map(([label,value],i)=>'<tr><td style="padding:12px 14px;border-bottom:1px solid #e2e8f0;color:#475569;font-size:13px;width:42%;background:'+(i%2?"#f8fafc":"#ffffff")+'">'+escapeEmail(label)+'</td><td style="padding:12px 14px;border-bottom:1px solid #e2e8f0;font-weight:bold;color:#142a4e;font-size:14px;overflow-wrap:anywhere;background:'+(i%2?"#f8fafc":"#ffffff")+'">'+escapeEmail(value)+'</td></tr>').join("");
  const colors:Record<string,{accent:string,soft:string}>={certificate:{accent:"#194a82",soft:"#edf4fd"},transcript:{accent:"#08786d",soft:"#e9faf7"},recommendation:{accent:"#71529b",soft:"#f4effb"},premium:{accent:"#996812",soft:"#fff6e1"}};
  const documentRows=docs.map(([title,description],i)=>{
@@ -165,9 +175,13 @@ Deno.serve(async(req:Request)=>{
  }
  try{
   const {data:r,error}=await sb.from("exam_results").select("id,user_id,candidate_id,name,email,nationality,country,program,exam_hours,percentage,status,certificate_id,subjects,created_at").eq("candidate_id",candidate).eq("status","PASSED").maybeSingle();
-  if(error)throw error;if(!r?.user_id||!r.email||!r.name||!Number.isFinite(Number(r.percentage)))return json({status:"NOT_ELIGIBLE"});
-  const {data:app,error:ae}=await sb.from("geti_certificate_applications").select("id,status").eq("exam_result_id",r.id).eq("user_id",r.user_id).maybeSingle();if(ae)throw ae;
-  if((!app||!["SUBMITTED","APPROVED"].includes(app.status))&&!/^GETI-CERT\d{5,12}$/i.test(clean(r.certificate_id)))return json({status:"APPLICATION_REQUIRED"});
+  if(error)throw error;if(!r?.email||!r.name||!Number.isFinite(Number(r.percentage)))return json({status:"NOT_ELIGIBLE"});
+  const manualOwner=await manualDocumentOwner(r);if(manualOwner)(r as any)._manualOwner=manualOwner;
+  if(!r.user_id&&!manualOwner)return json({status:"NOT_ELIGIBLE"});
+  if(!manualOwner){
+    const {data:app,error:ae}=await sb.from("geti_certificate_applications").select("id,status").eq("exam_result_id",r.id).eq("user_id",r.user_id).maybeSingle();if(ae)throw ae;
+    if((!app||!["SUBMITTED","APPROVED"].includes(app.status))&&!/^GETI-CERT\d{5,12}$/i.test(clean(r.certificate_id)))return json({status:"APPLICATION_REQUIRED"});
+  }
   if(!/^GETI-CERT\d{5,12}$/i.test(clean(r.certificate_id)))return json({status:"ISSUANCE_PENDING"});
   const existing=await sb.from(tab).select("id,status,attempts,sent_at,updated_at,error").eq("candidate_id",candidate).eq("notification_type",kind).maybeSingle();
   if(existing.error)throw existing.error;
