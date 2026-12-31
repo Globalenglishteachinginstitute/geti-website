@@ -1,0 +1,368 @@
+{
+  "title": "Operating Systems — Core Concepts and Terminology",
+  "subtitle": "How system software coordinates hardware, applications and users",
+  "objectives": [
+    "Define an operating system, kernel, process, thread, file system, device driver and system call.",
+    "Explain how an operating system manages processors, memory, storage and input/output.",
+    "Distinguish concurrency, parallelism, virtualization and access control.",
+    "Investigate common system problems using safe, evidence-based troubleshooting and conceptual resource calculations."
+  ],
+  "sections": [
+    {
+      "heading": "The operating system as an intermediary and resource manager",
+      "paragraphs": [
+        "A computer consists of physical components that perform operations, store data and communicate with other devices. Applications provide functions such as editing documents, displaying images or calculating results. An operating system is system software that coordinates the use of hardware resources and provides common services to applications and users. It allows applications to request activities such as reading a file without each application independently implementing all the details of operating a storage device.",
+        "An operating system also manages competing demands. A user may be editing a document while a background application synchronizes approved files and another displays a video. These activities require processor time, memory and input/output operations. The system must coordinate access while maintaining isolation and responsiveness. The user sees multiple windows and services, but the underlying processor may alternate rapidly among runnable tasks. Some operations may happen simultaneously on different processor cores. Different operating systems implement these ideas differently, but the concepts remain useful for understanding performance and reliability.",
+        "The kernel is the core component responsible for fundamental privileged operations, such as managing execution, memory and access to devices. Not every component of an operating system runs in the kernel. A graphical desktop, command-line shell and supporting services can operate outside it. The graphical interface helps a person interact with available functions; a shell interprets commands or other requests. Neither should be confused with the complete operating system or the kernel. The architecture varies across systems, and some functions that run inside a kernel in one design may run as separate services in another."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Term",
+            "Meaning",
+            "Example"
+          ],
+          "rows": [
+            [
+              "Hardware",
+              "Physical computing components",
+              "Processor, memory modules and storage device"
+            ],
+            [
+              "Operating system",
+              "System software coordinating resources and providing services",
+              "A desktop or server operating environment"
+            ],
+            [
+              "Kernel",
+              "Privileged core that manages fundamental system functions",
+              "Scheduling executable tasks"
+            ],
+            [
+              "Application",
+              "Software designed to perform a user or service task",
+              "Document editor"
+            ],
+            [
+              "Shell",
+              "Interface interpreting requests or commands",
+              "A command-line environment"
+            ],
+            [
+              "Device driver",
+              "Software supporting communication with a device",
+              "Printer driver"
+            ],
+            [
+              "System call",
+              "Controlled request from a program for an operating system service",
+              "Request to open a file"
+            ],
+            [
+              "File system",
+              "Organization of files, directories and related metadata",
+              "A persistent directory structure on storage"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Processes, execution and scheduling",
+      "paragraphs": [
+        "A program is a stored set of instructions and associated data. A process is an executing instance represented by system-managed resources and state. Starting two copies of a program can produce two distinct processes with different state, although some applications use one shared process for multiple windows. A process may contain one or more threads. A thread represents an execution sequence within a process; threads often share the process's address space and some resources, while maintaining their own execution state.",
+        "A process can be running, ready to execute, waiting for a resource or terminated, depending on the operating system's state model. A task waiting for storage or network input may not require processor time until the operation completes. Switching to a runnable task during that wait allows the processor to perform other work. A context switch changes the execution context from one scheduled activity to another, preserving the information necessary for later continuation. Context switching has a cost, so scheduling balances responsiveness, throughput, fairness and other priorities.",
+        "Consider one processor core and three tasks arriving at the same time. Task A needs four units of CPU time, task B needs two and task C needs three. For this simplified example assume no input/output waits, no switching overhead and one CPU burst per task. A first-come, first-served schedule in order A, B, C completes A at time four, B at time six and C at time nine. Waiting times before initial execution are zero, four and six. The average waiting time is ten divided by three, approximately 3.33 units.",
+        "A round-robin scheduler with a time quantum of two units gives each ready task a turn according to queue order. A executes from zero to two, B from two to four and finishes, C from four to six, A from six to eight and finishes, and C from eight to nine and finishes. Initial response times are zero for A, two for B and four for C. Completion times are eight, four and nine. Since all arrival times are zero, total waiting times are completion time minus required CPU service: four for A, two for B and six for C. The average is four. This shows that shorter initial response for some tasks does not necessarily mean lower average total waiting time.",
+        "Real scheduler behavior can include different priorities, multiple cores, changing task characteristics, input/output waits and switching costs. The example is a conceptual exercise rather than a description of the precise scheduler used by a particular product. A process monitor can show indicators of execution, but a snapshot alone does not establish why a task is slow. Check the duration and workload conditions before attributing every delay to processor scheduling."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Schedule",
+            "Task A completion",
+            "Task B completion",
+            "Task C completion",
+            "Mean total waiting time"
+          ],
+          "rows": [
+            [
+              "First come, first served",
+              "4",
+              "6",
+              "9",
+              "3.33"
+            ],
+            [
+              "Round robin, quantum two",
+              "8",
+              "4",
+              "9",
+              "4.00"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Memory, address spaces and virtual memory",
+      "paragraphs": [
+        "Main memory holds information needed for current processing. Persistent storage retains information across ordinary shutdowns when saved appropriately. An application's unsaved work may reside in memory, and losing power can destroy unsaved changes. Unlike main memory, persistent storage is intended to retain saved data, although device failures and software errors can still cause loss.",
+        "An operating system manages memory allocation and isolation. A process normally operates within an address space that describes the addresses available to it. Virtual memory provides an abstraction in which virtual addresses are mapped to available physical memory or other relevant backing arrangements through hardware and system software. This abstraction supports processes with separate views of memory and allows the system to manage which data need to be resident. Virtual memory is not simply extra physical memory, and a larger virtual address space does not guarantee that enough physical memory exists to execute every workload efficiently.",
+        "Many systems manage memory in units known as pages. A page fault occurs when an access needs handling because the required mapping or access condition is not currently satisfied. Some faults are routine, for example when a valid page needs to be brought into memory; others may indicate an invalid or prohibited access. A page fault does not automatically mean the whole computer has failed.",
+        "When memory demand is high, a system may reclaim memory occupied by cached information or move certain data to backing storage, depending on its design. Heavy paging can reduce responsiveness if many required pages repeatedly need to be retrieved. A technician should distinguish memory allocation, actual active demand, cache that can be reclaimed and available memory metrics. High use alone is not sufficient proof of a problem; examine actual symptoms over time and consult the operating environment's metric definitions."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Concept",
+            "Typical purpose",
+            "Important distinction"
+          ],
+          "rows": [
+            [
+              "Physical memory",
+              "Hold data currently available to processor operations",
+              "Capacity is limited by actual installed and usable memory"
+            ],
+            [
+              "Address space",
+              "Represent addresses available to an execution context",
+              "Not identical to physical locations"
+            ],
+            [
+              "Virtual memory",
+              "Abstract and manage address mappings and isolation",
+              "Does not guarantee unlimited fast memory"
+            ],
+            [
+              "Cache",
+              "Retain information to speed subsequent use",
+              "Some cached data can be reclaimed"
+            ],
+            [
+              "Backing storage",
+              "Support persistence or certain memory-management arrangements",
+              "Access characteristics differ from main memory"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Files, directories and input/output",
+      "paragraphs": [
+        "A file system organizes stored data and related metadata. A file's contents are the information it stores; metadata may include its name, timestamps, size and permission information, depending on the system. A directory groups names and references in a hierarchy or another supported structure. A path identifies a location within a naming environment. An absolute path starts from a defined root or equivalent reference; a relative path is interpreted from an existing working location. Path syntax differs across operating systems.",
+        "A user who opens a document generally invokes an application, which requests file-related services from the operating system. The system checks relevant access conditions and coordinates operations through file system and device components. Applications normally do not need to manage every physical storage operation themselves. Data may be buffered or cached to improve efficiency. Closing a program, saving a file and physically completing a storage operation are related but not identical events. Applications and operating systems use their own mechanisms to manage persistence, and safe removal or shutdown procedures help avoid interrupting pending operations.",
+        "Input/output refers to interactions with devices, storage, networks and other external resources. A device driver helps the operating system communicate with a particular hardware interface or device class. An interrupt is a mechanism by which hardware or other system events can signal that attention is needed. Some operations use polling instead, in which a component checks a condition at intervals. Modern systems use combinations of mechanisms to balance latency, efficiency and complexity.",
+        "A hardware device that is connected but not recognized may be affected by a physical connection, device power, compatibility, driver availability, permissions or configuration. Do not immediately install an arbitrary driver from an untrusted source. Check the organization's approved documentation and supported software first. If a device belongs to an organization, follow its authorization procedures rather than changing system settings without permission."
+      ]
+    },
+    {
+      "heading": "Concurrency, isolation and virtualization",
+      "paragraphs": [
+        "Concurrency concerns managing activities whose execution periods overlap. Parallelism means multiple activities actually execute simultaneously on different computational resources. A single core may support concurrent progress by interleaving activities; several cores can allow parallel execution. Parallel execution does not guarantee that a task finishes proportionally faster, because some operations must occur in order and coordination also has costs.",
+        "Threads within a process can share mutable data. Consider two activities that each read a shared counter value of ten, add one and store the result. If both read ten before either stores a result, they may both store eleven. The intended result was twelve, but one increment effectively disappeared. This illustrates a race condition: the correctness of the result depends on the timing of interleaved operations. Synchronization mechanisms help coordinate access to shared resources. A lock may protect a critical section, while other designs use message exchange or atomic operations. These techniques must be selected and implemented carefully to avoid introducing new problems.",
+        "Virtualization of hardware resources allows a virtual machine to present an isolated computing environment with virtual devices and resources managed by a host or hypervisor. A virtual machine can run its own guest operating system. Containers typically isolate application environments while sharing the host kernel, though architectures vary and some container environments use other virtualization layers. Isolation is not absolute; configuration, system vulnerabilities and shared resources still matter. Resource limits and appropriate access controls remain important."
+      ]
+    },
+    {
+      "heading": "Access controls and maintenance",
+      "paragraphs": [
+        "Authentication concerns establishing the asserted identity of a user or service through an authorized mechanism. Authorization determines whether that identity or context is permitted to perform a particular action. An authenticated employee may still lack permission to delete another department's files. The operating system can enforce access controls using ownership, user and group information, permissions or other policy mechanisms. Privileged administrative operations should be restricted to authorized personnel. The principle of least privilege grants only the necessary authority for a defined responsibility.",
+        "System maintenance includes supported updates, configuration management, backup and recovery planning. Backups are copies maintained to support restoration under appropriate conditions. A synchronization service that replicates accidental deletion may not by itself provide a recoverable backup. An update may address security weaknesses, improve compatibility or change behavior; apply it through approved procedures with appropriate preparation and recovery options. Do not disable protective controls simply to improve a performance figure without authorization and an understanding of consequences.",
+        "Troubleshooting should start from a specific symptom. If opening a documented work file is slow, determine whether the delay affects every application or only one, local or network files, and whether storage, network, memory or CPU indicators change during the problem. Record the system state and recent authorized changes. Use noninvasive checks first, save important work and avoid destructive actions. Compare observations against normal workload patterns and seek qualified support when symptoms suggest a hardware fault or restricted administrative problem.",
+        "The University of Wisconsin-Madison's freely accessible Operating Systems: Three Easy Pieces text provides further background on scheduling, memory and persistence. The numerical scheduling and shared-counter examples in this chapter are original illustrations for conceptual learning."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Distinguish a program and a process.",
+          "answer": "A program is stored instructions and associated data; a process is an executing instance with managed state and resources."
+        },
+        {
+          "question": "What is a thread?",
+          "answer": "A sequence of execution within a process, typically sharing some resources with other threads in that process."
+        },
+        {
+          "question": "Why can a processor run another task while one waits for storage?",
+          "answer": "The waiting task may not be runnable until input/output completes, so another ready activity can be scheduled."
+        },
+        {
+          "question": "Using the fictional first-come schedule A=4, B=2, C=3, calculate task C's initial waiting time.",
+          "answer": "A and B require six units before C starts, so C waits six."
+        },
+        {
+          "question": "What are the completion times for the stated round-robin schedule?",
+          "answer": "A finishes at eight, B at four and C at nine."
+        },
+        {
+          "question": "Calculate B's total waiting time under that round-robin model.",
+          "answer": "Completion four minus CPU service two equals two units."
+        },
+        {
+          "question": "Distinguish physical memory and an address space.",
+          "answer": "Physical memory is actual available hardware memory; an address space describes the addresses exposed to an execution context."
+        },
+        {
+          "question": "Does every page fault mean a software crash?",
+          "answer": "No. Some valid memory accesses require ordinary mapping or loading work; others indicate invalid or prohibited access."
+        },
+        {
+          "question": "Why should an uncertain driver be obtained through approved channels?",
+          "answer": "To reduce compatibility and security risks and follow organizational requirements."
+        },
+        {
+          "question": "Explain the race condition in the counter example.",
+          "answer": "Both activities read ten before either writes, so two increments may produce eleven instead of twelve."
+        },
+        {
+          "question": "Distinguish concurrency and parallelism.",
+          "answer": "Concurrency manages overlapping activities; parallelism involves simultaneous execution."
+        },
+        {
+          "question": "Why can a signed-in user still be denied access to a file?",
+          "answer": "Authentication establishes identity; authorization governs permitted actions."
+        },
+        {
+          "question": "Why is file synchronization not automatically a complete backup?",
+          "answer": "It may replicate deletions or corruption and may not retain a separately recoverable copy."
+        },
+        {
+          "question": "Propose an initial check for slowness affecting only network files.",
+          "answer": "Compare with local file behavior, record network conditions and consult approved support procedures before changing configurations."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What is the central role of an operating system?",
+      "options": [
+        "Coordinate resources and provide common services",
+        "Replace all application software",
+        "Guarantee no hardware failures",
+        "Store only pictures"
+      ],
+      "correct": 0,
+      "explanation": "The system manages hardware and supports executing applications."
+    },
+    {
+      "question": "What is a process?",
+      "options": [
+        "A printer cable",
+        "An executing program instance with managed state",
+        "A stored file name alone",
+        "A keyboard layout"
+      ],
+      "correct": 1,
+      "explanation": "A process is an execution context managed by the system."
+    },
+    {
+      "question": "Which term describes alternating execution between scheduled activities?",
+      "options": [
+        "File compression",
+        "Monitor calibration",
+        "Context switch",
+        "Data entry"
+      ],
+      "correct": 2,
+      "explanation": "Switching context preserves and changes execution state."
+    },
+    {
+      "question": "In the fictional first-come schedule, when does C finish?",
+      "options": [
+        "Four",
+        "Six",
+        "Eight",
+        "Nine"
+      ],
+      "correct": 3,
+      "explanation": "Four plus two plus three equals nine."
+    },
+    {
+      "question": "What is virtual memory?",
+      "options": [
+        "An abstraction managing address mappings and access",
+        "Guaranteed unlimited physical memory",
+        "The physical keyboard",
+        "A backup folder only"
+      ],
+      "correct": 0,
+      "explanation": "Virtual addresses and physical resources are related through mappings."
+    },
+    {
+      "question": "What is the role of a device driver?",
+      "options": [
+        "Write every user document",
+        "Support communication between system software and a device",
+        "Replace all memory",
+        "Eliminate every input error"
+      ],
+      "correct": 1,
+      "explanation": "Drivers handle device-related communication."
+    },
+    {
+      "question": "Which describes simultaneous execution on separate processing resources?",
+      "options": [
+        "File naming",
+        "Authentication",
+        "Parallelism",
+        "Storage cleanup"
+      ],
+      "correct": 2,
+      "explanation": "Parallel activity executes at the same time."
+    },
+    {
+      "question": "Which can result when shared counter updates are interleaved incorrectly?",
+      "options": [
+        "A guarantee of correct results",
+        "Automatic backup",
+        "Increased physical memory",
+        "A race condition and lost update"
+      ],
+      "correct": 3,
+      "explanation": "Timing-dependent access may produce incorrect shared state."
+    },
+    {
+      "question": "What determines whether an authenticated user can perform an operation?",
+      "options": [
+        "Authorization",
+        "Screen brightness",
+        "File color",
+        "Application popularity"
+      ],
+      "correct": 0,
+      "explanation": "Permission rules govern permitted actions."
+    },
+    {
+      "question": "What should a technician do before destructive changes?",
+      "options": [
+        "Delete files immediately",
+        "Gather relevant evidence, protect work and follow authorization procedures",
+        "Disable all controls",
+        "Install unverified software"
+      ],
+      "correct": 1,
+      "explanation": "Safe investigation reduces avoidable disruption."
+    }
+  ],
+  "summary": [
+    "Operating systems manage execution, memory, storage, devices and access.",
+    "Processes and threads represent execution, and scheduling balances competing resource demands.",
+    "Virtual memory, file systems and drivers provide abstractions over hardware.",
+    "Investigate problems using evidence, isolation principles and approved maintenance practices."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Follow an application through the operating system",
+      "lang": "en-US",
+      "transcript": "Hello, let's imagine you open a document while another program is downloading an authorized file. How can both activities make progress? The operating system manages the processor, memory and access to devices. When one process waits for storage, another ready activity may use the processor. Now picture a single processor core with two tasks. Task A needs four units of processor time and task B needs two. If we let A finish first, B waits four units before starting. If we give each task a turn of two units, B can start after only two units. A finishes later, but B receives an earlier response. This is why scheduling involves trade-offs. Here's a question. If we see several applications open together on a single core, are all of their instructions necessarily executing at the same instant? Pause. No. They may be concurrent through interleaving, without actually executing in parallel. Another common misconception is that virtual memory creates unlimited fast physical memory. It manages address mappings and helps isolate processes, but the hardware still has limits. When a computer is slow, observe the workload and relevant resources before changing settings. Save important work and use approved tools. Remember the three ideas: execution must be coordinated, memory must be managed, and saved information must be handled reliably. The operating system provides these services while enforcing appropriate access boundaries.",
+      "src": "audio/information-technology-012-01.mp3"
+    }
+  ]
+}
