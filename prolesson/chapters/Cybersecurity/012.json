@@ -1,0 +1,429 @@
+{
+  "title": "Threat Modeling — Core Concepts and Terminology",
+  "subtitle": "Reasoning systematically about security risks during system design",
+  "objectives": [
+    "Define assets, threats, vulnerabilities, controls, exposure, trust boundaries and residual risk.",
+    "Describe a system through a simplified data flow diagram and identify security-relevant assumptions.",
+    "Apply a defensive threat classification method and prioritize findings with documented reasoning.",
+    "Connect proposed mitigations to verification activities and review the threat model when the design changes."
+  ],
+  "sections": [
+    {
+      "heading": "Purpose and scope of threat modeling",
+      "paragraphs": [
+        "Threat modeling is an organized way to reason about how a system might fail to protect information, services or other valuable resources. It supports design decisions before a system is built and helps teams reconsider risks as the design evolves. Rather than treating security as a list of universal settings, a threat model asks what is being protected, which parts of the system interact, what undesirable events could occur, what should be done about them and how the team will know that its decisions are effective.",
+        "Consider a fictional organization with an online workspace where members submit course assignments and reviewers return feedback. The organization wants members to access their own documents, reviewers to access assigned work, and authorized administrators to maintain the service. A threat model can help the team decide how to separate those roles, retain necessary records and ensure that the service remains usable. This is a defensive analysis of design requirements; it is not a guide to attacking a real workspace.",
+        "Threat modeling is not a substitute for security testing, operational monitoring or a security incident response plan. A diagram may correctly describe the intended design but miss an unexpected implementation defect. Testing may reveal defects in actual code but fail to establish whether the design meets all relevant security objectives. Operational controls can detect problems after launch, but some problems are better avoided through an early architectural decision. These activities complement one another. A model is valuable because it makes the system's assumptions explicit and gives several participants a common basis for discussing them."
+      ]
+    },
+    {
+      "heading": "Core terms and relationships",
+      "paragraphs": [
+        "An asset is something that has value to the organization or the people who rely on it. In the assignment workspace, submitted documents, reviewer decisions, access permissions and the availability of the submission function are all assets. An asset need not be a file. A process that assigns documents to the correct reviewer can also be essential because errors may expose private work or disrupt the service.",
+        "A threat is a potential cause of an adverse event affecting an asset. A vulnerability is a weakness that could make such an event possible or more likely. For example, unauthorized disclosure is a potential adverse event; insufficient separation of access permissions could be a vulnerability that makes disclosure possible. A control is a measure designed to reduce risk by preventing, detecting, responding to or limiting the effects of an adverse event. A control can be technical, procedural or organizational. An assumption is something treated as true for the purposes of the model. If a team assumes that a third party checks every permission change, it should identify who actually performs that check and what evidence supports the assumption.",
+        "Risk concerns the possibility and significance of harm arising in a particular context. A threat that has serious consequences but is difficult to realize may require a different response from a frequent event that causes modest disruption. Risk assessments should account for the system's purpose and affected people, not just the technical difficulty of a scenario."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Concept",
+            "Meaning",
+            "Defensive example in assignment workspace"
+          ],
+          "rows": [
+            [
+              "Asset",
+              "Something of value requiring protection",
+              "Private student submissions"
+            ],
+            [
+              "Threat",
+              "Potential cause of an adverse event",
+              "Unauthorized disclosure of submissions"
+            ],
+            [
+              "Vulnerability",
+              "Weakness in design, implementation or process",
+              "An unclear separation of reviewer responsibilities"
+            ],
+            [
+              "Control",
+              "Measure reducing risk",
+              "Enforced document access rules verified before release"
+            ],
+            [
+              "Exposure",
+              "Degree to which an asset is accessible to relevant interactions",
+              "A submission service reachable by registered users"
+            ],
+            [
+              "Trust boundary",
+              "Point where assumptions about authority or control change",
+              "Transition between external user interface and internal processing"
+            ],
+            [
+              "Impact",
+              "Consequence if an adverse event occurs",
+              "Loss of confidentiality or disrupted assessment"
+            ],
+            [
+              "Residual risk",
+              "Risk remaining after measures are applied",
+              "Some interruption remains possible despite backup arrangements"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Security objectives and unwanted events",
+      "paragraphs": [
+        "Confidentiality refers to preventing unauthorized disclosure of information. Integrity concerns preserving information and operations against unauthorized or improper alteration. Availability concerns ensuring that authorized users can access resources and services when needed. These objectives are commonly discussed together as confidentiality, integrity and availability. Additional objectives may include accountability, authenticity, privacy and safety depending on the system.",
+        "Think of a summary of reviewer feedback. Confidentiality matters if it contains private performance information. Integrity matters because a misleading or altered assessment could influence a member's progression. Availability matters if members need feedback before an upcoming deadline. Treating every asset as only confidential misses these distinct consequences. Security objectives should be written in terms of people and processes affected. A meaningful integrity objective might state that only an assigned, authorized reviewer can finalize feedback and that the record preserves who finalized it. This communicates something testable rather than merely announcing that integrity is important.",
+        "A threat model should also consider the value of avoiding unnecessary collection and retention of data. If a workspace does not need documents from an unrelated activity, excluding those documents from the service reduces the information requiring protection. A model can examine how a field is collected, where it is stored, who needs it, and when it is no longer required. This is particularly useful when multiple teams maintain different parts of a system."
+      ]
+    },
+    {
+      "heading": "System description and data flows",
+      "paragraphs": [
+        "A data flow diagram is a simple representation of where information originates, how it moves between components and where it is stored or processed. It need not include every implementation detail. It should include sufficient information to discuss the security objectives that apply to the model. A common vocabulary uses external entities, processes, data stores and data flows. An external entity may be a person or another system outside the modeled service. A process transforms or handles information. A data store retains it. A data flow indicates a movement of information, including the direction of that movement.",
+        "Suppose the fictional assignment service has a member browser, a reviewer browser, a submission process, a review process, a document store and an activity record store. The member sends a submission to the submission process, which records the document and its ownership. The reviewer requests assigned work through the review process, which consults the relevant permissions and returns only authorized content. The review process also records changes to feedback. These descriptions establish intended behavior, not proof that it has been implemented correctly.",
+        "A trust boundary marks a change in assumptions about authority, ownership, execution environment or administration. Crossing a boundary calls attention to a transition where the receiving side needs to make decisions about the incoming information. A browser may be operated by a registered member, but the system must still verify that the requested action is allowed. Likewise, a separate document storage service may have its own administration and permission system. The team should define which checks happen at which boundary and avoid assuming that an upstream component has already made every decision correctly.",
+        "The attack surface is the set of points or interfaces through which a system can interact with actors and other systems in security-relevant ways. The term does not identify a defect by itself. In the workspace, relevant interfaces may include submission, document retrieval, reviewer assignment and administrative configuration. The model records why each interface exists, its expected users and the security property that it must preserve. Interfaces that are unnecessary for the intended service are candidates for removal or restriction."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Diagram element",
+            "Fictional example",
+            "Security question"
+          ],
+          "rows": [
+            [
+              "External entity",
+              "Registered member",
+              "What actions should this role be allowed to perform?"
+            ],
+            [
+              "Process",
+              "Review service",
+              "How are document assignment and finalization permissions determined?"
+            ],
+            [
+              "Data store",
+              "Document repository",
+              "What protects files and prevents unintended access?"
+            ],
+            [
+              "Data flow",
+              "Feedback delivered to member",
+              "How is the recipient confirmed and the information protected?"
+            ],
+            [
+              "Trust boundary",
+              "Application to separately administered storage",
+              "Which component is responsible for enforcing each decision?"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Classifying potential adverse events",
+      "paragraphs": [
+        "STRIDE is one established mnemonic for considering categories of threats. It provides prompts for a defensive design discussion rather than a complete inventory of all risks. The letters represent spoofing (identity), tampering (improper changes), repudiation (accountability), information disclosure (confidentiality), denial of service (availability) and elevation of privilege (authority). The team should describe a specific unwanted outcome in its own system instead of merely writing one category name next to each component. Some findings overlap categories. Privacy and broader harms may also require additional analysis, because a taxonomy is a thinking aid rather than a guarantee of coverage.",
+        "For the fictional workspace, the review team might identify an information disclosure concern involving assignment documents visible to unassigned reviewers. A tampering concern might involve an improperly changed final review decision. A repudiation concern might involve the inability to establish whether a review was actually finalized by the designated responsible person. These are consequences the designers want to avoid. They are not instructions for causing those outcomes. For each, the team should ask which authorized behaviors the service needs, what security property protects those behaviors and what evidence will show that protections remain effective.",
+        "Least privilege is the principle of granting the authority needed for an intended task without unnecessary additional powers. A reviewer who can read assigned documents and provide feedback does not necessarily need to alter user accounts or system settings. Separation of duties is a related organizational principle: different responsibilities may be assigned to different actors so that critical actions are subject to appropriate checks. The right combination depends on the service's operational needs. Too much unnecessary authority increases possible harm, whereas insufficient authority may prevent legitimate work."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "STRIDE category",
+            "Broad concern",
+            "Corresponding defensive objective"
+          ],
+          "rows": [
+            [
+              "Spoofing",
+              "A party is incorrectly accepted as another identity",
+              "Authenticate identities appropriately"
+            ],
+            [
+              "Tampering",
+              "Information or system state is improperly changed",
+              "Enforce authorized changes and preserve integrity"
+            ],
+            [
+              "Repudiation",
+              "Important actions cannot be reliably attributed or accounted for",
+              "Maintain appropriate trustworthy accountability records"
+            ],
+            [
+              "Information disclosure",
+              "Protected information reaches an unauthorized party",
+              "Enforce confidentiality and minimize exposure"
+            ],
+            [
+              "Denial of service",
+              "Legitimate access to a function is disrupted",
+              "Preserve availability and support recovery"
+            ],
+            [
+              "Elevation of privilege",
+              "A party receives authority beyond its legitimate role",
+              "Enforce role boundaries and least privilege"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Prioritizing findings and choosing controls",
+      "paragraphs": [
+        "A risk register can record a unique finding identifier, affected asset, adverse event, relevant design weakness or uncertainty, impact, likelihood estimate, proposed response, responsible owner and review status. Impact describes the expected consequence of the adverse event in context. Likelihood is an estimate of how plausible the event is within the model's scope and assumptions. Both judgments are uncertain and should be reexamined when evidence changes.",
+        "For classroom practice, use a simple illustrative scale from one to three: one means low, two moderate and three high. Multiply impact by likelihood to obtain a discussion score. A score of two times three equals six. This method does not establish precise probability or financial loss, and equal numerical results may have substantially different implications. High-impact risks deserve attention even when the team believes likelihood is low. Do not use arbitrary numerical cutoffs as a substitute for judgment, applicable requirements or the organization's established risk process.",
+        "These ratings are fictional and depend on circumstances. A brief outage during a mandatory submission deadline could have greater impact than the interruption in the table. Likewise, retaining additional data could increase the consequences of accidental disclosure. Evaluating risk involves revisiting the assumptions underlying each rating rather than assuming that a table of scores remains true forever.",
+        "A preventive control seeks to stop an unwanted event; a detective control helps identify an event or condition; a corrective or recovery control helps restore acceptable operation. In the workspace example, permission enforcement is preventive, appropriate alerts on unexpected changes can support detection, and a tested restoration process supports recovery. No single control addresses every security objective. A backup may restore a lost document but cannot undo an unauthorized disclosure that already occurred. Select controls that correspond to the actual unwanted outcome."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Finding",
+            "Impact",
+            "Likelihood",
+            "Illustrative score",
+            "Response to consider"
+          ],
+          "rows": [
+            [
+              "Review document access exceeds assigned role",
+              "3",
+              "2",
+              "6",
+              "Enforce role and assignment checks; verify expected access outcomes"
+            ],
+            [
+              "Short interruption during a flexible work period",
+              "1",
+              "2",
+              "2",
+              "Monitor service and confirm basic recovery procedures"
+            ],
+            [
+              "Finalized feedback record improperly changed",
+              "3",
+              "1",
+              "3",
+              "Constrain finalization and preserve appropriate change records"
+            ],
+            [
+              "Necessary document lost during a storage incident",
+              "3",
+              "2",
+              "6",
+              "Establish backup and tested restoration arrangements"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Verification, ownership and maintenance",
+      "paragraphs": [
+        "A proposed mitigation should be linked to observable evidence. For example, if the design requires reviewers to access only assigned documents, a verification plan should demonstrate in an authorized test environment that expected authorized actions succeed and actions outside the intended role are denied. Test cases need controlled fictional records and documented expected results. The model should specify the security requirement, responsible component and acceptance criterion, instead of recording the vague phrase access checked. Implementation reviewers and authorized testers can then evaluate the relevant behavior.",
+        "A record of successful tests is useful evidence but does not establish that all possible cases are covered. Include the roles and circumstances tested, the scope of the evidence, unresolved uncertainties and the date or version of the design. Threat-model review also involves comparing the current implementation and architecture with the assumptions in the original model. A newly added notification service might send information to additional recipients, introducing a data flow and perhaps a new trust boundary. A revised role definition might change who can view or approve a record. These changes deserve analysis before release.",
+        "Residual risk is the risk that remains after controls are considered or implemented. It should be documented with a clear description of the limitations that remain. The responsible decision maker may accept the risk in accordance with organizational requirements, request further treatment or decide not to proceed with the risky activity. An implementation team should not quietly label a finding as closed simply because a mitigation has been proposed. Distinguish proposed, implemented, verified and accepted states.",
+        "For continued learning, the OWASP Developer Guide's threat modeling section describes the design-oriented activity and its main questions. The OWASP Threat Modeling Process also presents classification approaches including STRIDE. This chapter's fictional workspace, risk scores and examples are original instructional illustrations rather than representations of a particular real service."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Identify two assets in an online workspace that are not documents.",
+          "answer": "The availability of the submission process and the integrity of reviewer assignment permissions are two examples."
+        },
+        {
+          "question": "Distinguish threat and vulnerability in the statement \"Private feedback might reach an unintended recipient because recipient permissions are not clearly defined.\"",
+          "answer": "The potential unwanted disclosure is the threat scenario; unclear recipient permissions describe the possible weakness."
+        },
+        {
+          "question": "What security objective is implicated if a member cannot retrieve feedback before an important deadline?",
+          "answer": "Availability, because an authorized person cannot access a needed service in time."
+        },
+        {
+          "question": "A team decides to omit an unnecessary personal information field. How can this reduce risk?",
+          "answer": "It reduces the amount of information collected, retained and potentially exposed."
+        },
+        {
+          "question": "Name the data flow when a reviewer submits feedback to the review process.",
+          "answer": "Feedback moves from the reviewer interface into the review process; relevant authorization and integrity requirements should be identified."
+        },
+        {
+          "question": "Why might an application and a separately administered storage service form a trust boundary?",
+          "answer": "Responsibility for administration or enforcement changes, so assumptions about authority and protection need explicit checking."
+        },
+        {
+          "question": "Classify improper alteration of a finalized feedback record under STRIDE.",
+          "answer": "Tampering, because protected information or state would be changed improperly."
+        },
+        {
+          "question": "Classify loss of access for legitimate users during an important event.",
+          "answer": "Denial of service, because the unwanted outcome is disruption of availability."
+        },
+        {
+          "question": "A reviewer needs to read assigned work but not manage accounts. Which principle applies?",
+          "answer": "Least privilege: grant only the authority needed for the reviewer role."
+        },
+        {
+          "question": "Using the illustrative scoring method, calculate a rating with impact three and likelihood two.",
+          "answer": "Three multiplied by two equals six; the rating is a discussion aid and should be supported by reasoning."
+        },
+        {
+          "question": "Explain why a backup does not resolve confidentiality loss.",
+          "answer": "Restoring a copy does not remove information from unauthorized recipients or reverse disclosure."
+        },
+        {
+          "question": "Write a verification criterion for document access boundaries.",
+          "answer": "In an authorized test environment with fictional records, a reviewer can access assigned documents and cannot access records outside the intended assignment."
+        },
+        {
+          "question": "A notification service is introduced after the original model was approved. What should the team revisit?",
+          "answer": "Update the data flows, recipients, trust boundaries, information needs, security objectives and associated controls."
+        },
+        {
+          "question": "What information should accompany acceptance of a residual risk?",
+          "answer": "Describe the remaining risk, evidence and assumptions, appropriate responsible decision maker and any monitoring or review conditions."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What is the main purpose of threat modeling?",
+      "options": [
+        "Identify and address potential security harms in the context of the system",
+        "Guarantee that software has no defects",
+        "Replace every security test",
+        "Assess only the financial cost of hardware"
+      ],
+      "correct": 0,
+      "explanation": "The model supports context-specific security decisions."
+    },
+    {
+      "question": "Which item is an asset?",
+      "options": [
+        "A slogan about software",
+        "The integrity of reviewer decisions",
+        "The name of a threat category",
+        "An arbitrary score without meaning"
+      ],
+      "correct": 1,
+      "explanation": "Decisions may affect people and require protection."
+    },
+    {
+      "question": "Which term identifies a weakness that might allow an unwanted event?",
+      "options": [
+        "Trust boundary",
+        "Residual risk",
+        "Vulnerability",
+        "Recovery objective"
+      ],
+      "correct": 2,
+      "explanation": "A vulnerability is a weakness relevant to the threat scenario."
+    },
+    {
+      "question": "What security objective relates to unauthorized disclosure?",
+      "options": [
+        "Availability",
+        "Scheduling",
+        "Performance measurement",
+        "Confidentiality"
+      ],
+      "correct": 3,
+      "explanation": "Confidentiality protects information from improper disclosure."
+    },
+    {
+      "question": "What does a data flow diagram describe?",
+      "options": [
+        "Entities, processes, data stores and movements of information",
+        "Only the colors of the interface",
+        "Staff holiday schedules",
+        "All future defects with certainty"
+      ],
+      "correct": 0,
+      "explanation": "It makes interactions and information movement explicit."
+    },
+    {
+      "question": "Which STRIDE category concerns excess authority?",
+      "options": [
+        "Repudiation",
+        "Elevation of privilege",
+        "Tampering",
+        "Denial of service"
+      ],
+      "correct": 1,
+      "explanation": "Excess privilege violates intended role boundaries."
+    },
+    {
+      "question": "What is a preventive control?",
+      "options": [
+        "A record that only documents an outage afterward",
+        "A list of unrelated features",
+        "A measure designed to prevent an unwanted event",
+        "A promise that all risk disappears"
+      ],
+      "correct": 2,
+      "explanation": "Preventive measures aim to stop the unwanted event."
+    },
+    {
+      "question": "On an illustrative scale, impact three times likelihood three gives what score?",
+      "options": [
+        "Two",
+        "Six",
+        "Eight",
+        "Nine"
+      ],
+      "correct": 3,
+      "explanation": "Multiplication gives nine, subject to the method's limitations."
+    },
+    {
+      "question": "What should a mitigation's verification criterion establish?",
+      "options": [
+        "Observable intended security behavior within a defined test scope",
+        "A claim that every possible event has been eliminated",
+        "The number of words in the model",
+        "The personal preference of the reviewer"
+      ],
+      "correct": 0,
+      "explanation": "Evidence must be tied to the security requirement and test scope."
+    },
+    {
+      "question": "When should a model be reviewed?",
+      "options": [
+        "Only once in the life of a service",
+        "When relevant architecture, data flows, roles or assumptions change",
+        "Only after all staff leave",
+        "Never once a diagram exists"
+      ],
+      "correct": 1,
+      "explanation": "Changes may introduce new risks or invalidate assumptions."
+    }
+  ],
+  "summary": [
+    "Threat modeling documents valuable assets, unwanted events, weaknesses and design assumptions.",
+    "Data flow diagrams and trust boundaries help teams reason about the system's interactions.",
+    "STRIDE prompts defensive analysis of several important security concerns.",
+    "Prioritize findings, select relevant measures, verify behavior and document remaining risk."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Threat modeling from a defender's perspective",
+      "lang": "en-US",
+      "transcript": "Let's look at threat modeling as a small design workshop. Imagine that you are building a library website for members. Before you write the code, ask what you need to protect. A member's borrowing records matter. So does the accuracy of the catalogue and the ability to use the service. Now choose one interaction. A member requests their own borrowing record. The service should determine whether the request is authorized before it returns the information. Why is that important? Because the browser and the service do not have identical responsibilities. You can mark that transition on a diagram and discuss which component makes the permission decision. This is a useful place to consider a confidentiality threat. Now pause and think about a different scenario. If a record is changed improperly, which security objective is most directly affected? The answer is integrity. A common mistake is to propose the same control for every concern. For instance, restoring a backup might recover a lost record, but it cannot take back information already disclosed to an unintended recipient. Choose measures that address the specific outcome. Then ask how you will verify the relevant rule using fictional records in an authorized test environment. Finally, document what remains uncertain and who is responsible for the next action. Remember the practical sequence: understand the system, identify the possible harm, choose a suitable defense and check whether it actually meets the requirement.",
+      "src": "audio/cybersecurity-012-01.mp3"
+    }
+  ]
+}

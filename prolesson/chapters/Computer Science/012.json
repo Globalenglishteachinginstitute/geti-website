@@ -1,0 +1,449 @@
+{
+  "title": "Programming Fundamentals — Core Concepts and Terminology",
+  "subtitle": "Reading, tracing and testing small programs with precise vocabulary",
+  "objectives": [
+    "Distinguish algorithms, programs, source code, runtime behavior and data types.",
+    "Explain identifiers, values, expressions, assignments, control flow and functions.",
+    "Trace a small program using example inputs and predict its output.",
+    "Identify syntax, runtime and logic errors and design meaningful tests."
+  ],
+  "sections": [
+    {
+      "heading": "Programs, algorithms and execution",
+      "paragraphs": [
+        "Programming is the process of expressing a sequence of computational operations in a form that a computing system can execute. An algorithm is a method for solving a class of problems through defined steps. A program is an implementation that expresses one or more algorithms, often with input, output and supporting operations. For instance, an algorithm for finding the largest item in a nonempty list might retain the first value as the current maximum, compare each remaining value with it and update the maximum when a larger value appears. This method can be expressed in Python, JavaScript or other languages.",
+        "Source code is the text produced using a programming language's rules. Syntax determines which arrangements of symbols are valid. Semantics concerns what those arrangements mean when executed. The statement total = 5 + 7 is syntactically recognizable in Python and binds the name total to the resulting integer twelve. The expression 5 + 7 is evaluated to produce a value; assigning that value to a name allows later code to refer to it. In Python, assignment is not a mathematical assertion that every occurrence of total remains equal to twelve forever. A later assignment can rebind the name to a new value.",
+        "Different language implementations process source code in different ways. A compiler translates code into another representation; an interpreter executes a representation according to defined behavior. Many implementations combine compilation and interpretation, so do not assume that every language belongs exclusively to one category. Runtime refers to the period and environment in which the program executes. A program can have valid syntax but encounter a runtime error when a particular operation is attempted.",
+        "A specification describes what a program should do, including the expected inputs, outputs and constraints. An implementation describes how it does so. Separating them is important because a program can run successfully and still fail to satisfy its specification. If a program for calculating the total cost of three items adds only two, it may execute without complaint while producing the wrong result."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Core term",
+            "Meaning",
+            "Example"
+          ],
+          "rows": [
+            [
+              "Algorithm",
+              "A defined problem-solving method",
+              "Compare list values to find the largest"
+            ],
+            [
+              "Source code",
+              "Text expressed in a programming language",
+              "total = 5 + 7"
+            ],
+            [
+              "Syntax",
+              "Structural rules of a language",
+              "Required colon after a Python if condition"
+            ],
+            [
+              "Semantics",
+              "Meaning of valid language constructs",
+              "Addition evaluates to a numerical result"
+            ],
+            [
+              "Runtime",
+              "Execution context and behavior",
+              "A division operation occurs during execution"
+            ],
+            [
+              "Specification",
+              "Required behavior",
+              "Return the total of all valid item quantities"
+            ],
+            [
+              "Implementation",
+              "Concrete program that realizes behavior",
+              "A loop accumulating quantities"
+            ],
+            [
+              "Test case",
+              "Defined input and expected result or property",
+              "Quantities 4 and 6 should produce 10"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Values, types, names and expressions",
+      "paragraphs": [
+        "A value is a piece of data used by a program. Data types determine or describe the kinds of operations that are meaningful for values. Common introductory Python types include int for integers, float for floating-point numbers, str for text, bool for truth values, list for ordered mutable sequences and dict for key-value mappings. Language details vary, so learn the rules of the language being used rather than assume that all languages handle types identically.",
+        "An identifier is a name used to refer to an entity in code, such as a variable or function. Python names such as item_count and total_cost communicate intent better than unrelated single letters in most application code. A name can reference an integer, string, list, function or another object. A literal is a notation that directly describes a value, such as 8, \"desk\", or True. An expression evaluates to a value. In Python, quantity * unit_price evaluates to a product based on the values currently referenced by those names.",
+        "Assignment changes the binding of a name or places a value into an assignable location. Compare count = 3 and count = count + 1. In the second statement, Python evaluates the right side using the existing value of count, calculates four, and then binds count to that new value. The statement is meaningful in programming even though the same equation would not be generally true in ordinary algebra. An equality comparison uses two equals signs in Python, as in count == 4. Confusing assignment with comparison is a common source of errors, although exact behavior differs between languages.",
+        "Operators act on operands. Arithmetic operators include addition, subtraction and multiplication. Comparison operators evaluate relationships such as equality and ordering, producing Boolean results in typical introductory Python examples. Logical operators combine or negate conditions; for example, quantity > 0 and quantity <= 100 checks two bounds. Parentheses can make the intended grouping explicit. Not every operation is appropriate for every type: adding two Python strings concatenates their text, while adding two integers performs numerical addition.",
+        "Input validation checks whether data meet specified expectations before they are used. For instance, an application receiving a quantity as text must determine whether that text represents an acceptable whole number and whether the converted value lies inside the permitted range. Conversion alone is not sufficient if negative quantities are forbidden. Conversely, the text \"5\" is not intrinsically wrong; it may be the expected representation at the input boundary. The program's specification determines the required conversion and constraints.",
+        "Floating-point representations have finite precision. Some decimal fractions cannot be represented exactly as binary floating-point values. This can produce very small rounding differences in calculations. Do not assume that every exact decimal comparison works as expected. For money or other decimal-sensitive operations, choose an appropriate representation and rounding rules rather than casually using binary floating point. This introductory lesson uses whole-number quantities to keep the examples focused."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Python representation",
+            "Type or category",
+            "Example interpretation"
+          ],
+          "rows": [
+            [
+              "12",
+              "int literal",
+              "A whole number"
+            ],
+            [
+              "2.5",
+              "float literal",
+              "A floating-point approximation to a number"
+            ],
+            [
+              "\"12\"",
+              "str literal",
+              "Two text characters, not an integer"
+            ],
+            [
+              "True",
+              "bool literal",
+              "A truth value"
+            ],
+            [
+              "[4, 7, 9]",
+              "list literal",
+              "An ordered collection of three values"
+            ],
+            [
+              "{\"room\": 3}",
+              "dict literal",
+              "A mapping from a key to a value"
+            ],
+            [
+              "count + 1",
+              "Expression",
+              "Computes a value from an existing name"
+            ],
+            [
+              "count = 0",
+              "Assignment statement",
+              "Binds the name to zero"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Control flow and state",
+      "paragraphs": [
+        "Control flow determines which operations execute and in what order. Sequential execution follows a series of statements; selection chooses among alternative paths; iteration repeats operations according to a condition or sequence. A condition is an expression used to decide which path is taken. In Python, a conditional begins with if and may include elif or else. Indentation identifies the statements belonging to each block.",
+        "Consider a simple procedure that checks whether an order fits a limit of ten units. If the quantity is at most ten and greater than zero, return \"accepted\". Otherwise, return \"review\". A quantity of ten must be included because the specification says at most ten. Using quantity < 10 would exclude an authorized boundary value. Boundary tests are useful because an implementation may work for familiar inputs while failing at the precise edge of a rule.",
+        "A loop repeats a block. A for loop in Python can visit values in a sequence. A while loop continues while its condition remains true. Each iteration is one execution of the repeated block. An accumulator keeps an evolving result, such as the sum of numbers seen so far. A counter tracks how many events occurred. Both must be initialized appropriately and updated in the correct place.",
+        "Imagine a list containing 4, 0, 7 and 3. Suppose the purpose is to calculate the sum and count of values greater than zero. Begin with total zero and count zero. For each value, add it to total and increment count only if it is positive. After processing four, total is four and count is one. Zero changes neither. Seven increases total to eleven and count to two. Three increases total to fourteen and count to three.",
+        "A trace table records intermediate program state so learners can reason about execution. If count is incremented outside the conditional block, the result would incorrectly count zero as an accepted positive value. If total is initialized inside the loop, each iteration may discard earlier accumulated values. These are logic errors: the code might be syntactically valid and execute, but produce an incorrect result. A loop termination condition also needs attention. A while loop designed to increase a counter until it reaches five must update the counter appropriately, or it may continue indefinitely."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Iteration",
+            "Current value",
+            "Is value positive?",
+            "Total after step",
+            "Count after step"
+          ],
+          "rows": [
+            [
+              "Before loop",
+              "None",
+              "Not evaluated",
+              "0",
+              "0"
+            ],
+            [
+              "1",
+              "4",
+              "Yes",
+              "4",
+              "1"
+            ],
+            [
+              "2",
+              "0",
+              "No",
+              "4",
+              "1"
+            ],
+            [
+              "3",
+              "7",
+              "Yes",
+              "11",
+              "2"
+            ],
+            [
+              "4",
+              "3",
+              "Yes",
+              "14",
+              "3"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Functions and decomposition",
+      "paragraphs": [
+        "A function packages behavior that can be called by name. Parameters are names used in a function definition to receive input values; arguments are the actual values supplied by a call. A return statement provides a result to the caller and ends that function invocation. Printing a value displays information, but printing is not the same as returning that value for later computation. A function may also have side effects, which are observable changes beyond its returned result, such as modifying a list or writing a file.",
+        "Decomposition means dividing a larger problem into manageable responsibilities. A program that prepares an equipment inventory might separately validate item data, calculate quantities and format the report. Each responsibility can then be tested and revised without unnecessarily changing the rest of the program. A well-designed function should have a clear purpose and documented assumptions. It should not silently depend on unrelated external state unless that dependence is part of its contract.",
+        "Imagine a Python function named positive_total with parameter values. Its instructions are: initialize total and count to zero; loop through values; if a value is greater than zero, add it to total and increase count; return total and count as a tuple. For the argument [4, 0, 7, 3], the expected returned tuple is (14, 3). In executable Python, the definition uses def positive_total(values):, then indented assignment statements, a for value in values: block, an indented if value > 0: block containing total += value and count += 1, and finally return total, count aligned with the initial assignments within the function. This indentation determines which operations repeat and which happen after the loop.",
+        "The function's specification for this example accepts a list of integers and ignores nonpositive integers. An empty list returns zero for both fields. Invalid types, such as arbitrary descriptive strings, are outside the stated contract; an application using the function should validate input or define an explicit behavior for those cases. The distinction between an empty valid sequence and an invalid input helps callers handle results correctly."
+      ]
+    },
+    {
+      "heading": "Bugs, exceptions and testing",
+      "paragraphs": [
+        "A bug is a defect in program behavior or implementation. A syntax error prevents code from being parsed as required; a runtime exception occurs when execution encounters a condition represented by an exception, such as dividing an integer by zero or accessing an out-of-range list index in Python. A logic error occurs when execution produces behavior that differs from the intended specification. These categories can overlap in their effects, but identifying them helps choose a debugging method.",
+        "Debugging is the systematic process of investigating and correcting defects. First reproduce the failure with a known input. Then compare the observed result with the expected result, inspect the relevant intermediate values and narrow down the responsible operation. Avoid randomly changing many parts of the program at once. Make a targeted change and rerun both the failing example and related tests. A regression test checks that a previously working behavior continues to work after a change.",
+        "Exceptions can allow a program to signal and handle invalid situations. In Python, a try block can contain operations that might raise an anticipated exception, and an except clause can handle specified exception types. Catching every exception and returning a seemingly successful value can hide failures. For example, replacing every invalid quantity with zero might make an inventory report appear complete when data have actually been lost. Handle expected errors transparently, and ensure the caller can distinguish a valid zero from an unsuccessful operation.",
+        "A test suite is a collection of such cases. Passing these tests increases confidence but does not establish that the program handles every possible input or satisfies unrelated requirements. Test coverage describes which parts, paths or conditions have been exercised according to the measurement used. Coverage alone cannot prove that assertions are meaningful: a test can execute a line without checking its result. Review the expected outcomes and the specification as well as the coverage."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Test for positive_total",
+            "Input",
+            "Expected result",
+            "Reason"
+          ],
+          "rows": [
+            [
+              "Typical mixed list",
+              "[4, 0, 7, 3]",
+              "(14, 3)",
+              "Verify addition and counting"
+            ],
+            [
+              "Empty list",
+              "[]",
+              "(0, 0)",
+              "Verify initialization and no iterations"
+            ],
+            [
+              "Nonpositive only",
+              "[-2, 0, -5]",
+              "(0, 0)",
+              "Verify exclusion condition"
+            ],
+            [
+              "Single positive",
+              "[8]",
+              "(8, 1)",
+              "Verify smallest nonempty positive case"
+            ],
+            [
+              "Repeated positive",
+              "[2, 2, 2]",
+              "(6, 3)",
+              "Verify each occurrence is counted"
+            ],
+            [
+              "Boundary around zero",
+              "[-1, 0, 1]",
+              "(1, 1)",
+              "Verify strict greater-than condition"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [
+        "For further language details, consult the Python Tutorial at docs.python.org/3/tutorial/ and the Python documentation for built-in types and exceptions. Examples in this lesson are original."
+      ],
+      "exercises": [
+        {
+          "question": "Distinguish an algorithm from a program.",
+          "answer": "An algorithm defines a method; a program implements behavior in executable form."
+        },
+        {
+          "question": "Identify the type of \"25\" in Python.",
+          "answer": "It is a string, not an integer."
+        },
+        {
+          "question": "What does count = count + 1 do if count initially equals 7?",
+          "answer": "It evaluates the old value plus one and binds count to 8."
+        },
+        {
+          "question": "What is the purpose of count == 8?",
+          "answer": "It compares count with 8 and produces a Boolean result."
+        },
+        {
+          "question": "A limit allows at most 10 units. Which comparison includes the boundary?",
+          "answer": "quantity <= 10, together with any required lower-bound check."
+        },
+        {
+          "question": "Trace positive_total for [2, -1, 5].",
+          "answer": "After 2: total 2, count 1; after -1 unchanged; after 5: total 7, count 2. Return (7, 2)."
+        },
+        {
+          "question": "Trace positive_total for an empty list.",
+          "answer": "The loop never runs; initial values remain zero, giving (0, 0)."
+        },
+        {
+          "question": "Distinguish parameters from arguments.",
+          "answer": "Parameters are names in the definition; arguments are supplied values in a call."
+        },
+        {
+          "question": "Why distinguish printing from returning?",
+          "answer": "Printing displays output; returning gives a result to the caller for further use."
+        },
+        {
+          "question": "Classify division by zero during Python execution.",
+          "answer": "It raises a runtime exception, ZeroDivisionError."
+        },
+        {
+          "question": "A program calculates the sum but incorrectly ignores the last positive item. What kind of problem is likely?",
+          "answer": "A logic error relative to the intended specification."
+        },
+        {
+          "question": "Give a boundary test for counting positive integers.",
+          "answer": "Input [-1, 0, 1] should return (1, 1)."
+        },
+        {
+          "question": "Why rerun previous tests after correcting a bug?",
+          "answer": "To detect regressions in behavior that previously worked."
+        },
+        {
+          "question": "What should a program do when an input violates its contract?",
+          "answer": "Follow a defined error-handling or validation process rather than silently return misleading results."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "Which concept describes a problem-solving method independent of one implementation?",
+      "options": [
+        "Algorithm",
+        "Runtime",
+        "Literal",
+        "Exception"
+      ],
+      "correct": 0,
+      "explanation": "An algorithm specifies the procedure for a class of problems."
+    },
+    {
+      "question": "Which Python expression produces an integer result with two integer operands?",
+      "options": [
+        "\"2\" + \"3\"",
+        "2 + 3",
+        "\"2\"",
+        "True and False"
+      ],
+      "correct": 1,
+      "explanation": "Integer addition yields five."
+    },
+    {
+      "question": "What is a parameter?",
+      "options": [
+        "A compiler error",
+        "Every program output",
+        "A name declared in a function definition to receive a value",
+        "An unrelated comment"
+      ],
+      "correct": 2,
+      "explanation": "Parameters describe inputs in the function definition."
+    },
+    {
+      "question": "What does a conditional do?",
+      "options": [
+        "Always repeats forever",
+        "Converts every value to text",
+        "Deletes the program",
+        "Selects execution according to a condition"
+      ],
+      "correct": 3,
+      "explanation": "Selection determines which branch runs."
+    },
+    {
+      "question": "What is returned by positive_total([0, 2, -1, 3])?",
+      "options": [
+        "(5, 2)",
+        "(4, 5)",
+        "(0, 4)",
+        "(5, 4)"
+      ],
+      "correct": 0,
+      "explanation": "Two positive values sum to five."
+    },
+    {
+      "question": "Which is a syntax issue in Python?",
+      "options": [
+        "Incorrect but executable arithmetic",
+        "A required colon missing after if",
+        "A slow but correct calculation",
+        "A valid empty list"
+      ],
+      "correct": 1,
+      "explanation": "Missing required syntax prevents normal parsing."
+    },
+    {
+      "question": "What is a logic error?",
+      "options": [
+        "An executable result that violates the intended specification",
+        "A known correct result",
+        "Every variable name",
+        "A test case label"
+      ],
+      "correct": 0,
+      "explanation": "Logic defects can produce wrong behavior without an exception."
+    },
+    {
+      "question": "Why use a trace table?",
+      "options": [
+        "To hide intermediate state",
+        "To document step-by-step changes during execution",
+        "To replace all programs",
+        "To avoid testing"
+      ],
+      "correct": 1,
+      "explanation": "Tracing reveals where values diverge from expectations."
+    },
+    {
+      "question": "What is the purpose of regression testing?",
+      "options": [
+        "Prove every possible future behavior",
+        "Delete all old cases",
+        "Check that earlier working behavior still works after changes",
+        "Make code longer"
+      ],
+      "correct": 2,
+      "explanation": "Existing tests help detect unintended consequences."
+    },
+    {
+      "question": "Which result shows good error handling?",
+      "options": [
+        "Treat every invalid input as valid zero",
+        "Ignore all exceptions",
+        "Always produce a success message",
+        "Distinguish invalid input from a valid computed result"
+      ],
+      "correct": 3,
+      "explanation": "Clear errors help callers respond appropriately."
+    }
+  ],
+  "summary": [
+    "Programming terminology separates required behavior, source representation and actual execution.",
+    "Values, types, names and expressions determine which operations mean what.",
+    "Control flow and functions organize repeated and conditional work.",
+    "Trace state, test boundary cases and handle errors transparently."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Reading what a program actually does",
+      "lang": "en-US",
+      "transcript": "Hello, learners. Let's practise thinking like a programmer. Imagine a list containing four, zero and seven. We want the sum and count of positive values. Start with total zero and count zero. The first value is four, so add four and increase count to one. The next value is zero. Does it satisfy greater than zero? No, so leave both values unchanged. The last value is seven. Add it to four, giving eleven, and increase count to two. Our result is eleven and two. Notice that the loop visits each value, but the conditional determines which values affect the result. Here's a question. If we increment count outside the conditional, what will happen? Pause and think. We would count all three values, including zero. The program may run, but its result violates the specification. That's a logic error. Another common mistake is confusing assignment with equality. In Python, count equals count plus one updates the name using its old value; two equals signs compare values. Write a trace for a new list and check the state after every step. Finally, test an empty list and values around zero. Tests are more useful when they check the intended behavior, not merely whether the program executes without crashing.",
+      "src": "audio/computer-science-012-01.mp3"
+    }
+  ]
+}

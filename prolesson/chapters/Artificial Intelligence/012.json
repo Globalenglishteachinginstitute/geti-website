@@ -1,0 +1,426 @@
+{
+  "title": "AI Deployment",
+  "subtitle": "Moving an evaluated model into a reliable, monitored service",
+  "objectives": [
+    "Distinguish model training, packaging, inference, release and ongoing operations.",
+    "Select an appropriate deployment pattern based on latency, workload and risk.",
+    "Design a release gate, versioned interface, monitoring plan and rollback procedure.",
+    "Evaluate a fictional deployment using operational and quality evidence."
+  ],
+  "sections": [
+    {
+      "heading": "From experimental result to operational capability",
+      "paragraphs": [
+        "In an experiment, an artificial intelligence model receives prepared inputs and produces outputs that can be evaluated under controlled conditions. Deployment makes that capability available within a real workflow. The model may run on a server, a workstation, a mobile device or a scheduled processing system. The deployment task includes much more than copying a trained file: inputs must be checked, dependencies installed, interfaces documented, access controlled, outputs interpreted, failures handled and performance observed. The people who rely on the system also need understandable limits and a way to seek help.",
+        "Training estimates or adjusts the model's parameters using data and an objective. Inference uses an already prepared model to produce results from inputs. A release is an approved change to the version available in a particular environment. The model might be accurate in its original evaluation yet fail during use because the input representation differs, the service times out or the intended application has changed. For that reason, a team evaluates both the model and the broader system. An operational success means that the appropriate people can obtain a useful result under expected conditions, with suitable safeguards.",
+        "Consider a fictional organization that receives maintenance requests for shared facilities. It wants a text classification model to suggest the category of each request, such as lighting, furniture, cleaning or general maintenance. A staff member still reviews the suggested category before assigning work. The proposed model does not determine whether an emergency response is needed; urgent requests retain an established human reporting channel. This scope limits what the model is authorized to do. The deployment plan should specify the supported categories, expected languages, input size, handling of unrecognized text and the person responsible for reviewing uncertain or incorrect predictions."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Artifact or stage",
+            "Purpose",
+            "Example for the maintenance classifier"
+          ],
+          "rows": [
+            [
+              "Model artifact",
+              "Contains trained representation and required metadata",
+              "Classifier version 3 with its label mapping"
+            ],
+            [
+              "Preprocessing",
+              "Converts input into the representation expected by the model",
+              "Approved text normalization and tokenizer version"
+            ],
+            [
+              "Runtime",
+              "Executes the model and supporting code",
+              "Versioned Python environment on an internal service"
+            ],
+            [
+              "Interface",
+              "Defines how callers request and receive results",
+              "Structured request text and category response"
+            ],
+            [
+              "Release gate",
+              "Establishes conditions before increased availability",
+              "Quality and operational checks approved by owners"
+            ],
+            [
+              "Monitoring",
+              "Observes operation and relevant outcome evidence",
+              "Timeout rate and sampled routing accuracy"
+            ],
+            [
+              "Rollback",
+              "Restores an approved earlier configuration",
+              "Return traffic to the previous tested version"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Selecting a deployment architecture",
+      "paragraphs": [
+        "A batch deployment processes a collection of inputs at an agreed time or when a suitable number have accumulated. A maintenance team might categorize yesterday's requests in a nightly job, store the suggestions and review them in the morning. Batch processing usually simplifies capacity planning and can reduce repeated initialization, but it may be unsuitable when someone needs an immediate response. Failed records should be identified rather than silently excluded, and repeated execution should avoid unintended duplicate effects.",
+        "An online inference service responds to requests as they arrive. A staff member enters text into an approved internal application, the application submits a validated request and the service returns a predicted category. The design needs a response-time target, a timeout, a concurrency limit and a fallback. A timeout means the caller stops waiting after a defined interval; it is not evidence that the model lacks a prediction. The interface should distinguish operational errors from low-confidence predictions. If the classification service is unavailable, the maintenance staff can use manual categorization instead of allowing the work queue to stop.",
+        "An edge deployment runs the model near the point where data originate, sometimes on the user's device. This can reduce dependence on network connectivity and avoid some transfers of data, but the device may have restricted memory, computing capacity or energy. Model updates and version consistency also require careful management. An offline model does not automatically guarantee privacy: local storage, logs, permissions and synchronization still matter.",
+        "A hybrid approach can combine these patterns. For example, an online service might produce initial suggestions while a batch process generates aggregate error reports. The architecture should match the actual need rather than maximize technical complexity. Every external dependency adds potential unavailability, and every extra copy of data creates a responsibility to manage it properly."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Pattern",
+            "Main advantage",
+            "Main cost or limitation",
+            "Suitable fictional task"
+          ],
+          "rows": [
+            [
+              "Scheduled batch",
+              "Processes accumulated records together",
+              "Outputs are available after processing",
+              "Daily categorization of archived requests"
+            ],
+            [
+              "Online service",
+              "Produces a response during an interaction",
+              "Capacity and availability need management",
+              "Suggest a category while an employee edits a request"
+            ],
+            [
+              "Edge inference",
+              "Can operate near the source of data",
+              "Device constraints and update complexity",
+              "Classify an approved offline inspection form"
+            ],
+            [
+              "Human-only fallback",
+              "Preserves a workflow during failure",
+              "More staff effort and potentially slower completion",
+              "Manual routing when the service is unavailable"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Reproducible packaging and interfaces",
+      "paragraphs": [
+        "A deployed system should preserve the relevant assumptions of the evaluation. The model artifact alone may not include the vocabulary, feature transformation or label order used during training. Suppose four categories are represented by integers. If the training system maps index zero to cleaning but the deployed application interprets zero as furniture, good numerical prediction quality will still lead to wrong assignments. Record and version the label mapping with the model. Similarly, normalization, image dimensions, feature definitions and handling of missing values must be consistent between evaluation and inference.",
+        "A versioned release can include the model identifier, preprocessing version, runtime dependency versions, configuration, evaluation report and approved intended use. A build may package these elements into an artifact or container so the environment can be recreated. A container does not itself establish security or correctness; scan and maintain dependencies, apply appropriate access restrictions and avoid including secrets in distributable artifacts. A separate configuration mechanism can supply the authorized environment settings.",
+        "An interface is an agreement between the model service and its callers. Define input types, required fields, size limits, output format, error codes and version behavior. In the classifier example, a request contains a text field and a non-sensitive request identifier generated by the application. The response contains the suggested category, model version and an uncertainty indicator where the model supports a meaningful one. A confidence score should not automatically be interpreted as a reliable probability unless its calibration and meaning have been evaluated. The application needs a specified outcome when the request is empty, too large, unsupported or invalid.",
+        "A release test should include realistic valid inputs, boundary cases, errors, dependency failure and representative samples of expected use. Use approved test data, not personal records copied without authorization. Test that an invalid request receives an understandable response instead of a misleading category. Verify that the downstream application correctly displays the suggestion and does not accidentally turn it into an irreversible action. If a user rejects the category suggestion, preserve their ability to select a suitable category manually."
+      ]
+    },
+    {
+      "heading": "Measuring operational and model performance",
+      "paragraphs": [
+        "Deployment evaluation includes operational metrics and task-quality measures. Latency measures how long a request takes. Throughput counts completed work over time. Availability describes whether the service is accessible as defined by an agreed measurement. Error rate measures the proportion of requests with specified failures. These metrics are useful only if their definitions and measurement windows are stated.",
+        "Imagine a test with one thousand valid classifier requests. Nine hundred eighty-eight complete successfully; twelve fail. The measured failure rate is twelve divided by one thousand, or 1.2 percent. If the team also reports the ninety-fifth percentile latency, that describes a value at or below which approximately ninety-five percent of measured latencies fall, according to the selected percentile convention. It is not the average latency and does not imply that every request is faster than that value. Averages can hide slow requests that affect a substantial minority.",
+        "Quality measures should correspond to the real application. For a multi-category classifier, examine accuracy and category-level results. If lighting requests are very common, overall accuracy may conceal weak performance on furniture requests. Precision for a particular category is the proportion of predictions of that category that actually belong to it; recall is the proportion of actual examples of the category that were correctly identified. Define how reference labels were obtained and how ambiguous cases were handled. A model evaluated only on clear, short requests may behave differently on long or mixed-topic inputs.",
+        "Override rate is not a substitute for accuracy. A reviewer may change a correct suggestion because local policy groups categories differently, or accept an incorrect suggestion inadvertently. Investigate the reasons for overrides through appropriately authorized samples. Similarly, increased latency may result from infrastructure load rather than model degradation. Use several related indicators before concluding what has changed."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Metric",
+            "Example definition",
+            "Why it is useful"
+          ],
+          "rows": [
+            [
+              "Request failure rate",
+              "Failed valid requests divided by total valid requests",
+              "Detect service reliability problems"
+            ],
+            [
+              "Latency percentile",
+              "Ninety-fifth percentile of measured completion times",
+              "Identify delays hidden by the average"
+            ],
+            [
+              "Category precision",
+              "Correct predictions of a category divided by all predictions of it",
+              "Identify incorrect suggestions for that category"
+            ],
+            [
+              "Category recall",
+              "Correct predictions divided by all reference examples of that category",
+              "Identify missed examples"
+            ],
+            [
+              "Override rate",
+              "Staff changes to suggestions divided by reviewed suggestions",
+              "Detect possible disagreement or workflow issues"
+            ],
+            [
+              "Review coverage",
+              "Reviewed suggestions divided by suggestions selected for review",
+              "Know how much outcome evidence was collected"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "A worked release and rollback plan",
+      "paragraphs": [
+        "The fictional maintenance team proposes illustrative release conditions: fewer than two percent failures in a representative load test; ninety-fifth percentile latency below one second in that test; at least eighty-five percent accuracy on a specified held-out labeled sample; and no category recall below seventy percent on a sufficiently informative sample. These numbers are local training examples, not universal safety thresholds. A real team must establish appropriate criteria based on the workflow, consequences and evidence. Small category samples can produce unstable estimates, so the team should identify insufficient evidence rather than declare success from a favorable percentage.",
+        "The candidate does not meet the agreed release gate because furniture recall is below the threshold. The team should examine representative examples and determine whether the issue reflects training coverage, labels, preprocessing or evaluation quality. It should not remove the difficult category from the report to improve the overall score. If a narrower permitted use is proposed, revise the intended use and explicitly evaluate that narrower workflow; do not quietly change the criteria after viewing the result.",
+        "After correction and fresh evaluation, a staged rollout can restrict initial exposure. In a shadow deployment, the candidate receives a permitted copy of representative inputs and generates results without determining the real user's outcome. This allows comparison while the incumbent remains active. In a canary deployment, a limited share of eligible real traffic is directed to the new version under appropriate oversight. Such a rollout still involves real outcomes and requires approved limits, monitoring and rollback criteria. Neither pattern eliminates the need for pre-release testing.",
+        "Rollback should be designed before release. If an error threshold is repeatedly exceeded, the responsible team needs a known method to stop or reduce the candidate's traffic and restore the previously approved version. Retain the compatible preprocessing, configuration and interface requirements. A model rollback alone may be insufficient if a database migration or downstream interface has changed. A rehearsed recovery plan identifies the decision owner, error indicators, steps to restore service and verification of the restored workflow. Incident communication and follow-up should be proportionate to the affected users and applicable procedures."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Test",
+            "Candidate result",
+            "Illustrative gate",
+            "Decision"
+          ],
+          "rows": [
+            [
+              "Failure rate",
+              "1.2%",
+              "Below 2%",
+              "Pass"
+            ],
+            [
+              "Latency percentile",
+              "0.82 seconds",
+              "Below 1 second",
+              "Pass"
+            ],
+            [
+              "Overall accuracy",
+              "87%",
+              "At least 85%",
+              "Pass"
+            ],
+            [
+              "Lighting recall",
+              "92%",
+              "At least 70%",
+              "Pass"
+            ],
+            [
+              "Furniture recall",
+              "64%",
+              "At least 70%",
+              "Fail"
+            ],
+            [
+              "Manual fallback",
+              "Correctly available",
+              "Required",
+              "Pass"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Ongoing risk management and change",
+      "paragraphs": [
+        "Data drift refers to changes in the distribution of inputs compared with a reference distribution. Concept drift commonly refers to a change in the relationship between inputs and the target outcome. A maintenance classifier may encounter new vocabulary after a building expansion; category policy may also change, so earlier labels are no longer appropriate. These possibilities require different responses. Monitoring a shift in input frequency can flag investigation, but it cannot by itself demonstrate a decline in accuracy. Outcome samples and human feedback help establish what is actually happening.",
+        "Deployment owners should establish review responsibilities, notification thresholds and appropriate retention practices. Collect only monitoring data necessary for the stated purpose. Avoid storing raw sensitive text by default; consider aggregate metrics or approved minimized samples, secure access and defined retention. Provide a meaningful route to report errors, override inappropriate outputs and address affected people. Retiring a model is also a decision: remove obsolete access, archive necessary documentation under policy and check that the replacement or manual process works.",
+        "The NIST AI Risk Management Framework offers a public risk-management reference, including oversight after deployment, incident response and recovery. It is a voluntary framework, not a universal certification or substitute for requirements applicable to the deployment. For this chapter, the central practical lesson is to treat deployment as an ongoing system responsibility supported by measured evidence and explicit human decisions."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [
+        "Reference: NIST, AI Risk Management Framework 1.0, nvlpubs.nist.gov/nistpubs/ai/NIST.AI.100-1.pdf."
+      ],
+      "exercises": [
+        {
+          "question": "Distinguish training from inference.",
+          "answer": "Training adjusts model parameters; inference applies a prepared model to new inputs."
+        },
+        {
+          "question": "A model needs to process yesterday's records by morning. Which pattern may suit?",
+          "answer": "A scheduled batch job, provided its completion and error handling meet the workflow requirements."
+        },
+        {
+          "question": "Why version preprocessing with the model?",
+          "answer": "Inference must reproduce the relevant transformations and mappings expected by the model."
+        },
+        {
+          "question": "What should an interface specify for invalid inputs?",
+          "answer": "The accepted format, validation rules and a clear error or fallback instead of an unsupported result."
+        },
+        {
+          "question": "Calculate failure rate if 18 of 900 valid requests fail.",
+          "answer": "18 divided by 900 equals 2%."
+        },
+        {
+          "question": "A category has 40 predicted examples, of which 30 are correct. Calculate precision.",
+          "answer": "30 divided by 40 equals 75%."
+        },
+        {
+          "question": "There are 50 reference examples of a category and 35 are correctly identified. Calculate recall.",
+          "answer": "35 divided by 50 equals 70%."
+        },
+        {
+          "question": "Why can high overall accuracy obscure a problem?",
+          "answer": "Frequent categories may dominate the aggregate while rare categories perform poorly."
+        },
+        {
+          "question": "What is the purpose of a shadow deployment?",
+          "answer": "Compare candidate outputs on permitted inputs without allowing them to determine real outcomes."
+        },
+        {
+          "question": "What risk distinguishes canary from shadow deployment?",
+          "answer": "A canary handles limited eligible real traffic and therefore can affect actual outcomes."
+        },
+        {
+          "question": "Identify two necessary elements in a rollback plan.",
+          "answer": "A compatible approved prior version and clear responsibility, trigger and verification steps for restoration."
+        },
+        {
+          "question": "What is data drift?",
+          "answer": "A change in the distribution of inputs relative to an appropriate reference distribution."
+        },
+        {
+          "question": "An override rate increases. Can this alone prove accuracy decreased?",
+          "answer": "No; reviewer behavior or policy may change, so analyze authorized samples and other evidence."
+        },
+        {
+          "question": "Why should monitoring minimize retained raw input?",
+          "answer": "Unnecessary collection creates privacy and security risks; use relevant, approved evidence."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What is inference?",
+      "options": [
+        "Training a new model from scratch",
+        "Using a prepared model to produce outputs",
+        "Deleting all data",
+        "Creating a certificate"
+      ],
+      "correct": 1,
+      "explanation": "Inference applies a model rather than estimating its parameters anew."
+    },
+    {
+      "question": "Which pattern fits immediate interactive suggestions?",
+      "options": [
+        "An online inference service",
+        "Annual batch only",
+        "Manual archive only",
+        "No interface"
+      ],
+      "correct": 0,
+      "explanation": "Online serving responds during the interaction."
+    },
+    {
+      "question": "Why package a label map with the model?",
+      "options": [
+        "To increase file size",
+        "To hide errors",
+        "To ensure predicted indices have the intended meanings",
+        "To eliminate evaluation"
+      ],
+      "correct": 2,
+      "explanation": "Mapping mismatches can produce incorrect application behavior."
+    },
+    {
+      "question": "Ten of 500 valid requests fail. What is failure rate?",
+      "options": [
+        "0.2%",
+        "5%",
+        "20%",
+        "2%"
+      ],
+      "correct": 3,
+      "explanation": "Divide ten by five hundred and multiply by one hundred."
+    },
+    {
+      "question": "What does a latency percentile describe?",
+      "options": [
+        "A measure of the distribution of response times",
+        "A universal guarantee",
+        "Training accuracy",
+        "All request failures"
+      ],
+      "correct": 0,
+      "explanation": "Percentiles help characterize slow and fast responses."
+    },
+    {
+      "question": "Which statement about precision is correct?",
+      "options": [
+        "It counts all reference cases only",
+        "It measures correct category predictions among predictions of that category",
+        "It equals latency",
+        "It measures server memory"
+      ],
+      "correct": 1,
+      "explanation": "Precision describes correctness among selected predictions."
+    },
+    {
+      "question": "What should happen if an agreed release gate fails?",
+      "options": [
+        "Ignore the failing category",
+        "Delete its evidence",
+        "Investigate and hold or explicitly revise the release scope through approval",
+        "Automatically deploy everywhere"
+      ],
+      "correct": 2,
+      "explanation": "A failing condition requires resolution or an appropriately approved alternative."
+    },
+    {
+      "question": "What is a canary deployment?",
+      "options": [
+        "No testing",
+        "A training dataset",
+        "A private password store",
+        "A limited rollout to eligible real traffic"
+      ],
+      "correct": 3,
+      "explanation": "Canary releases introduce actual exposure gradually."
+    },
+    {
+      "question": "Why rehearse rollback?",
+      "options": [
+        "To ensure the prior compatible service can be restored and checked",
+        "To erase all incidents",
+        "To replace quality evaluation",
+        "To avoid documentation"
+      ],
+      "correct": 0,
+      "explanation": "Recovery needs practical verification before failure occurs."
+    },
+    {
+      "question": "Which change is most clearly input drift?",
+      "options": [
+        "A new score scale alone",
+        "A substantial shift in the vocabulary of incoming requests",
+        "A password change",
+        "A planned manual review"
+      ],
+      "correct": 1,
+      "explanation": "Drift concerns input distribution relative to a reference."
+    }
+  ],
+  "summary": [
+    "Deployment integrates models, interfaces, runtime environment, users and safeguards.",
+    "Choose a pattern appropriate to the workload and maintain reproducible versions.",
+    "Evaluate operational reliability and meaningful quality measures before staged exposure.",
+    "Monitor changes, preserve human fallback and prepare accountable recovery."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Deploying a model responsibly",
+      "lang": "en-US",
+      "transcript": "Hello, learners. Imagine your classifier works beautifully on your laptop, and you want colleagues to use it in a maintenance request application. Are you finished when you copy the model file? Not yet. The application must use the same preprocessing and label mapping. If zero meant cleaning during training but the application interprets zero as furniture, even a correct model prediction becomes a wrong suggestion. Next, define the interface and what happens when the model cannot respond. Suppose a load test sends one thousand valid requests and twelve fail. Pause and calculate the failure rate. Twelve divided by one thousand equals one point two percent. Now suppose overall accuracy is eighty-seven percent, but the model misses many furniture requests and fails the agreed category threshold. Should we release it because the average looks good? No. The threshold identifies a particular problem that needs investigation. A staged rollout can help after appropriate evaluation, but it is not a substitute for that evaluation. Decide in advance who can stop the rollout, how the previous version can be restored and how users can continue manually if necessary. A common mistake is monitoring only server speed. Check quality evidence too, and protect the information collected for monitoring. Deployment means making a model useful within a reliable, appropriately supervised workflow, then maintaining that capability.",
+      "src": "audio/artificial-intelligence-012-01.mp3"
+    }
+  ]
+}
