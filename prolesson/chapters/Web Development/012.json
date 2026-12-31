@@ -1,0 +1,332 @@
+{
+  "title": "Testing and Deployment",
+  "subtitle": "Moving a web project from working locally to reliable public use",
+  "objectives": [
+    "Distinguish functional, compatibility, accessibility and regression testing.",
+    "Design repeatable tests with observable expected results and appropriate test data.",
+    "Explain build artifacts, hosting, staging, configuration and deployment.",
+    "Plan release verification, monitoring and recovery without exposing sensitive information."
+  ],
+  "sections": [
+    {
+      "heading": "A working local page is only the beginning",
+      "paragraphs": [
+        "Suppose a community workshop builds a small website that displays course dates and allows visitors to filter the course list. On the developer's laptop, every button appears to work. On a smaller phone, however, the filter overlaps a heading. A visitor who uses a keyboard cannot activate the filter because the developer attached a click listener to an ordinary decorative element. Meanwhile, the hosted version cannot retrieve one of its data files because the filename differs in capitalization from the path in the script. The individual features may have been written correctly in one environment, but the complete product is not yet reliable.",
+        "Testing evaluates the behavior of software against defined expectations. Debugging investigates and corrects the cause of unexpected behavior. Deployment makes an identified version of an application available in a target environment. These activities are connected, but they are not interchangeable. If a test reports a mismatch, the developer investigates it before releasing the affected feature. If a deployment succeeds technically, the application still needs to be checked from the user's perspective. An upload tool reporting success cannot prove that the page works for its intended audience.",
+        "A requirement describes something the application must do or a quality it should provide. For instance, the course list must present the sessions available for a selected day. An acceptance criterion is a more specific observable condition that demonstrates whether an agreed requirement is met. When a user selects Tuesday, the list should show only Tuesday sessions, and when no session matches, the interface should explain the empty result. Requirements may apply to correct functionality, accessible interaction, appearance, security or performance. A developer must understand the intended use before deciding which results are acceptable."
+      ]
+    },
+    {
+      "heading": "Building useful tests",
+      "paragraphs": [
+        "A test case specifies initial conditions, actions and expected behavior. Suppose there are three courses: pottery on Tuesday, painting on Thursday and photography on Tuesday. Start with a list containing all three. Choose Tuesday. The expected result is pottery and photography, with painting absent. Next choose a day with no courses. The expected result is a meaningful empty-state message, rather than a blank unexplained area or an error. Finally reset the filter; all three courses should reappear. A separate case checks whether the filter is usable with a keyboard.",
+        "A unit test isolates a small part of program logic. A filtering function that accepts a course array and a day can be checked independently of the page. An integration test checks cooperation between parts: selecting an option should call the filtering logic and update the displayed results. An end-to-end test exercises a realistic user journey across the application, possibly involving a browser and a simulated or testing backend. The terminology can vary across teams; the important distinction is the amount of the system exercised. Small tests help identify precise failures quickly; broader tests reveal failures in the connections among components.",
+        "Regression testing repeats relevant checks after changes. A developer who adds sorting should ensure filtering still works, as well as sorting by the selected key. Smoke testing is a small, rapid set of checks intended to establish whether the application is sufficiently operational for further testing. A smoke test for the workshop site might establish that its homepage loads, its styles and scripts are retrieved, its course list appears and a basic interaction responds. Smoke tests are helpful after a release but cannot demonstrate every feature works.",
+        "Test both typical and unusual conditions. Valid inputs represent normal usage; invalid inputs may be malformed, missing or outside the expected range. Boundary cases occur around limits. If a registration form permits names from one to eighty characters, test a one-character name, an eighty-character name, a blank value and an eighty-one-character value. Confirm that the limit is actually a requirement and does not exclude legitimate users unnecessarily. Do not use real customer data in development or test files when synthetic records can represent the necessary cases. Test data should be deterministic where practical, so a failure can be reproduced."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Test category",
+            "Example action",
+            "Expected observation"
+          ],
+          "rows": [
+            [
+              "Unit",
+              "Call the day filter with three sample records",
+              "Two Tuesday records returned"
+            ],
+            [
+              "Integration",
+              "Choose Thursday in the filter control",
+              "Display updates to show the painting course"
+            ],
+            [
+              "End-to-end",
+              "Open the site and locate a course by day",
+              "Course details appear through the normal user journey"
+            ],
+            [
+              "Regression",
+              "Apply sorting after changing the filter",
+              "Only matching records are sorted"
+            ],
+            [
+              "Accessibility",
+              "Navigate and activate controls using a keyboard",
+              "Controls receive visible focus and operate without a mouse"
+            ],
+            [
+              "Compatibility",
+              "Repeat the same actions on relevant browsers and screen sizes",
+              "Content and interactions remain usable"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Manual checking, automated checks and diagnosis",
+      "paragraphs": [
+        "Manual testing is valuable when judging whether language is understandable, a layout is coherent or a real interaction feels confusing. Automated tests are useful for repeated, objective checks: a function returns the correct value, a specific form appears, or a modeled workflow reaches its intended result. Both forms have limitations. A successful automated screenshot comparison does not establish that all content is accessible. An experienced tester's visual inspection does not establish that hundreds of calculations produce the correct result across all input combinations.",
+        "When a bug occurs, record the environment, exact version, steps, actual result and expected result. Consider a page that loads correctly on a development server but shows no course list after publication. Open the browser developer tools and inspect errors and network requests. A missing data file might return a not-found response. Check whether the resource exists at the requested path, whether the application assumes an incorrect base path, and whether capitalization differs. Correct the root cause and repeat the failing case. Also test a related path such as a direct visit to a nested page. Avoid guessing that the latest visible change caused every defect.",
+        "A test matrix helps choose relevant environments instead of pretending to cover every possible device. Select combinations based on the intended audience, available resources and risks. Include different viewport sizes, interaction methods and supported browsers. A responsive layout should handle narrower widths without unnecessary horizontal scrolling; test text enlargement and longer content as well as the default view. Accessibility checks should include semantic HTML controls, meaningful names, visible keyboard focus, understandable error messages and screen-reader use when possible. Automated accessibility tools can identify some patterns, but human assessment remains necessary. Document environments actually checked and any important limitations."
+      ]
+    },
+    {
+      "heading": "Prepare the build and target environment",
+      "paragraphs": [
+        "A build is a process that produces files suitable for delivery from project sources. A simple static site may not need a compilation step; its HTML, CSS, scripts and images can be published directly. A project using a framework or other processing tools may produce optimized output in a designated directory. Follow the project's documented build procedure. Publishing the wrong directory can expose source files or omit generated assets. Check that the output contains a usable entry point and all required resources.",
+        "An environment is a context in which the application runs. Development is where changes are made. A testing environment supports controlled checks with suitable data. A staging environment aims to resemble production closely enough to provide confidence before release. Production is the version serving real users. Environments do not need identical resources, but differences in configuration, hosting paths, database access and external integrations should be understood. A staging check that uses a different routing configuration from production cannot confirm those production routes.",
+        "Configuration supplies information that differs between environments, such as a public API base address or a logging setting. A secret is information that must be protected, such as a private service credential. Client-delivered JavaScript and its accompanying files can be inspected by users, so putting a secret in a frontend environment variable does not make it private if it is included in the public build. Sensitive operations should rely on authorized server-side controls and appropriately protected configuration. Never print secrets to logs as a debugging technique."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Release component",
+            "Purpose",
+            "Example verification"
+          ],
+          "rows": [
+            [
+              "Source revision",
+              "Identifies the code being released",
+              "Record the reviewed version identifier"
+            ],
+            [
+              "Build artifact",
+              "Contains the files intended for hosting",
+              "Inspect entry page, scripts and assets"
+            ],
+            [
+              "Target configuration",
+              "Connects the artifact to its environment",
+              "Verify the intended public service addresses"
+            ],
+            [
+              "Staging check",
+              "Evaluates behavior before public release",
+              "Repeat representative journeys using test data"
+            ],
+            [
+              "Deployment",
+              "Transfers or activates a selected version",
+              "Confirm the expected revision is active"
+            ],
+            [
+              "Recovery procedure",
+              "Reduces disruption if a release causes problems",
+              "Establish which known working version is available"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Release and verify",
+      "paragraphs": [
+        "A static web host serves files to visitors. A dynamic application may also require server processes, database connections and scheduled services. A URL identifies where resources are requested, while domain naming and hosting configuration help route requests to the appropriate service. HTTPS protects data in transit when correctly configured. It does not by itself make an application free of security defects. Check the actual published URL, rather than relying entirely on a preview link that may use different infrastructure.",
+        "A practical release workflow starts with approved changes and repeatable checks. Build an identifiable revision, inspect the output, verify it in a representative environment and deploy it to the approved destination. Do not modify unrelated files during the release. On the published site, check the homepage, representative internal links, resource loads, error states and key interactions. If the site has a form, use an authorized testing mechanism to avoid accidentally sending misleading messages or creating real records. Verify accessibility and layout on suitable devices. Keep a record of expected version, actual version, tests performed and unresolved observations.",
+        "A deployment that replaces files one by one may temporarily expose an inconsistent collection of old and new assets. Hosting systems that activate a complete version as a unit can reduce this risk. Another possible source of mismatch is caching. A browser or intermediary may retain a previous version of a resource under its caching policy. If a current page references an incompatible old script, users may see behavior the developer cannot reproduce on a clean session. Versioned asset filenames and appropriate cache policies can help a release serve coherent files. When diagnosing a report, inspect the requested asset versions rather than immediately blaming the visitor's device.",
+        "Monitoring observes real operation after deployment. Suitable indicators include failed requests, error patterns and response times. Be careful about scope: an error report can show that something happened, but not necessarily why it happened. Collect only the information needed for diagnosis and protect personal information. If a release causes significant failure, recovery might involve restoring an earlier compatible release or preparing a targeted correction. A rollback is not always safe if persistent data or incompatible configuration changed. Understand dependencies and data implications first. An application update and a database migration must be considered together."
+      ]
+    },
+    {
+      "heading": "Worked release case",
+      "paragraphs": [
+        "The workshop website adds a course search box. The developer identifies three important requirements: matching by course title regardless of letter case, preserving the currently selected day, and showing a clear message when no matches exist. Prepare sample records for Tuesday and Thursday. A query for POTTERY should match Pottery on the correct day. A query with extra leading and trailing spaces should match if the requirement calls for trimming. A query that matches a Thursday course must not show it when Tuesday remains selected. If the query is blank, the day filter should still apply.",
+        "The developer writes function tests for normalization and matching, integration checks for the interaction between the search and day controls, and a browser test for a complete search. In manual checks, the search input has an accessible name and a keyboard user can change the day without losing focus unexpectedly. The developer tests a narrow screen with long course names and confirms that the message describing no matches remains readable. After deploying the selected version to a staging site, all meaningful checks pass. A release owner then activates that version in production and observes the basic workflow with public non-personal records.",
+        "Suppose the published page loads without styles. The release owner inspects the stylesheet request, which uses an incorrect path because the project was published under a subdirectory. They identify the affected revision, decide whether users need a quick restoration of the previous compatible version, and fix the source configuration. The corrected artifact is rebuilt and independently tested under the actual base path. This is safer than modifying an untracked production file and losing the connection between the reviewed code and the published application."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Distinguish testing from debugging.",
+          "answer": "Testing compares behavior with expectations; debugging identifies and corrects causes of mismatches."
+        },
+        {
+          "question": "Give a test for an empty search that should preserve a day filter.",
+          "answer": "Choose Tuesday, clear search, and verify only Tuesday records remain."
+        },
+        {
+          "question": "A function fails to match uppercase input when matching should ignore case. Which small test could detect it?",
+          "answer": "Pass POTTERY against Pottery and assert the expected match."
+        },
+        {
+          "question": "Design a boundary test for a maximum of eighty characters.",
+          "answer": "Compare valid eighty-character input with invalid eighty-one-character input."
+        },
+        {
+          "question": "Why use synthetic registration records?",
+          "answer": "They support repeatable testing without exposing real personal data."
+        },
+        {
+          "question": "What is the purpose of regression checks?",
+          "answer": "Detect changes that have broken previously working behavior."
+        },
+        {
+          "question": "A user cannot operate a custom control using a keyboard. What should be investigated?",
+          "answer": "Semantic controls, focus order and keyboard activation."
+        },
+        {
+          "question": "Which environment is the real-user environment?",
+          "answer": "Production."
+        },
+        {
+          "question": "Why inspect artifact contents before deploying?",
+          "answer": "Ensure that required generated resources are included and unintended files are not published."
+        },
+        {
+          "question": "Is a private credential safe if embedded in public JavaScript?",
+          "answer": "No; client-delivered files can be inspected."
+        },
+        {
+          "question": "Why might a production rollback require extra planning?",
+          "answer": "Current persistent data or configuration may be incompatible with an earlier version."
+        },
+        {
+          "question": "What belongs in a bug report?",
+          "answer": "Version and environment, reproducible steps, expected and actual results, and relevant non-sensitive evidence."
+        },
+        {
+          "question": "Give a post-deployment smoke test for the workshop page.",
+          "answer": "Load the published homepage, verify assets and course list, and select a date."
+        },
+        {
+          "question": "Why does a simulated test not establish actual browser compatibility?",
+          "answer": "It models selected behaviors and may not reproduce the rendering and interaction of real browser engines."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What defines the expected result of a test?",
+      "options": [
+        "A decorative image",
+        "Observable agreed behavior",
+        "A developer's mood",
+        "A random input"
+      ],
+      "correct": 1,
+      "explanation": "Tests need a defined expectation."
+    },
+    {
+      "question": "Which test isolates a function?",
+      "options": [
+        "Unit test",
+        "Public release",
+        "Installation",
+        "Rollback"
+      ],
+      "correct": 0,
+      "explanation": "Unit tests exercise small logic components."
+    },
+    {
+      "question": "What is a regression test intended to detect?",
+      "options": [
+        "The domain name",
+        "The size of a team",
+        "Breakage of existing behavior after changes",
+        "Visitor nationality"
+      ],
+      "correct": 2,
+      "explanation": "Repeated checks protect existing features."
+    },
+    {
+      "question": "What should a release owner check after deployment?",
+      "options": [
+        "Nothing if transfer succeeds",
+        "Only file names",
+        "Only source code comments",
+        "Published user journeys and resource loading"
+      ],
+      "correct": 3,
+      "explanation": "Successful transfer alone does not prove user-facing behavior."
+    },
+    {
+      "question": "Which environment normally serves actual users?",
+      "options": [
+        "Production",
+        "Development",
+        "Unit test",
+        "Draft documentation"
+      ],
+      "correct": 0,
+      "explanation": "Production hosts live operation."
+    },
+    {
+      "question": "Which item should not be embedded in a public build?",
+      "options": [
+        "Public title",
+        "Private API secret",
+        "Public logo",
+        "Public route"
+      ],
+      "correct": 1,
+      "explanation": "Browser-delivered assets are inspectable."
+    },
+    {
+      "question": "What supports reproducible debugging?",
+      "options": [
+        "Removing all evidence",
+        "Changing multiple unrelated settings blindly",
+        "Exact steps and version information",
+        "Ignoring expected behavior"
+      ],
+      "correct": 2,
+      "explanation": "Concrete conditions help reproduce the mismatch."
+    },
+    {
+      "question": "Which is an accessibility test?",
+      "options": [
+        "Count source folders",
+        "Confirm a mouse is present",
+        "Read a build filename",
+        "Operate interactive controls by keyboard"
+      ],
+      "correct": 3,
+      "explanation": "Keyboard operation is an essential interaction check."
+    },
+    {
+      "question": "Why use a staging environment?",
+      "options": [
+        "Evaluate a release under representative conditions before production",
+        "Hide unresolved failures",
+        "Replace all testing",
+        "Create real customer records without permission"
+      ],
+      "correct": 0,
+      "explanation": "Staging reduces release uncertainty."
+    },
+    {
+      "question": "What must be considered before rollback?",
+      "options": [
+        "Only the logo color",
+        "Compatibility with data and configuration",
+        "Number of browser tabs",
+        "The length of source comments"
+      ],
+      "correct": 1,
+      "explanation": "Earlier code may not work with changed data."
+    }
+  ],
+  "summary": [
+    "Testing compares observed software behavior with explicit expectations and uses multiple techniques.",
+    "Deployment is a controlled activation of an identifiable version with verified resources and environment configuration.",
+    "Repeatable checks, suitable test data, release monitoring and recovery planning reduce risk without guaranteeing defect-free operation."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Testing before and after deployment",
+      "lang": "en-US",
+      "transcript": "Let's imagine you have built a page that lists three cooking classes. You add a search box and type bread. Great, you see one matching class. Does that mean your search feature is ready for publication? Not yet. Think like a tester. What if someone types Bread with a capital letter? What if they clear the search? What if the result contains no classes? Write down what should happen in each case before running it. Now think about another student using a keyboard instead of a mouse. Can that student reach the search field and understand the result? Pause and choose one more useful test. Perhaps search for an item on a different selected date. If your requirement says both filters must apply, that class should remain hidden. Next we build the version we want to release, test it in a suitable environment, and deploy it. Remember that publication is not proof of correctness. Open the actual published address and repeat a small set of important checks. If the stylesheet fails to load, investigate the requested URL and artifact rather than guessing. And never put a private key in JavaScript sent to browsers. A user can inspect those files. So, our three steps are define expected behavior, check it before deployment, and verify the real published version. That habit makes changes much safer.",
+      "src": "audio/web-development-012-01.mp3"
+    }
+  ]
+}
