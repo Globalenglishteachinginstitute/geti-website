@@ -1,4 +1,5 @@
 import postgres from "npm:postgres@3.4.7";
+import {manualCatalog,validateManualAssessment} from "./manual-assessment.ts";
 import {flatQuestions,publicFlatQuestions,scoreFlatSubject} from "./flat-bank.ts";
 import {teachingKindFromKey,teachingInfo,validateTeachingBank,TEACHING_STEPS} from "./teaching-config.ts";
 import {advancedQuestions, scoreAdvancedStep, finalAdvanced, advancedReleaseAt, releasedAdvancedSteps} from "./advanced-bank.ts";
@@ -171,22 +172,25 @@ async function verifyNewRegistryId(r:any,id:string,url:string){
  return registryMatches(r,id,await response.json());
 }
 
-async function issueCertificate(candidateId: string): Promise<string | null> {
+async function issueCertificate(candidateId: string, verifiedAdminAssessment=false): Promise<string | null> {
   if (!registrationSql) throw new Error("Result database unavailable");
   const rows = await registrationSql.begin(async tx => {
     await tx`set local role service_role`;
-    return await tx`select r.candidate_id,r.name,r.email,r.nationality,r.country,r.phone,r.institution,r.program,r.percentage,r.status,r.subjects,r.exam_hours,r.certificate_id,r.created_at, exists(select 1 from public.geti_certificate_applications a where a.exam_result_id=r.id and a.user_id=r.user_id and a.status in ('SUBMITTED','APPROVED')) as application_completed, exists(select 1 from public.geti_certificate_applications a where a.exam_result_id=r.id and a.user_id=r.user_id and a.status in ('SUBMITTED','APPROVED') and greatest(a.submitted_at,r.created_at)+interval '3 hours'<=now()) as application_due, exists(select 1 from public.geti_certificate_applications a where a.exam_result_id=r.id and a.user_id=r.user_id and a.status='APPROVED') as approval_completed from public.exam_results r where r.candidate_id=${candidateId} limit 1`;
+    return await tx`select r.candidate_id,r.name,r.email,r.nationality,r.country,r.phone,r.institution,r.program,r.percentage,r.status,r.subjects,r.exam_hours,r.certificate_id,r.created_at, exists(select 1 from public.exam_registrations m where m.candidate_id=r.candidate_id and m.deleted_at is null and m.status='COMPLETED' and m.metadata->>'source'='ADMIN_VERIFIED_ASSESSMENT' and m.metadata->>'verified'='true' and length(m.metadata->>'evidence_reference')>=3 and lower(trim(m.email))=lower(trim(r.email)) and m.full_name=r.name and m.exam_name=r.program and m.exam_hours=r.exam_hours) as manual_verified, exists(select 1 from public.geti_certificate_applications a where a.exam_result_id=r.id and a.user_id=r.user_id and a.status in ('SUBMITTED','APPROVED')) as application_completed, exists(select 1 from public.geti_certificate_applications a where a.exam_result_id=r.id and a.user_id=r.user_id and a.status in ('SUBMITTED','APPROVED') and greatest(a.submitted_at,r.created_at)+interval '3 hours'<=now()) as application_due, exists(select 1 from public.geti_certificate_applications a where a.exam_result_id=r.id and a.user_id=r.user_id and a.status='APPROVED') as approval_completed from public.exam_results r where r.candidate_id=${candidateId} limit 1`;
   });
   const row = rows[0];
-  if (!row || String(row.status).toUpperCase() !== "PASSED" || Number(row.percentage) < examPassMark(row.program,row.exam_hours)) {
+  if (!row || String(row.status).toUpperCase() !== "PASSED" || Number(row.percentage) < (verifiedAdminAssessment&&["expert","english proficiency"].includes(passedExamKey(row.program,row.exam_hours).split("|")[0])?25:examPassMark(row.program,row.exam_hours))) {
     throw new Error("Verified PASSED result required");
   }
+  if(verifiedAdminAssessment&&!row.manual_verified)throw Error("Verified administration assessment required");
+  if(verifiedAdminAssessment&&Date.now()-new Date(row.created_at).getTime()<3*60*60*1000)return null;
   const existing = clean(row.certificate_id,80).toUpperCase();
 
   // Existing IDs are retained; official document access still verifies the register.
   if (/^GETI-CERT\d{5,12}$/.test(existing)) return existing;
+  if(row.manual_verified&&!verifiedAdminAssessment)return null;
   // New issuance requires a completed application; Malagasy approval remains separate.
-  if (!row.application_completed || !row.application_due || (isMalagasyNationality(row.nationality || row.country) && !row.approval_completed)) return null;
+  if (!verifiedAdminAssessment && (!row.application_completed || !row.application_due || (isMalagasyNationality(row.nationality || row.country) && !row.approval_completed))) return null;
   // Apps Script performs idempotent, candidate-linked issuance.
 
   const token = Deno.env.get("GOOGLE_SHEETS_SHARED_SECRET") || "";
@@ -217,6 +221,7 @@ async function issueCertificate(candidateId: string): Promise<string | null> {
     percentage: Number(row.percentage),
     totalScore: totals.score,
     totalQuestions: totals.questions,
+    ...(verifiedAdminAssessment?{assessment_source:"ADMIN_VERIFIED_ASSESSMENT",assessment_basis:"VERIFIED_PERCENTAGE",score_unit:"PERCENTAGE_POINTS"}:{}),
     status: "PASSED",
     subjects,
     exam_hours: clean(row.exam_hours,80),
@@ -1427,6 +1432,74 @@ async function flatAction(req:Request,body:any,action:string){
  }catch(e:any){console.error("GETI subject examination",action,e?.code||e?.name);return json({error:"Examination service temporarily unavailable. Your saved progress is retained. Please retry."},503);}
 }
 
+
+// Administrative import of genuine, externally verified percentage-based assessments.
+// It deliberately does not create an online attempt, auth account or student application.
+async function manualAssessmentAction(req:Request,body:any,action:string){
+ const secret=Deno.env.get("GOOGLE_SHEETS_SHARED_SECRET")||"";
+ if(secret.length<16||req.headers.get("x-geti-internal")!==secret)return json({error:"Forbidden"},403);
+ if(action==="admin_verified_assessment_config")return json({success:true,programmes:manualCatalog()});
+ if(!registrationSql)return json({error:"Result database unavailable"},503);
+ let v:any;
+ try{v=validateManualAssessment(body.record);}catch(e){return json({error:e instanceof Error?e.message:"Invalid assessment"},400);}
+ const fingerprint=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(v))))).map(x=>x.toString(16).padStart(2,"0")).join("");
+ try{
+  const output=await registrationSql.begin(async tx=>{
+   await tx`set local role service_role`;
+   await tx`select pg_advisory_xact_lock(hashtextextended(${"manual-request|"+v.requestId},0))`;
+   // Share the existing classic examination email lock rather than racing live registrations.
+   await tx`select pg_advisory_xact_lock(hashtextextended(${v.email},0))`;
+   const kind=advancedKind(v.program,v.hours);
+   if(kind){
+    const profiles=await tx`select id::text as id from public.profiles where lower(trim(email))=${v.email} order by id`;
+    for(const profile of profiles)await tx`select pg_advisory_xact_lock(hashtextextended(${profile.id+"|advanced|"+kind},0))`;
+   }
+   const prior=(await tx`select m.candidate_id,m.metadata,r.certificate_id,n.status as email_status from public.exam_registrations m join public.exam_results r on r.candidate_id=m.candidate_id left join public.exam_email_notifications n on n.candidate_id=m.candidate_id and n.notification_type='CERTIFICATE_DOCUMENTS' where m.metadata->>'source'='ADMIN_VERIFIED_ASSESSMENT' and m.metadata->>'request_id'=${v.requestId} and m.deleted_at is null limit 1`)[0];
+   if(prior){
+    if(prior.metadata.payload_sha256!==fingerprint)return {status:409,data:{error:"This request was already saved with different data. Restore the original values or contact Administration."}};
+    return {status:200,data:{success:true,candidate_id:prior.candidate_id,certificate_id:prior.certificate_id,email_status:prior.email_status||"QUEUED",percentage:v.percentage,already_saved:true}};
+   }
+   if((await tx`select 1 from public.exam_blocked_emails where lower(trim(email))=${v.email} limit 1`).length)return {status:409,data:{error:"This email is blocked. Resolve the block first."}};
+   const existing=await tx`select r.candidate_id,r.program,r.exam_hours,r.status,m.metadata from public.exam_results r left join public.exam_registrations m on m.candidate_id=r.candidate_id where lower(trim(r.email))=${v.email} and r.status='PASSED'`;
+   const target=passedExamKey(v.program,v.hours);
+   if(existing.some(r=>passedExamKey(r.program,r.exam_hours)===target&&(!allowsTwentyHourRetake(v.program,v.hours)||(r.metadata?.source==="ADMIN_VERIFIED_ASSESSMENT"&&r.metadata?.evidence_reference===v.reference))))return {status:409,data:{error:"A passed result or the same assessment reference already exists. Use the existing record; no duplicate was created."}};
+   const active=await tx`select exam_name,exam_hours from public.exam_registrations where lower(trim(email))=${v.email} and deleted_at is null and status in ('REGISTERED','STARTED')`;
+   if(active.some(r=>passedExamKey(r.exam_name,r.exam_hours)===target))return {status:409,data:{error:"A current student examination exists for this programme. Do not replace it with an administrative assessment."}};
+   const n=(await tx`select nextval('public.geti_registration_number_seq')::text as number`)[0].number,candidate="GETI-REG-"+n;
+   const metadata={source:"ADMIN_VERIFIED_ASSESSMENT",verified:true,evidence_reference:v.reference,request_id:v.requestId,payload_sha256:fingerprint,assessment_basis:"VERIFIED_PERCENTAGE"};
+   await tx`insert into public.exam_registrations(candidate_id,full_name,email,nationality,country,exam_name,exam_category,programme,option_track,subject,exam_hours,status,metadata) values(${candidate},${v.name},${v.email},${v.nationality},${v.country},${v.program},'GETI Administration – verified assessment',${v.program},${v.hours+" Hours"},${v.program},${v.hours},'COMPLETED',${tx.json(metadata)})`;
+   await tx`insert into public.exam_results(candidate_id,user_id,program,percentage,status,subjects,name,email,nationality,country,exam_hours) values(${candidate},null,${v.program},${v.percentage},'PASSED',${tx.json(v.subjects)},${v.name},${v.email},${v.nationality},${v.country},${v.hours})`;
+   return {status:200,data:{success:true,candidate_id:candidate,percentage:v.percentage,certificate_id:null,email_status:"QUEUED"}};
+  });
+  return json(output.data,output.status);
+ }catch(e:any){console.error("GETI verified assessment save failed",e?.code||e?.name);return json({error:e?.code==="23505"?"A result already exists. No duplicate was created.":"Assessment not saved. You can safely retry with the same row."},e?.code==="23505"?409:503);}
+}
+
+// Scheduled by the existing authenticated release job, independent of the student queue.
+async function releaseOneManualAssessment(){
+ if(!registrationSql)return;
+ const pending=await registrationSql.begin(async tx=>{
+  await tx`set local role service_role`;
+  const rows=await tx`select r.candidate_id,r.certificate_id from public.exam_results r join public.exam_registrations m on m.candidate_id=r.candidate_id where r.status='PASSED' and m.status='COMPLETED' and m.deleted_at is null and m.metadata->>'source'='ADMIN_VERIFIED_ASSESSMENT' and m.metadata->>'verified'='true' and length(m.metadata->>'evidence_reference')>=3 and r.created_at+interval '3 hours'<=now() and (m.metadata->>'last_issue_attempt' is null or (m.metadata->>'last_issue_attempt')::timestamptz<=now()-interval '5 minutes') and not exists(select 1 from public.exam_email_notifications n where n.candidate_id=r.candidate_id and n.notification_type='CERTIFICATE_DOCUMENTS') order by m.created_at limit 1 for update of m skip locked`;
+  if(!rows.length)return null;
+  const row=rows[0];
+  await tx`update public.exam_registrations set metadata=metadata||jsonb_build_object('last_issue_attempt',now()) where candidate_id=${row.candidate_id}`;
+  return row;
+ });
+ if(!pending)return;
+ try{
+  const id=await issueCertificate(pending.candidate_id,true);
+  if(!id)return;
+  // Persist the email job before invoking the existing PDF/email worker.
+  await registrationSql.begin(async tx=>{
+   await tx`set local role service_role`;
+   await tx`select pg_advisory_xact_lock(hashtextextended(${"manual-mail|"+pending.candidate_id},0))`;
+   await tx`insert into public.exam_email_notifications(candidate_id,email,recipient_name,program,percentage,notification_type,sender_email,subject,status,attempts) select r.candidate_id,r.email,r.name,r.program,r.percentage,'CERTIFICATE_DOCUMENTS','certificate@getienglish.com','GETI Official Documents - PASSED - '||r.program,'PREPARING',0 from public.exam_results r where r.candidate_id=${pending.candidate_id} and r.status='PASSED' and r.certificate_id=${id} and not exists(select 1 from public.exam_email_notifications n where n.candidate_id=r.candidate_id and n.notification_type='CERTIFICATE_DOCUMENTS') on conflict do nothing`;
+  });
+  queueDocumentEmail(pending.candidate_id);
+ }catch(e:any){console.error("GETI verified assessment issuance pending",e?.name||"Error");}
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: cors });
@@ -1445,6 +1518,7 @@ Deno.serve(async (req) => {
   }
 
   const action = String(body?.action || "");
+  if(action==="admin_verified_assessment_config"||action==="admin_verified_assessment_register")return manualAssessmentAction(req,body,action);
   if(["advanced_status","advanced_start","advanced_answer","advanced_submit"].includes(action))return advancedAction(req,body,action);
   if(["flat_status","flat_start","flat_submit_subject"].includes(action))return flatAction(req,body,action);
 
@@ -1463,6 +1537,8 @@ Deno.serve(async (req) => {
       });
       const eligible=rows.filter(r=>Number(r.percentage)>=examPassMark(r.program,r.exam_hours)&&r.candidate_id&&r.name&&r.email&&(r.nationality||r.country)).slice(0,4);
       const results=await Promise.allSettled(eligible.map(async r=>{const id=await issueCertificate(r.candidate_id);if(!id)return false;queueDocumentEmail(r.candidate_id);return true;}));
+      const manualTask=releaseOneManualAssessment().catch(()=>console.warn("GETI verified assessment queue unavailable"));
+      const rt=(globalThis as any).EdgeRuntime;if(rt?.waitUntil)rt.waitUntil(manualTask);else await manualTask;
       return json({success:true,attempted:eligible.length,issued:results.filter(r=>r.status==="fulfilled"&&r.value===true).length,failed:results.filter(r=>r.status==="rejected").length});
     }catch(error){console.error("GETI scheduled release failure",error instanceof Error?error.name:"unknown");return json({error:"Scheduled release unavailable"},503);}
   }
@@ -1569,6 +1645,7 @@ Deno.serve(async (req) => {
     if(oldEmail===verifiedEmail)return json({success:true,email:verifiedEmail,already_updated:true});
     if(!pending||pending!==verifiedEmail||metadata.geti_email_change_user_id!==user.id)
       return json({error:"New email verification is still pending or this is not your registration"},403);
+    if(metadata.source==="ADMIN_VERIFIED_ASSESSMENT")return json({error:"Contact GETI Administration to change a verified assessment record."},409);
     const otherMeta={...metadata};
     delete otherMeta.geti_pending_email;
     delete otherMeta.geti_email_change_user_id;
@@ -1609,6 +1686,7 @@ Deno.serve(async (req) => {
     if(!fullName||!nationality||!country)
       return json({error:"Name, nationality and country are required"},400);
     const metadata=(reg.metadata&&typeof reg.metadata==="object"&&!Array.isArray(reg.metadata))?reg.metadata:{};
+    if(metadata.source==="ADMIN_VERIFIED_ASSESSMENT")return json({error:"Contact GETI Administration to change a verified assessment record."},409);
     const extra={...metadata};
     for(const [key,max] of Object.entries({
       city:100,postal_code:30,address:200,country_code:12,
@@ -1777,7 +1855,7 @@ Deno.serve(async (req) => {
       const checked = await registrationSql.begin(async tx => {
         await tx`set local role service_role`;
         const blocked = await tx`select email,reason from public.exam_blocked_emails where lower(trim(email))=${email} limit 1`;
-        const rows = await tx`select candidate_id,email,full_name,exam_name,exam_hours,nationality,country,phone,institution from public.exam_registrations where candidate_id=${candidateId} and deleted_at is null limit 2`;
+        const rows = await tx`select candidate_id,email,full_name,exam_name,exam_hours,nationality,country,phone,institution,metadata from public.exam_registrations where candidate_id=${candidateId} and deleted_at is null limit 2`;
         return {block:blocked[0],registration:rows.length===1?rows[0]:null};
       });
       if(checked.block) return json({error:"This email is blocked from examinations",admin_blocked:true},403);
@@ -1789,6 +1867,7 @@ Deno.serve(async (req) => {
     if(!registration || clean(registration.email,254).toLowerCase()!==email ||
        normalizeExam(registration.exam_name)!==normalizeExam(program))
       return json({error:"Candidate registration does not match this account and examination"},409);
+    if(registration.metadata?.source==="ADMIN_VERIFIED_ASSESSMENT")return json({error:"This administrative assessment is already recorded and cannot be overwritten by an online examination."},409);
     // Determine the subject count using the server-side registration, not a client flag.
     const rule=examSubjectRule(registration.exam_name,registration.exam_hours);
     const teachingAssessment=teachingInfo(advancedKind(registration.exam_name,registration.exam_hours));
@@ -2219,6 +2298,7 @@ Deno.serve(async (req) => {
       if (!registrationSql) throw new Error("Server database connection unavailable");
       const rows = await registrationSql.begin(async tx => {
         await tx`set local role service_role`;
+        if(user.email_confirmed_at)await tx`update public.exam_results r set user_id=${user.id}::uuid from public.exam_registrations m where r.user_id is null and r.certificate_id ~* '^GETI-CERT[0-9]{5,12}$' and lower(trim(r.email))=${email} and m.candidate_id=r.candidate_id and m.deleted_at is null and m.metadata->>'source'='ADMIN_VERIFIED_ASSESSMENT' and m.metadata->>'verified'='true' and lower(trim(m.email))=${email}`;
         const owned = await tx`
           select id::text as id, candidate_id, user_id::text as user_id,
                  certificate_id, program, percentage, status, subjects,
@@ -2235,6 +2315,7 @@ Deno.serve(async (req) => {
                    created_at, name, nationality, country, exam_hours, email
             from public.exam_results
             where user_id is null and lower(trim(email)) = ${email}
+              and (coalesce(certificate_id,'') ~* '^GETI-CERT[0-9]{5,12}$' or not exists(select 1 from public.exam_registrations m where m.candidate_id=exam_results.candidate_id and m.metadata->>'source'='ADMIN_VERIFIED_ASSESSMENT'))
             order by created_at desc
           `;
         }
