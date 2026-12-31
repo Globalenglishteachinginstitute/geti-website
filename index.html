@@ -12350,6 +12350,8 @@ async function showFinalResult(timeExpired){
 
     if(status==="PASSED"){
         panel.innerHTML='<div class="result-box">'+getiPassedExamResultMarkup(record,{timedOut:timeExpired})+'</div>';
+        // The confirmed result has just been rendered; bind its real certificate action now.
+        getiMountFinalDocuments(panel,record);
     }else{
 
         panel.innerHTML=
@@ -18999,7 +19001,10 @@ function showGeti30ActualResult(){
 
     const status=record.status;
     if(status==="PASSED"){
-        document.getElementById("geti30ExamPanel").innerHTML='<div class="result-box">'+getiPassedExamResultMarkup(record,{timedOut:geti30State.timedOut})+'</div>';
+        const panel=document.getElementById("geti30ExamPanel");
+        panel.innerHTML='<div class="result-box">'+getiPassedExamResultMarkup(record,{timedOut:geti30State.timedOut})+'</div>';
+        // Mount only after the final HTML replaces the submission/progress panel.
+        getiMountFinalDocuments(panel,record);
         return;
     }
     const percentage=record.percentage;
