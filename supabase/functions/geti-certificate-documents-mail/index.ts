@@ -209,7 +209,17 @@ Deno.serve(async(req:Request)=>{
   const payload={candidate_id:candidate,email:r.email,recipient_name:r.name,program:r.program,percentage:r.percentage,notification_type:kind,sender_email:sender,subject,status:"GENERATING",attempts:(verifiedPending?0:Number(prev?.attempts||0))+1,updated_at:stamp,error:null};
   const claim=prev?await sb.from(tab).update(payload).eq("id",prev.id).eq("status",prev.status).eq("attempts",prev.attempts).eq("updated_at",prev.updated_at).is("sent_at",null).select("id,status,attempts,updated_at").maybeSingle():await sb.from(tab).insert(payload).select("id,status,attempts,updated_at").maybeSingle();
   if(claim.error){if(claim.error.code==="23505")return json({status:"GENERATING"});throw claim.error;}if(!claim.data)return json({status:"GENERATING"});job=claim.data;
-  const official=verifiedPending||await verify(r);
+  // A transient outage of the authoritative Google Sheets registry must not
+  // consume all PDF rendering attempts. Reuse the existing durable registry
+  // backoff: the cron rechecks this state without incrementing attempts.
+  let official=verifiedPending;
+  if(!official){
+   try{official=await verify(r);}
+   catch{
+    await save("PREPARING",{error:"Official issuance pending"});
+    return json({status:"REGISTER_UNAVAILABLE"},503);
+   }
+  }
   if(!official){await save("PREPARING",{error:"Official issuance pending"});return json({status:"ISSUANCE_PENDING"});}
   const id=official.id,types=documentTypes(r);
   const {data:stored,error:storageError}=await sb.storage.from(issuedBucket).list(documentFolder(r,official),{limit:100});
