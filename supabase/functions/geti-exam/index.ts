@@ -80,6 +80,19 @@ function passedExamKey(title:unknown,hours:unknown){
  const h=m?Number(m[1]):Number(explicit?.[1])||fixed[t]||0;
  return t+'|'+h;
 }
+// New hour-based online registrations use the published 120+ hour menu.
+const NEW_REGISTRATION_HOURS=[120,130,135,140,145,150,155,160,168,170,180,190,200,250,300,420];
+const HISTORICAL_REGISTRATION_HOURS=[20,30,40,50,60,80,100,120,130,135,140,145,150,155,160,168,170,180,190,200,250,300,420];
+function newHourRegistrationAllowed(title:unknown,value:unknown){
+ const key=passedExamKey(title,value),separator=key.lastIndexOf("|"),family=key.slice(0,separator),hours=Number(key.slice(separator+1));
+ const raw=String(value??"").trim(),explicit=raw.match(/^(\d{1,4})(?:\s*[- ]?\s*(?:hours?|hrs?|h))?$/i);
+ if(raw&&!explicit)return false;
+ // A2 is a standalone level test, not an hour-based course choice.
+ if(family==="a2")return !explicit||[0,20].includes(Number(explicit[1]));
+ if(explicit&&Number(explicit[1])!==hours)return false;
+ if(!hours)return true; // Other standalone examinations keep their existing no-hour format.
+ return NEW_REGISTRATION_HOURS.includes(hours);
+}
 function allowsTwentyHourRetake(title:unknown,hours:unknown){
  const explicit=String(hours??'').trim().match(/^(\d{1,4})(?:\s*[- ]?\s*(?:hours?|hrs?|h))?$/i);
  return passedExamKey(title,hours).endsWith('|20')&&(!explicit||Number(explicit[1])===0||Number(explicit[1])===20);
@@ -1614,6 +1627,13 @@ Deno.serve(async (req) => {
           if(existingLegacy)return {passed:null,registration:existingLegacy,legacy:true};
           return {passed:null,registration:null,tenStepRequired:true};
         }
+        if(!newHourRegistrationAllowed(examName,requestedHours)){
+          // Allow an existing unfinished/failed legacy attempt to be resumed, never create a new one.
+          const prior=await tx`select r.* from public.exam_registrations r left join public.exam_results e on e.candidate_id=r.candidate_id where lower(trim(r.email))=${email} and r.deleted_at is null and ((r.status='REGISTERED' and e.candidate_id is null) or (e.status='FAILED' and (e.user_id is null or e.user_id=${userId}::uuid))) and not exists(select 1 from public.geti_flat_exam_attempts a where a.candidate_id=r.candidate_id) and not exists(select 1 from public.geti_advanced_exam_attempts a where a.candidate_id=r.candidate_id) order by r.created_at desc`;
+          const resumable=prior.find((r:any)=>passedExamKey(r.exam_name,r.exam_hours)===passedExamKey(examName,requestedHours));
+          if(resumable)return {passed:null,registration:resumable,legacy:true};
+          return {passed:null,registration:null,hoursUnavailable:true};
+        }
         if(!payload.candidate_id){
           const sequence=await tx`select nextval('public.geti_registration_number_seq')::text as number`;
           payload.candidate_id="GETI-REG-"+sequence[0].number;
@@ -1622,6 +1642,7 @@ Deno.serve(async (req) => {
         return {passed:null,registration:rows[0]};
       });
       if(saved.passed)return json({error:"You already passed this examination. A passed examination cannot be taken again.",exam_already_passed:true,certificate_id:saved.passed.certificate_id||null},409);
+      if(saved.hoursUnavailable)return json({error:"New hour-based examinations start at 120 hours. Select one of the current GETI examination options.",hours_unavailable:true},409);
       if(saved.tenStepRequired)return json({error:"Refresh the website to register for the current examination format."},409);
       return json({success:true,candidate_id:saved.registration.candidate_id,registration:saved.registration,...(saved.legacy?{resumed:true}:{})});
     } catch (err:any) {
@@ -1729,8 +1750,7 @@ Deno.serve(async (req) => {
       if(!user.email_confirmed_at)return json({error:"Verify your account email first"},401);
       if(requestedChange)return json({error:"Save and verify your email separately before changing exam hours"},409);
       const target=Number(details.exam_hours), expected=Number(details.expected_exam_hours);
-      const allowed=[20,30,40,50,60,80,100,120,140,150,168,180,200,250,300,420];
-      if(!allowed.includes(target)||!allowed.includes(expected)||target<=expected)
+      if(!NEW_REGISTRATION_HOURS.includes(target)||!HISTORICAL_REGISTRATION_HOURS.includes(expected)||target<=expected)
         return json({error:"Select a higher supported examination hours option"},400);
       if(!registrationSql)return json({error:"Registration service temporarily unavailable"},503);
       try {
