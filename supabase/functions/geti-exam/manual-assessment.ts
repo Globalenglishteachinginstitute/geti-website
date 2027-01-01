@@ -2749,7 +2749,10 @@ const CATALOG = {
   }
 };
 const FLAT_TEACHING=new Set(["TEFL","TESOL","TEYL","TESL – Teaching English as a Second Language","TEAL – Teaching English as an Additional Language","TOEFL Preparation Teaching Certificate","Classroom Management Certificate","Teaching English to Adults Certificate","Early Childhood Education","Teaching Methodology","Educational Psychology","Applied Linguistics","Online Course Creation","Instructional Design","Learning Management Systems"]);
-export function manualCatalog(){return Object.entries(CATALOG).map(([name,c]:[string,any])=>({name,subjects:c.subjects,hours:c.hours,dedicated:!!c.dedicated,fixed:!!c.fixed,pass_mark:c.dedicated?25:90,flat_hours:FLAT_TEACHING.has(name)?[200,250,300,420]:[]}));}
+// Match the 120+ hour menu for new administrative assessments; keep legacy values for saved-request retries.
+const CURRENT_MANUAL_HOURS=[120,130,135,140,145,150,155,160,168,170,180,190,200,250,300,420];
+function availableManualHours(c:any){return c.dedicated||c.fixed?c.hours:CURRENT_MANUAL_HOURS;}
+export function manualCatalog(){return Object.entries(CATALOG).map(([name,c]:[string,any])=>({name,subjects:c.subjects,hours:availableManualHours(c),dedicated:!!c.dedicated,fixed:!!c.fixed,pass_mark:c.dedicated?25:90,flat_hours:FLAT_TEACHING.has(name)?[200,250,300,420]:[]}));}
 const clean=(v:unknown,max:number)=>String(v??"").trim().replace(/\s+/g," ").slice(0,max);
 export function validateManualAssessment(v:any){
  const entry=(Object.hasOwn(CATALOG,String(v?.programme||""))?(CATALOG as any)[v.programme]:null);
@@ -2760,7 +2763,7 @@ export function validateManualAssessment(v:any){
  // A stable internal request reference replaces manual entry. Preserve older supplied references for retry compatibility.
  const reference=suppliedReference.length>=3?suppliedReference:"GETI-ADMIN-REQUEST-"+requestId;
  if(!name||!nationality||!country||!/^\S+@[^\s@]+\.[^\s@]+$/.test(email)||email.split("@").length!==2)throw Error("Complete name, email, nationality and country.");
- if(!entry.hours.includes(hours))throw Error("Select a valid programme duration.");
+ if(!entry.hours.includes(hours)&&!availableManualHours(entry).includes(hours))throw Error("Select a valid programme duration.");
  if(v.verified!==true)throw Error("Confirm an actual assessed result before authorizing issuance.");
  if(!Array.isArray(v.percentages)||v.percentages.length!==entry.subjects.length||v.percentages.some((x:any)=>typeof x!=="number"||!Number.isInteger(x)||x<0||x>100))throw Error("Enter all verified subject percentages (whole numbers from 0 to 100).");
  const subjects=entry.subjects.map((subject:string,i:number)=>{const percentage=v.percentages[i];return {subject,score:percentage,totalQuestions:100,percentage,grade:percentage>=90?"A":percentage>=80?"B":percentage>=70?"C":"F",assessment_basis:"VERIFIED_PERCENTAGE",};});
