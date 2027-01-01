@@ -19497,7 +19497,7 @@ async function refreshGetiHolderCount(){
         var match=String(data.id||data.next_id||"").match(/(\d+)\s*$/);
         if(!match||Number(match[1])<1)throw new Error("Invalid next certificate ID");
         var total=Number(match[1])-1;
-        holder.textContent=getiFormatStatNumber(total);
+        getiSetStatCounter(holder,total);
         holder.dataset.liveSheetId="true";
         var grid=document.getElementById("getiLiveCertificateStats");
         if(grid)grid.dataset.sheetRecords=String(total);
@@ -19507,6 +19507,78 @@ async function refreshGetiHolderCount(){
 
 function getiFormatStatNumber(value){
     try{return Number(value||0).toLocaleString('en-US');}catch(e){return String(value||0);}
+}
+
+/* Animate the two public counters once when visible, then only on real data changes. */
+var getiStatCounters=new WeakMap();
+
+function getiGetStatCounter(el){
+    var state=getiStatCounters.get(el);
+    if(!state){
+        var value=Number(String(el.textContent||'').replace(/,/g,'').trim());
+        if(!Number.isSafeInteger(value)||value<0)value=0;
+        state={target:value,current:value,started:false,frame:null};
+        getiStatCounters.set(el,state);
+    }
+    return state;
+}
+
+function getiAnimateStatCounter(el,state,duration){
+    if(state.frame!==null){cancelAnimationFrame(state.frame);state.frame=null;}
+    var from=state.current,target=state.target;
+    var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function finish(){
+        state.current=target;
+        el.textContent=getiFormatStatNumber(target);
+        state.frame=null;
+        el.removeAttribute('aria-busy');
+    }
+    if(reduce||from===target){finish();return;}
+    var start=null;
+    el.setAttribute('aria-busy','true');
+    el.textContent=getiFormatStatNumber(from);
+    function tick(now){
+        if(start===null)start=now;
+        var progress=Math.min(1,(now-start)/duration);
+        var eased=1-Math.pow(1-progress,3);
+        state.current=Math.round(from+(target-from)*eased);
+        el.textContent=getiFormatStatNumber(state.current);
+        if(progress<1)state.frame=requestAnimationFrame(tick);
+        else finish();
+    }
+    state.frame=requestAnimationFrame(tick);
+}
+
+function getiSetStatCounter(el,value){
+    if(!el||!Number.isSafeInteger(value)||value<0)return;
+    var state=getiGetStatCounter(el);
+    if(state.target===value)return;
+    state.target=value;
+    if(!state.started){
+        state.current=value;
+        el.textContent=getiFormatStatNumber(value);
+        return;
+    }
+    getiAnimateStatCounter(el,state,650);
+}
+
+function getiInitStatCounters(){
+    var els=['getiLiveHolderCount','getiLiveCountryCount'].map(function(id){return document.getElementById(id);}).filter(Boolean);
+    function begin(el){
+        var state=getiGetStatCounter(el);
+        if(state.started)return;
+        state.started=true;
+        state.current=0;
+        getiAnimateStatCounter(el,state,950);
+    }
+    if('IntersectionObserver' in window){
+        var observer=new IntersectionObserver(function(entries){
+            entries.forEach(function(entry){
+                if(entry.isIntersecting){observer.unobserve(entry.target);begin(entry.target);}
+            });
+        },{threshold:0.15});
+        els.forEach(function(el){getiGetStatCounter(el);observer.observe(el);});
+    }else els.forEach(begin);
 }
 
 async function loadGetiPublicCertificateStats(){
@@ -19530,8 +19602,8 @@ async function loadGetiPublicCertificateStats(){
 
         var holderTotal=records.length;
         var countryTotal=Object.keys(nationalities).length;
-        if(holder && !holder.dataset.liveSheetId)holder.textContent=getiFormatStatNumber(holderTotal);
-        if(country)country.textContent=getiFormatStatNumber(countryTotal);
+        if(holder && !holder.dataset.liveSheetId)getiSetStatCounter(holder,holderTotal);
+        if(country)getiSetStatCounter(country,countryTotal);
         if(grid){
             if(!holder||!holder.dataset.liveSheetId)grid.dataset.sheetRecords=String(holderTotal);
             grid.dataset.sheetCountries=String(countryTotal);
@@ -19547,6 +19619,7 @@ async function loadGetiPublicCertificateStats(){
 }
 
 document.addEventListener('DOMContentLoaded',function(){
+    getiInitStatCounters();
     refreshGetiHolderCount();
     setInterval(refreshGetiHolderCount,5000);
     document.addEventListener("visibilitychange",function(){if(!document.hidden)refreshGetiHolderCount();});
