@@ -27,7 +27,6 @@ function baseHolidayGreeting(day:string):HolidayGreeting|null {
  "01-01":{title:"Happy New Year "+year+"!",description:"The entire GETI team wishes you and your loved ones a joyful New Year filled with peace, good health, happiness and new opportunities.\n\nMay this year bring you the confidence to pursue your dreams, the courage to overcome challenges and the determination to keep learning. Every lesson you complete and every word you master is a meaningful step toward your future.\n\nThank you for being part of the GETI learning community. We look forward to another year of growth, discovery and shared achievements. Happy New Year!",accent:"#986b17",soft:"#fff7e1",symbol:"&#10024;"},
  "01-24":{title:"Happy International Day of Education!",description:"Today we celebrate the power of education to open doors, connect people and create opportunities for a brighter future.\n\nAt GETI, we celebrate every learner, teacher and educator who makes learning possible. Keep asking questions, practising your English and believing in your ability to grow.\n\nWishing our entire learning community a meaningful International Day of Education.",accent:"#1758a1",soft:"#edf5ff",symbol:"&#10022;"},
  "05-01":{title:"Warm wishes for International Workers’ Day",description:"On this International Workers’ Day, GETI celebrates the dedication, perseverance and contributions of people in every profession.\n\nYour work matters, and your commitment to developing your skills deserves recognition. May you enjoy a well-earned moment of rest and renewed motivation for the opportunities ahead.\n\nWe wish you and your family a peaceful and rewarding day.",accent:"#176e62",soft:"#edf9f6",symbol:"&#10022;"},
- "06-26":{title:"Happy Independence Day, Madagascar!",description:"To our Malagasy learners, educators and friends celebrating Madagascar’s Independence Day, GETI sends warm wishes for a joyful and peaceful celebration.\n\nMay this occasion inspire unity, mutual respect, hope and a shared commitment to education and opportunity. To our international learning community, thank you for joining us in celebrating cultural diversity and friendship.\n\nHappy Independence Day to all who celebrate!",accent:"#176b46",soft:"#edf9f0",symbol:"&#10024;"},
  "10-05":{title:"Happy World Teachers’ Day!",description:"Today GETI honours teachers everywhere for their patience, creativity, dedication and the difference they make in their learners’ lives.\n\nWhether you are beginning your teaching journey or have spent years in the classroom, your efforts help people discover their abilities and build brighter futures. May you feel valued, encouraged and inspired to continue growing.\n\nThank you to every teacher in our global GETI community. Happy World Teachers’ Day!",accent:"#24549c",soft:"#edf4ff",symbol:"&#10022;"},
  "12-25":{title:"Merry Christmas and Happy Holidays!",description:"The entire GETI team sends our warmest Christmas and holiday wishes to you and your loved ones. To everyone celebrating, may this special season fill your home with peace, love, laughter and cherished moments.\n\nWhatever your traditions, we hope this time offers an opportunity to rest, reflect on your achievements and enjoy the company of those who matter most. Your dedication to learning throughout the year is something to celebrate.\n\nThank you for being part of our global learning community. Wishing you a beautiful holiday season and renewed hope for the year ahead.",accent:"#9d303e",soft:"#fff1f2",symbol:"&#10052;"},
  "12-31":{title:"Warm wishes for the year ahead!",description:"As "+year+" comes to a close, the GETI team would like to thank you for being part of our learning community.\n\nTake a moment to appreciate your effort, the lessons you have learned and the progress you have made. Even small steps are worth celebrating. May the coming year bring new possibilities, meaningful connections and fresh motivation.\n\nWishing you a peaceful final day of the year and a wonderful start to "+(year+1)+".",accent:"#986b17",soft:"#fff7e1",symbol:"&#10024;"}
@@ -41,7 +40,8 @@ function baseHolidayGreeting(day:string):HolidayGreeting|null {
  * Islamic dates beyond that use the civil calendar as an estimate, not a proclamation.
  * Religious and national greetings are inclusive; no recipient's beliefs are inferred.
  */
-function holidayGreeting(day:string):HolidayGreeting|null {
+type HolidayOverrides=Record<string,string>;
+function holidayGreeting(day:string,overrides:HolidayOverrides={}):HolidayGreeting|null {
  const date=new Date(day+"T12:00:00Z"),year=date.getUTCFullYear(),md=day.slice(5);
  if(!Number.isFinite(date.getTime()))return null;
  const hits:HolidayGreeting[]=[];
@@ -67,7 +67,6 @@ function holidayGreeting(day:string):HolidayGreeting|null {
   "03-08":()=>warm("Happy International Women’s Day!","GETI celebrates women and girls, their achievements, leadership, courage and contributions to education and society.","May equal opportunities, dignity and respect support every woman and girl in pursuing her ambitions.","rose"),
   "03-20":()=>warm("International Day of Happiness & Francophonie","We celebrate happiness, human connection and the diverse communities that share the French language and many other cultures.","May learning bring joyful discoveries and may every language help us build bridges of respect and understanding.","gold"),
   "03-21":()=>warm("World Poetry Day","Today we celebrate the creativity and expression that poetry brings to languages around the world.","Read a poem, write a few lines in your own words, or share an original thought with a fellow learner."),
-  "03-29":()=>add("Remembering 29 March 1947 — Madagascar","On this day of remembrance, GETI honours the memory of those affected by the events of 1947 in Madagascar.","May reflection on our shared history strengthen respect, peace and solidarity across generations.","Our thoughts are with the Malagasy community on this solemn occasion.","remembrance"),
   "04-07":()=>warm("World Health Day","GETI sends warm wishes for good health and well-being to our learning community.","May we support one another, value rest and build sustainable routines in both study and daily life.","green"),
   "04-22":()=>warm("International Mother Earth Day","Today we celebrate our shared planet and our responsibility to care for it.","May curiosity, education and thoughtful everyday actions help us protect nature for future generations.","green"),
   "04-23":()=>warm("Happy English Language Day & World Book Day!","GETI celebrates the joy of reading, the power of language and the opportunities created by communication.","Open a book, discover a new expression or share a story. Every word learned can connect you with another person or culture."),
@@ -75,7 +74,6 @@ function holidayGreeting(day:string):HolidayGreeting|null {
   "05-25":()=>warm("Happy Africa Day!","GETI celebrates the diversity, creativity and cultural heritage of Africa and its communities around the world.","May education, solidarity and cooperation continue to open opportunities for learners across the continent.","green"),
   "06-05":()=>warm("World Environment Day","Today we reflect on the natural world that sustains our communities.","May informed choices, curiosity and shared responsibility inspire us to care for our environment.","green"),
   "06-16":()=>warm("Day of the African Child","GETI celebrates the potential and dignity of every African child.","May every child have access to a safe, inclusive education and the opportunity to grow, learn and thrive."),
-  "07-18":()=>warm("Nelson Mandela International Day","Today we remember a legacy of service, equality and respect for human dignity.","May we use our knowledge and skills to help others and contribute to more inclusive communities."),
   "07-30":()=>warm("Happy International Day of Friendship!","Today GETI celebrates friendships that cross borders, languages and cultures.","May kindness, understanding and shared learning strengthen the connections that unite us.","rose"),
   "08-12":()=>warm("Happy International Youth Day!","GETI celebrates the ideas, talents and energy of young people everywhere.","May every young learner have opportunities to grow, express ideas and contribute to a brighter future.","gold"),
   "08-15":()=>warm("Warm wishes for the Assumption","To those observing the Assumption of Mary, GETI sends wishes for a peaceful and meaningful celebration.","May this day bring time for reflection, family connection and renewed hope.","purple"),
@@ -84,7 +82,6 @@ function holidayGreeting(day:string):HolidayGreeting|null {
   "09-26":()=>warm("Happy European Day of Languages!","Today we recognise linguistic diversity and the value of learning additional languages.","Wherever you live, celebrate the languages you know and stay curious about those you are learning."),
   "10-11":()=>warm("International Day of the Girl Child","Today we recognise girls’ rights, talents and potential around the world.","May every girl have access to education, safety, equal opportunities and encouragement to pursue her dreams.","rose"),
   "10-31":()=>warm("Happy Halloween to those celebrating!","For those enjoying Halloween traditions, GETI wishes you a fun, creative and safe celebration.","May storytelling, imagination and friendly moments bring enjoyment to your day.","gold"),
-  "11-01":()=>add("All Saints’ Day — peaceful wishes","To those observing All Saints’ Day, we send peaceful wishes for a meaningful day of remembrance and reflection.","May your traditions bring comfort, hope and time to connect with loved ones.","With respect from the GETI team.","remembrance"),
   "11-20":()=>warm("World Children’s Day","GETI celebrates every child’s dignity, curiosity and right to education.","May children everywhere be able to learn, play, feel safe and pursue their dreams with the support they deserve."),
   "12-03":()=>warm("International Day of Persons with Disabilities","Today we reaffirm the importance of accessibility, inclusion and equal dignity.","May every learner be welcomed and supported with the resources and opportunities they need."),
   "12-10":()=>warm("Human Rights Day","Today GETI reflects on the equal dignity and rights of every person.","May education, respect and dialogue contribute to communities where all people can learn and participate freely."),
@@ -98,7 +95,6 @@ function holidayGreeting(day:string):HolidayGreeting|null {
  const delta=Math.round((date.getTime()-easter.getTime())/86400000);
  if(delta===-46)warm("Peaceful wishes for the beginning of Lent","To those beginning the Lenten season, we wish you a meaningful period of reflection and renewal.","May this time inspire compassion, patience and thoughtful choices.","purple");
  if(delta===-7)warm("Peaceful Palm Sunday wishes","To those observing Palm Sunday, GETI sends warm wishes for a meaningful start to Holy Week.","May the coming days bring reflection, hope and peace.","purple");
- if(delta===-2)add("Good Friday — peaceful wishes","To those observing Good Friday, we send respectful wishes for a day of reflection.","May you find moments of peace, compassion and connection with those around you.","With respect from the GETI team.","remembrance");
  if(delta===1)warm("Happy Easter Monday!","To those continuing their Easter celebrations, may this day bring peace and joyful moments with loved ones.","Enjoy a well-earned pause and look ahead to new opportunities for learning and growth.","purple");
  if(delta===39)warm("Warm wishes for Ascension Day","To those observing Ascension Day, GETI wishes you a peaceful and meaningful celebration.","May your day bring renewed hope, reflection and time with loved ones.","purple");
  if(delta===49)warm("Happy Pentecost Sunday!","To everyone celebrating Pentecost, may your day be filled with peace, joy and renewed hope.","We wish our learning community a meaningful day of connection and understanding.","purple");
@@ -123,19 +119,20 @@ function holidayGreeting(day:string):HolidayGreeting|null {
   2031:{ramadan:["12-15"],fitr:"01-25",adha:"04-03",holi:"03-09",diwali:"11-14"}
  };
  const annual=lunar[year];
+ const onDate=(key:string,fallback:boolean)=>{const cached=overrides[key+':'+year];return cached?cached===day:fallback;};
  function calParts(calendar:string,monthFormat:"numeric"|"long"="numeric"){
   try{return Object.fromEntries(new Intl.DateTimeFormat("en-US",{calendar,timeZone:"UTC",month:monthFormat,day:"numeric"}).formatToParts(date).map(p=>[p.type,p.value]));}catch{return {} as Record<string,string>;}
  }
  const islamic:Record<string,string>=annual?{}:calParts("islamic-civil");
  if(annual?annual.ramadan.includes(md):(islamic.month==="9"&&islamic.day==="1"))warm("Ramadan Mubarak","As communities begin observing Ramadan around this time, GETI sends warm wishes to everyone preparing for or beginning the holy month.","May this period bring peace, patience, generosity and meaningful reflection. Local observance dates may vary.","purple");
- if(annual?annual.fitr===md:(islamic.month==="10"&&islamic.day==="1"))warm("Eid Mubarak — Eid al-Fitr","To everyone preparing for or celebrating Eid al-Fitr around this time, we wish you and your loved ones happiness, peace and meaningful moments.","May the occasion bring kindness, gratitude and renewed hope. Local celebration dates may vary.","green");
- if(annual?annual.adha===md:(islamic.month==="12"&&islamic.day==="10"))warm("Eid Mubarak — Eid al-Adha","GETI sends warm wishes to all who are preparing for or celebrating Eid al-Adha around this time.","May the occasion bring peace, generosity and shared joy. Local celebration dates may vary.","green");
- if(annual?.holi===md)warm("Happy Holi!","To everyone celebrating the festival of colours, GETI wishes you a joyful and colourful celebration.","May the occasion bring friendship, renewal, laughter and kindness to your community.","rose");
- if(annual?.diwali===md)warm("Happy Diwali!","To everyone celebrating the festival of lights, GETI sends warm wishes for a joyful and meaningful celebration.","May light, hope, knowledge and kindness brighten your days and bring you closer to your loved ones.","gold");
+ if(onDate("fitr",annual?annual.fitr===md:(islamic.month==="10"&&islamic.day==="1")))warm("Eid Mubarak — Eid al-Fitr","To everyone preparing for or celebrating Eid al-Fitr around this time, we wish you and your loved ones happiness, peace and meaningful moments.","May the occasion bring kindness, gratitude and renewed hope. Local celebration dates may vary.","green");
+ if(onDate("adha",annual?annual.adha===md:(islamic.month==="12"&&islamic.day==="10")))warm("Eid Mubarak — Eid al-Adha","GETI sends warm wishes to all who are preparing for or celebrating Eid al-Adha around this time.","May the occasion bring peace, generosity and shared joy. Local celebration dates may vary.","green");
+ if(onDate("holi",annual?.holi===md))warm("Happy Holi!","To everyone celebrating the festival of colours, GETI wishes you a joyful and colourful celebration.","May the occasion bring friendship, renewal, laughter and kindness to your community.","rose");
+ if(onDate("diwali",annual?.diwali===md))warm("Happy Diwali!","To everyone celebrating the festival of lights, GETI sends warm wishes for a joyful and meaningful celebration.","May light, hope, knowledge and kindness brighten your days and bring you closer to your loved ones.","gold");
  const eastAsia:Record<number,{newYear:string;midAutumn:string}>={2027:{newYear:"02-06",midAutumn:"09-15"},2028:{newYear:"01-26",midAutumn:"10-03"},2029:{newYear:"02-13",midAutumn:"09-22"},2030:{newYear:"02-03",midAutumn:"09-12"},2031:{newYear:"01-23",midAutumn:"10-01"}};
  const east=eastAsia[year],chinese=calParts("chinese");
- if(east?md===east.newYear:(chinese.month==="1"&&chinese.day==="1"))warm("Happy Lunar New Year!","To all those celebrating the Lunar New Year, GETI sends warm wishes for health, happiness and new beginnings.","May the coming year bring family connection, learning opportunities and meaningful achievements.","gold");
- if(east?md===east.midAutumn:(chinese.month==="8"&&chinese.day==="15"))warm("Happy Mid-Autumn Festival!","To everyone observing the Mid-Autumn Festival, we send warm wishes for joyful gatherings and meaningful traditions.","May the occasion bring moments of gratitude, peace and connection with loved ones.","gold");
+ if(onDate("lunar_new_year",east?md===east.newYear:(chinese.month==="1"&&chinese.day==="1")))warm("Happy Lunar New Year!","To all those celebrating the Lunar New Year, GETI sends warm wishes for health, happiness and new beginnings.","May the coming year bring family connection, learning opportunities and meaningful achievements.","gold");
+ if(onDate("mid_autumn",east?md===east.midAutumn:(chinese.month==="8"&&chinese.day==="15")))warm("Happy Mid-Autumn Festival!","To everyone observing the Mid-Autumn Festival, we send warm wishes for joyful gatherings and meaningful traditions.","May the occasion bring moments of gratitude, peace and connection with loved ones.","gold");
  const hebrew=calParts("hebrew","long");
  if(hebrew.month==="Tishri"&&hebrew.day==="1")warm("Shanah Tovah — Happy Rosh Hashanah!","To those observing Rosh Hashanah, GETI wishes you a sweet and peaceful new year.","May this occasion offer time for reflection, fresh beginnings and meaningful connection.","gold");
  if(hebrew.month==="Tishri"&&hebrew.day==="10")add("Peaceful wishes for Yom Kippur","To those observing Yom Kippur, we send respectful wishes for a meaningful day of reflection.","May this time bring peace and thoughtful renewal.","With respect from the GETI team.","remembrance");
@@ -215,11 +212,23 @@ Deno.serve(async req=>{
  const runTime=new Date();
  const options=await req.json().catch(()=>({}));
  const dryRun=options?.dry_run===true;
+ // Cache lookup is read-only, once per dispatch. If unavailable, built-in dates remain.
+ async function readHolidayCache(years:number[]):Promise<HolidayOverrides>{
+   try{
+     const {data,error}=await db.from("geti_holiday_calendar_cache").select("event_key,event_year,holiday_date").in("event_year",years);
+     if(error)return {};
+     return Object.fromEntries((data||[]).filter(row=>["fitr","adha","holi","diwali","lunar_new_year","mid_autumn"].includes(row.event_key)&&/^\d{4}-\d{2}-\d{2}$/.test(row.holiday_date)).map(row=>[row.event_key+":"+row.event_year,row.holiday_date]));
+   }catch{return {};}
+ }
+ let holidayCachePromise:Promise<HolidayOverrides>|undefined;
+ const currentYear=runTime.getUTCFullYear();
+ const loadHolidayCache=()=>holidayCachePromise??=(readHolidayCache([currentYear-1,currentYear,currentYear+1]));
  // Authorized preview is strictly read-only and cannot change the actual send date.
  if(dryRun&&Array.isArray(options?.holiday_preview_dates)){
   const days=options.holiday_preview_dates;
   if(days.length>12||days.some((v:unknown)=>typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(v)||!Number.isFinite(Date.parse(v+"T00:00:00Z"))||new Date(v+"T00:00:00Z").toISOString().slice(0,10)!==v))return respond({error:"Invalid preview dates"},400);
-  return respond({dry_run:true,preview:days.map((day:string)=>{const holiday=holidayGreeting(day);return {day,title:holiday?.title||null,slot:holiday?7:null,rendered:holiday?holidayMarkup("GETI learner",holiday,SITE,day).includes(escapeHtml(holiday.title)):false};}),sent:0});
+  const overrides=await readHolidayCache([...new Set<number>(days.map((day:string)=>Number(day.slice(0,4))))]);
+  return respond({dry_run:true,preview:days.map((day:string)=>{const holiday=holidayGreeting(day,overrides);return {day,title:holiday?.title||null,slot:holiday?7:null,rendered:holiday?holidayMarkup("GETI learner",holiday,SITE,day).includes(escapeHtml(holiday.title)):false};}),sent:0});
  }
  const messages:Record<number,string[][]>={
   "7": [
@@ -632,7 +641,7 @@ Deno.serve(async req=>{
     const update=(values:Record<string,unknown>)=>db.from("geti_reminder_email_deliveries").update(values).eq("subscriber_id",sub.id).eq("delivery_day",day).eq("slot",hour);
     const dateNumber=Math.floor(Date.parse(day+"T00:00:00Z")/86400000);
     const choices=messages[hour], [dailyTitle,dailyDescription]=choices[((dateNumber%choices.length)+choices.length)%choices.length];
-    const greeting=hour===7?holidayGreeting(day):null;
+    const greeting=hour===7?holidayGreeting(day,await loadHolidayCache()):null;
     const title=greeting?.title||dailyTitle,description=greeting?.description||dailyDescription;
     const educationalOnly=current.source===AUTO_SOURCE;
     const unsubscribe=FUNCTION_URL+"/unsubscribe?token="+encodeURIComponent(sub.unsubscribe_token);
