@@ -2754,12 +2754,14 @@ const clean=(v:unknown,max:number)=>String(v??"").trim().replace(/\s+/g," ").sli
 export function validateManualAssessment(v:any){
  const entry=(Object.hasOwn(CATALOG,String(v?.programme||""))?(CATALOG as any)[v.programme]:null);
  if(!entry)throw Error("Select an existing GETI programme.");
- const name=clean(v.name,160),email=clean(v.email,254).toLowerCase(),nationality=clean(v.nationality,100),country=clean(v.country,100),reference=clean(v.evidence_reference,240);
+ const name=clean(v.name,160),email=clean(v.email,254).toLowerCase(),nationality=clean(v.nationality,100),country=clean(v.country,100),suppliedReference=clean(v.evidence_reference,240);
  const requestId=String(v.request_id||"").toLowerCase(),hours=Number(v.hours);
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(requestId))throw Error("Invalid registration reference. Reload the form.");
+ // A stable internal request reference replaces manual entry. Preserve older supplied references for retry compatibility.
+ const reference=suppliedReference.length>=3?suppliedReference:"GETI-ADMIN-REQUEST-"+requestId;
  if(!name||!nationality||!country||!/^\S+@[^\s@]+\.[^\s@]+$/.test(email)||email.split("@").length!==2)throw Error("Complete name, email, nationality and country.");
  if(!entry.hours.includes(hours))throw Error("Select a valid programme duration.");
- if(v.verified!==true||reference.length<3)throw Error("Confirm an actual assessed result and enter its evidence reference.");
+ if(v.verified!==true)throw Error("Confirm an actual assessed result before authorizing issuance.");
  if(!Array.isArray(v.percentages)||v.percentages.length!==entry.subjects.length||v.percentages.some((x:any)=>typeof x!=="number"||!Number.isInteger(x)||x<0||x>100))throw Error("Enter all verified subject percentages (whole numbers from 0 to 100).");
  const subjects=entry.subjects.map((subject:string,i:number)=>{const percentage=v.percentages[i];return {subject,score:percentage,totalQuestions:100,percentage,grade:percentage>=90?"A":percentage>=80?"B":percentage>=70?"C":"F",assessment_basis:"VERIFIED_PERCENTAGE",};});
  const total=subjects.reduce((s:number,x:any)=>s+x.percentage,0)/subjects.length;
