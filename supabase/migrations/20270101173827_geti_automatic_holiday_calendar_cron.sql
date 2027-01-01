@@ -1,0 +1,2 @@
+select cron.schedule('geti-holiday-calendar-fetch','17 1 * * *',$$select geti_maintenance.fetch_holiday_feeds();$$);
+select cron.schedule('geti-holiday-calendar-apply','20 1 * * *',$$select geti_maintenance.apply_holiday_feeds();$$);
