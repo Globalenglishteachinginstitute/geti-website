@@ -1730,13 +1730,17 @@ function collectCertRecords(validate=false){
   const names=[...document.querySelectorAll(".certName")];
   const nat=[...document.querySelectorAll(".certNationality")];
   const course=[...document.querySelectorAll(".certCourse")];
-  const rows=[],bad=[];
+  const rows=[],bad=[],invalidHours=[];
+  const currentHours=[120,130,135,140,145,150,155,160,168,170,180,190,200,250,300,420];
   for(let i=0;i<Math.min(10,names.length);i++){
     const name=names[i].value.trim(),nationality=nat[i].value.trim(),certificate=course[i].value.trim();
     if(!name&&!nationality&&!certificate)continue;
     if(!name||!nationality||!certificate){bad.push(i+1);continue}
+    const durations=[...certificate.matchAll(/(\d{1,4})\s*[-–—]?\s*(?:hours?|hrs?|h)\b/gi)].map(m=>Number(m[1]));
+    if(durations.some(h=>!currentHours.includes(h))){invalidHours.push(i+1);continue}
     rows.push({name,nationality,certificate})
   }
+  if(validate&&invalidHours.length)throw new Error("Select an available duration of at least 120 hours on row(s): "+invalidHours.join(", "));
   if(validate&&bad.length)throw new Error("Complete Name, Nationality and Certificate on row(s): "+bad.join(", "));
   return rows
 }
@@ -1770,7 +1774,7 @@ function sendCertificateLegacy(){
       certExamList()+
       '<div class="cert-bulk-head"><span>#</span><span>Name</span><span>Nationality</span><span>Certificate</span></div>'+
       certRowsHtml()+
-      '<div class="cert-note"><b>All GETI exams are accepted.</b> You can also type hour-based programs such as TEFL120 hours, TESOL180 hours, TEYL60 hours or CEFR B2 180 hours. Certificate Type, Certificate ID and Date are generated automatically by the server.</div>'+
+      '<div class="cert-note"><b>Current GETI exams are accepted.</b> New hour-based programmes begin at 120 hours, e.g. TEFL120 hours, TESOL180 hours, TEYL160 hours or CEFR B2 180 hours. Certificate Type, Certificate ID and Date are generated automatically by the server.</div>'+
       '<button id="certSubmit" class="btn primary" onclick="registerCertificates()">REGISTER UP TO 10 & SEND TO GOOGLE SHEET</button>'+
       '<div id="certStatus" class="status"></div>'+
     '</div></div>'
