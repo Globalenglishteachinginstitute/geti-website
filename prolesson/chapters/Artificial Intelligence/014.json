@@ -1,0 +1,354 @@
+{
+  "title": "Probability for AI",
+  "subtitle": "Artificial Intelligence | Module 14",
+  "objectives": [
+    "Explain probability, events, conditional probability and independence.",
+    "Calculate probabilities from counts and simple probability models.",
+    "Apply Bayes' rule to revise a probability when evidence appears.",
+    "Distinguish prediction confidence, uncertainty and model calibration."
+  ],
+  "sections": [
+    {
+      "heading": "Reasoning under uncertainty",
+      "paragraphs": [
+        "An artificial intelligence system frequently has to make predictions even though its information is incomplete. A vision system sees an image with partially obscured objects, a forecasting model receives noisy measurements, and a text classifier encounters an unfamiliar sentence. Probability provides a mathematical language for representing uncertainty in these settings. It does not eliminate uncertainty; it makes assumptions and predictions explicit enough that we can examine, compare and update them.",
+        "A probability is a number between zero and one inclusive. Zero indicates an impossible event under the probability model, while one indicates an event that occurs with certainty under that model. Probabilities can also be written as percentages, so a probability of 0.25 corresponds to twenty-five percent. The sample space is the collection of possible outcomes. An event is a subset of those outcomes. If a simple test application chooses one label uniformly from the four labels apple, pear, plum and peach, the sample space contains four outcomes. Choosing plum is one event; choosing either apple or pear is another. Because this particular model specifies equal chances, the probability of the second event is two divided by four, or one half.",
+        "Equal likelihood must not be assumed without justification. A real image dataset might contain sixty apple images, twenty pear images and ten each of plum and peach. If one image is selected uniformly from that dataset, the chance of selecting an apple image is sixty out of one hundred, or 0.60. The chance of a pear or plum image is thirty out of one hundred, or 0.30. These probabilities describe the specified sampling procedure. They do not claim that sixty percent of all fruit in the world is apples.",
+        "The complement of an event A is the event that A does not occur. Its probability is one minus the probability of A. If a classifier is evaluated on a collection in which seventy percent of the images are correctly classified, the fraction incorrectly classified is thirty percent, assuming every image is counted as either correct or incorrect. An event can include multiple outcomes, and events can overlap. When calculating the probability of A or B, add the individual probabilities and subtract the probability of their intersection so that outcomes satisfying both conditions are not counted twice."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Term",
+            "Meaning",
+            "Illustrative value or example"
+          ],
+          "rows": [
+            [
+              "Sample space",
+              "Set of all possible outcomes",
+              "Four possible fruit labels"
+            ],
+            [
+              "Event",
+              "A subset of outcomes",
+              "Apple or pear"
+            ],
+            [
+              "Complement",
+              "Outcomes not in the event",
+              "Not apple"
+            ],
+            [
+              "Intersection",
+              "Outcomes that satisfy both events",
+              "Blurry and classified incorrectly"
+            ],
+            [
+              "Union",
+              "Outcomes that satisfy at least one event",
+              "Blurry or classified incorrectly, including both"
+            ],
+            [
+              "Conditional probability",
+              "Probability given specified information",
+              "Incorrect classification given a blurry image"
+            ],
+            [
+              "Independence",
+              "Knowledge of one event does not alter the probability of the other",
+              "Two independent fair coin trials"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Empirical probability and the choice of denominator",
+      "paragraphs": [
+        "Empirical probabilities estimate event frequencies from observations. Suppose a toy dataset contains one hundred images. Forty are blurry, twenty are classified incorrectly, and twelve are both blurry and incorrectly classified. A randomly selected image has a probability of 0.40 of being blurry and a probability of 0.20 of being classified incorrectly. The intersection probability is twelve divided by one hundred, or 0.12. The probability of being blurry or incorrectly classified is 0.40 plus 0.20 minus 0.12, which equals 0.48.",
+        "Conditional probability changes the information available and therefore the denominator. Among the forty blurry images, twelve are incorrectly classified. The conditional probability of incorrect classification given blur is twelve divided by forty, or 0.30. Among the twenty incorrectly classified images, twelve are blurry, so the conditional probability of blur given incorrect classification is twelve divided by twenty, or 0.60. These two conditional probabilities describe different questions. Treating them as interchangeable is a frequent and consequential error.",
+        "Read the table by first selecting the conditioning category. To compute the probability of incorrect classification given that the image is not blurry, select the second row as the denominator. Eight out of sixty gives approximately 0.1333, or thirteen and one third percent. This differs from the thirty percent error frequency among blurry images. The difference may be worth investigating, but a difference in observed rates does not prove that blur alone caused the additional mistakes. Other features of the data, such as lighting or object difficulty, may be associated with blur. In an AI workflow, researchers can perform controlled comparisons or collect more representative observations before drawing a causal conclusion.",
+        "The general definition of conditional probability of A given B is the probability of the intersection of A and B divided by the probability of B, provided the probability of B is positive. Rearranging gives the multiplication rule: the probability of both A and B is the probability of B multiplied by the conditional probability of A given B. In the image example, 0.40 times 0.30 equals the joint probability of blur and incorrect classification, 0.12. The reverse factorization is equally valid: 0.20 times 0.60 is also 0.12."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Image category",
+            "Incorrect classification",
+            "Correct classification",
+            "Total"
+          ],
+          "rows": [
+            [
+              "Blurry",
+              "12",
+              "28",
+              "40"
+            ],
+            [
+              "Not blurry",
+              "8",
+              "52",
+              "60"
+            ],
+            [
+              "Total",
+              "20",
+              "80",
+              "100"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Independence, dependence and repeated trials",
+      "paragraphs": [
+        "Events are independent if knowing that one occurred does not change the probability of the other. Equivalently, the joint probability equals the product of the marginal probabilities. For the toy image table, the product of the marginal probabilities of blur and incorrect classification is 0.40 times 0.20, or 0.08, whereas the observed joint proportion is 0.12. In this empirical distribution, the events are not independent. A finite sample can display deviations from independence even when an underlying process is independent, so describe the empirical pattern and avoid treating a small dataset as conclusive evidence about a population.",
+        "Independence is distinct from mutual exclusivity. Mutually exclusive events cannot occur together. If we classify one item into exactly one of two labels, choosing label A and choosing label B are mutually exclusive for that single result. If each has a positive probability, they cannot be independent, since observing A makes B impossible. In contrast, two independent fair coin flips can both land heads. The probability is one half multiplied by one half, or one quarter. If at least one head is enough, use the complement: the probability of two tails is one quarter, so the probability of at least one head is three quarters.",
+        "Repeated trials are not necessarily independent just because the same procedure is used. If two examples are selected from a dataset without replacement, the first selection changes the composition of the remaining examples. Suppose a box contains three red cards and two blue cards. Select one, do not return it, and select another. The probability of two reds is three fifths multiplied by two fourths, or three tenths. If the first card is replaced and the collection is reshuffled, the second selection again has three fifths chance of red under the proposed sampling model. The probability of two reds becomes nine twenty-fifths, or thirty-six percent.",
+        "This distinction matters when designing evaluations. Images drawn from the same video may be extremely similar, and messages from one conversation may share context. Splitting related examples across training and validation sets can give a misleading impression of generalization. Grouping related data before splitting it can reduce this kind of leakage. The probability model used to interpret results should reflect the way examples were actually obtained rather than imagining independent observations when they share a common source."
+      ]
+    },
+    {
+      "heading": "Bayesian updating",
+      "paragraphs": [
+        "Bayes' rule reverses conditional probabilities using a prior probability and information about evidence. The prior describes an event before incorporating a specified observation. The likelihood describes how probable that observation is under a particular hypothesis. The posterior describes the updated probability of the hypothesis after the observation, under the assumed model. A likelihood is not itself the posterior probability, even when the two numbers look similar.",
+        "Consider a simulated quality inspection system that assigns an alert to manufactured objects. Assume that five percent of objects truly have a defect, that ninety percent of defective objects receive an alert, and that ten percent of nondefective objects also receive an alert. These are hypothetical values used to learn probability, not specifications of a real inspection system. The prior probability of a defect is 0.05. The probability of an alert given a defect is 0.90. The probability of an alert given no defect is 0.10.",
+        "Imagine one thousand objects with frequencies matching these assumptions. Fifty are defective; forty-five of those receive an alert. Nine hundred fifty are nondefective; ninety-five of those receive an alert. There are then one hundred forty alerts, only forty-five of which represent genuine defects. The posterior probability of defect given an alert is forty-five divided by one hundred forty, approximately 0.3214, or thirty-two percent. Although the detection probability among defective objects is ninety percent, the probability that an alerted object is defective is much lower in this model because nondefective objects are far more common.",
+        "The law of total probability combines the disjoint possibilities for the alert: probability of defect times probability of alert given defect, plus probability of no defect times probability of alert given no defect. The result is 0.05 times 0.90 plus 0.95 times 0.10, equal to 0.14. Bayes' rule divides the first contribution, 0.045, by that total of 0.14. The result is identical to the frequency calculation above.",
+        "If the defect rate changes while the two alert probabilities remain the same, the posterior also changes. Imagine twenty percent of objects are defective. The joint probability of defect and alert becomes 0.18, and the joint probability of no defect and alert becomes 0.08. The total alert probability is 0.26, so the posterior is 0.18 divided by 0.26, approximately sixty-nine percent. This demonstrates why a model's observed usefulness can change across datasets with different event frequencies even if its conditional detection behavior is unchanged."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Hypothetical inspection group",
+            "Alert",
+            "No alert",
+            "Total"
+          ],
+          "rows": [
+            [
+              "Defective",
+              "45",
+              "5",
+              "50"
+            ],
+            [
+              "Nondefective",
+              "95",
+              "855",
+              "950"
+            ],
+            [
+              "Total",
+              "140",
+              "860",
+              "1000"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "From probabilities to decisions",
+      "paragraphs": [
+        "A probabilistic classifier may assign scores such as 0.70 to class A, 0.20 to class B and 0.10 to class C. If these are valid probabilities over mutually exclusive exhaustive classes, they sum to one. The highest-probability label is A, but this prediction is not guaranteed correct. A model may be uncertain because of limited information or because the learned relationship is unstable outside its training conditions. Some models produce scores that are not directly interpretable as calibrated probabilities. Even scores normalized to sum to one can be poorly calibrated.",
+        "Calibration asks whether predicted probabilities correspond to observed frequencies on appropriate evaluation data. For a collection of one hundred comparable cases assigned a probability near 0.80 of a particular event, about eighty occurrences would be consistent with good calibration in that score region. No single prediction can establish calibration. Observed frequencies also fluctuate, so a group of only five cases may be too small to draw strong conclusions. Examine multiple score ranges, sample sizes and relevant subgroups. Test on data that resembles the intended use context while preserving an independent evaluation set.",
+        "A decision threshold converts a score into an action. Suppose a text sorting model estimates the probability that a message concerns product returns. A threshold of 0.50 might route messages automatically above that value; a threshold of 0.90 would route fewer automatically under the same set of scores. Lowering a threshold generally predicts more positives, which may reduce missed positive examples while increasing false positives. When errors have different consequences, selecting the threshold requires considering those consequences, not just maximizing accuracy. An explicit uncertain or review category can be useful when available, but it should have a defined escalation process and capacity.",
+        "Expected value is another way of combining possible outcomes and their probabilities. A hypothetical document classification service spends four seconds processing an ordinary document and twenty seconds processing a complex document. If seventy-five percent of the documents are ordinary and twenty-five percent are complex, the expected processing time is four multiplied by 0.75 plus twenty multiplied by 0.25, or eight seconds per document. Eight seconds is not necessarily the actual processing time of any particular document. It is the probability-weighted mean under this simplified model. Over many comparable cases the average may approach the expected value, provided the assumptions about processing times and frequencies remain suitable. If complex documents become more common, the expected processing time increases. A capacity plan based exclusively on the old mean could underestimate the new workload.",
+        "In the same example, the variance measures the probability-weighted squared differences from the expected value. Ordinary documents differ from eight seconds by negative four seconds; complex documents differ by twelve seconds. Squaring and weighting gives 0.75 times sixteen plus 0.25 times one hundred forty-four, or forty-eight square seconds. The standard deviation is the square root of forty-eight, about 6.93 seconds. These values describe variation under the specified distribution, not uncertainty about the accuracy of an estimated mean from a limited sample. Two systems could share an expected processing time of eight seconds but have quite different distributions; one could always take eight seconds while another alternates between short and long cases. Their implications for queue planning would differ.",
+        "A model can also face uncertainty that cannot be resolved simply by collecting another example. For instance, two identical sensor readings might correspond to different states if the sensor does not measure the feature that distinguishes them. Additional training observations of the same limited measurements may improve frequency estimates without making every case identifiable. Other uncertainty arises because a model has little experience with a particular kind of input, and more representative training examples or better features may improve predictions. These distinctions help an engineer decide whether to gather additional data, redesign measurements, or permit a human review instead of interpreting every uncertain score as a defect in the learning algorithm."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "A uniformly sampled dataset contains 30 images of trees and 70 of buildings. Calculate the tree probability.",
+          "answer": "30 divided by 100 equals 0.30."
+        },
+        {
+          "question": "Find the complement of an event with probability 0.18.",
+          "answer": "One minus 0.18 equals 0.82."
+        },
+        {
+          "question": "P(A) is 0.40, P(B) is 0.25 and their intersection is 0.10. Find the union.",
+          "answer": "0.40 plus 0.25 minus 0.10 equals 0.55."
+        },
+        {
+          "question": "Of 50 selected cases, 15 contain noise; 6 of those 15 are errors. Find error given noise.",
+          "answer": "6 divided by 15 equals 0.40."
+        },
+        {
+          "question": "If 10 cases in total are errors in that example, find noise given error.",
+          "answer": "6 divided by 10 equals 0.60, a different conditional probability."
+        },
+        {
+          "question": "Two independent events have probabilities 0.30 and 0.50. Find their intersection.",
+          "answer": "0.30 times 0.50 equals 0.15."
+        },
+        {
+          "question": "Draw two cards without replacement from four green and two yellow. Find the probability both are green.",
+          "answer": "Four sixths times three fifths equals two fifths, or 0.40."
+        },
+        {
+          "question": "Why are two possible exclusive positive-probability class labels not independent?",
+          "answer": "The joint probability is zero but the product of their positive probabilities is greater than zero."
+        },
+        {
+          "question": "In 1000 simulated items, 100 are defective. 80 defects and 90 nondefects produce alerts. Find defect given alert.",
+          "answer": "80 divided by 170 equals about 0.4706, or 47.1 percent."
+        },
+        {
+          "question": "Find the alert probability in the previous example.",
+          "answer": "170 divided by 1000 equals 0.17."
+        },
+        {
+          "question": "Three exhaustive individual class probabilities are 0.52, 0.31 and x. Find x.",
+          "answer": "One minus 0.52 minus 0.31 equals 0.17."
+        },
+        {
+          "question": "A group of 200 examples assigned event probability 0.70 contains 142 occurrences. Calculate the observed frequency.",
+          "answer": "142 divided by 200 equals 0.71. It is close to the predicted probability, but other score ranges also need evaluation."
+        },
+        {
+          "question": "Explain why splitting frames from the same video across training and testing can mislead.",
+          "answer": "Similar frames share information, so evaluation may measure familiarity rather than performance on genuinely new videos."
+        },
+        {
+          "question": "If a classifier raises its positive threshold, can the number of positive classifications increase with fixed scores?",
+          "answer": "No. Raising the threshold can only retain or remove positives under the same decision rule."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "Which value is a valid probability?",
+      "options": [
+        "1.25",
+        "-0.2",
+        "0.73",
+        "73 as a decimal"
+      ],
+      "correct": 2,
+      "explanation": "A probability is between zero and one inclusive."
+    },
+    {
+      "question": "The complement of a 0.35 event is what?",
+      "options": [
+        "0.65",
+        "0.35",
+        "1.35",
+        "0.15"
+      ],
+      "correct": 0,
+      "explanation": "Complementary events have total probability one."
+    },
+    {
+      "question": "Which expression describes P(A given B) when P(B) is positive?",
+      "options": [
+        "P(A) plus P(B)",
+        "P(B) divided by P(A)",
+        "P(A) minus P(B)",
+        "P(A and B) divided by P(B)"
+      ],
+      "correct": 3,
+      "explanation": "Restrict the denominator to condition B."
+    },
+    {
+      "question": "What does independence imply?",
+      "options": [
+        "Events cannot coexist",
+        "Joint probability equals product of marginal probabilities",
+        "Both probabilities equal one",
+        "Outcomes are identical"
+      ],
+      "correct": 1,
+      "explanation": "Independent events do not change each other's probability."
+    },
+    {
+      "question": "Two independent fair coins are flipped. Probability of exactly one head?",
+      "options": [
+        "One quarter",
+        "Three quarters",
+        "One half",
+        "One"
+      ],
+      "correct": 2,
+      "explanation": "Heads-tails and tails-heads are two of four equally likely outcomes."
+    },
+    {
+      "question": "In Bayesian updating, prior refers to what?",
+      "options": [
+        "Probability before specified evidence",
+        "Correct label after all future data",
+        "Number of false negatives",
+        "A guaranteed outcome"
+      ],
+      "correct": 0,
+      "explanation": "The prior is updated using evidence."
+    },
+    {
+      "question": "Why can many alerts be false despite high detection probability?",
+      "options": [
+        "True defects must be common",
+        "False alerts are impossible",
+        "Detection equals posterior",
+        "Nondefective objects may be much more numerous"
+      ],
+      "correct": 3,
+      "explanation": "Base rates affect the makeup of the alert group."
+    },
+    {
+      "question": "Which description indicates calibration?",
+      "options": [
+        "All scores equal 0.5",
+        "Predicted probability ranges correspond approximately to observed frequencies",
+        "Every prediction is correct",
+        "Scores are always integers"
+      ],
+      "correct": 1,
+      "explanation": "Calibration evaluates predicted probabilities against outcomes."
+    },
+    {
+      "question": "Which method addresses leakage among related records?",
+      "options": [
+        "Randomly copy every training image into testing",
+        "Ignore shared origins",
+        "Group related examples before splitting",
+        "Evaluate on training data exclusively"
+      ],
+      "correct": 2,
+      "explanation": "Grouped separation reduces shared-source overlap."
+    },
+    {
+      "question": "Raising a fixed probability threshold generally has which effect?",
+      "options": [
+        "Fewer or equal positive predictions",
+        "More positive predictions in every case",
+        "Removes all uncertainty",
+        "Makes probabilities independent"
+      ],
+      "correct": 0,
+      "explanation": "Only scores meeting the stricter cutoff remain positive."
+    }
+  ],
+  "summary": [
+    "Probability formalizes uncertainty with explicit models, event definitions and denominators.",
+    "Conditional probability and Bayes' rule support updating with evidence; independence is an assumption to check.",
+    "Evaluate calibration, dataset representativeness and decision thresholds rather than treating confidence as certainty."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Probability for AI",
+      "lang": "en-US",
+      "transcript": "Let's work through a question that can surprise people building classifiers. Suppose an imaginary factory inspection model flags ninety percent of defective objects. Does that mean ninety percent of flagged objects are defective? Not necessarily. We need to ask how common defects are and how often good objects are flagged by mistake. Picture one hundred objects. Ten are defective. The model flags nine of those ten and also flags nine of the ninety good objects. How many alerts are there? Eighteen. How many correspond to genuine defects? Nine. So the chance of a defect among the alerted objects is nine out of eighteen, or fifty percent. The original ninety percent described alerts among defective objects, which is a different question. Here is a quick check. Imagine instead that there were nine genuine alerts and three false alerts. What fraction of alerts would correspond to genuine defects? Think for a moment. Nine divided by twelve is three quarters, or seventy-five percent. Notice that we selected the alert group as the denominator both times. This is the key behind conditional probability and Bayesian updating. In real artificial intelligence work, you may estimate values from examples, but you have to think about which examples are included and whether they represent the intended setting. A model score of point eight is not a promise of correctness. Evaluate whether cases with similar predicted probabilities actually show roughly that outcome frequency. And remember that a decision threshold is a separate choice about what action to take. Our recap is simple: define the event, identify the conditioning group, update with evidence, and check whether the probability estimates work on new data.",
+      "src": "audio/artificial-intelligence-014-01.mp3"
+    }
+  ]
+}
