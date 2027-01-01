@@ -116,6 +116,13 @@ function clean(value: unknown, max = 200) {
   return String(value || "").trim().slice(0, max);
 }
 
+// A registration name is taken from the verified account's protected profile.
+async function accountRegistrationName(userId:string):Promise<string>{
+  const {data,error}=await sb.from("profiles").select("full_name").eq("id",userId).maybeSingle();
+  if(error)throw new Error("Account profile unavailable");
+  return clean(data?.full_name,160);
+}
+
 function normalizeExam(value: unknown) {
   return String(value || "")
     .trim()
@@ -1326,7 +1333,8 @@ async function advancedAction(req:Request,body:any,action:string){
     // Idempotent across tabs: a second request resumes the same examination.
     if(row&&!(body.restart===true&&row.finished_at&&result?.status==="FAILED"))return {status:200,data:await advancedPublic(tx,row,now,result)};
     if(teachingInfo(kind)&&(!(await teachingEnabled(tx))||!(await teachingBankReady(tx,kind))))return {status:503,data:{error:"New attempts are not available yet."}};
-    const registration=body.registration||{},fullName=clean(registration.full_name,160),country=clean(registration.country,100),nationality=clean(registration.nationality,100);
+    const registration=body.registration||{},fullName=await accountRegistrationName(user.id),country=clean(registration.country,100),nationality=clean(registration.nationality,100);
+    if(!fullName)return {status:409,data:{error:"Your GETI account has no full name. Contact GETI Administration."}};
     if(!fullName||!country||!nationality||registration.confirmed!==true)return {status:400,data:{error:"Full name, country, nationality and confirmation are required"}};
     const n=(await tx`select nextval('public.geti_registration_number_seq')::text as number`)[0].number;
     const id="GETI-REG-"+n,payload={candidate_id:id,full_name:fullName,email,country,nationality,phone:clean(registration.phone,60),institution:clean(registration.institution,180),exam_name:program,exam_category:"GETI Professional Examination",programme:program,option_track:hours+" Hours",subject:program,exam_hours:hours,status:"REGISTERED"};
@@ -1402,7 +1410,8 @@ async function flatAction(req:Request,body:any,action:string){
    if(action==="flat_status")return {status:200,data:await flatPublic(tx,row,kind,now,result)};
    if(action==="flat_start"){
     if(row&&!(body.restart===true&&row.finished_at&&result?.status==="FAILED"))return {status:200,data:await flatPublic(tx,row,kind,now,result)};
-    const registration=body.registration||{},fullName=clean(registration.full_name,160),country=clean(registration.country,100),nationality=clean(registration.nationality,100);
+    const registration=body.registration||{},fullName=await accountRegistrationName(user.id),country=clean(registration.country,100),nationality=clean(registration.nationality,100);
+    if(!fullName)return {status:409,data:{error:"Your GETI account has no full name. Contact GETI Administration."}};
     if(!fullName||!country||!nationality)return {status:400,data:{error:"Full name, country and nationality are required."}};
     const n=(await tx`select nextval('public.geti_registration_number_seq')::text as number`)[0].number;
     const id="GETI-REG-"+n;
@@ -1555,9 +1564,9 @@ Deno.serve(async (req) => {
     if(registering&&targetAdvanced&&!teachingInfo(targetAdvanced))return json({error:"Refresh the website to register for the current examination format."},409);
     const email = clean(registering ? r.email : body?.email,254).toLowerCase();
     const examName = clean(registering ? r.exam_name : body?.exam || body?.program,240);
-    const fullName = clean(r.full_name,160);
+    let fullName = "";
     if (!registering && !email) return json({blocked:false,exam_passed:false});
-    if (registering && (!fullName || !email || !clean(r.nationality,100) || !clean(r.country,100) || !examName)) return json({error:"Full name, email, country, nationality and examination are required"},400);
+    if (registering && (!email || !clean(r.nationality,100) || !clean(r.country,100) || !examName)) return json({error:"Email, country, nationality and examination are required"},400);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({error:"Enter a valid email address"},400);
     try {
       const requestedHours = registering ? r.exam_hours : (body?.exam_hours ?? body?.hours ?? body?.examHours);
@@ -1570,6 +1579,8 @@ Deno.serve(async (req) => {
         if(authError||!user?.email||!user.email_confirmed_at)return json({error:"A verified GETI login session is required"},401);
         if(clean(user.email,254).toLowerCase()!==email)return json({error:"Use the email address of your signed-in GETI account."},403);
         userId=user.id;
+        fullName=await accountRegistrationName(userId);
+        if(!fullName)return json({error:"Your GETI account has no full name. Contact GETI Administration to complete your profile."},409);
       }
       const {block,passed} = await registrationCheck(email,examName,requestedHours,userId);
       if (block) return registering ? json({error:"This email is blocked from examinations",reason:block.reason||"",admin_blocked:true},403) : json({blocked:true,reason:block.reason||"",exam_passed:false});
@@ -1675,16 +1686,19 @@ Deno.serve(async (req) => {
     const candidateId=clean(body?.candidate_id,120);
     if(!candidateId)return json({error:"Candidate ID required"},400);
     const {data:reg,error:readError}=await sb.from("exam_registrations")
-      .select("candidate_id,email,status,metadata,deleted_at,exam_name,exam_hours,programme").eq("candidate_id",candidateId).maybeSingle();
+      .select("candidate_id,email,full_name,status,metadata,deleted_at,exam_name,exam_hours,programme").eq("candidate_id",candidateId).maybeSingle();
     if(readError)return json({error:readError.message},503);
     if(!reg||reg.deleted_at||String(reg.email||"").toLowerCase()!==String(user.email).toLowerCase())
       return json({error:"Registration does not belong to your GETI account"},403);
     const details=body?.details||{};
-    const fullName=clean(details.full_name,160),
-      nationality=clean(details.nationality,100),country=clean(details.country,100),
+    // Existing official identity is immutable through student registration edits.
+    // Historical names are deliberately not rewritten.
+    if(Object.hasOwn(details,"full_name")&&clean(details.full_name,160)!==clean(reg.full_name,160))
+      return json({error:"Your registered full name cannot be changed. Contact GETI Administration for an official correction."},403);
+    const nationality=clean(details.nationality,100),country=clean(details.country,100),
       phone=clean(details.phone,60);
-    if(!fullName||!nationality||!country)
-      return json({error:"Name, nationality and country are required"},400);
+    if(!nationality||!country)
+      return json({error:"Nationality and country are required"},400);
     const metadata=(reg.metadata&&typeof reg.metadata==="object"&&!Array.isArray(reg.metadata))?reg.metadata:{};
     if(metadata.source==="ADMIN_VERIFIED_ASSESSMENT")return json({error:"Contact GETI Administration to change a verified assessment record."},409);
     const extra={...metadata};
@@ -1707,7 +1721,7 @@ Deno.serve(async (req) => {
     if(passedIdentityError)return json({error:"Unable to verify the existing examination identity. Please retry."},503);
     if(passedIdentity?.status==="PASSED"&&!/^GETI-CERT\d{5,12}$/i.test(clean(passedIdentity.certificate_id,80))&&isMalagasyNationality(clean(passedIdentity.nationality,100)||clean(passedIdentity.country,100))&&!isMalagasyNationality(nationality||country))
       return json({error:"Nationality changes affecting pending certificate approval must be reviewed by GETI Administration."},409);
-    const payload={full_name:fullName,nationality,country,phone,
+    const payload={nationality,country,phone,
       institution:clean(details.institution,180),metadata:extra};
     // A registered examination may be upgraded before submission. The owner,
     // candidate ID, programme and existing result lock are never changed.
@@ -1770,7 +1784,7 @@ Deno.serve(async (req) => {
     if(updateError||!updated)return json({error:updateError?.message||"Registration edit not saved"},500);
     // Update candidate identity, not scores, answers or certificate IDs.
     const {error:resultError}=await sb.from("exam_results")
-      .update({name:fullName,nationality,country,phone,institution:payload.institution})
+      .update({nationality,country,phone,institution:payload.institution})
       .eq("candidate_id",candidateId).eq("email",String(user.email).toLowerCase());
     if(resultError)console.error("GETI registration details sync:",resultError.message);
     return json({success:true,registration:updated,
@@ -1868,6 +1882,7 @@ Deno.serve(async (req) => {
        normalizeExam(registration.exam_name)!==normalizeExam(program))
       return json({error:"Candidate registration does not match this account and examination"},409);
     if(registration.metadata?.source==="ADMIN_VERIFIED_ASSESSMENT")return json({error:"This administrative assessment is already recorded and cannot be overwritten by an online examination."},409);
+    if(!clean(registration.full_name,160))return json({error:"The saved registration has no verified name. Contact GETI Administration."},409);
     // Determine the subject count using the server-side registration, not a client flag.
     const rule=examSubjectRule(registration.exam_name,registration.exam_hours);
     const teachingAssessment=teachingInfo(advancedKind(registration.exam_name,registration.exam_hours));
@@ -1965,7 +1980,7 @@ Deno.serve(async (req) => {
       percentage: computedPercentage,
       status,
       subjects,
-      name: clean(registration.full_name, 160) || clean(r.name, 160),
+      name: clean(registration.full_name, 160),
       email,
       nationality: clean(registration.nationality, 100) || clean(r.nationality, 100),
       country: clean(registration.country, 100) || clean(r.country, 100),
@@ -2064,7 +2079,7 @@ Deno.serve(async (req) => {
       try { emailNotification =
         await notifyPassedStudent({
           email,
-          name: clean(r.name, 160) || "Student",
+          name: clean(data.name, 160) || "Student",
           program,
           percentage: computedPercentage,
           candidateId,
