@@ -1,0 +1,391 @@
+{
+  "title": "Linear Algebra",
+  "subtitle": "Vectors, matrices and transformations as foundations for artificial intelligence",
+  "objectives": [
+    "Represent observations, weights and batches as vectors and matrices with explicit dimensions.",
+    "Compute dot products, norms, matrix multiplication and a simple affine transformation.",
+    "Explain linear independence, rank, projections and eigenvectors using concrete examples.",
+    "Connect linear algebra to model prediction, feature representation and numerical reliability."
+  ],
+  "sections": [
+    {
+      "heading": "Representing quantities with vectors",
+      "paragraphs": [
+        "Artificial intelligence systems frequently process observations with multiple numerical features. Suppose a small teaching application represents a text exercise by two features: the number of relevant terms identified and the number of supporting examples supplied. An observation might be represented by the vector x = (3, 2). Its first coordinate refers to three relevant terms and the second to two examples, according to the chosen encoding. The vector is not the original exercise or a complete description of its quality; it only represents the selected features.",
+        "A vector can be understood as an ordered set of numbers and, geometrically, as a direction and magnitude relative to a coordinate system. A scalar is a single number. A matrix is a rectangular arrangement of numbers, commonly used to represent multiple vectors or a transformation. A tensor is a more general multidimensional array in many computational contexts. This chapter concentrates on real-valued vectors and matrices. It uses column vectors for algebraic transformations and rows to store observations in a data matrix; these conventions must be distinguished to avoid shape errors.",
+        "Two vectors can be added component by component if they have the same dimension. For example, (3, 2) + (1, 4) = (4, 6). Multiplying a vector by a scalar scales each coordinate: 2(3, 2) = (6, 4). A negative scalar reverses direction in addition to scaling magnitude. In a feature representation, vector addition is mathematically valid but not always meaningful: adding standardized measurements of two different people does not necessarily describe a real person. Interpret arithmetic in relation to the representation and intended use.",
+        "A linear combination is a sum of scaled vectors. For instance, with u = (1, 2) and v = (3, 1), the combination 2u - v equals (2, 4) - (3, 1) = (-1, 3). Many models use linear combinations of features to construct intermediate representations or predictions. The order and meaning of the features are essential; a model expecting length before frequency cannot simply accept a vector with frequency first."
+      ]
+    },
+    {
+      "heading": "Shapes and elementary operations",
+      "paragraphs": [
+        "Transposition swaps row and column indices. If A has rows (1, 2, 3) and (4, 5, 6), its transpose has rows (1, 4), (2, 5) and (3, 6). Matrix multiplication is different from elementwise multiplication. Matrix multiplication combines an entire row of the first matrix with a corresponding column of the second. The inner dimensions must agree. Multiplying a two by three matrix by a three by four matrix is defined, whereas multiplying the same two by three matrix by a two by four matrix is not defined under ordinary matrix multiplication.",
+        "Some software libraries implement broadcasting, in which operations on different shapes can be expanded according to library rules. That does not authorize arbitrary shape combinations. When learning linear algebra, explicitly write dimensions and distinguish mathematical matrix multiplication from elementwise operations. A valid operation in a programming library can still be semantically wrong if the features are arranged along the wrong axis."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Object or operation",
+            "Example",
+            "Shape or consequence"
+          ],
+          "rows": [
+            [
+              "Scalar",
+              "4",
+              "One number."
+            ],
+            [
+              "Column vector",
+              "(2, 5, 1) written vertically",
+              "Three rows and one column."
+            ],
+            [
+              "Row vector",
+              "(2, 5, 1) written horizontally",
+              "One row and three columns."
+            ],
+            [
+              "Data matrix",
+              "Three observations, each with two features",
+              "Three rows and two columns."
+            ],
+            [
+              "Matrix transpose",
+              "Transpose a three by two matrix",
+              "Two rows and three columns."
+            ],
+            [
+              "Elementwise addition",
+              "Add two matrices of shape two by three",
+              "A two by three result."
+            ],
+            [
+              "Matrix product",
+              "Two by three matrix times three by four matrix",
+              "A two by four result."
+            ],
+            [
+              "Elementwise product",
+              "Multiply corresponding entries of two equal-shaped matrices",
+              "Same shape as either operand."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Dot products and norms",
+      "paragraphs": [
+        "The dot product of two real vectors of equal length is the sum of their corresponding products. For x = (3, 2) and w = (4, -1), the dot product w dot x is 4 times 3 plus negative one times 2, yielding 10. A linear scoring model may add a bias b = 1, giving a prediction of 11. This is a mathematical output, not necessarily a probability or a reliable assessment. Model validity depends on how weights were learned, what the target represents and how the model was evaluated.",
+        "The Euclidean norm of a real vector is the square root of the sum of its squared coordinates. In two dimensions, the norm of (3, 4) is the square root of 9 plus 16, or 5. The Euclidean distance between two vectors is the norm of their difference. If u = (1, 2) and v = (4, 6), their difference is (3, 4) and their distance is 5. The norm is nonnegative, and the zero vector has norm zero.",
+        "Dot products can help measure direction through cosine similarity. For nonzero real vectors, divide the dot product by the product of their Euclidean norms. If a = (1, 0) and b = (1, 1), their dot product is 1, their norms are 1 and the square root of 2, and their cosine similarity is 1 divided by the square root of 2, approximately 0.7071. If two nonzero vectors point in opposite directions, cosine similarity is negative one; if they are perpendicular, it is zero. A zero vector has no defined cosine similarity under this formula because its norm is zero.",
+        "Similarity in a learned representation can support retrieval and clustering, but it does not prove that two documents mean exactly the same thing. A representation might omit negation, context or features relevant to a particular task. Also, distance depends on feature scales. If length is measured in thousands of units and a second feature lies between zero and one, raw Euclidean distance may be dominated by the large-scale feature. Standardizing or otherwise transforming features can be useful when justified by the model and data, with transformations fitted only on appropriate training data to avoid leakage."
+      ]
+    },
+    {
+      "heading": "Matrix multiplication and model outputs",
+      "paragraphs": [
+        "Let X be a matrix containing three observations, with rows (2, 1), (0, 3) and (4, -1). Let w be the column vector (3, 2). The product Xw produces one score per row by applying the same weights to each observation.",
+        "The shape of X is three by two, the shape of w is two by one and the product is three by one. Adding the same bias to each score produces (7, 5, 9) as a column vector. In implementation, one might store the bias as a scalar and use a library's broadcasting rules, or use a column of repeated bias values. In either case, explicitly understand the intended componentwise addition.",
+        "A matrix of weights can create multiple outputs. Suppose W has first row (2, -1) and second row (1, 3). Treat a feature vector x = (4, 2) as a column. The first output equals 2 times 4 minus 1 times 2 = 6. The second equals 1 times 4 plus 3 times 2 = 10. Thus Wx = (6, 10). Adding bias vector b = (1, -2) yields (7, 8). The operation Wx + b is called an affine transformation. When b is zero it is a linear transformation. When b is nonzero it does not map the origin to the origin, so it is not linear in the strict algebraic sense.",
+        "If observations are stored as rows, the same two-output operation is represented by X times the transpose of W, followed by adding the bias to each row. The weights have not changed, but the orientation has. Neural networks frequently build layers of affine transformations followed by activation functions. Without a nonlinear operation between affine layers, their composition remains affine, which limits the class of functions the resulting model can represent.",
+        "Matrix multiplication is generally not commutative. For instance, take A with rows (1, 2) and (0, 1), and B with rows (2, 0) and (1, 1). AB has rows (4, 2) and (1, 1), while BA has rows (2, 4) and (1, 3). The different outcomes occur because the transformations are applied in different orders. One must not swap multiplication operands casually, even if both products have compatible dimensions."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Observation",
+            "First feature",
+            "Second feature",
+            "Dot product with weights (3, 2)",
+            "Result after adding bias -1"
+          ],
+          "rows": [
+            [
+              "First row",
+              "2",
+              "1",
+              "2 times 3 + 1 times 2 = 8",
+              "7"
+            ],
+            [
+              "Second row",
+              "0",
+              "3",
+              "0 times 3 + 3 times 2 = 6",
+              "5"
+            ],
+            [
+              "Third row",
+              "4",
+              "-1",
+              "4 times 3 - 1 times 2 = 10",
+              "9"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Span, independence and rank",
+      "paragraphs": [
+        "The span of a set of vectors is the set of all their linear combinations. In the plane, u = (1, 0) and v = (0, 1) span every real two-dimensional vector, because any (a, b) equals a times u plus b times v. These two vectors are linearly independent: the only combination that gives the zero vector uses both coefficients equal to zero. Contrast u = (1, 2) and v = (2, 4). The second is twice the first, so two vectors span only a line, and they are linearly dependent.",
+        "Rank is the dimension of the column space of a matrix, equivalently the dimension of its row space. Consider a matrix with rows (1, 2), (2, 4) and (3, 6). Its second column is exactly twice its first, and its first column is nonzero. The rank is one. If a dataset contains two features in an exact linear relationship, these features provide only one independent direction in this mathematical representation.",
+        "For a linear prediction problem with those two columns, different weight vectors can produce identical fitted values. For example, weights (2, 0) and (0, 1) give the same products on all three rows: (2, 4, 6). Even if predictions match, individual coefficients are not uniquely determined by these data. This is one reason to inspect redundant features and use reliable numerical methods. Real datasets may contain approximately dependent columns rather than exact duplication; numerical rank can depend on tolerances and precision.",
+        "A square matrix is invertible if it has full rank. The identity matrix maps every vector of the appropriate dimension to itself. An inverse, when it exists, undoes the original transformation. For a diagonal matrix with diagonal entries 2 and 4, its inverse has diagonal entries one half and one quarter. Applying the matrix to (3, 1) gives (6, 4); its inverse restores (3, 1). For practical numerical solution of linear systems, computing an explicit inverse is often unnecessary; stable solvers and matrix factorizations are typically more appropriate. A matrix with a zero diagonal entry and zeros off the diagonal cannot recover information in the corresponding direction."
+      ]
+    },
+    {
+      "heading": "Projection, eigenvectors and representation",
+      "paragraphs": [
+        "A projection onto a line approximates a vector by a vector lying along that line. For a nonzero direction u, the orthogonal projection of x onto the line spanned by u is the scalar (x dot u) divided by (u dot u), multiplied by u. Consider x = (3, 1) and u = (1, 1). The dot product is 4 and u dot u is 2, so the projection is 2u = (2, 2). The residual is x minus the projection, or (1, -1). Its dot product with u equals 1 minus 1 = 0, confirming perpendicularity.",
+        "Projection is useful in approximation and feature reduction. Ordinary least squares can be understood geometrically as projecting a target vector onto the column space of the feature matrix. When the matrix does not have full column rank, the best fitted vector may be determined even when the coefficient vector is not unique. Numerical algorithms can solve such problems using methods suited to the matrix and precision rather than blindly dividing by an unstable quantity.",
+        "Eigenvectors describe directions preserved by a square matrix transformation up to scaling. If Av equals lambda times v for a nonzero vector v, then v is an eigenvector and lambda is its eigenvalue. For the diagonal matrix with entries 3 and 1, the direction (1, 0) has eigenvalue 3 and the direction (0, 1) has eigenvalue 1. Applying the matrix to (1, 1) produces (3, 1), which is not a scalar multiple of (1, 1); thus that vector is not an eigenvector for this example.",
+        "Principal component analysis, or PCA, constructs directions that describe variation in centered data. For standard real-valued PCA, the eigenvectors of the sample covariance matrix give principal directions ordered by corresponding eigenvalues, which reflect variance along those directions. An equivalent computation can use singular value decomposition of the centered data matrix. Principal components are orthogonal directions, not necessarily individual original features. Retaining a small number of components can reduce representation size but may discard information important to prediction. High variance is not automatically high relevance to a supervised target. Evaluate the downstream results instead of assuming dimensionality reduction is always beneficial."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Concept",
+            "What it reveals",
+            "AI-related use or caution"
+          ],
+          "rows": [
+            [
+              "Dot product",
+              "Weighted combination of coordinates",
+              "Linear scoring and model layers."
+            ],
+            [
+              "Norm",
+              "Magnitude relative to chosen coordinates",
+              "Normalization and distance; check feature units."
+            ],
+            [
+              "Rank",
+              "Number of independent linear directions",
+              "Redundant features and identifiability."
+            ],
+            [
+              "Projection",
+              "Component within a selected subspace",
+              "Approximation and least squares."
+            ],
+            [
+              "Eigenvector",
+              "Nonzero direction scaled by a square transformation",
+              "Understanding covariance directions."
+            ],
+            [
+              "Singular values",
+              "Magnitudes associated with orthogonal directions of a matrix",
+              "Numerical rank, compression and matrix approximation."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "A reliable computational workflow",
+      "paragraphs": [
+        "A careful AI practitioner describes each array before computing with it. Write down the meaning of each axis, whether features were standardized, the expected shape of a transformation, and how the output is interpreted. Test a small input manually. For example, a two-feature scoring rule with weights (2, -3) and bias 4 should produce 5 for x = (2, 1), because 4 minus 3 plus 4 equals 5. If a program returns a different result, check the order of features, sign of the weights, bias addition and operation type.",
+        "Use tests with simple vectors, including a zero vector, a basis vector and an input with distinct coordinates. A basis vector can reveal a column of a transformation matrix; testing only identical feature values might conceal swapped indices. Consider missing data, nonfinite values and floating-point precision. A matrix operation may return numbers while concealing a misconfigured axis, wrongly scaled feature or inappropriate data preprocessing. Assertions on dimensions, checks on data quality and independent worked examples reduce these risks."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Compute (2, 5) + (3, -1).",
+          "answer": "(2 + 3, 5 - 1) = (5, 4)."
+        },
+        {
+          "question": "Compute -2(3, -4).",
+          "answer": "(-6, 8)."
+        },
+        {
+          "question": "Find the dot product of (1, 4, -2) and (3, 0, 5).",
+          "answer": "3 + 0 - 10 = -7."
+        },
+        {
+          "question": "Find the Euclidean norm of (6, 8).",
+          "answer": "Square root of 36 + 64 equals 10."
+        },
+        {
+          "question": "Compute the distance between (2, 1) and (5, 5).",
+          "answer": "Their difference is (3, 4), giving distance 5."
+        },
+        {
+          "question": "State the result shape for a four by three matrix times a three by two matrix.",
+          "answer": "Four by two."
+        },
+        {
+          "question": "Can a two by four matrix multiply a three by two matrix in that order?",
+          "answer": "No; the inner dimensions four and three do not match."
+        },
+        {
+          "question": "Transpose a matrix with rows (2, 1, 0) and (4, 3, 5).",
+          "answer": "Rows (2, 4), (1, 3), (0, 5)."
+        },
+        {
+          "question": "With weights (2, 4) and bias -3, compute the output for (3, 2).",
+          "answer": "6 + 8 - 3 = 11."
+        },
+        {
+          "question": "Are vectors (1, 3) and (2, 6) independent?",
+          "answer": "No; the second is twice the first."
+        },
+        {
+          "question": "Determine rank of a matrix with rows (1, 0) and (0, 2).",
+          "answer": "Rank two; the two nonzero columns are independent."
+        },
+        {
+          "question": "Project (4, 2) onto direction (1, 0).",
+          "answer": "Dot product 4, denominator 1; projection (4, 0)."
+        },
+        {
+          "question": "For a diagonal matrix with entries 5 and -2, state the eigenvalue of direction (0, 1).",
+          "answer": "Negative two."
+        },
+        {
+          "question": "Why is cosine similarity undefined for a zero vector?",
+          "answer": "Its norm is zero, causing division by zero."
+        },
+        {
+          "question": "A matrix has identical nonzero columns. Explain one modeling consequence.",
+          "answer": "Those columns are dependent, so corresponding coefficients may not be uniquely identifiable."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "Which describes a vector?",
+      "options": [
+        "An ordered set of coordinates",
+        "A single scalar always",
+        "A random report",
+        "A matrix with no entries"
+      ],
+      "correct": 0,
+      "explanation": "Coordinates represent components in a chosen order."
+    },
+    {
+      "question": "What is (2, 3) dot (4, -1)?",
+      "options": [
+        "11",
+        "5",
+        "8",
+        "-5"
+      ],
+      "correct": 1,
+      "explanation": "Eight minus three equals five."
+    },
+    {
+      "question": "What is the Euclidean norm of (0, 7)?",
+      "options": [
+        "0",
+        "49",
+        "7",
+        "-7"
+      ],
+      "correct": 2,
+      "explanation": "The square root of forty-nine is seven."
+    },
+    {
+      "question": "What is the shape of a three by two matrix multiplied by a two by five matrix?",
+      "options": [
+        "Two by two",
+        "Five by three",
+        "Three by two",
+        "Three by five"
+      ],
+      "correct": 3,
+      "explanation": "The outer dimensions remain three and five."
+    },
+    {
+      "question": "Which transformation is affine but not strictly linear?",
+      "options": [
+        "Wx + b with nonzero b",
+        "Wx with zero bias",
+        "Identity transformation",
+        "Scalar multiplication"
+      ],
+      "correct": 0,
+      "explanation": "A nonzero bias moves the origin."
+    },
+    {
+      "question": "When are (1, 2) and (3, 6) dependent?",
+      "options": [
+        "Never",
+        "Always, because the second is three times the first",
+        "Only when their norm is one",
+        "Only in a data matrix of ten rows"
+      ],
+      "correct": 1,
+      "explanation": "Scalar multiples are linearly dependent."
+    },
+    {
+      "question": "What is the rank of a matrix with columns (1, 2) and (2, 4)?",
+      "options": [
+        "Zero",
+        "Two",
+        "One",
+        "Four"
+      ],
+      "correct": 2,
+      "explanation": "One column direction is independent."
+    },
+    {
+      "question": "Project (2, 5) onto the horizontal axis.",
+      "options": [
+        "(0, 5)",
+        "(2, 5)",
+        "(5, 2)",
+        "(2, 0)"
+      ],
+      "correct": 3,
+      "explanation": "Only its horizontal component remains."
+    },
+    {
+      "question": "If A scales direction v by four, where v is nonzero, what is the associated eigenvalue?",
+      "options": [
+        "Four",
+        "Zero necessarily",
+        "One necessarily",
+        "The dimension of v"
+      ],
+      "correct": 0,
+      "explanation": "The eigenvalue is the scaling factor for that direction."
+    },
+    {
+      "question": "Why test a small matrix computation manually?",
+      "options": [
+        "To eliminate every modeling risk",
+        "To identify shape, axis or arithmetic mistakes early",
+        "To replace all data evaluation",
+        "To make inaccurate predictions reliable"
+      ],
+      "correct": 1,
+      "explanation": "A manually checked result provides a useful correctness test."
+    }
+  ],
+  "summary": [
+    "Vectors and matrices represent features and transformations with explicitly defined dimensions.",
+    "Dot products, norms and matrix products support scoring, comparison and model layers.",
+    "Rank, projections and eigenvectors help explain redundant features, approximation and dimensionality reduction.",
+    "Verify shapes, numerical calculations and feature semantics before interpreting AI outputs."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Think in vectors and matrices",
+      "lang": "en-US",
+      "transcript": "Hello! Let's treat a model input as two numbers: perhaps two features recorded in a fixed order. Our input is two and three, and our weights are four and negative one. To get a linear score, multiply matching components and add them. Four times two is eight, and negative one times three is negative three. The total is five. If the bias is two, the output is seven. Now imagine a second observation, with input one and four. What would the score including bias be? Pause and try it. Four times one minus four plus two gives two. Instead of repeating the calculation separately in a program, we can place observations into rows of a matrix and multiply by a column of weights. Each row produces a separate score. The number of features must agree with the number of weights. A common mistake is to multiply entries one by one and assume that the resulting array is a matrix product. Matrix multiplication requires a sum of products for each output. Also, don't switch the feature order: the model expects the same meaning in each coordinate. Our main habit is to write the shapes, calculate a small example by hand, and check that the program gives the same answer. This foundation will help when you study larger neural network layers and feature representations.",
+      "src": "audio/artificial-intelligence-013-01.mp3"
+    }
+  ]
+}
