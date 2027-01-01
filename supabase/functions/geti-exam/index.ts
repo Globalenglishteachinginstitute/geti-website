@@ -1488,6 +1488,8 @@ async function manualAssessmentAction(req:Request,body:any,action:string){
     if(prior.metadata.payload_sha256!==fingerprint)return {status:409,data:{error:"This request was already saved with different data. Restore the original values or contact Administration."}};
     return {status:200,data:{success:true,candidate_id:prior.candidate_id,certificate_id:prior.certificate_id,email_status:prior.email_status||"QUEUED",percentage:v.percentage,already_saved:true}};
    }
+   // Existing requests were checked above; new hour-based manual issuance follows the current programme menu.
+   if(!newHourRegistrationAllowed(v.program,v.hours))return {status:400,data:{error:"New hour-based assessments must use an available duration of at least 120 hours."}};
    if((await tx`select 1 from public.exam_blocked_emails where lower(trim(email))=${v.email} limit 1`).length)return {status:409,data:{error:"This email is blocked. Resolve the block first."}};
    const existing=await tx`select r.candidate_id,r.program,r.exam_hours,r.status,m.metadata from public.exam_results r left join public.exam_registrations m on m.candidate_id=r.candidate_id where lower(trim(r.email))=${v.email} and r.status='PASSED'`;
    const target=passedExamKey(v.program,v.hours);
