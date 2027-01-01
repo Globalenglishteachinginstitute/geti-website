@@ -1,6 +1,6 @@
 import postgres from "npm:postgres@3.4.7";
 import {manualCatalog,validateManualAssessment} from "./manual-assessment.ts";
-import {flatQuestions,publicFlatQuestions,scoreFlatSubject} from "./flat-bank.ts";
+import {flatQuestions,publicFlatQuestions,scoreFlatSubject,validFlatAnswer} from "./flat-bank.ts";
 import {teachingKindFromKey,teachingInfo,validateTeachingBank,TEACHING_STEPS} from "./teaching-config.ts";
 import {advancedQuestions, scoreAdvancedStep, finalAdvanced, advancedReleaseAt, releasedAdvancedSteps} from "./advanced-bank.ts";
 
@@ -1388,10 +1388,14 @@ function flatMetadata(kind:string){
  const info=teachingInfo(kind);
  return {format:"subject-based-v1",subject_count:10,questions_per_subject:info?30:15,total_questions:info?300:150,pass_mark:info?90:60,program:advancedProgram(kind),exam_hours:advancedHours(kind)};
 }
+async function flatQuestionFormat(tx:any,candidate:string){
+ const records=await tx`select metadata->>'flat_question_format' as format from public.exam_registrations where candidate_id=${candidate} limit 1`;
+ return records[0]?.format==="mixed-v2"?"mixed-v2":"v1";
+}
 async function flatPublic(tx:any,row:any,kind:string,now:any,finalResult:any=null){
  const meta=flatMetadata(kind);
  if(!row)return {...meta,exists:false,server_now:new Date(now).toISOString()};
- const groups=flatQuestions(kind,row.candidate_id),completed=Array.isArray(row.subject_results)?row.subject_results:[];
+ const format=await flatQuestionFormat(tx,row.candidate_id),groups=flatQuestions(kind,row.candidate_id,format),completed=Array.isArray(row.subject_results)?row.subject_results:[];
  const subjectIndex=completed.length;
  return {...meta,exists:true,candidate_id:row.candidate_id,subject_names:groups.map(g=>g.subject),current_subject:subjectIndex+1,subjects:completed,questions:subjectIndex<10?publicFlatQuestions(groups[subjectIndex]):[],finished:subjectIndex===10,result:finalResult,server_now:new Date(now).toISOString()};
 }
@@ -1420,6 +1424,8 @@ async function flatAction(req:Request,body:any,action:string){
    if(oldRows[0]&&(!oldRows[0].finished_at||!oldRows[0].result_status))return {status:200,data:{legacy_advanced:true}};
    let row=(await tx`select a.* from public.geti_flat_exam_attempts a join public.exam_registrations r using(candidate_id) where a.user_id=${user.id}::uuid and a.kind=${kind} and r.deleted_at is null and lower(trim(r.email))=${email} order by a.created_at desc limit 1 for update of a`)[0]||null;
    let result=row?(await tx`select * from public.exam_results where candidate_id=${row.candidate_id} and user_id=${user.id}::uuid limit 1`)[0]||null:null;
+   const existingFormat=row?await flatQuestionFormat(tx,row.candidate_id):"v1";
+   if(existingFormat==="mixed-v2"&&body.question_format!=="mixed-v2")return {status:409,data:{error:"Refresh GETI to continue this examination with multiple-choice selections."}};
    if(action==="flat_status")return {status:200,data:await flatPublic(tx,row,kind,now,result)};
    if(action==="flat_start"){
     if(row&&!(body.restart===true&&row.finished_at&&result?.status==="FAILED"))return {status:200,data:await flatPublic(tx,row,kind,now,result)};
@@ -1429,9 +1435,10 @@ async function flatAction(req:Request,body:any,action:string){
     const n=(await tx`select nextval('public.geti_registration_number_seq')::text as number`)[0].number;
     const id="GETI-REG-"+n;
     // Validate all ten groups before creating the registration.
-    const groups=flatQuestions(kind,id),expected=teachingInfo(kind)?30:15;
+    const format=body.question_format==="mixed-v2"?"mixed-v2":"v1";
+    const groups=flatQuestions(kind,id,format),expected=teachingInfo(kind)?30:15;
     if(groups.length!==10||groups.some(g=>g.questions.length!==expected||new Set(g.questions.map(q=>q.id)).size!==expected))throw Error("Invalid examination bank");
-    const payload={candidate_id:id,full_name:fullName,email,country,nationality,phone:clean(registration.phone,60),institution:clean(registration.institution,180),exam_name:program,exam_category:"GETI Professional Examination",programme:program,option_track:hours+" Hours",subject:program,exam_hours:hours,status:"REGISTERED"};
+    const payload={candidate_id:id,full_name:fullName,email,country,nationality,phone:clean(registration.phone,60),institution:clean(registration.institution,180),exam_name:program,exam_category:"GETI Professional Examination",programme:program,option_track:hours+" Hours",subject:program,exam_hours:hours,status:"REGISTERED",...(format==="mixed-v2"?{metadata:tx.json({flat_question_format:"mixed-v2"})}:{})};
     await tx`insert into public.exam_registrations ${tx(payload)}`;
     row=(await tx`insert into public.geti_flat_exam_attempts(candidate_id,user_id,kind) values(${id},${user.id}::uuid,${kind}) returning *`)[0];
     return {status:200,data:await flatPublic(tx,row,kind,now)};
@@ -1442,8 +1449,8 @@ async function flatAction(req:Request,body:any,action:string){
     // A retry after a network interruption must not score the same subject twice.
     if(Number.isInteger(index)&&index>=0&&index<completed.length)return {status:200,data:await flatPublic(tx,row,kind,now,result)};
     if(row.finished_at||index!==completed.length||index>=10)return {status:409,data:{error:"This subject is not available."}};
-    const group=flatQuestions(kind,row.candidate_id)[index],answers=body.answers;
-    if(!answers||typeof answers!=="object"||Array.isArray(answers)||Object.keys(answers).length!==group.questions.length||group.questions.some(q=>!Object.hasOwn(answers,q.id)||(q.type==="listen"?(typeof answers[q.id]!=="string"||!answers[q.id].trim()||answers[q.id].length>500):(!Number.isInteger(answers[q.id])||answers[q.id]<0||answers[q.id]>3))))return {status:400,data:{error:"Answer every question in this subject before submitting."}};
+    const group=flatQuestions(kind,row.candidate_id,existingFormat)[index],answers=body.answers;
+    if(!answers||typeof answers!=="object"||Array.isArray(answers)||Object.keys(answers).length!==group.questions.length||group.questions.some(q=>!Object.hasOwn(answers,q.id)||!validFlatAnswer(q,answers[q.id])))return {status:400,data:{error:"Answer every question and select exactly the requested number of choices before submitting."}};
     const scored=scoreFlatSubject(group,answers),next=[...completed,scored],allAnswers={...row.answers,[String(index)]:answers};
     row=(await tx`update public.geti_flat_exam_attempts set subject_results=${tx.json(next)},answers=${tx.json(allAnswers)},finished_at=case when ${next.length}=10 then now() else null end,updated_at=now() where candidate_id=${candidate} returning *`)[0];
     return {status:200,data:await flatPublic(tx,row,kind,now)};
@@ -1638,7 +1645,8 @@ Deno.serve(async (req) => {
           const sequence=await tx`select nextval('public.geti_registration_number_seq')::text as number`;
           payload.candidate_id="GETI-REG-"+sequence[0].number;
         }
-        const rows = await tx`insert into public.exam_registrations ${tx(payload)} returning *`;
+        const mixed=r.question_format==="mixed-v2"&&Number(passedExamKey(examName,requestedHours).split("|").pop())>=120;
+        const rows = await tx`insert into public.exam_registrations ${tx(mixed?{...payload,metadata:tx.json({classic_question_format:"mixed-v2"})}:payload)} returning *`;
         return {passed:null,registration:rows[0]};
       });
       if(saved.passed)return json({error:"You already passed this examination. A passed examination cannot be taken again.",exam_already_passed:true,certificate_id:saved.passed.certificate_id||null},409);
