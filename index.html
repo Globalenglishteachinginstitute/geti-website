@@ -11463,7 +11463,7 @@ async function openExamRegistration(program){
 
     '<div class="geti-reg-section-title">Personal Information</div>'+
 
-    '<label class="geti-reg-field"><span>Full Name *</span><input id="regName" autocomplete="name" placeholder="Full legal name"></label>'+
+    '<label class="geti-reg-field"><span>Full Name *</span><input id="regName" readonly autocomplete="off" placeholder="Name from your GETI account" title="This is the full name registered on your GETI account"></label>'+
 
     '<label class="geti-reg-field"><span>Email Address *</span><input id="regEmail" type="email" readonly autocomplete="email" placeholder="name@example.com"></label>'+
     '<label class="geti-reg-field"><span>Country of Residence *</span><input id="regCountry" autocomplete="country-name" placeholder="Country"></label>'+
@@ -11487,7 +11487,7 @@ async function openExamRegistration(program){
     if(history.record){getiShowPassedHistory(history,program,program,0,'examPanel');return false;}
     const session=await getiRegistrationSession();
     if(!button.isConnected)return false;
-    getiFillRegistrationIdentity(panel,'reg',session.user);
+    if(!await getiFillRegistrationIdentity(panel,'reg',session.user))throw Error('Unable to load your GETI account name. Please retry or contact GETI Administration.');
     try{
         const saved=JSON.parse(localStorage.getItem(classicCheckpointKey(program,session.user.id))||"null");
         if(saved&&(saved.started||saved.retryReady||saved.pendingResult)&&saved.student&&saved.bank&&saved.ownerId===session.user.id){
@@ -11610,10 +11610,10 @@ async function submitRegistration(){
         programme:examState.program
     };
 
-    let id;
+    let id,registeredName=name;
     try{
         const registration=await getiRegisterExam(extendedRegistration);
-        id=registration.candidate_id;
+        id=registration.candidate_id;registeredName=registration.registration?.full_name||name;
     }catch(err){
         alert(err.message||"Registration could not be completed.");
         restore();
@@ -11622,7 +11622,7 @@ async function submitRegistration(){
 
     examState.student={
         id:id,
-        name:name,
+        name:registeredName,
         email:email,
         nationality:nationality,
         country:country,
@@ -13369,7 +13369,7 @@ function getiSharedRegistrationFields(prefix,selectedHours,showHours,submitType)
         return '<option value="'+hours+'" '+(String(hours)===String(selectedHours)?'selected':'')+'>'+hours+' Hours</option>';
     }).join("");
     return '<div class="geti-reg-section-title">Personal Information</div>'+
-        '<label class="geti-reg-field"><span>Full Name *</span><input id="'+prefix+'Name" name="full_name" type="text" autocomplete="name" placeholder="Full Name"'+required+'></label>'+
+        '<label class="geti-reg-field"><span>Full Name *</span><input id="'+prefix+'Name" name="full_name" type="text" readonly autocomplete="off" placeholder="Name from your GETI account" title="Account name cannot be edited here"'+required+'></label>'+
         '<label class="geti-reg-field"><span>Email Address *</span><input id="'+prefix+'Email" name="email" type="email" readonly autocomplete="email" placeholder="Email Address"'+required+'></label>'+
         '<label class="geti-reg-field"><span>Country of Residence *</span><input id="'+prefix+'Country" name="country" type="text" autocomplete="country-name" placeholder="Country"'+required+'></label>'+
         '<label class="geti-reg-field"><span>Nationality *</span><input id="'+prefix+'Nationality" name="nationality" type="text" placeholder="Nationality"'+required+'></label>'+
@@ -13430,9 +13430,12 @@ async function openGeti30Registration(examName,course){
             '<div style="text-align:center;margin-bottom:22px;">'+chips+'</div>'+
             '<div class="registration-form geti-complete-registration-form">'+
             getiSharedRegistrationFields("g30",String(hours||""),true,"button")+'</div>';
-        getiFillRegistrationIdentity(panel,'g30',history.user);
-        if(course?.prefill)for(const [id,value] of Object.entries(course.prefill)){const input=panel.querySelector('#'+id);if(input)input.value=value;}
-        return true;
+        const registerButton=panel.querySelector(".registration-form button");if(registerButton)registerButton.disabled=true;
+        const nameReady=await getiFillRegistrationIdentity(panel,'g30',history.user);
+        if(sequence!==getiPassedSelectionSequence||!registerButton?.isConnected)return false;
+        if(!nameReady){getiExamPanelFeedback(panel,"Unable to load your GETI account name. Please retry or contact GETI Administration.",()=>openGeti30Registration(examName,course));return false;}
+        if(course?.prefill)for(const [id,value] of Object.entries(course.prefill)){if(id==="g30Name"||id==="g30Email")continue;const input=panel.querySelector('#'+id);if(input)input.value=value;}
+        registerButton.disabled=false;return true;
     }catch(err){
         if(sequence===getiPassedSelectionSequence&&loading?.isConnected){
             getiExamPanelFeedback(panel,err?.message||"Unable to open examination.",()=>openGeti30Registration(examName,course));
@@ -16923,13 +16926,29 @@ function getiBindExamCountryNationality(country,nationality){
  if(country.value.trim()&&!nationality.value.trim())synchronize(country,nationality,getiCountryChoiceIndex,"country","nationality",false);
  else if(nationality.value.trim()&&!country.value.trim())synchronize(nationality,country,getiNationalityChoiceIndex,"nationality","country",false);
 }
-function getiFillRegistrationIdentity(panel,prefix,user){
- const email=panel.querySelector("#"+prefix+"Email"),country=panel.querySelector("#"+prefix+"Country"),nationality=panel.querySelector("#"+prefix+"Nationality");
+async function getiFillRegistrationIdentity(panel,prefix,user){
+ const name=panel.querySelector("#"+prefix+"Name"),email=panel.querySelector("#"+prefix+"Email"),country=panel.querySelector("#"+prefix+"Country"),nationality=panel.querySelector("#"+prefix+"Nationality");
  const owner=user?.id&&user?.email&&user.email_confirmed_at?String(user.id):"";
  const changed=!!(owner&&email?.dataset.getiProfileOwner&&email.dataset.getiProfileOwner!==owner);
  if(email){email.readOnly=true;if(owner){email.value=user.email;email.dataset.getiProfileOwner=owner;}}
- if(changed)for(const field of [panel.querySelector("#"+prefix+"Name"),country,nationality])if(field)field.value="";
+ if(changed)for(const field of [name,country,nationality])if(field)field.value="";
  getiBindExamCountryNationality(country,nationality);
+ if(!name)return false;
+ name.readOnly=true;name.autocomplete="off";name.title="Only the full name on your verified GETI account may be used.";
+ const marker={};name._getiIdentityRequest=marker;
+ if(!owner){name.value="";name.placeholder="Sign in to load your account name";return false;}
+ if(name.dataset.getiNameOwner!==owner){name.value="";name.placeholder="Loading account name…";}
+ try{
+   const {data,error}=await GETI_SB.from("profiles").select("full_name").eq("id",owner).maybeSingle();
+   if(name._getiIdentityRequest!==marker||!name.isConnected||email?.dataset.getiProfileOwner!==owner)return false;
+   const fullName=String(data?.full_name||"").trim().slice(0,160);
+   if(error||!fullName)throw Error("Account name unavailable");
+   name.value=fullName;name.dataset.getiNameOwner=owner;name.placeholder="Name from your GETI account";
+   return true;
+ }catch(e){
+   if(name.isConnected&&name._getiIdentityRequest===marker){name.value="";delete name.dataset.getiNameOwner;name.placeholder="Unable to load account name";}
+   return false;
+ }
 }
 
 async function getiRegisterExam(registration){
@@ -18733,7 +18752,7 @@ async function submitGeti30Registration(){
 
         geti30State.student={
             id:registration.candidate_id,
-            name:name,
+            name:registration.registration?.full_name||name,
             email:email,
                 nationality:nationality,
             country:country,
@@ -21636,7 +21655,7 @@ function getiSpecialRegistrationHTML(title,prefix,registrationClass,subjects,hou
     return '<div class="'+registrationClass+'"><h2 class="exam-title">'+escapeHTML(title)+'</h2>'+
         '<div style="text-align:center;margin-bottom:22px">'+chips+'</div>'+
         '<div class="registration-form geti-complete-registration-form"><div class="geti-reg-section-title">Personal Information</div>'+
-        '<label class="geti-reg-field"><span>Full Name *</span><input id="'+prefix+'Name" type="text" autocomplete="name" placeholder="Full Name"></label>'+
+        '<label class="geti-reg-field"><span>Full Name *</span><input id="'+prefix+'Name" type="text" readonly autocomplete="off" placeholder="Name from your GETI account" title="Account name cannot be edited here"></label>'+
         '<label class="geti-reg-field"><span>Email Address *</span><input id="'+prefix+'Email" type="email" readonly autocomplete="email" placeholder="Email Address"></label>'+
         '<label class="geti-reg-field"><span>Country of Residence *</span><input id="'+prefix+'Country" type="text" autocomplete="country-name" placeholder="Country"></label>'+
         '<label class="geti-reg-field"><span>Nationality *</span><input id="'+prefix+'Nationality" type="text" placeholder="Nationality"></label>'+
@@ -21846,7 +21865,7 @@ function getiResetSpecialRetry(state,items){
         const history=await getiGetPassedHistory("English Proficiency Exam","English Proficiency Exam",0);
         if(!button.isConnected)return false;
         if(history.record){getiShowPassedHistory(history,"English Proficiency Exam","English Proficiency Exam",0,p.id);return false;}
-        getiFillRegistrationIdentity(p,'pExam',history.user);
+        if(!await getiFillRegistrationIdentity(p,'pExam',history.user))throw Error('Unable to load your GETI account name. Please retry.');
         const saved=await getiLoadSpecialRetry("English Proficiency Exam",P_ITEMS);
         if(!button.isConnected)return false;
         if(saved){pState=saved;if(saved.retryReady){p.innerHTML='<div class="result-box"><h2>CONTINUE YOUR EXAMINATION</h2><p>Your registration and answers are saved.</p><button class="btn btn-gold" onclick="getiRetryProficiencyExam()">CONTINUE EXAM</button></div>';await window.getiRetryProficiencyExam();}else pRender();return false;}
@@ -22134,7 +22153,7 @@ function getiResetSpecialRetry(state,items){
         const history=await getiGetPassedHistory("Expert Exam","Expert Exam",0);
         if(!button.isConnected)return false;
         if(history.record){getiShowPassedHistory(history,"Expert Exam","Expert Exam",0,p.id);return false;}
-        getiFillRegistrationIdentity(p,'expert',history.user);
+        if(!await getiFillRegistrationIdentity(p,'expert',history.user))throw Error('Unable to load your GETI account name. Please retry.');
         const saved=await getiLoadSpecialRetry("Expert Exam",EXPERT_ITEMS);
         if(!button.isConnected)return false;
         if(saved){state=saved;if(saved.retryReady){p.innerHTML='<div class="result-box"><h2>CONTINUE YOUR EXAMINATION</h2><p>Your registration and answers are saved.</p><button class="btn btn-gold" onclick="getiRetryExpertExam()">CONTINUE EXAM</button></div>';await window.getiRetryExpertExam();}else render();return false;}
@@ -28123,7 +28142,7 @@ window.getiShuffleClassicExamAnswers=function(program){
   }
   function root(){
     var node=document.getElementById('geti-edit-reg-backdrop');if(node)return node;
-    node=document.createElement('div');node.id='geti-edit-reg-backdrop';node.innerHTML='<div id="geti-edit-reg-dialog" role="dialog" aria-modal="true" aria-label="Edit My Registration"><h2>EDIT MY REGISTRATION</h2><p>Edit your personal information without restarting the examination. You may edit your personal details and email. A new email requires verification before it replaces the address on your official record. Candidate ID, exam type, results and grades remain protected.</p><form id="geti-edit-reg-form"><div class="geti-edit-reg-fields"></div><div id="geti-edit-reg-error" role="alert"></div><div class="geti-edit-reg-footer"><button id="geti-edit-reg-cancel" type="button">CANCEL</button><button id="geti-edit-reg-save" type="submit">SAVE CHANGES</button></div></form></div>';
+    node=document.createElement('div');node.id='geti-edit-reg-backdrop';node.innerHTML='<div id="geti-edit-reg-dialog" role="dialog" aria-modal="true" aria-label="Edit My Registration"><h2>EDIT MY REGISTRATION</h2><p>Edit your personal information without restarting the examination. Your registered full name is protected and cannot be changed here. You may edit your other personal details and email. A new email requires verification before it replaces the address on your official record. Candidate ID, exam type, results and grades remain protected.</p><form id="geti-edit-reg-form"><div class="geti-edit-reg-fields"></div><div id="geti-edit-reg-error" role="alert"></div><div class="geti-edit-reg-footer"><button id="geti-edit-reg-cancel" type="button">CANCEL</button><button id="geti-edit-reg-save" type="submit">SAVE CHANGES</button></div></form></div>';
     document.body.appendChild(node);
     node.querySelector('#geti-edit-reg-cancel').onclick=function(){if(active)return;node.style.display='none';mode=null};
     node.addEventListener('click',function(event){if(!active&&event.target===node){node.style.display='none';mode=null}});
@@ -28136,7 +28155,7 @@ window.getiShuffleClassicExamAnswers=function(program){
     var container=root();var list=container.querySelector('.geti-edit-reg-fields');
     list.innerHTML=fields.map(function(f){
       var value=f[0]==='email'?st.student.email:st.student[f[0]];
-      return '<label>'+safe(f[1])+'<input type="'+(f[0]==='email'?'email':'text')+'" data-reg-field="'+f[0]+'" value="'+safe(value)+'" maxlength="180"></label>';
+      return '<label>'+safe(f[1])+'<input type="'+(f[0]==='email'?'email':'text')+'" data-reg-field="'+f[0]+'" value="'+safe(value)+'" maxlength="180"'+(f[0]==='name'?' readonly title="Registered account name cannot be edited"':'')+'></label>';
     }).join('');
     container.querySelector('#geti-edit-reg-error').textContent='';
     container.style.display='flex';
@@ -28184,12 +28203,13 @@ window.getiShuffleClassicExamAnswers=function(program){
         var saved=await getiFetchJson(GETI_EXAM_FUNCTION,{
           method:'POST',headers:{'Content-Type':'application/json','apikey':GETI_SUPABASE_KEY,'Authorization':'Bearer '+token},
           body:JSON.stringify({action:'edit_my_registration',candidate_id:st.student.id,details:{
-            full_name:data.name,email:data.email,nationality:data.nationality,country:data.country,phone:data.phone,institution:data.institution,
+            email:data.email,nationality:data.nationality,country:data.country,phone:data.phone,institution:data.institution,
             city:data.city,postal_code:data.postalCode,address:data.address,country_code:data.countryCode,
             employment_status:data.employment,job_title:data.job,education_level:data.education,preferred_language:data.language
           }})
         });
         if(!saved||saved.success===false)throw Error((saved&&saved.error)||'Registration update was not confirmed.');
+        if(saved.registration?.full_name)st.student.name=saved.registration.full_name;
         if(saved.email_verification_required){
           // Supabase Auth sends the verification link; the database email stays unchanged.
           var authUpdate=await GETI_SB.auth.updateUser({email:data.email});
@@ -28202,7 +28222,7 @@ window.getiShuffleClassicExamAnswers=function(program){
       }
       // For classic exams, keep the verified email until confirmation is completed.
       // Modern offline registration records are local to the current exam session.
-      Object.keys(data).forEach(function(k){if(k!=='email'||mode==='modern')st.student[k]=data[k]});
+      Object.keys(data).forEach(function(k){if(k!=='name'&&(k!=='email'||mode==='modern'))st.student[k]=data[k]});
       if(mode==='classic')saveClassicCheckpoint();
       if(mode==='modern'){
         try{if(typeof saveGeti30Session==='function')saveGeti30Session(st.sessionPhase||'question')}catch(e){}
@@ -29409,7 +29429,7 @@ function form(restart=false,initiallyPending=false,prefill={}){
  const hours=dedicatedExam()?0:(Number(state?.exam_hours)||Number(getiPassedExamKey(program).split("|").pop())||0);
  f.innerHTML=getiSharedRegistrationFields("getiAdvanced",hours,!dedicatedExam(),"submit");
  const inputs={full_name:f.querySelector("#getiAdvancedName"),email:f.querySelector("#getiAdvancedEmail"),country:f.querySelector("#getiAdvancedCountry"),nationality:f.querySelector("#getiAdvancedNationality")};
- inputs.full_name.value=prefill.full_name||"";inputs.country.value=prefill.country||"";inputs.nationality.value=prefill.nationality||"";
+ inputs.full_name.readOnly=true;inputs.country.value=prefill.country||"";inputs.nationality.value=prefill.nationality||"";
  let identityOwner=sessionUser?.id||"";
  getiFillRegistrationIdentity(f,"getiAdvanced",sessionUser);
  const hourInput=f.querySelector("#getiAdvancedHours"),b=f.querySelector('button[type="submit"]');
@@ -29435,12 +29455,16 @@ function form(restart=false,initiallyPending=false,prefill={}){
  function pending(){
   verified=false;checking=true;showChecking();
  }
- function ready(){
-  checking=false;
+ async function ready(){
+  checking=true;verified=false;
   const owner=sessionUser;
   if(owner?.id&&identityOwner&&owner.id!==identityOwner){queued=false;for(const key of ["full_name","country","nationality"])inputs[key].value="";}
   identityOwner=owner?.id||"";
-  getiFillRegistrationIdentity(f,"getiAdvanced",owner);
+  showChecking();
+  const nameReady=await getiFillRegistrationIdentity(f,"getiAdvanced",owner);
+  if(!f.isConnected||sessionUser?.id!==owner?.id)return;
+  if(!nameReady){failed(Error("Unable to load your GETI account name. Please retry or contact GETI Administration."),()=>ready());return;}
+  checking=false;
   if(hourInput&&state?.exam_hours)hourInput.value=String(state.exam_hours);
   renderChips();
   verified=true;const start=queued;queued=false;b.disabled=false;b.textContent="REGISTER & START EXAM";b.setAttribute("aria-busy","false");notice.hidden=true;notice.textContent="";
