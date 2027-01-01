@@ -13392,7 +13392,7 @@ function getiResumeSaved30Registration(examName,selectedTitle,hours,history,regi
     getiInitialize30Selection(examName,selectedTitle,hours,history.user);
     geti30State.student={id:registration.candidate_id,name:registration.full_name,email:history.user.email,
         country:registration.country,nationality:registration.nationality,phone:registration.phone||"",
-        institution:registration.institution||"",examHours:hours};
+        institution:registration.institution||"",examHours:hours,questionFormat:registration.classic_question_format||registration.metadata?.classic_question_format||"v1"};
     // The saved registration remains valid even after a browser storage reset.
     // If the answer checkpoint is unavailable, start a fresh question set without re-registering.
     startGetiFailedQuestionRetry(true);
@@ -14235,6 +14235,55 @@ function getiChallengeSelect(exam,subject,subjectIndex,domainItems,rnd,seen){
  return geti30Shuffle(selected,rnd);
 }
 
+// A mixed item evaluates two independent source cases. All four choices carry both
+// complete responses, so length and formatting do not reveal the answer.
+function getiMixedQuestion(row,partner,rnd,mode){
+ const wordCount=t=>String(t).trim().split(/\s+/).filter(Boolean).length;
+ function pair(q){
+  const options=q.slice(1,5).map(x=>String(x||"").trim()),key=Number(q[5]);
+  if(!Number.isInteger(key)||key<0||key>3||new Set(options).size!==4||options.some(x=>!x))return null;
+  const correct=options[key],wrong=options.filter((x,i)=>i!==key).map(x=>({x,delta:Math.abs(wordCount(x)-wordCount(correct)),tie:rnd()})).sort((a,b)=>a.delta-b.delta||a.tie-b.tie)[0].x;
+  return [correct,wrong];
+ }
+ const a=pair(row),b=pair(partner);
+ if(!a||!b||JSON.stringify(row.slice(0,5))===JSON.stringify(partner.slice(0,5)))return row;
+ const criteria=[
+  {instruction:"Select ONE combination in which BOTH proposed responses meet their respective questions.",count:1,match:(x,y)=>x===0&&y===0},
+  {instruction:"Select EXACTLY TWO combinations in which precisely ONE proposed response meets its question and the other is incorrect.",count:2,match:(x,y)=>x!==y},
+  {instruction:"Select ONE combination in which NEITHER proposed response meets its respective question.",count:1,match:(x,y)=>x===1&&y===1},
+  {instruction:"Select EXACTLY THREE combinations containing AT LEAST ONE incorrect proposed response.",count:3,match:(x,y)=>x===1||y===1},
+  {instruction:"Select ONE combination that answers BOTH cases correctly; a response that is correct in only one case is insufficient.",count:1,match:(x,y)=>x===0&&y===0}
+ ];
+ const rule=criteria[((mode%criteria.length)+criteria.length)%criteria.length],choices=[];
+ // Select equivalent, natural case-reference phrasing to keep the four option
+ // lengths close even when one original response is only a word or a short phrase.
+ const refs=["Case # — ","For Case #, choose ","In Case #, the response is ","For Case #, the proposed answer is ","For the question in Case #, the proposed answer is ","In answering the question presented in Case #, the candidate would select ","For the question posed in Case #, the response selected by the candidate is ","As the proposed response to the particular question presented in Case #, the candidate would select "];
+ const rawLengths=[...a.flatMap(x=>b.map(y=>wordCount(x)+wordCount(y)))],target=Math.max(20,Math.max(...rawLengths)+12);
+ const forms=refs.flatMap(p=>refs.map(q=>({p,q,words:wordCount(p)+wordCount(q)})));
+ for(let x=0;x<2;x++)for(let y=0;y<2;y++){
+  const needed=target-wordCount(a[x])-wordCount(b[y]);
+  let best=forms[0];
+  for(const form of forms)if(Math.abs(form.words-needed)<Math.abs(best.words-needed))best=form;
+  choices.push({text:best.p.replace("#","I")+"“"+a[x]+"”; "+best.q.replace("#","II")+"“"+b[y]+"”.",correct:rule.match(x,y)});
+ }
+ for(let i=choices.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[choices[i],choices[j]]=[choices[j],choices[i]];}
+ const keys=choices.flatMap((c,i)=>c.correct?[i]:[]);
+ if(keys.length!==rule.count||new Set(choices.map(c=>c.text)).size!==4)throw Error("Invalid mixed assessment item");
+ return ["CASE I — "+row[0]+"\n\nCASE II — "+partner[0]+"\n\n"+rule.instruction,...choices.map(c=>c.text),rule.count===1?keys[0]:keys];
+}
+function getiMixedRows(rows,rnd){
+ if(rows.length<2)return rows;
+ const offset=1+Math.floor(rnd()*(rows.length-1)),modeShift=Math.floor(rnd()*5);
+ return rows.map((row,i)=>{let j=(i+offset)%rows.length;for(let n=0;n<rows.length-1&&JSON.stringify(row.slice(0,5))===JSON.stringify(rows[j].slice(0,5));n++)j=(j+1)%rows.length;return getiMixedQuestion(row,rows[j],rnd,i+modeShift);});
+}
+function getiMixedValid(key,value){
+ if(Array.isArray(key))return Array.isArray(value)&&value.length===key.length&&new Set(value).size===value.length&&value.every(x=>Number.isInteger(x)&&x>=0&&x<4);
+ return Number.isInteger(value)&&value>=0&&value<4;
+}
+function getiMixedCorrect(key,value){
+ return getiMixedValid(key,value)&&(Array.isArray(key)?key.every(x=>value.includes(x)):value===key);
+}
+
 function buildGeti30QuestionSets(){
  geti30State.questionsPinned=false;
  geti30State.questionBankVersion=getiChallengeEnabled(geti30State.exam)?3:0;
@@ -14282,6 +14331,10 @@ function buildGeti30QuestionSets(){
   :geti30BalanceAnswerPositions(geti30State.questionSets,masterSeed);
  geti30State.selectedQuestionHours=hours;
  geti30PinResolvedQuestions();
+ if(geti30State.student?.questionFormat==="mixed-v2"&&hours>=120&&getiChallengeEnabled(geti30State.exam)&&geti30State.exam!=="A2 Exam"){
+  geti30State.questionSets=geti30State.questionSets.map((rows,index)=>getiMixedRows(rows,geti30SeededRandom(masterSeed^geti30HashString("mixed-v2:"+index))));
+  geti30State.questionBankVersion=4;
+ }
 }
 function geti30PinResolvedQuestions(){
     const subjects=GETI_30_EXAM_SUBJECTS[geti30State.exam]||[];
@@ -14438,13 +14491,27 @@ function showGeti30Question(){
 
         '<button type="button" class="geti-restart-exam-btn" onclick="getiRestartActiveExam(\'geti30\')">↻ RESTART EXAM</button></div></div>';
 
-    const c=document.getElementById("geti30Options");
+    const c=document.getElementById("geti30Options"),multi=Array.isArray(q[5]),choices=new Set(Array.isArray(selected)?selected:[]);
+    const prompt=panel.querySelector(".question-text");if(prompt)prompt.style.whiteSpace="pre-wrap";
+    let confirm=null,notice=null;
     for(let i=1;i<=4;i++){
         const b=document.createElement("button");
-        b.className="option"+(selected===i-1?" selected":"");
+        b.type="button";b.className="option"+((multi?choices.has(i-1):selected===i-1)?" selected":"");
         b.innerHTML="<strong>"+String.fromCharCode(64+i)+".</strong> "+escapeHTML(q[i]);
-        b.onclick=function(){selectGeti30Answer(i-1);};
+        if(multi)b.setAttribute("aria-pressed",String(choices.has(i-1)));
+        b.onclick=function(){
+            if(!multi){selectGeti30Answer(i-1);return;}
+            if(window.geti30AutoAdvanceLocked)return;
+            if(choices.has(i-1))choices.delete(i-1);else if(choices.size<q[5].length)choices.add(i-1);else return;
+            b.classList.toggle("selected",choices.has(i-1));b.setAttribute("aria-pressed",String(choices.has(i-1)));
+            notice.textContent=choices.size+" / "+q[5].length+" selected";confirm.disabled=choices.size!==q[5].length;
+        };
         c.appendChild(b);
+    }
+    if(multi){
+        notice=document.createElement("p");notice.className="geti-sync-note";notice.setAttribute("role","status");notice.textContent=choices.size+" / "+q[5].length+" selected";c.appendChild(notice);
+        confirm=document.createElement("button");confirm.type="button";confirm.className="btn btn-gold";confirm.textContent="CONFIRM SELECTED ANSWERS";confirm.disabled=choices.size!==q[5].length;
+        confirm.onclick=()=>{if(choices.size===q[5].length)selectGeti30Answer([...choices].sort((a,b)=>a-b));};c.appendChild(confirm);
     }
 
     updateGeti30Timer();
@@ -14454,12 +14521,12 @@ function showGeti30Question(){
 function selectGeti30Answer(answer){
     if(window.geti30AutoAdvanceLocked)return;
     window.geti30AutoAdvanceLocked=true;
-    if(typeof window.getiShowSelectedAnswerLetter==="function")window.getiShowSelectedAnswerLetter(answer);
+    if(Number.isInteger(answer)&&typeof window.getiShowSelectedAnswerLetter==="function")window.getiShowSelectedAnswerLetter(answer);
     const currentSubject=geti30State.subjectIndex;
     const currentQuestion=geti30State.questionIndex;
     geti30State.answers[geti30State.subjectIndex][geti30State.questionIndex]=answer;
     document.querySelectorAll("#geti30Options .option").forEach(function(el,i){
-        el.classList.toggle("selected",i===answer);
+        el.classList.toggle("selected",Array.isArray(answer)?answer.includes(i):i===answer);
     });
     saveGeti30Session("question");
     clearTimeout(window.geti30AutoAdvanceTimer);
@@ -14495,7 +14562,7 @@ function submitGeti30Subject(){
     const questionCount=getGeti30QuestionCount(geti30State.exam);
     for(let i=0;i<questionCount;i++){
         const q=getGeti30Question(geti30State.exam,subject,i);
-        if(geti30State.answers[geti30State.subjectIndex][i]===q[5]) score++;
+        if(getiMixedCorrect(q[5],geti30State.answers[geti30State.subjectIndex][i])) score++;
     }
     const percentage=Math.round(score/questionCount*100);
     geti30State.subjectScores[geti30State.subjectIndex]={
@@ -14850,7 +14917,7 @@ function finalizeGeti30TimedOut(){
         let score=0;
         for(let i=0;i<questionCount;i++){
             const q=getGeti30Question(geti30State.exam,subject,i);
-            if(geti30State.answers[subjectIndex]&&geti30State.answers[subjectIndex][i]===q[5])score++;
+            if(geti30State.answers[subjectIndex]&&getiMixedCorrect(q[5],geti30State.answers[subjectIndex][i]))score++;
         }
         const percentage=Math.round(score/questionCount*100);
         return {subject:subject,score:score,total:questionCount,percentage:percentage,grade:calculateGrade(percentage)};
@@ -18736,6 +18803,7 @@ async function submitGeti30Registration(){
             preferred_language:language,
             exam_name:geti30State.examTitle,
             exam_hours:String(examHours),
+            ...(examHours>=120&&getiChallengeEnabled(geti30State.exam)&&!isA2Standalone?{question_format:"mixed-v2"}:{}),
             exam_category:"GETI Professional Examination",
             programme:geti30State.exam,
             option_track:(isA2Standalone?"A2 Level":examHours+" Hours"),
@@ -18766,7 +18834,8 @@ async function submitGeti30Registration(){
             institution:institution,
             education:education,
             language:language,
-            examHours:examHours
+            examHours:examHours,
+            questionFormat:sameRegistration?(existing.questionFormat||"v1"):(registration.registration?.metadata?.classic_question_format||registration.registration?.classic_question_format||"v1")
         };
 
         const registrationSubjects=GETI_30_EXAM_SUBJECTS[geti30State.exam]||[];
@@ -19113,7 +19182,7 @@ function startGetiFailedQuestionRetry(restartAll){
             const answers=geti30State.answers[subjectIndex]||(geti30State.answers[subjectIndex]=Array(questionCount).fill(null));
             for(let qIndex=0;qIndex<questionCount;qIndex++){
                 const q=getGeti30Question(geti30State.exam,subject,qIndex);
-                if(answers[qIndex]!==q[5]){wrong.push(qIndex);answers[qIndex]=null;}
+                if(!getiMixedCorrect(q[5],answers[qIndex])){wrong.push(qIndex);answers[qIndex]=null;}
             }
             return wrong;
         });
@@ -27820,7 +27889,7 @@ body.geti-inside-portal-open #geti30ExamPanel .registration-form{max-width:100%!
         const value=rows[qi];
         if(value===null||value===undefined||value==="")continue;
         answered++;
-        if(Number(value)===Number(q[5]))correct++;
+        if(Array.isArray(q[5])?getiMixedCorrect(q[5],value):Number(value)===Number(q[5]))correct++;
         else wrong++;
       }
     }
@@ -29292,11 +29361,11 @@ function error(box,err){let n=box.querySelector(".geti-advanced-error");if(!n)n=
 async function api(action,data={}){
  const requestedProgram=program,g=generation,session=await getiRegistrationSession(action==="flat_start"?data.registration?.email:undefined);
  if(g===generation&&requestedProgram===program)sessionUser=session.user;
- return getiFetchJson(GETI_EXAM_FUNCTION,{method:"POST",...(action==="flat_status"?{signal:getiExamTimeoutSignal(12000)}:{}),headers:{"Content-Type":"application/json","apikey":GETI_SUPABASE_KEY,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({action,program:requestedProgram,...data})});
+ return getiFetchJson(GETI_EXAM_FUNCTION,{method:"POST",...(action==="flat_status"?{signal:getiExamTimeoutSignal(12000)}:{}),headers:{"Content-Type":"application/json","apikey":GETI_SUPABASE_KEY,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({action,program:requestedProgram,question_format:"mixed-v2",...data})});
 }
 function questionCount(){return Number(state.questions_per_subject)||state.questions.length;}
 function hasListeningChoices(q){return q.type==="listen"&&Array.isArray(q.options)&&q.options.length===4;}
-function validAnswer(q,a){return q.type==="listen"&&!hasListeningChoices(q)?typeof a==="string"&&!!a.trim()&&a.length<=500:Number.isInteger(a)&&a>=0&&a<4;}
+function validAnswer(q,a){if(q.type==="multi")return [2,3].includes(q.select_count)&&Array.isArray(a)&&a.length===q.select_count&&new Set(a).size===a.length&&a.every(x=>Number.isInteger(x)&&x>=0&&x<4);return q.type==="listen"&&!hasListeningChoices(q)?typeof a==="string"&&!!a.trim()&&a.length<=500:Number.isInteger(a)&&a>=0&&a<4;}
 function restoreAnswers(){
  const key="GETI_FLAT_ANSWERS_V1:"+encodeURIComponent(sessionUser?.id||"")+":"+encodeURIComponent(state.candidate_id)+":"+state.current_subject;
  if(key===answerKey)return;
@@ -29508,7 +29577,17 @@ function question(){
  function choose(a){if(picked||busy||!box.isConnected||!validAnswer(q,a))return;picked=true;stopListening();answers[q.id]=a;saveAnswers();if(answeredCount()===questionCount()){progress(box);submitSubject(box);}else question();}
  function renderOptions(){
   const options=el("div",null,qp,"geti-advanced-options");options.id="geti30Options";
-  q.options.forEach((v,i)=>{const b=button(null,options,()=>choose(i),"option geti-advanced-option");el("strong",String.fromCharCode(65+i)+". ",b);b.append(document.createTextNode(v));});
+  const multi=q.type==="multi",selection=new Set();let confirm=null,notice=null;
+  q.options.forEach((v,i)=>{const b=button(null,options,()=>{
+   if(!multi){choose(i);return;}
+   if(picked||busy)return;
+   if(selection.has(i))selection.delete(i);else if(selection.size<q.select_count)selection.add(i);else return;
+   b.classList.toggle("selected",selection.has(i));b.setAttribute("aria-pressed",String(selection.has(i)));
+   notice.textContent=selection.size+" / "+q.select_count+" selected";confirm.disabled=selection.size!==q.select_count;
+  },"option geti-advanced-option");el("strong",String.fromCharCode(65+i)+". ",b);b.append(document.createTextNode(v));if(multi)b.setAttribute("aria-pressed","false");});
+  if(multi){notice=el("p","0 / "+q.select_count+" selected",options,"geti-sync-note");notice.setAttribute("role","status");
+   confirm=button("CONFIRM SELECTED ANSWERS",options,()=>choose([...selection].sort((a,b)=>a-b)),"btn btn-gold");confirm.disabled=true;
+  }
  }
  if(q.type==="listen"||q.type==="pronounce"){
   qp.classList.add("geti-flat-listening-card");
