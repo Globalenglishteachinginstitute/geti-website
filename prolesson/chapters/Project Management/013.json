@@ -1,0 +1,522 @@
+{
+  "title": "Scheduling — Core Concepts and Terminology",
+  "subtitle": "Develop realistic schedules using activities, dependencies, duration, resources and progress evidence",
+  "objectives": [
+    "Distinguish work breakdown, activity, milestone, duration, effort, calendar and dependency.",
+    "Construct a simple precedence network and calculate earliest times, latest times and float.",
+    "Explain resource limitations, baseline changes and schedule progress reporting.",
+    "Use realistic coordination conversations to resolve schedule constraints without making unsupported commitments."
+  ],
+  "sections": [
+    {
+      "heading": "Schedules as models of work",
+      "paragraphs": [
+        "A team has promised to open a new community study room. The manager lists purchasing shelves, preparing the space, testing equipment and training volunteers, then assigns a date to each item. The dates look organized, but some work cannot start until other work is complete. Equipment cannot be tested before installation, and volunteers cannot rehearse the room procedure until the procedure is available. A project schedule represents the sequence, durations, constraints and timing of activities needed to achieve an outcome. It is a working model, not merely a list of wishes or dates.",
+        "A work breakdown structure organizes project scope into manageable components or deliverables. Activities are specific pieces of scheduled work needed to produce those outputs. A milestone represents a significant event or decision point rather than a continuing activity; in a conventional schedule model it has zero duration. For example, approval of the room design may be a milestone at the conclusion of a review activity. A deliverable is an output that must satisfy agreed acceptance requirements. A milestone can mark the acceptance of a deliverable, but they are not the same object.",
+        "Duration is the elapsed working time a scheduled activity is expected to occupy under its relevant calendar. Effort is the amount of work, often expressed in person-hours or person-days. A two-day duration with two staff working full days can involve four person-days of effort. However, multiplying people does not automatically divide duration: some tasks depend on a sequential process, meeting availability, learning, or shared equipment. Calendars establish working periods, holidays and other applicable time rules. A date difference must be interpreted in the calendar used by the schedule."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Term",
+            "Meaning",
+            "Study room example",
+            ""
+          ],
+          "rows": [
+            [
+              "Scope component",
+              "Defined part of required project outcome",
+              "Furniture installation",
+              ""
+            ],
+            [
+              "Activity",
+              "Scheduled work",
+              "Assemble shelves",
+              ""
+            ],
+            [
+              "Milestone",
+              "Significant zero-duration event",
+              "Installation accepted",
+              ""
+            ],
+            [
+              "Dependency",
+              "Relationship controlling sequence",
+              "Testing follows installation",
+              ""
+            ],
+            [
+              "Duration",
+              "Scheduled elapsed working time",
+              "Two working days",
+              ""
+            ],
+            [
+              "Effort",
+              "Amount of labor",
+              "Four person-days for two staff over two days",
+              ""
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Dependencies and network reasoning",
+      "paragraphs": [
+        "A predecessor is an activity whose timing affects a following activity called its successor. A finish-to-start dependency means the successor cannot start before the predecessor finishes, subject to any modeled time offset. Start-to-start and finish-to-finish relationships can represent other genuine coordination conditions; they should not be used merely to make a desired date appear feasible. A lead or lag represents an offset in a relationship. If work or waiting has significant meaning and needs to be monitored, an explicit activity may communicate the schedule more clearly than a hidden offset.",
+        "Dependencies may be mandatory, such as a required inspection before use, or discretionary, reflecting a preferred approach that might be changed with approval. External dependencies involve an event or party outside the immediate team's direct control. The scheduler should document important assumptions and identify the owner or contact for each external constraint. A date constraint imposes a timing restriction; excessive arbitrary constraints can obscure the actual network logic. Avoid forcing dates to match a target if the necessary sequence and resources do not support it.",
+        "Consider five fictional activities. A is design review lasting two working days. B is material ordering lasting three days after A. C is volunteer procedure drafting lasting four days after A. D is installation lasting two days after B. E is rehearsal lasting one day after both C and D. Assume all work starts at elapsed day zero, uses one calendar, has no additional constraints or resource conflicts, and that durations are deterministic. Under these assumptions, finish times are calculated by adding duration to start time.",
+        "The forward pass determines earliest starts and finishes. At a merge, a successor must wait until all required predecessors finish. Rehearsal therefore starts at day seven rather than day six. The longest duration path in this simple network is A, B, D, E: two plus three plus two plus one equals eight working days. The other route A, C, E totals seven days. The critical path identifies the sequence determining the modeled earliest project finish. A delay on a critical activity can delay completion unless mitigated or the schedule logic changes. More than one path can be critical, and resource limits and constraints may change the result.",
+        "The backward pass calculates latest starts and finishes consistent with the modeled finish target. E must finish at eight and can start no later than seven. D must finish by seven and can start by five. C must finish by seven and can start by three. B must finish by five and can start by two. A must finish by the earlier latest start among its successors, namely two, so it starts by zero. Total float in this uncomplicated network equals latest start minus earliest start. C has one day of total float; A, B, D and E have zero.",
+        "Free float is the amount an activity can be delayed without delaying the earliest start of its immediate successor, under the modeled logic. In this example C also has one day of free float, because rehearsal waits until seven. In more complex networks free float and total float can differ. Float is shared through the network and should not be treated as an allowance each person can consume independently. A later update may alter which sequence controls completion."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Activity",
+            "Duration",
+            "Predecessor",
+            "Earliest start",
+            "Earliest finish",
+            ""
+          ],
+          "rows": [
+            [
+              "A Design review",
+              "2",
+              "None",
+              "0",
+              "2",
+              ""
+            ],
+            [
+              "B Materials",
+              "3",
+              "A",
+              "2",
+              "5",
+              ""
+            ],
+            [
+              "C Draft procedure",
+              "4",
+              "A",
+              "2",
+              "6",
+              ""
+            ],
+            [
+              "D Installation",
+              "2",
+              "B",
+              "5",
+              "7",
+              ""
+            ],
+            [
+              "E Rehearsal",
+              "1",
+              "C and D",
+              "7",
+              "8",
+              ""
+            ]
+          ]
+        },
+        {
+          "headers": [
+            "Activity",
+            "Latest start",
+            "Latest finish",
+            "Total float",
+            ""
+          ],
+          "rows": [
+            [
+              "A",
+              "0",
+              "2",
+              "0",
+              ""
+            ],
+            [
+              "B",
+              "2",
+              "5",
+              "0",
+              ""
+            ],
+            [
+              "C",
+              "3",
+              "7",
+              "1",
+              ""
+            ],
+            [
+              "D",
+              "5",
+              "7",
+              "0",
+              ""
+            ],
+            [
+              "E",
+              "7",
+              "8",
+              "0",
+              ""
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Dialogue — Building a realistic sequence",
+      "paragraphs": [
+        "Context: A project scheduler and a workstream lead are planning a small training center renovation using fictional dates and durations.",
+        "Lena: Good morning, Peter. Before assigning calendar dates, can we identify which activities must actually finish before the next ones begin?",
+        "Peter: Certainly. The original plan showed equipment delivery and installation on the same afternoon, even though we haven't confirmed the delivery time.",
+        "Lena: That's a useful dependency to examine. Could installation begin if only part of the required equipment has arrived?",
+        "Peter: Some preparation could begin, but final installation needs the complete approved equipment set and an available qualified technician.",
+        "Lena: Let's distinguish preparation from installation in the schedule. We should also represent the actual receipt and verification of equipment.",
+        "Peter: Good idea. Then the installation activity won't appear ready merely because we have reserved time on the technician's calendar.",
+        "Lena: Exactly. What about the room layout review? Does the equipment supplier need its outcome before preparing the delivery?",
+        "Peter: Yes. The approved layout determines which items we request, so the final order cannot be confirmed before design approval.",
+        "Lena: We'll represent the review activity and the approval milestone separately, then connect the order to that milestone.",
+        "Peter: Should I put three days of duration on the approval milestone because we expect the review meeting to take that long?",
+        "Lena: No. The review work takes time, but the milestone marks the event when approval is recorded. Its duration is zero.",
+        "Peter: Understood. We also need to draft the volunteer instructions. That could happen while we are waiting for equipment.",
+        "Lena: Yes, provided the drafting team has the approved information it needs. Let's model the genuine dependencies rather than sequence everything unnecessarily.",
+        "Peter: The rehearsal will need both the finished installation and the approved instructions, because volunteers must practise the actual procedure.",
+        "Lena: Correct. That gives us a merge point where two predecessor paths must be complete before rehearsal can begin.",
+        "Peter: How should we record the fact that our technician is only available on certain weekdays during the project?",
+        "Lena: Use an appropriate resource calendar and check availability. The activity network alone doesn't prove the required resources are available.",
+        "Peter: That would explain why the original dates looked feasible on paper but conflicted with the actual technician's commitments.",
+        "Lena: Exactly. We should also identify which assumptions depend on supplier confirmation, so we know where uncertainty remains.",
+        "Peter: I'll contact the authorized supplier liaison and request a realistic delivery estimate without promising a date we haven't approved.",
+        "Lena: Thank you. I'll build the network with the current estimates and label the unresolved constraints clearly for review.",
+        "Peter: Can we review the sequence with the people doing the work before committing to the opening date?",
+        "Lena: Absolutely. Their knowledge may reveal missing tasks, unrealistic durations or dependencies that neither of us has considered.",
+        "Peter: Excellent. We'll have a schedule that explains the route to completion rather than simply displaying a preferred deadline.",
+        "Useful expressions: approval milestone marks an event; merge point identifies a successor waiting for multiple predecessors; unresolved constraints communicates uncertainty."
+      ],
+      "exercises": [
+        {
+          "question": "Why separate preparation and installation?",
+          "answer": "Their readiness conditions differ, so modeling them separately reflects the work."
+        },
+        {
+          "question": "What is the duration of a conventional approval milestone?",
+          "answer": "Zero; the review activity itself has duration."
+        },
+        {
+          "question": "Role-play a dependency clarification.",
+          "answer": "What must be confirmed before this activity can start, and who provides that confirmation?"
+        }
+      ]
+    },
+    {
+      "heading": "Dialogue — Resolving a resource conflict",
+      "paragraphs": [
+        "Context: Two project coordinators discover that one specialist has been assigned to concurrent activities on different parts of a project.",
+        "Amelia: Hi, Joel. The latest schedule shows the data specialist reviewing two sets of records at the same time tomorrow.",
+        "Joel: I noticed that too. Both activities require the same specialist for most of the day, so the assignments cannot both proceed as shown.",
+        "Amelia: Let's identify the dependencies and available float before deciding which activity to move. What are the current durations?",
+        "Joel: The first review takes two days and controls the next integration activity. The second takes one day and has two days of total float.",
+        "Amelia: That suggests we could investigate shifting the second review, as long as its successors and the shared float remain acceptable.",
+        "Joel: Yes. But I want to check whether the second review's available float depends on another activity that has recently slipped.",
+        "Amelia: Good point. Let's update the network using the actual status before relying on the figures from last week's schedule.",
+        "Joel: The integration task hasn't started, and its predecessor review must still finish. The second path's later activity was completed early.",
+        "Amelia: Then we can recalculate the dates and examine whether the specialist can complete the first review before beginning the second.",
+        "Joel: The resource calendar allows that sequence, but we should confirm whether it changes the planned finish for either workstream.",
+        "Amelia: Agreed. We must not treat the schedule as feasible merely because overlapping bars fit on the chart.",
+        "Joel: Could we also consider another appropriately qualified specialist instead of moving an activity if both reviews become urgent?",
+        "Amelia: Certainly, provided the resource is actually available and authorized, and the change preserves the relevant review requirements.",
+        "Joel: We should not assume that adding an untrained person would halve the review duration, because the work requires specific judgment.",
+        "Amelia: Correct. Duration depends on how the task can be divided and whether additional people create coordination or training needs.",
+        "Joel: With the current information, I'll model the first review on days one and two, then the second on day three.",
+        "Amelia: That sounds like a sensible option to analyze. Compare it with our approved baseline and document the schedule effect.",
+        "Joel: If the finish stays unchanged, do we still need to communicate the revised start of the second review?",
+        "Amelia: Yes. People depending on that review need the updated forecast, even if the overall completion milestone does not move.",
+        "Joel: I'll contact the affected leads and make clear that we're proposing a resource adjustment rather than announcing an approved baseline change.",
+        "Amelia: Good. We will follow the project's change process if the review identifies any change requiring formal authorization.",
+        "Joel: I'll also document that the two activities share one specialist, so the issue isn't rediscovered during the next planning cycle.",
+        "Amelia: Excellent. Let's review the recalculated schedule with the resource owner before finalizing the next work assignment.",
+        "Joel: Thanks. The revised plan should show work that can actually be performed, not simply optimistic dates on parallel lines.",
+        "Useful expressions: available float concerns schedule flexibility; resource calendar records working availability; compare with the approved baseline preserves the reference plan."
+      ],
+      "exercises": [
+        {
+          "question": "Why could the original dates not both be met?",
+          "answer": "Both tasks required the same specialist simultaneously."
+        },
+        {
+          "question": "Why recalculate before using float?",
+          "answer": "Activity progress and changes may have altered the controlling paths."
+        },
+        {
+          "question": "Role-play a resource conflict notice.",
+          "answer": "Both reviews require the same specialist tomorrow; we propose sequencing them and checking the effect on successor activities."
+        }
+      ]
+    },
+    {
+      "heading": "Dialogue — Reporting progress and forecast changes",
+      "paragraphs": [
+        "Context: A project lead and scheduler update the schedule after a fictional facilities approval takes longer than expected.",
+        "Nina: Hello, George. We've reached the weekly status date, and the room review has not yet received its final approval.",
+        "George: Thank you. Our baseline had approval yesterday, so I need to distinguish the recorded actual status from the original plan.",
+        "Nina: Exactly. The review started as expected, but a question about room availability remains unresolved with the authorized venue coordinator.",
+        "George: What is the best current estimate of the remaining duration, and what evidence supports that estimate?",
+        "Nina: The coordinator expects a response tomorrow, but we have no confirmed decision yet. We should treat that date as uncertain.",
+        "George: I'll record the actual start, the incomplete status and the current remaining-duration estimate, with the assumption clearly documented.",
+        "Nina: Good. We shouldn't mark the milestone complete just because most of the review activities have already taken place.",
+        "George: Correct. A milestone indicates an event, so we need evidence that the required approval has actually occurred.",
+        "Nina: The materials order depends on that approval. Does the revised forecast move our earliest possible installation date?",
+        "George: Based on the current logic, yes. I'll recalculate the successor dates after incorporating the remaining review time.",
+        "Nina: Can we make up the time by starting volunteer preparation while the venue question is still being resolved?",
+        "George: Some preparation is independent, but we must check which portions need approved room information before committing to parallel work.",
+        "Nina: Understood. We can draft general instructions now and wait for confirmed details before producing the room-specific version.",
+        "George: That may reduce pressure later. We should model the work separately rather than remove a real dependency without justification.",
+        "Nina: The sponsor will ask whether we're still meeting the original opening date. How should we explain the situation?",
+        "George: Show the baseline date, current forecast, reason for the variance and the options still under review. Avoid guaranteeing the uncertain response.",
+        "Nina: If the sponsor approves a revised deadline, should we overwrite the original baseline dates so the schedule looks consistent?",
+        "George: No. Preserve the history and follow the authorized baseline change procedure. A forecast update is not automatically a baseline revision.",
+        "Nina: I'll prepare a short risk note identifying the outstanding venue decision and the person responsible for obtaining confirmation.",
+        "George: Excellent. I'll identify the activities affected by that decision and highlight whether the controlling path changes in the updated model.",
+        "Nina: We also need to tell the volunteer coordinator that the room-specific rehearsal remains dependent on confirmed access.",
+        "George: Yes. That communication prevents people from planning around dates that we cannot yet support with reliable information.",
+        "Nina: Thank you. We'll review the schedule again when the decision arrives and record its actual completion date at that time.",
+        "George: Agreed. Our report will distinguish approved plans, actual work and the current forecast so stakeholders can make informed choices.",
+        "Useful expressions: remaining-duration estimate is not a completed amount; current forecast reflects known status; baseline revision requires the applicable authorization."
+      ],
+      "exercises": [
+        {
+          "question": "Why not mark approval complete?",
+          "answer": "The defining event has not occurred."
+        },
+        {
+          "question": "What should a variance report contain?",
+          "answer": "The baseline, current forecast, cause and realistic response options."
+        },
+        {
+          "question": "Role-play a concise risk update.",
+          "answer": "Venue approval is pending; the installation forecast depends on it, and the team will update successor dates when confirmation arrives."
+        }
+      ]
+    },
+    {
+      "heading": "Using and maintaining the schedule",
+      "paragraphs": [
+        "A Gantt chart displays activities against time, often showing bars, milestones and relationships. A schedule network emphasizes dependency logic. Both views can support planning and communication, but neither guarantees feasibility if work, resources or calendars are missing. Resource leveling adjusts timings to resolve resource conflicts under stated constraints; it may alter the finish date or controlling sequence. Schedule compression seeks to shorten completion, perhaps through feasible parallel work or additional approved resources. It requires review of cost, risk, quality and practical dependencies before implementation.",
+        "A baseline is an approved reference plan used for comparisons. A status date specifies the point through which progress is recorded. Actual start and finish describe observed events. Remaining duration is an estimate of the time still needed. The forecast is the current projection, which can differ from the baseline. Percent complete can be useful if defined, but fifty percent of elapsed time is not necessarily fifty percent of deliverable work. Use meaningful evidence and separate physical progress from time consumed. For a detailed scheduling reference, consult the United States Government Accountability Office Schedule Assessment Guide, particularly its treatment of network logic, critical paths and float."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Distinguish duration and effort in a three-day task with two full-time workers.",
+          "answer": "Duration is three working days; effort is six person-days under those assumptions."
+        },
+        {
+          "question": "Give an example of a zero-duration milestone.",
+          "answer": "Approved installation acceptance."
+        },
+        {
+          "question": "In a simple finish-to-start relationship, when can a successor start?",
+          "answer": "After the predecessor finishes, subject to any modeled offset or constraint."
+        },
+        {
+          "question": "If a predecessor finishes at day four and another at day six, when can a successor requiring both start?",
+          "answer": "Day six."
+        },
+        {
+          "question": "Calculate path duration for activities lasting 3, 4 and 2 days.",
+          "answer": "Nine working days."
+        },
+        {
+          "question": "Earliest start is day two and latest start day five. Find total float.",
+          "answer": "Three working days in the simplified network."
+        },
+        {
+          "question": "Why might two activities scheduled in parallel be unfeasible?",
+          "answer": "They may require the same unavailable resource or a missing dependency."
+        },
+        {
+          "question": "Explain a calendar.",
+          "answer": "It defines the working periods and applicable time rules for activities or resources."
+        },
+        {
+          "question": "What is the baseline?",
+          "answer": "The approved reference schedule used for comparison."
+        },
+        {
+          "question": "Why not mark a review milestone complete when its meeting has finished but approval is pending?",
+          "answer": "The required milestone event has not occurred."
+        },
+        {
+          "question": "Distinguish a forecast update from an approved baseline change.",
+          "answer": "A forecast reflects current status and estimates; a baseline revision follows formal authorization."
+        },
+        {
+          "question": "A forecast shifts from day twelve to day fifteen. What variance is observed?",
+          "answer": "Three working days later if both dates use the same calendar and elapsed-day convention."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What is a conventional milestone?",
+      "options": [
+        "A task with unlimited duration",
+        "A significant zero-duration event",
+        "A resource type",
+        "A budget category"
+      ],
+      "correct": 1,
+      "explanation": "It marks a significant occurrence."
+    },
+    {
+      "question": "Which is effort for two people working three full days?",
+      "options": [
+        "Two person-days",
+        "Three person-days",
+        "One person-day",
+        "Six person-days"
+      ],
+      "correct": 3,
+      "explanation": "Multiply people by working days in the stated example."
+    },
+    {
+      "question": "What is a predecessor?",
+      "options": [
+        "An activity whose timing affects a successor",
+        "A customer invoice",
+        "A visual color",
+        "A personnel record"
+      ],
+      "correct": 0,
+      "explanation": "It establishes a dependency relationship."
+    },
+    {
+      "question": "Two predecessors finish at day 5 and 8. Earliest successor start?",
+      "options": [
+        "5",
+        "13",
+        "8",
+        "3"
+      ],
+      "correct": 2,
+      "explanation": "The successor waits for both."
+    },
+    {
+      "question": "What is the critical path in the simple unconstrained network?",
+      "options": [
+        "The most expensive task",
+        "The longest duration route determining earliest completion",
+        "The first task only",
+        "The shortest route"
+      ],
+      "correct": 1,
+      "explanation": "The longest path controls minimum modeled completion."
+    },
+    {
+      "question": "Latest start 10 and earliest start 7 give what total float?",
+      "options": [
+        "3",
+        "17",
+        "7",
+        "10"
+      ],
+      "correct": 0,
+      "explanation": "Subtract earliest start from latest start."
+    },
+    {
+      "question": "What does resource leveling address?",
+      "options": [
+        "Typography",
+        "Recruitment alone",
+        "Marketing price",
+        "Resource availability conflicts"
+      ],
+      "correct": 3,
+      "explanation": "Timing adjustments can resolve resource conflicts."
+    },
+    {
+      "question": "Which is the appropriate reference for schedule variance?",
+      "options": [
+        "An oral guess",
+        "A random date",
+        "Approved baseline",
+        "A personal preference"
+      ],
+      "correct": 2,
+      "explanation": "The baseline is the approved reference."
+    },
+    {
+      "question": "What does an actual finish require?",
+      "options": [
+        "Planned date only",
+        "Evidence that work finished",
+        "Optimistic estimate",
+        "A changed font"
+      ],
+      "correct": 1,
+      "explanation": "Actuals record observed events."
+    },
+    {
+      "question": "How should an uncertain approval date be represented?",
+      "options": [
+        "Document the estimate and dependency, then update when confirmed",
+        "Invent approval",
+        "Remove the dependency automatically",
+        "Guarantee completion"
+      ],
+      "correct": 0,
+      "explanation": "Honest assumptions support useful forecasts."
+    }
+  ],
+  "summary": [
+    "Scheduling turns scope into activities with calendars, durations, dependencies and resource assignments.",
+    "Network calculations clarify critical paths and float under stated assumptions.",
+    "Reliable updates distinguish actual progress, current forecasts and approved baselines."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Why dependencies control the schedule",
+      "lang": "en-US",
+      "transcript": "Imagine we are opening a small exhibition. First we review the layout for two days. Afterwards, we can order materials for three days and draft visitor instructions for four days. The material order must finish before installation, which takes another two days. Finally we rehearse for one day, but only when both installation and instructions are ready. Let's work through that. The review finishes at day two. Ordering finishes at five, then installation finishes at seven. Instructions finish at six. When can rehearsal start? Take a moment. Day seven, because rehearsal needs both predecessors. The project finishes at day eight. Notice that we did not add all the durations together. Some work happens in parallel. The longer route through ordering and installation controls our earliest modeled finish. The instructions have one day of float in this simple example. But don't assume that every task with float can be delayed independently, or that parallel bars mean the same person can do two full-time tasks at once. We need to check resource availability and calendars as well. When actual progress arrives, update the remaining durations and recalculate the forecast. Keep your approved baseline separate, so you can explain what changed. Good scheduling is not about squeezing dates into a chart. It is about making the logic, assumptions and available resources clear enough to support realistic decisions.",
+      "src": "audio/project-management-013-01.mp3"
+    },
+    {
+      "type": "dialogue",
+      "title": "Dialogue — Building a realistic sequence",
+      "lang": "en-US",
+      "transcript": "Lena: Good morning, Peter. Before assigning calendar dates, can we identify which activities must actually finish before the next ones begin?\nPeter: Certainly. The original plan showed equipment delivery and installation on the same afternoon, even though we haven't confirmed the delivery time.\nLena: That's a useful dependency to examine. Could installation begin if only part of the required equipment has arrived?\nPeter: Some preparation could begin, but final installation needs the complete approved equipment set and an available qualified technician.\nLena: Let's distinguish preparation from installation in the schedule. We should also represent the actual receipt and verification of equipment.\nPeter: Good idea. Then the installation activity won't appear ready merely because we have reserved time on the technician's calendar.\nLena: Exactly. What about the room layout review? Does the equipment supplier need its outcome before preparing the delivery?\nPeter: Yes. The approved layout determines which items we request, so the final order cannot be confirmed before design approval.\nLena: We'll represent the review activity and the approval milestone separately, then connect the order to that milestone.\nPeter: Should I put three days of duration on the approval milestone because we expect the review meeting to take that long?\nLena: No. The review work takes time, but the milestone marks the event when approval is recorded. Its duration is zero.\nPeter: Understood. We also need to draft the volunteer instructions. That could happen while we are waiting for equipment.\nLena: Yes, provided the drafting team has the approved information it needs. Let's model the genuine dependencies rather than sequence everything unnecessarily.\nPeter: The rehearsal will need both the finished installation and the approved instructions, because volunteers must practise the actual procedure.\nLena: Correct. That gives us a merge point where two predecessor paths must be complete before rehearsal can begin.\nPeter: How should we record the fact that our technician is only available on certain weekdays during the project?\nLena: Use an appropriate resource calendar and check availability. The activity network alone doesn't prove the required resources are available.\nPeter: That would explain why the original dates looked feasible on paper but conflicted with the actual technician's commitments.\nLena: Exactly. We should also identify which assumptions depend on supplier confirmation, so we know where uncertainty remains.\nPeter: I'll contact the authorized supplier liaison and request a realistic delivery estimate without promising a date we haven't approved.\nLena: Thank you. I'll build the network with the current estimates and label the unresolved constraints clearly for review.\nPeter: Can we review the sequence with the people doing the work before committing to the opening date?\nLena: Absolutely. Their knowledge may reveal missing tasks, unrealistic durations or dependencies that neither of us has considered.\nPeter: Excellent. We'll have a schedule that explains the route to completion rather than simply displaying a preferred deadline.",
+      "src": "audio/project-management-013-02.mp3"
+    },
+    {
+      "type": "dialogue",
+      "title": "Dialogue — Resolving a resource conflict",
+      "lang": "en-US",
+      "transcript": "Amelia: Hi, Joel. The latest schedule shows the data specialist reviewing two sets of records at the same time tomorrow.\nJoel: I noticed that too. Both activities require the same specialist for most of the day, so the assignments cannot both proceed as shown.\nAmelia: Let's identify the dependencies and available float before deciding which activity to move. What are the current durations?\nJoel: The first review takes two days and controls the next integration activity. The second takes one day and has two days of total float.\nAmelia: That suggests we could investigate shifting the second review, as long as its successors and the shared float remain acceptable.\nJoel: Yes. But I want to check whether the second review's available float depends on another activity that has recently slipped.\nAmelia: Good point. Let's update the network using the actual status before relying on the figures from last week's schedule.\nJoel: The integration task hasn't started, and its predecessor review must still finish. The second path's later activity was completed early.\nAmelia: Then we can recalculate the dates and examine whether the specialist can complete the first review before beginning the second.\nJoel: The resource calendar allows that sequence, but we should confirm whether it changes the planned finish for either workstream.\nAmelia: Agreed. We must not treat the schedule as feasible merely because overlapping bars fit on the chart.\nJoel: Could we also consider another appropriately qualified specialist instead of moving an activity if both reviews become urgent?\nAmelia: Certainly, provided the resource is actually available and authorized, and the change preserves the relevant review requirements.\nJoel: We should not assume that adding an untrained person would halve the review duration, because the work requires specific judgment.\nAmelia: Correct. Duration depends on how the task can be divided and whether additional people create coordination or training needs.\nJoel: With the current information, I'll model the first review on days one and two, then the second on day three.\nAmelia: That sounds like a sensible option to analyze. Compare it with our approved baseline and document the schedule effect.\nJoel: If the finish stays unchanged, do we still need to communicate the revised start of the second review?\nAmelia: Yes. People depending on that review need the updated forecast, even if the overall completion milestone does not move.\nJoel: I'll contact the affected leads and make clear that we're proposing a resource adjustment rather than announcing an approved baseline change.\nAmelia: Good. We will follow the project's change process if the review identifies any change requiring formal authorization.\nJoel: I'll also document that the two activities share one specialist, so the issue isn't rediscovered during the next planning cycle.\nAmelia: Excellent. Let's review the recalculated schedule with the resource owner before finalizing the next work assignment.\nJoel: Thanks. The revised plan should show work that can actually be performed, not simply optimistic dates on parallel lines.",
+      "src": "audio/project-management-013-03.mp3"
+    },
+    {
+      "type": "dialogue",
+      "title": "Dialogue — Reporting progress and forecast changes",
+      "lang": "en-US",
+      "transcript": "Nina: Hello, George. We've reached the weekly status date, and the room review has not yet received its final approval.\nGeorge: Thank you. Our baseline had approval yesterday, so I need to distinguish the recorded actual status from the original plan.\nNina: Exactly. The review started as expected, but a question about room availability remains unresolved with the authorized venue coordinator.\nGeorge: What is the best current estimate of the remaining duration, and what evidence supports that estimate?\nNina: The coordinator expects a response tomorrow, but we have no confirmed decision yet. We should treat that date as uncertain.\nGeorge: I'll record the actual start, the incomplete status and the current remaining-duration estimate, with the assumption clearly documented.\nNina: Good. We shouldn't mark the milestone complete just because most of the review activities have already taken place.\nGeorge: Correct. A milestone indicates an event, so we need evidence that the required approval has actually occurred.\nNina: The materials order depends on that approval. Does the revised forecast move our earliest possible installation date?\nGeorge: Based on the current logic, yes. I'll recalculate the successor dates after incorporating the remaining review time.\nNina: Can we make up the time by starting volunteer preparation while the venue question is still being resolved?\nGeorge: Some preparation is independent, but we must check which portions need approved room information before committing to parallel work.\nNina: Understood. We can draft general instructions now and wait for confirmed details before producing the room-specific version.\nGeorge: That may reduce pressure later. We should model the work separately rather than remove a real dependency without justification.\nNina: The sponsor will ask whether we're still meeting the original opening date. How should we explain the situation?\nGeorge: Show the baseline date, current forecast, reason for the variance and the options still under review. Avoid guaranteeing the uncertain response.\nNina: If the sponsor approves a revised deadline, should we overwrite the original baseline dates so the schedule looks consistent?\nGeorge: No. Preserve the history and follow the authorized baseline change procedure. A forecast update is not automatically a baseline revision.\nNina: I'll prepare a short risk note identifying the outstanding venue decision and the person responsible for obtaining confirmation.\nGeorge: Excellent. I'll identify the activities affected by that decision and highlight whether the controlling path changes in the updated model.\nNina: We also need to tell the volunteer coordinator that the room-specific rehearsal remains dependent on confirmed access.\nGeorge: Yes. That communication prevents people from planning around dates that we cannot yet support with reliable information.\nNina: Thank you. We'll review the schedule again when the decision arrives and record its actual completion date at that time.\nGeorge: Agreed. Our report will distinguish approved plans, actual work and the current forecast so stakeholders can make informed choices.",
+      "src": "audio/project-management-013-04.mp3"
+    }
+  ]
+}

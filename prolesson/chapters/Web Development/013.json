@@ -1,0 +1,385 @@
+{
+  "title": "Semantic HTML",
+  "subtitle": "Select meaningful native elements to communicate document relationships, navigation and interaction",
+  "objectives": [
+    "Explain how semantic markup communicates meaning independently of visual presentation.",
+    "Select appropriate sectioning, text, list, link, form and table elements for concrete examples.",
+    "Distinguish native semantics, accessible names, document structure and keyboard behavior.",
+    "Review a small page for meaningful markup, logical reading order and accessible interaction."
+  ],
+  "sections": [
+    {
+      "heading": "Meaning is part of the document",
+      "paragraphs": [
+        "Imagine a developer building a public library's workshop page. The page includes a heading, event details, a booking form and a list of related courses. The developer can produce a visually attractive layout with generic containers and CSS, making some text large and some text small. But a large line of text is not necessarily recognized as a heading by software merely because it looks like one. Semantic HTML uses elements and attributes that communicate the purpose and relationships of content. This supports meaningful rendering and interaction across different browsers and assistive technologies, and it helps developers understand the structure they are maintaining.",
+        "HTML provides a document tree. An element can represent a paragraph, heading, navigation region, independently meaningful article, list, form control or other structure. An element's meaning is not identical to its usual browser appearance. A paragraph can be styled as large text, a heading can be made visually small, and a button can be styled to match a page's color system. Choose the element for its role and use CSS for appearance. This separation makes the markup easier to understand and preserve when the site's visual design changes.",
+        "Semantics also interact with behavior. A native button provides built-in keyboard and focus behavior appropriate to a button. A generic container styled as a button does not automatically acquire that behavior. Adding a word like button as a class name changes neither its role nor its keyboard operation. A semantic link provides navigation to a destination, while a button normally performs an action. Both can be styled similarly, but users should be able to predict what they do through their purpose, label and interaction."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Need",
+            "Appropriate native element",
+            "Why",
+            ""
+          ],
+          "rows": [
+            [
+              "Main document title",
+              "h1",
+              "Identifies the primary heading",
+              ""
+            ],
+            [
+              "Coherent paragraph",
+              "p",
+              "Represents a paragraph of prose",
+              ""
+            ],
+            [
+              "Independent workshop announcement",
+              "article where independently reusable",
+              "Gives meaning to a self-contained composition",
+              ""
+            ],
+            [
+              "Major page navigation",
+              "nav",
+              "Identifies a navigation region",
+              ""
+            ],
+            [
+              "Main task content",
+              "main",
+              "Identifies the dominant page content",
+              ""
+            ],
+            [
+              "Action to submit a form",
+              "button with appropriate type",
+              "Provides native action semantics and behavior",
+              ""
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Organizing page regions and headings",
+      "paragraphs": [
+        "The main element represents the primary content relevant to the document. A typical page has one visible main region, distinct from repeated navigation, branding and surrounding site material. A header can contain introductory material for the page or for a particular section or article. A footer supplies closing information for its relevant context. A nav element is suitable for a major navigation block, not necessarily every collection of links. An aside represents content related to the surrounding material but tangential to the main flow, such as related reading or supplementary information. Section represents a thematic grouping, commonly identified by a heading; article represents a composition that could meaningfully stand independently or be reused separately.",
+        "Not every container needs specialized semantics. A div is appropriate for a purely structural styling or layout group where no more meaningful element fits. A span serves a similar generic role within phrasing content. Using section for every spacing wrapper can exaggerate the document structure, just as using div for every meaningful heading can conceal it. Decide whether the group conveys a thematic relationship or simply supports layout. If three course cards have independent titles and descriptions and could appear elsewhere, article may be appropriate; if the cards merely represent entries in a list, a list with suitable headings or links may be sufficient.",
+        "Heading ranks h1 through h6 express hierarchy. In a workshop page, h1 might identify the workshop, h2 might introduce materials and schedule, and h3 might identify a subsection within materials. Do not select h4 simply because its default font size looks right. Choose heading rank according to its relationship with surrounding content, then apply CSS. Returning from a lower rank to a higher rank can close a subsection; skipping levels when opening deeper content can make the hierarchy difficult to understand. Avoid creating headings with no meaningful following content.",
+        "Consider the following intentionally compact, original page structure: <header><p>Community learning center</p></header> <nav aria-label=\"Main navigation\"><a href=\"/workshops\">Workshops</a></nav> <main><h1>Woodwork workshop</h1><section><h2>Materials</h2><p>Bring a pencil and notebook.</p></section><section><h2>Schedule</h2><p>The session begins at ten.</p></section></main> <footer><p>Community learning center information</p></footer>. The example separates navigation, the main subject and two subordinate thematic groups. Real page markup also needs an appropriate document shell, content and metadata."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Situation",
+            "Better structure",
+            "Reasoning",
+            ""
+          ],
+          "rows": [
+            [
+              "Two related paragraphs about materials",
+              "section with meaningful heading, if a distinct topic",
+              "Expresses a thematic grouping",
+              ""
+            ],
+            [
+              "A wrapper solely for spacing",
+              "div",
+              "No additional document meaning is needed",
+              ""
+            ],
+            [
+              "A news item reusable on another page",
+              "article with its own heading",
+              "Independently meaningful content",
+              ""
+            ],
+            [
+              "A related resource panel",
+              "aside with suitable label or heading",
+              "Supplementary relationship to main material",
+              ""
+            ],
+            [
+              "A major site menu",
+              "nav with links",
+              "Navigation region",
+              ""
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Text, lists, relationships and alternatives",
+      "paragraphs": [
+        "Semantic text markup conveys meaning beyond typography. Use em for stress emphasis where the emphasis changes the intended reading of a phrase, and strong for important or serious content. The b and i elements also have defined uses in HTML, but a purely visual change should generally be made using CSS when no semantic distinction is intended. Mark code fragments with code where appropriate, and use pre for content whose whitespace structure is significant. A blockquote identifies a quotation from another source; it should not simply be a way to indent unrelated content. When using quotations, respect copyright and provide appropriate attribution.",
+        "A ul represents an unordered list, where sequence does not bear the intended meaning. An ol represents an ordered list, where the ordering is meaningful, such as steps for submitting a request. Both use li for list items. A dl represents term-description or name-value groups using dt and dd, suitable for definitions or related metadata. Do not make isolated paragraphs with typed bullet characters when a real list expresses the relationship more clearly.",
+        "An image alternative should communicate what matters about an image in its context. A photo of a completed woodworking joint may need a concise description of the relevant relationship between pieces. An image used purely as decoration can typically have an empty alt attribute so assistive technologies can ignore it. A complex diagram may need a short alternative plus a longer nearby explanation. If an image is the only content of a link, its accessible name should convey the link purpose rather than merely describe its visual appearance. Do not use the same generic text such as image for every photo.",
+        "A figure can group a meaningful self-contained illustration, diagram, example or similar content, with figcaption providing a caption. This is useful when the caption explains the relevant detail and the figure can be referenced as a unit. Not every decorative image belongs in a figure. A caption and image alternative can serve complementary purposes: the caption may explain context while alt communicates what is conveyed visually. Avoid duplicating a long description unnecessarily.",
+        "A time element can associate human-readable dates or times with machine-readable datetime values where appropriate. For a fictional workshop dated 15 June 2028, the markup <time datetime=\"2028-06-15\">15 June 2028</time> preserves a readable display and a standard date representation. The visible text remains important; an attribute does not make an otherwise unexplained date useful to a reader. For real events, provide relevant time zones and verify the actual schedule."
+      ]
+    },
+    {
+      "heading": "Links, buttons and labeled controls",
+      "paragraphs": [
+        "A link normally connects to a resource or location and uses an anchor element with an href. Give it descriptive text that makes its purpose understandable. For example, a link labeled Download the workshop materials explains more than click here. A button is suitable for an action such as showing additional information, changing a setting or submitting a form. Do not create fake navigation links that require custom JavaScript merely to behave like buttons. Use meaningful names and preserve visible focus indications.",
+        "A form label identifies the purpose of an input. Explicit association can be made with a label's for attribute matching the input's unique id, for example <label for=\"session-code\">Workshop session code</label> <input id=\"session-code\" name=\"session_code\" type=\"text\">. A placeholder is not a reliable substitute for a persistent label because it can disappear when the user enters text and may not communicate the necessary relationship. The name attribute identifies submitted data in traditional form submission, whereas id provides a document identifier used by label association and other references. They may contain the same value, but their roles differ.",
+        "Related radio buttons can be grouped with a fieldset and legend, for example a set of available workshop sessions introduced by a legend stating Preferred session. Each individual option still needs a label. The grouping communicates the common question, and labels communicate choices. A required field should have understandable instructions and suitable error handling. A semantic form does not itself guarantee correct validation, secure transmission or authorization. Server-side handling, privacy considerations and clear error feedback remain necessary.",
+        "The accessible name is the text or equivalent information that identifies an interface element to assistive technology. Native labeling mechanisms often provide the best starting point. An icon-only button may need an appropriate accessible name if there is no visible text. Prefer visible, meaningful labels where feasible. WAI-ARIA attributes can supplement semantics when needed, but should not override accurate native behavior unnecessarily. Setting role=\"button\" on a generic element communicates a role without automatically implementing the expected keyboard interaction or focus behavior. Use an actual button when suitable. If building a custom widget is genuinely necessary, both semantics and expected behavior need careful implementation and testing."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "User goal",
+            "Suitable markup approach",
+            "Common error",
+            ""
+          ],
+          "rows": [
+            [
+              "Open an event details page",
+              "Anchor with a real destination",
+              "Clickable generic container alone",
+              ""
+            ],
+            [
+              "Submit a registration form",
+              "Native submit button",
+              "Styling a span as a submit control",
+              ""
+            ],
+            [
+              "Enter an email address",
+              "Input with associated label",
+              "Placeholder as only explanation",
+              ""
+            ],
+            [
+              "Choose one session",
+              "Radio controls with common name, labels and group legend",
+              "Unlabeled circles",
+              ""
+            ],
+            [
+              "Provide additional context",
+              "Clear instructions or appropriately associated description",
+              "Important instructions available only on hover",
+              ""
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Tables and structured data relationships",
+      "paragraphs": [
+        "A data table represents values organized into meaningful rows and columns. Its markup should preserve relationships between cells and headings. The caption identifies the table's subject, th represents header cells, and td represents data cells. The scope attribute can help establish row or column associations in suitable simple tables. A table should not be used merely to arrange unrelated page regions visually when CSS layout is more appropriate.",
+        "For example, a fictional workshop schedule could have a caption of Session durations, two column headings Activity and Minutes, and rows for Introduction with 10 and Practice with 30. The activity names can serve as row headings if they identify the associated values. A screen reader user navigating the table should have access to the relevant header associations. More complex tables may need more explicit structures and careful testing; avoid unnecessarily merged or deeply nested tables when a simpler presentation communicates the same data.",
+        "Responsive visual changes should not destroy meaningful relationships. Reordering elements visually with CSS while leaving a different underlying reading or keyboard order may confuse users. Test the document without relying exclusively on the visual layout. When a data table becomes wide, consider suitable accessible horizontal scrolling or another appropriately structured representation; do not simply conceal important columns on smaller screens. Provide captions and headers that remain understandable in the chosen presentation."
+      ]
+    },
+    {
+      "heading": "Reviewing a semantic page",
+      "paragraphs": [
+        "Begin by identifying the page's purpose and primary content. Review the source and browser document tree. Is the main subject a meaningful heading? Do the sections have logical relationships? Are repeated navigation and supplementary regions distinguishable? Are lists represented as lists, and are data tables structured with appropriate headings? Inspect interactive controls: can the user identify each action, reach it via keyboard and operate it using expected native behavior?",
+        "Next, review alternative text, form labels and instructions. Test whether the page remains understandable when images are unavailable or visual styles change. Check that IDs used for labels or other document relationships are unique and refer to the intended elements. Use an HTML validator to detect malformed markup and invalid nesting, but recognize that syntactically valid HTML can still be semantically inappropriate. A validation tool cannot decide whether a heading describes its section or whether a button label communicates the action.",
+        "Consider a page with a large bold div labeled Upcoming activities, followed by three clickable divs and an unlabeled date input. A repair begins by marking Upcoming activities as a heading of the appropriate rank and representing the activity entries according to their actual relationship, perhaps a list of links to individual activity pages. The date input receives a persistent label that is programmatically associated with it. If an entry instead expands contextual information on the current page, use an appropriate native disclosure mechanism or action control. Confirm focus, keyboard interaction and reading order after making changes.",
+        "A sound review combines several kinds of evidence: syntax checking, inspection of document structure and accessibility properties, keyboard operation and appropriate tests with assistive technologies and users where possible. No single semantic element or automated score guarantees that a page is fully accessible. MDN's Semantic HTML curriculum and the W3C Web Accessibility Initiative's page structure guidance provide further authoritative reference for selecting meaningful elements and organizing headings."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Why is a large line of text not necessarily a heading?",
+          "answer": "Visual styling does not establish heading semantics; use an appropriate heading element."
+        },
+        {
+          "question": "Which element represents the dominant document content?",
+          "answer": "main."
+        },
+        {
+          "question": "When is div appropriate?",
+          "answer": "When a generic layout or grouping container is needed without a more suitable semantic role."
+        },
+        {
+          "question": "A section headed h2 contains a subsection. Which rank is ordinarily appropriate next?",
+          "answer": "h3."
+        },
+        {
+          "question": "Choose an element for an independent news composition that may be reused elsewhere.",
+          "answer": "article, when that meaning fits the content."
+        },
+        {
+          "question": "What kind of list suits steps that must be followed in sequence?",
+          "answer": "ol."
+        },
+        {
+          "question": "How can a decorative image normally be ignored by assistive technologies?",
+          "answer": "Provide an empty alt attribute when it conveys no meaningful information."
+        },
+        {
+          "question": "Choose a control to open a separate information page.",
+          "answer": "An anchor with a valid href and descriptive link name."
+        },
+        {
+          "question": "Choose a control to submit a form.",
+          "answer": "A native button with type submit or another appropriate native submit control."
+        },
+        {
+          "question": "What should match the for attribute of an explicit label?",
+          "answer": "The unique id of its intended form control."
+        },
+        {
+          "question": "Why is role button alone insufficient on a generic div?",
+          "answer": "It communicates a role but does not automatically provide native focus or keyboard action behavior."
+        },
+        {
+          "question": "What does th represent in a data table?",
+          "answer": "A header cell."
+        },
+        {
+          "question": "Why inspect source order when CSS visually rearranges elements?",
+          "answer": "Keyboard and assistive technology reading order may follow the document rather than the visual arrangement."
+        },
+        {
+          "question": "Does an HTML validator establish full accessibility?",
+          "answer": "No. It detects some markup problems, but meaningful content and interaction require additional review and testing."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What is the principal purpose of semantic HTML?",
+      "options": [
+        "Choose decorative colors",
+        "Communicate content roles and relationships",
+        "Store passwords",
+        "Increase image resolution"
+      ],
+      "correct": 1,
+      "explanation": "Meaningful elements express document structure and function."
+    },
+    {
+      "question": "Which element identifies a major navigation region?",
+      "options": [
+        "span",
+        "td",
+        "em",
+        "nav"
+      ],
+      "correct": 3,
+      "explanation": "Nav represents navigation links of appropriate scope."
+    },
+    {
+      "question": "Which element suits a purely generic layout grouping?",
+      "options": [
+        "div",
+        "h3",
+        "button",
+        "th"
+      ],
+      "correct": 0,
+      "explanation": "Div provides grouping without a specific semantic role."
+    },
+    {
+      "question": "An h2 section needs a direct subsection heading. Which is normally appropriate?",
+      "options": [
+        "h6",
+        "h1",
+        "h3",
+        "p"
+      ],
+      "correct": 2,
+      "explanation": "H3 expresses the next level of hierarchy."
+    },
+    {
+      "question": "Which list expresses meaningful ordering?",
+      "options": [
+        "div",
+        "ol",
+        "span",
+        "em"
+      ],
+      "correct": 1,
+      "explanation": "Ordered lists represent sequenced items."
+    },
+    {
+      "question": "Which is generally best for a standard action control?",
+      "options": [
+        "Native button",
+        "Clickable paragraph",
+        "Unlabeled image",
+        "Empty anchor"
+      ],
+      "correct": 0,
+      "explanation": "Native buttons support expected action semantics and interaction."
+    },
+    {
+      "question": "What establishes explicit association between a label and input?",
+      "options": [
+        "Same font",
+        "Same color",
+        "Same screen size",
+        "Label for equals input id"
+      ],
+      "correct": 3,
+      "explanation": "The reference connects label to the control."
+    },
+    {
+      "question": "Which identifies a data table's subject?",
+      "options": [
+        "span",
+        "footer",
+        "caption",
+        "i"
+      ],
+      "correct": 2,
+      "explanation": "Caption provides the table's title or description."
+    },
+    {
+      "question": "Is an empty alt attribute appropriate for a genuinely decorative image?",
+      "options": [
+        "Never",
+        "Generally yes",
+        "Only if it contains confidential data",
+        "Only on wide screens"
+      ],
+      "correct": 1,
+      "explanation": "Decorative images need not be announced when they convey no information."
+    },
+    {
+      "question": "What combination supports meaningful validation?",
+      "options": [
+        "Syntax checks, structure inspection and interaction testing",
+        "Visual inspection alone",
+        "Automated score alone",
+        "Color comparison only"
+      ],
+      "correct": 0,
+      "explanation": "Different tests address different aspects of semantics and usability."
+    }
+  ],
+  "summary": [
+    "Semantic HTML separates document meaning and relationships from presentation.",
+    "Native elements support navigation, structure, labeled input and expected interaction when used appropriately.",
+    "Syntax, accessibility properties, source order and actual interaction require complementary validation."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Choose elements for what they mean",
+      "lang": "en-US",
+      "transcript": "Imagine you're building a page for a bicycle repair workshop. You have a big heading, a link to the directions and a control that submits a booking request. You could make all three using generic containers and style them beautifully. But how would software know which one is the heading, which one navigates, and which one performs an action? Let's choose the element by purpose. The heading describes the main subject, so use a heading element at the appropriate level. The directions go to another resource, so use a real link. The booking submission performs a form action, so a native button is usually a good choice. Now here's a question. If I make a generic container look exactly like a button, does it automatically work like one when someone uses a keyboard? Take a moment. No. Its appearance does not give it the built-in behavior of a button. That's why native elements are useful. Let's also look at an email field. Give it a visible label and connect that label to the input using the appropriate identifier. Don't rely on placeholder text alone. A user should know the purpose even after typing. Finally, review the heading order and the sequence of keyboard focus. The page may look excellent while the underlying reading order is confusing. Remember: use HTML to express meaning, CSS to express appearance, and behavior that matches the control's purpose. Test the result instead of assuming that good-looking markup is accessible.",
+      "src": "audio/web-development-013-01.mp3"
+    }
+  ]
+}
