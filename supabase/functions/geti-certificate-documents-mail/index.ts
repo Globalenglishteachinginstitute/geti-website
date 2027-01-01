@@ -209,6 +209,16 @@ Deno.serve(async(req:Request)=>{
   const payload={candidate_id:candidate,email:r.email,recipient_name:r.name,program:r.program,percentage:r.percentage,notification_type:kind,sender_email:sender,subject,status:"GENERATING",attempts:(verifiedPending?0:Number(prev?.attempts||0))+1,updated_at:stamp,error:null};
   const claim=prev?await sb.from(tab).update(payload).eq("id",prev.id).eq("status",prev.status).eq("attempts",prev.attempts).eq("updated_at",prev.updated_at).is("sent_at",null).select("id,status,attempts,updated_at").maybeSingle():await sb.from(tab).insert(payload).select("id,status,attempts,updated_at").maybeSingle();
   if(claim.error){if(claim.error.code==="23505")return json({status:"GENERATING"});throw claim.error;}if(!claim.data)return json({status:"GENERATING"});job=claim.data;
+  // A current verified account must own the registered online recipient.
+  // Admin-entered offline assessments use the separately verified registration.
+  if(!manualOwner){
+   const {data:owner,error:ownerError}=await sb.auth.admin.getUserById(r.user_id);
+   if(ownerError)throw Error("Recipient account verification unavailable");
+   if(!owner?.user?.email_confirmed_at||!owner.user.email||clean(owner.user.email).toLowerCase()!==clean(r.email).toLowerCase()){
+    await save("FAILED",{error:"Recipient review required: registered email does not match a verified account"});
+    return json({status:"RECIPIENT_REVIEW_REQUIRED"},409);
+   }
+  }
   // A transient outage of the authoritative Google Sheets registry must not
   // consume all PDF rendering attempts. Reuse the existing durable registry
   // backoff: the cron rechecks this state without incrementing attempts.
@@ -247,17 +257,19 @@ Deno.serve(async(req:Request)=>{
    }catch{console.warn("GETI document download link unavailable");}
   }));
   const {htmlContent,textContent}=certificateEmail(r,official,links);
-  const requestBody=JSON.stringify({headers:{idempotencyKey:job.id},sender:{name:"Global English Teaching Institute (GETI)",email:sender},to:[{email:r.email,name:r.name}],subject,htmlContent,textContent,attachment});
+  const requestBody=JSON.stringify({headers:{idempotencyKey:job.id},tags:["geti-certificate-"+job.id],sender:{name:"Global English Teaching Institute (GETI)",email:sender},to:[{email:r.email,name:r.name}],subject,htmlContent,textContent,attachment});
   // Commit the irreversible send boundary before contacting the provider.
-  await save("SENDING",{provider:"brevo",error:"Provider outcome not yet confirmed"});
+  await save("SENDING",{provider:"brevo",delivery_status:"UNCONFIRMED",delivery_checked_at:null,error:"Provider outcome not yet confirmed"});
   providerStarted=true;
   const res=await fetch("https://api.brevo.com/v3/smtp/email",{method:"POST",headers:{"api-key":apiKey,"Content-Type":"application/json","Accept":"application/json"},body:requestBody,signal:AbortSignal.timeout(30000)});
   if(!res.ok){
-   if(res.status===429){await save("PREPARING",{error:"Mail provider rate limited"});return json({status:"RETRY",reason:"RATE_LIMIT"},429);}
-   if(res.status>=400&&res.status<500){await save("FAILED",{error:"Mail provider HTTP "+res.status});return json({status:"FAILED"},502);}
+   if(res.status===429){await save("PREPARING",{delivery_status:null,error:"Mail provider rate limited"});return json({status:"RETRY",reason:"RATE_LIMIT"},429);}
+   if(res.status>=400&&res.status<500){await save("FAILED",{delivery_status:"REJECTED",error:"Mail provider HTTP "+res.status});return json({status:"FAILED"},502);}
    await save("SENDING",{error:"Provider outcome unconfirmed; HTTP "+res.status});return json({status:"SENDING"},502);
   }
-  await save("SENT",{provider:"brevo",sent_at:new Date().toISOString(),error:null});
+  const accepted=await res.json().catch(()=>null);
+  const messageId=typeof accepted?.messageId==="string"?accepted.messageId.slice(0,500):null;
+  await save("SENT",{provider:"brevo",provider_message_id:messageId,delivery_status:"ACCEPTED",sent_at:new Date().toISOString(),error:null});
   return json({status:"SENT"});
  }catch(e){
   console.error("GETI document delivery failed",e instanceof Error?e.name:"database error");
