@@ -1,0 +1,354 @@
+{
+  "title": "Forms and Validation",
+  "subtitle": "Web Development | Module 14",
+  "objectives": [
+    "Construct semantic form controls with accessible labels, names, types and submission behavior.",
+    "Apply native HTML constraints and reason about cross-field validation.",
+    "Distinguish browser checks, server validation, authorization and reliable error handling."
+  ],
+  "sections": [
+    {
+      "heading": "A form is an interaction between people and software",
+      "paragraphs": [
+        "A web form allows a person to supply structured information or choose an action. A library search field, an application feedback form, a product quantity selector and a workshop reservation request are all forms. Their controls collect information, present choices and initiate an operation. A well-designed form helps a user understand what is requested before the user enters anything. It also provides a clear response after submission. The markup alone cannot determine whether a remote operation has succeeded. An interface must distinguish entering valid information, transmitting a request, receiving a response and actually completing the intended action.",
+        "HTML provides the form element as a container for related controls and submission behavior. Common controls include input, select, textarea and button. Attributes specify roles and constraints. An input's name identifies its contribution to submitted form data; an id identifies an element within the document and can connect it to a label. These attributes are not interchangeable. A field labeled clearly but missing a name will not contribute its ordinary named value to form data. Conversely, a named field without an accessible label may submit information correctly but be difficult to use. The user needs a readable purpose for every relevant control. The application needs a stable key to associate the received value with its expected meaning.",
+        "Consider the following small educational example for an imaginary community workshop, not a live booking endpoint. The label \"Number of seats\" connects to a control with id \"seats\"; the control has name \"seats\", type \"number\", min \"1\", max \"6\", step \"1\" and required. These attributes describe an expected integer quantity from one through six. A submit button has type \"submit\" and visible text \"Request seats\". A separate control used only to reveal help should have type \"button\" so that it does not unintentionally submit the form. The form still requires supporting application logic for receiving requests and deciding whether seats can actually be reserved. A numeric constraint prevents some ordinary entry errors, not overbooking."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Construct",
+            "Purpose",
+            "Example"
+          ],
+          "rows": [
+            [
+              "label with for",
+              "Associates an accessible label with a matching id",
+              "label for=\"seats\""
+            ],
+            [
+              "name",
+              "Key for submitted form data",
+              "name=\"seats\""
+            ],
+            [
+              "id",
+              "Identifies a particular element in the document",
+              "id=\"seats\""
+            ],
+            [
+              "input type",
+              "Defines appropriate interaction and intrinsic behavior",
+              "type=\"email\""
+            ],
+            [
+              "button type",
+              "Distinguishes submit from ordinary button action",
+              "type=\"button\""
+            ],
+            [
+              "fieldset and legend",
+              "Organize related controls with a group description",
+              "A group of delivery choices"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Choosing controls and submission semantics",
+      "paragraphs": [
+        "Use controls that match the information. Radio buttons with the same group name support a single selection among alternatives. Independent checkboxes support multiple selections or consent to a specific choice when appropriate. A select control allows a user to pick an option from a list. A textarea accommodates multiline text. A numeric control suits values intended for arithmetic; a text control may be preferable for identifiers containing leading zeros, because an identifier is not a quantity. For example, an inventory code \"0038\" must not become \"38\" through numeric conversion. Keep the expected format consistent across interface and storage.",
+        "The action attribute identifies the URL to which a form submits by default; the method attribute specifies how submission is made. GET is appropriate for many safe retrieval operations such as searches, where the query can be represented in the URL. POST is commonly used for operations that submit data in a request body or make changes. POST does not itself encrypt data. Use HTTPS and approved secure handling practices where information is transmitted. Do not put sensitive material in URLs, which can appear in logs, history and other contexts. A button that submits a request should indicate the action, rather than use vague text such as \"Go\" when the action creates a meaningful commitment.",
+        "When constructing form data, successful named controls contribute their values according to HTML rules. An unchecked checkbox is ordinarily absent from the serialized form data, so the receiver should not assume that every displayed field arrives with a value. Disabled controls do not normally submit their values. A readonly text field may still be submitted; neither readonly nor disabled HTML is an authorization mechanism. If a value is required for an important server-side decision, derive or verify it according to server-controlled rules rather than trusting a hidden or readonly value from the browser. For example, an order total shown in a form must be recomputed from authorized prices and valid quantities on the server."
+      ]
+    },
+    {
+      "heading": "Native validation and constraints",
+      "paragraphs": [
+        "HTML includes a constraint validation mechanism for common requirements. The required attribute specifies that a value is needed for an applicable control. A type such as email provides a browser-level check that the entered text matches the type's expected form. It does not prove that the mailbox exists or that the user controls it. Numeric bounds use min and max, while step defines acceptable increments relative to the applicable step base. Text length constraints can limit entry for supported controls, and pattern can impose a regular-expression constraint on relevant text input types. The developer must decide which restrictions actually serve a meaningful requirement. Overly rigid name or address patterns can reject valid real-world information.",
+        "The browser's validity state can describe why a control fails. For example, valueMissing concerns a missing required value; rangeUnderflow and rangeOverflow concern numeric bounds; stepMismatch concerns a value that does not align with the required increment; typeMismatch can occur when text does not meet a relevant input type. These are useful for designing error messages and diagnosing unexpected form behavior. The checkValidity method evaluates constraints and returns a Boolean result; reportValidity also reports problems to the user through the browser's validation behavior when appropriate. The Constraint Validation API permits a developer to set a custom error using setCustomValidity. Passing a nonempty message makes the control invalid until that custom message is cleared by passing an empty string. Failure to clear an obsolete message can prevent a corrected form from submitting.",
+        "Consider a request with start and end dates. Each date field could satisfy its native date constraints independently while the pair is logically inconsistent because the end precedes the start. A cross-field rule checks the relationship. In a small teaching example, assume two required date inputs named start and end, with ordinarily normalized nonempty date values. The JavaScript reasoning can be expressed as follows: if both controls have values and end.value is less than start.value, call end.setCustomValidity(\"Choose an end date that is not before the start date.\"); otherwise call end.setCustomValidity(\"\"). The comparison is appropriate for ordinary equally formatted four-digit year date strings of the example. More complex date domains require appropriate parsing and comparison. Reevaluate the rule whenever either date changes and before submission; the server must independently interpret and enforce the same business requirement. Do not compare ambiguous locale display strings as though they were guaranteed normalized data."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Constraint",
+            "Purpose",
+            "Example and interpretation"
+          ],
+          "rows": [
+            [
+              "required",
+              "Value must be supplied",
+              "A required seats field cannot be blank"
+            ],
+            [
+              "type=\"email\"",
+              "Browser checks email-like format",
+              "A plausibly formatted value may still be unreachable"
+            ],
+            [
+              "min and max",
+              "Set lower and upper numeric bounds",
+              "Seats from one through six"
+            ],
+            [
+              "step",
+              "Specify allowed numeric increments",
+              "A whole-number quantity using step=\"1\""
+            ],
+            [
+              "minlength and maxlength",
+              "Limit text length on supported controls",
+              "A short feedback field"
+            ],
+            [
+              "pattern",
+              "Check a defined text format",
+              "A three-letter internal code, if that is really required"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Validation boundaries and useful error messages",
+      "paragraphs": [
+        "Client-side validation is a usability feature that catches many mistakes before a network request. A server-side validator must independently check received information. The server cannot assume that a request came through the published form, that JavaScript executed, or that a control's attributes were respected. Match input to an explicit expected structure and types. For the workshop quantity, check that the submitted representation corresponds to an allowed whole number and enforce the permitted range. Then evaluate rules depending on server state, such as whether the relevant session is open and whether space remains. Those checks must support consistent handling when more than one request is made concurrently. A valid number does not confer access rights or guarantee a reservation.",
+        "Syntactic validation concerns format; semantic validation concerns whether the value makes sense in context. For example, a session identifier may have the required syntax but refer to a session that no longer exists. Authorization is a distinct decision concerning whether an authenticated or otherwise appropriately verified actor may perform the requested action. A valid identifier is not proof that a user can view or modify the record associated with it. Validation is also not a substitute for appropriate database query handling, output encoding, secure session management or other relevant security controls. Consult maintained framework and security guidance when implementing these mechanisms rather than building protections solely from a few form checks.",
+        "Errors should be specific, actionable and accessible. \"Invalid input\" gives little assistance, whereas \"Choose a whole number from one to six\" explains the problem and the permitted range. Show instructions before submission when they are necessary to understand the field. Associate a custom error with its control through suitable accessible markup, such as a visible error message referenced by aria-describedby. Mark invalid controls appropriately and ensure the current error can be discovered by keyboard and assistive technology. Use text rather than color alone to convey error status. When several fields are invalid, a useful summary can link to the affected controls, while individual messages remain beside their corresponding fields. Test the actual keyboard order, focus behavior and announcement of errors rather than assume a visual design is accessible.",
+        "When a server rejects a request, preserve non-sensitive valid input where appropriate so the user does not need to start over. Never echo raw untrusted content into HTML markup; render text through appropriate safe mechanisms for the output context. Avoid returning diagnostic details that disclose internal system information. A useful server response might indicate that the selected workshop has reached capacity and invite the user to select an available alternative. If a network request fails and the outcome is uncertain, do not automatically announce \"Your reservation is complete.\" For consequential actions, design an approved means of determining whether the earlier attempt succeeded before repeating it. A spinner is not a receipt. Effective forms communicate actual status and recoverable next steps."
+      ]
+    },
+    {
+      "heading": "Testing a small form",
+      "paragraphs": [
+        "Plan test cases around normal use, boundaries and relationships. For the seats example, submit one and six through an approved test environment and verify that the receiving logic accepts them when other requirements are met. Test zero, seven, a fractional number, blank input and input that is not a usable number. Verify the server rejects inappropriate data independently from the native browser behavior. Test the scenario where five seats were available when the page opened but a later request depleted availability before submission. The server must decide based on the authoritative current state rather than the information originally displayed. Use synthetic test data and avoid creating unintended live transactions. A clear test record distinguishes what was tested in the interface, server logic and integration with storage or other services.",
+        "Use a test matrix for keyboard access and error recovery as well. Can the user focus every necessary control and identify its purpose? Can they select a radio option and submit without a pointing device? Does the error message remain visible when zoomed? After correcting invalid information, does the form clear outdated messages? Can the user distinguish a pending request from a completed operation? These tests address different dimensions of quality. It is possible for a form to pass every numerical constraint yet be difficult to use. It is possible for a beautifully styled form to fail because the wrong name was assigned to a control. A reliable implementation combines semantic markup, clear instructions, consistent validation and verified behavior at each layer."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Test case",
+            "Browser expectation for seats control",
+            "Server expectation"
+          ],
+          "rows": [
+            [
+              "Blank",
+              "Required constraint prevents normal valid submission",
+              "Reject missing required quantity"
+            ],
+            [
+              "One",
+              "Within range and step",
+              "Accept quantity if other rules permit"
+            ],
+            [
+              "Six",
+              "Within range and step",
+              "Accept quantity if other rules permit"
+            ],
+            [
+              "Seven",
+              "Above maximum",
+              "Reject outside allowed range"
+            ],
+            [
+              "Fractional value",
+              "Step mismatch under stated configuration",
+              "Reject noninteger quantity"
+            ],
+            [
+              "Two requested when only one remains",
+              "Numeric constraints may pass",
+              "Reject or offer a suitable alternative under booking rules"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "What is the difference between id and name?",
+          "answer": "id identifies a document element and can connect labels; name identifies a value in submitted form data."
+        },
+        {
+          "question": "Choose a control for one selection from three delivery options.",
+          "answer": "A radio group with a common name or another appropriate single-selection control."
+        },
+        {
+          "question": "Why use text rather than number for code 0038?",
+          "answer": "It is an identifier whose leading zeros are meaningful, not a quantity for arithmetic."
+        },
+        {
+          "question": "Specify constraints for one through ten whole items.",
+          "answer": "A number input with required, min=\"1\", max=\"10\" and step=\"1\"."
+        },
+        {
+          "question": "Does email type prove that a mailbox exists?",
+          "answer": "No. It checks the supported format, not existence or ownership."
+        },
+        {
+          "question": "What must happen after a custom validation error becomes obsolete?",
+          "answer": "Clear it with setCustomValidity(\"\") and reevaluate applicable constraints."
+        },
+        {
+          "question": "Give an example of a semantic rule beyond format.",
+          "answer": "A requested session must still exist and be available."
+        },
+        {
+          "question": "Why must the server not trust hidden total values?",
+          "answer": "Browser-supplied data is not authoritative; recompute using approved prices and validated quantities."
+        },
+        {
+          "question": "What is an accessible alternative to red borders alone?",
+          "answer": "Provide a clear text error associated with the field."
+        },
+        {
+          "question": "What happens to an unchecked ordinary checkbox in form data?",
+          "answer": "It is normally absent; interpret the absence according to the expected field rules."
+        },
+        {
+          "question": "Explain why POST is not encryption.",
+          "answer": "It determines request behavior, not transport confidentiality; use HTTPS and appropriate protections."
+        },
+        {
+          "question": "What should the interface show if a request's result is unknown?",
+          "answer": "State the uncertainty, avoid claiming success and offer an approved method of checking status."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "Which attribute identifies submitted field data?",
+      "options": [
+        "name",
+        "color",
+        "id alone",
+        "height"
+      ],
+      "correct": 0,
+      "explanation": "Named controls contribute keyed values to submitted data."
+    },
+    {
+      "question": "What connects a label to its input?",
+      "options": [
+        "A random value",
+        "Matching label for and input id",
+        "The page color",
+        "An unrelated button"
+      ],
+      "correct": 1,
+      "explanation": "Explicit association supports understandable controls."
+    },
+    {
+      "question": "Which constraint requires a control value?",
+      "options": [
+        "action",
+        "class",
+        "required",
+        "width"
+      ],
+      "correct": 2,
+      "explanation": "Required checks applicable missing values."
+    },
+    {
+      "question": "What must validate data independently of browser constraints?",
+      "options": [
+        "A decorative icon",
+        "A CSS theme",
+        "The placeholder",
+        "Server-side logic"
+      ],
+      "correct": 3,
+      "explanation": "Browser checks can be bypassed or absent."
+    },
+    {
+      "question": "Why use type=\"button\" for a help toggle inside a form?",
+      "options": [
+        "Avoid accidental submission",
+        "Encrypt the page",
+        "Grant permissions",
+        "Change the user identity"
+      ],
+      "correct": 0,
+      "explanation": "A non-submit button does not trigger ordinary submission."
+    },
+    {
+      "question": "What clears a custom validity message?",
+      "options": [
+        "Adding a second label",
+        "setCustomValidity(\"\")",
+        "Removing all data",
+        "Setting a new nonempty error"
+      ],
+      "correct": 1,
+      "explanation": "An empty message removes the custom constraint failure."
+    },
+    {
+      "question": "A required quantity is valid but stock is insufficient. What failed?",
+      "options": [
+        "Color choice",
+        "Label link",
+        "Context-dependent business validation",
+        "Numeric syntax alone"
+      ],
+      "correct": 2,
+      "explanation": "Valid format does not imply feasible fulfillment."
+    },
+    {
+      "question": "Which interface practice supports error accessibility?",
+      "options": [
+        "Red color only",
+        "No text",
+        "Hide all feedback",
+        "Visible specific errors associated with controls"
+      ],
+      "correct": 3,
+      "explanation": "Text and associations make feedback discoverable."
+    },
+    {
+      "question": "Which value is normally absent when unchecked?",
+      "options": [
+        "Ordinary checkbox value",
+        "Every text field",
+        "Every selected option",
+        "Every named control"
+      ],
+      "correct": 0,
+      "explanation": "Unchecked checkbox data is ordinarily omitted."
+    },
+    {
+      "question": "What does a valid session identifier prove about authorization?",
+      "options": [
+        "Automatic ownership",
+        "Nothing by itself",
+        "Universal access",
+        "Guaranteed booking"
+      ],
+      "correct": 1,
+      "explanation": "Authorization is an independent decision."
+    }
+  ],
+  "summary": [
+    "Construct semantic controls with labels, names and appropriate types.",
+    "Use native constraints and cross-field checks to support correction, but independently validate received data.",
+    "Test accessibility, state-dependent rules and truthful status feedback across the relevant layers."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — form validation",
+      "lang": "en-US",
+      "transcript": "Suppose we're building a form where a visitor can request between one and six seats for a workshop. We start by giving the field a clear label, a name and a number input. Then we add required, a minimum of one, a maximum of six and a step of one. That helps the browser catch mistakes immediately. If someone enters seven, the browser can explain that the number is above the permitted range. Now here's a question. A visitor enters four seats, so all the browser constraints pass. But only two seats remain on the server. Is their reservation automatically valid? Pause for a moment. No. The format and numeric range are fine, but the booking itself is not feasible. The server needs to check the current availability before it accepts the request. This is why we distinguish browser validation from server validation. Browser checks help users correct input quickly; they do not establish what the application is authorized or able to do. Also, give the user a helpful error. Instead of displaying invalid form, explain that only two seats remain and allow them to choose another available option. And don't tell them their booking succeeded until the receiving application genuinely confirms the result. A common mistake is to focus so much on how the form looks that the actual data keys, error states and submission behavior are forgotten. Remember: label the controls, choose meaningful constraints, enforce rules at the server, and test both the successful and unsuccessful paths. A usable form helps people complete the real task reliably.",
+      "src": "audio/web-development-014-01.mp3"
+    }
+  ]
+}
