@@ -1,0 +1,422 @@
+{
+  "title": "Networking — Core Concepts and Terminology",
+  "subtitle": "Understand devices, addresses, protocols, network performance and systematic troubleshooting",
+  "objectives": [
+    "Distinguish local networks, wide area networks, physical links and logical communication.",
+    "Explain the roles of switches, routers, access points, addresses and common protocols.",
+    "Interpret bandwidth, throughput, latency and packet loss in practical examples.",
+    "Design a safe initial troubleshooting sequence for a supervised or authorized network."
+  ],
+  "sections": [
+    {
+      "heading": "Networks as systems of communication",
+      "paragraphs": [
+        "A training center has several desktop computers, a wireless classroom, a shared printer and a server containing course materials. Some computers can reach the server without any connection to the public internet. Others can reach internet services but cannot print. These symptoms show why networking is not simply synonymous with internet access. A computer network is a collection of connected devices that exchange information according to agreed communication rules. A network can exist entirely inside a single building or participate in a much larger system of interconnected networks. The internet is one such large interconnected system.",
+        "A host is an endpoint participating in communication, such as a laptop, server or network-capable sensor. A network interface provides a connection between a device and a network medium. One laptop can have a wired interface and a wireless interface simultaneously. Each may have its own addressing and connectivity state. A link is a communication connection between network nodes; it may use electrical signals in copper cable, pulses of light in optical fiber, or radio signals. A node is a general term for a connected device or point in the network, including devices that forward traffic.",
+        "A local area network, or LAN, usually covers a limited environment such as an office or campus area. A wide area network, or WAN, connects networks across broader locations. A wireless LAN allows devices to communicate over local radio links. These labels describe scope and type rather than precise physical distance thresholds. A local network can have several separate logical networks, and an organization can connect two nearby buildings through a routed connection.",
+        "A physical topology describes how devices and media are connected. A logical topology describes how traffic is organized and forwarded, which may not match the physical layout. For example, one physical switch can support separate logical groups of devices. An administrator may arrange a guest group and staff group on the same equipment while restricting communication between them. Physical proximity alone does not guarantee that devices share the same logical network."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Term",
+            "What it describes",
+            "Training center example",
+            ""
+          ],
+          "rows": [
+            [
+              "Host",
+              "Endpoint of network communication",
+              "Teacher laptop",
+              ""
+            ],
+            [
+              "Link",
+              "Path connecting network nodes",
+              "Cable between switch and server",
+              ""
+            ],
+            [
+              "LAN",
+              "Network serving a local environment",
+              "Classroom computers",
+              ""
+            ],
+            [
+              "WAN",
+              "Connections between different locations or networks",
+              "Link to another branch",
+              ""
+            ],
+            [
+              "Interface",
+              "Device attachment to a network",
+              "Laptop wireless adapter",
+              ""
+            ],
+            [
+              "Topology",
+              "Arrangement of nodes and links",
+              "Desktops connected to a central switch",
+              ""
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Infrastructure roles",
+      "paragraphs": [
+        "A switch commonly forwards Ethernet frames within a local logical network using media access control, or MAC, addresses. It learns which source addresses have been observed on particular interfaces and uses the resulting forwarding table when sending frames. If a destination is unknown, the switch may forward the frame within the relevant broadcast domain rather than immediately knowing one exact port. Broadcast traffic also behaves differently from a known unicast destination. A switch is therefore not merely a box that blindly copies all traffic in normal operation.",
+        "A router forwards Internet Protocol packets between networks. It uses routing information to select a suitable outgoing interface or next hop. A default gateway is the router address a host can use for destinations outside its directly connected networks when the routing configuration calls for it. A router does not normally need to understand the meaning of a document or the identity of the person who created it to forward the relevant packet.",
+        "A wireless access point allows compatible wireless clients to join a network through radio communication. An access point is not necessarily a router, although a consumer device can combine wireless access, switching, routing and other functions in one enclosure. A modem or optical network terminal may connect a site to a service provider's physical access technology, depending on the type of connection. A firewall applies network communication policy; it may support rules based on addresses, ports, connection state or higher-level information, depending on its design.",
+        "The location of these functions can vary. A network service might run on a dedicated server, virtual machine, appliance or multifunction device. Identify the role rather than infer it from a brand name or physical shape. In a small office, a single device may be called the router by staff even though it also acts as access point and address allocation server. A fault in one function need not disable all the others."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Device or function",
+            "Main role",
+            "Common misunderstanding",
+            ""
+          ],
+          "rows": [
+            [
+              "Ethernet switch",
+              "Forward local Ethernet frames",
+              "Every switch automatically provides internet access",
+              ""
+            ],
+            [
+              "Router",
+              "Forward packets between IP networks",
+              "Router means wireless by definition",
+              ""
+            ],
+            [
+              "Access point",
+              "Connect wireless clients to a network",
+              "Wireless signal alone proves internet connectivity",
+              ""
+            ],
+            [
+              "Firewall",
+              "Enforce a traffic policy",
+              "Every permitted request is therefore safe or authorized",
+              ""
+            ],
+            [
+              "DNS resolver",
+              "Obtain answers to domain name queries",
+              "Stores the entire content of every website",
+              ""
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Addressing and packet forwarding",
+      "paragraphs": [
+        "An IP address identifies an interface for communication using the Internet Protocol. IPv4 addresses are commonly represented as four decimal octets separated by dots. Each octet represents eight bits, allowing values from zero to 255. IPv6 uses a much larger address space and a different notation. An address is not equivalent to a person's identity, nor does it permanently identify one physical computer. Addresses can be reassigned, shared through translation or associated with different interfaces.",
+        "A subnet is a logical grouping of IP addresses described by a network prefix. Prefix length indicates the number of leading address bits defining a network. In an introductory IPv4 example, 192.168.40.0/24 has twenty-four network prefix bits and eight remaining bits. The equivalent dotted decimal subnet mask is 255.255.255.0. In a conventional local network of this form, addresses ending in 1 through 254 can be used by hosts subject to network configuration; the address ending in 0 identifies the subnet and the address ending in 255 is its conventional broadcast address. Other prefix lengths and special network types require different interpretation.",
+        "Imagine two training computers with addresses 192.168.40.15/24 and 192.168.40.28/24. Under this simplified configuration, they consider each other directly connected. To send ordinary Ethernet traffic, the sender needs the relevant local link-layer destination address. IPv4 commonly uses Address Resolution Protocol, or ARP, to map a local IPv4 address to a link-layer address. IPv6 uses neighbor discovery mechanisms instead. If the destination is 192.168.41.20 and no more specific local configuration applies, the sender uses an appropriate route, commonly through a default gateway. The Ethernet destination then relates to the local next hop rather than the remote server's physical address.",
+        "Private IPv4 address ranges are available for internal networks and are not generally routed directly on the public internet. Many internet access arrangements use network address translation, or NAT, to modify address information between networks, commonly allowing several devices to communicate externally through shared addressing. NAT is not a substitute for authentication or a full security policy. The presence of a private address also does not guarantee that information sent within a network is confidential.",
+        "Dynamic Host Configuration Protocol, or DHCP, can provide address settings automatically, including relevant subnet, gateway and DNS information. A lease represents an allocation for a defined period. Manual addressing may be appropriate for particular devices when managed carefully. Uncoordinated manual choices can create address conflicts. A static address refers to a relatively fixed configuration; a DHCP reservation is an example of managed allocation with a consistent assigned address. Avoid changing live configurations without permission and a recovery plan."
+      ]
+    },
+    {
+      "heading": "Protocols and layers",
+      "paragraphs": [
+        "A protocol defines conventions for communication between participants. Layered models organize responsibilities so that changes at one level need not require redesigning every other level. An application preparing a message might not know whether the local connection uses optical fiber or radio. Internet Protocol concerns delivery across networks, while transport protocols support application communication with different characteristics.",
+        "TCP, the Transmission Control Protocol, provides a connected, ordered byte-stream service with mechanisms for identifying missing data and retransmitting as appropriate. It does not guarantee successful delivery when a connection fails completely. UDP, the User Datagram Protocol, provides datagrams without TCP's built-in ordered delivery and retransmission service. An application can implement additional mechanisms over UDP. For example, an application where stale real-time updates are less useful than recent ones may handle losses differently from a file transfer. It is inaccurate to say one transport protocol is always faster or always superior.",
+        "A transport port number identifies a communication endpoint or service within the context of a transport protocol and address. It is not a physical socket on a switch. A server application may listen for incoming connections on a known port, while a client uses a temporarily assigned port for a particular connection. Multiple applications can communicate through the same network interface concurrently. Firewalls and administrators use this distinction when reviewing authorized traffic.",
+        "The Domain Name System, or DNS, associates names with information such as address records. Resolving a domain name is different from transferring the content of a webpage. A name might resolve correctly while the application remains unavailable; conversely, an otherwise functioning network may have a name-resolution problem. A resolver may use cached answers, so changes can take time to become visible to all participants.",
+        "HTTP defines conventions for exchanging requests and responses between web clients and servers. HTTPS uses protected transport to help authenticate the expected endpoint and protect communication against unauthorized observation or modification in transit when properly implemented. A secure connection does not guarantee the truth of every statement on a website or that a user has authorization to access all its information. Browser warnings about certificate or identity problems should not be bypassed to make a demonstration work. Modern web communication can use different transport arrangements, so the sequence of connections depends on the protocol version and configuration."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Concept",
+            "Function",
+            "Representative example",
+            ""
+          ],
+          "rows": [
+            [
+              "Application protocol",
+              "Define meaning of requests and responses",
+              "HTTP, DNS",
+              ""
+            ],
+            [
+              "Transport protocol",
+              "Provide transport services to applications",
+              "TCP or UDP",
+              ""
+            ],
+            [
+              "Network protocol",
+              "Provide packet addressing and forwarding",
+              "IPv4 or IPv6",
+              ""
+            ],
+            [
+              "Link technology",
+              "Carry frames or local data",
+              "Ethernet or Wi-Fi",
+              ""
+            ],
+            [
+              "Physical medium",
+              "Carry signals",
+              "Copper, fiber or radio",
+              ""
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Performance terminology and a worked calculation",
+      "paragraphs": [
+        "Bandwidth describes the capacity of a communication path, often expressed in bits per second. Throughput is the rate of information successfully transferred over a measured interval under stated conditions. Goodput often refers to useful application data delivered, excluding protocol overhead and retransmitted data. A link advertised as one hundred megabits per second does not guarantee an application will continuously receive one hundred megabits per second of useful content.",
+        "Latency is delay. A round-trip time measures travel to a destination and back for a particular exchange; one-way delay is not necessarily exactly half because routes and processing differ. Jitter describes variation in delay, a concern for applications such as voice communication. Packet loss means some transmitted packets fail to arrive at the measured destination within the observed conditions. Congestion, interference, faulty connections and overloaded equipment can affect performance in different ways.",
+        "Suppose a training archive of eighty decimal megabytes is transferred in twenty seconds. Using eight bits per byte, the archive contains 640 megabits. The achieved application rate is 32 megabits per second. If the local link has a nominal capacity of 100 megabits per second, the difference should not automatically be assigned to a faulty cable. The server, other users, protocol overhead, storage performance and remote connection can affect the transfer. The file size and time must also be measured consistently. Decimal and binary size units differ; this example explicitly uses decimal units."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Observation",
+            "Calculation or meaning",
+            "Potential investigation",
+            ""
+          ],
+          "rows": [
+            [
+              "80 MB in 20 s",
+              "32 Mb/s application rate",
+              "Compare server, path and local tests",
+              ""
+            ],
+            [
+              "Round-trip time 18 ms",
+              "Measured delay for that exchange",
+              "Compare with typical values under similar conditions",
+              ""
+            ],
+            [
+              "5 missing out of 200 test packets",
+              "2.5 percent measured loss",
+              "Check repeatability and relevant link conditions",
+              ""
+            ],
+            [
+              "Strong wireless signal but no webpage",
+              "Radio connection alone is insufficient",
+              "Check address, gateway, DNS and application",
+              ""
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Troubleshooting by separating layers",
+      "paragraphs": [
+        "A student reports that the classroom printer is unreachable. Do not immediately reset the whole network. Determine whether the issue affects one device or many, whether it applies to one destination or multiple destinations, and whether it occurs on wired or wireless connections. Check known service status and whether the user's access is authorized. Document the particular error and when it occurred, avoiding screenshots containing unnecessary personal information.",
+        "An authorized administrator can inspect physical link status, address settings and relevant local connectivity. If a device has an address inconsistent with its intended network, investigate the configuration source. If a device can reach a known local service but cannot reach external services, examine the relevant gateway and routing conditions. If access by an approved address works while access by an approved name fails, name resolution may be implicated. Some systems block diagnostic messages; lack of a reply to a diagnostic request does not necessarily mean a device is offline. A successful test of one protocol likewise does not prove all applications work.",
+        "Record hypotheses and evidence before making changes. A safe test changes one controllable condition where appropriate and restores it if the change is unhelpful. Never disconnect equipment providing essential services without authorization. If an issue concerns a provider or another team's equipment, collect the relevant facts and escalate through the approved process. Protect configuration backups and avoid posting credentials or internal network details publicly. Cisco's introductory explanations of switching and routing and the Cloudflare Learning Center's description of IP provide additional terminology resources."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "A classroom reaches an internal server while the public internet is unavailable. What does this illustrate?",
+          "answer": "The local network can function independently of external connectivity."
+        },
+        {
+          "question": "Distinguish an access point from a router.",
+          "answer": "An access point connects wireless clients to a network; a router forwards IP packets between networks."
+        },
+        {
+          "question": "What is the usual role of a switch on a LAN?",
+          "answer": "It forwards local Ethernet frames according to link-layer information and its forwarding state."
+        },
+        {
+          "question": "Which is the prefix length in 192.168.20.0/24?",
+          "answer": "Twenty-four bits."
+        },
+        {
+          "question": "Are 192.168.20.15/24 and 192.168.20.42/24 in the same conventional subnet?",
+          "answer": "Yes, their twenty-four leading bits match."
+        },
+        {
+          "question": "Which service can automatically supply address settings?",
+          "answer": "DHCP."
+        },
+        {
+          "question": "Which service associates names with records such as IP addresses?",
+          "answer": "DNS."
+        },
+        {
+          "question": "Explain why a port number is not a physical switch interface.",
+          "answer": "A transport port is a logical communication identifier associated with a protocol and address."
+        },
+        {
+          "question": "Calculate application rate for a 50 decimal MB file received in ten seconds.",
+          "answer": "50 times eight divided by ten equals 40 Mb/s."
+        },
+        {
+          "question": "Out of 250 test packets, five are missing. What is the measured loss percentage?",
+          "answer": "5 divided by 250 times 100 equals 2 percent."
+        },
+        {
+          "question": "Explain why high bandwidth does not necessarily imply short delay.",
+          "answer": "Capacity and latency measure different properties; queues, distance and processing can increase delay."
+        },
+        {
+          "question": "An authorized service is reachable by address but not by name. Identify a possible cause to investigate.",
+          "answer": "Name resolution, including the relevant resolver and records."
+        },
+        {
+          "question": "What should a technician do before changing a shared production router?",
+          "answer": "Obtain appropriate authorization, understand affected services, document a recovery plan and follow change procedures."
+        },
+        {
+          "question": "Does NAT alone make a network fully secure?",
+          "answer": "No. Address translation does not replace access control, secure configuration and other protections."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "Which device commonly forwards packets between separate IP networks?",
+      "options": [
+        "Printer",
+        "Router",
+        "Display",
+        "Keyboard"
+      ],
+      "correct": 1,
+      "explanation": "Routing connects IP networks."
+    },
+    {
+      "question": "Which term describes the arrangement of nodes and links?",
+      "options": [
+        "Retention",
+        "Authorization",
+        "Resolution",
+        "Topology"
+      ],
+      "correct": 3,
+      "explanation": "Topology describes network relationships."
+    },
+    {
+      "question": "Which identifier does a conventional Ethernet switch use for local frame forwarding?",
+      "options": [
+        "MAC address",
+        "Document title",
+        "User password",
+        "File name"
+      ],
+      "correct": 0,
+      "explanation": "Ethernet forwarding uses link-layer addresses."
+    },
+    {
+      "question": "Which service supplies address configuration dynamically?",
+      "options": [
+        "HTML",
+        "HTTP",
+        "DHCP",
+        "JPEG"
+      ],
+      "correct": 2,
+      "explanation": "DHCP provides network configuration information."
+    },
+    {
+      "question": "Which service is concerned with resolving names?",
+      "options": [
+        "TCP",
+        "DNS",
+        "Ethernet",
+        "Fiber"
+      ],
+      "correct": 1,
+      "explanation": "DNS supplies relevant name records."
+    },
+    {
+      "question": "How many network prefix bits are indicated by /24?",
+      "options": [
+        "Twenty-four",
+        "Eight",
+        "Four",
+        "Thirty-two"
+      ],
+      "correct": 0,
+      "explanation": "The slash value identifies the prefix length."
+    },
+    {
+      "question": "What does throughput describe?",
+      "options": [
+        "Maximum distance only",
+        "Screen size",
+        "Number of passwords",
+        "Achieved data transfer rate"
+      ],
+      "correct": 3,
+      "explanation": "Throughput is measured delivered rate over time."
+    },
+    {
+      "question": "A 20 decimal MB file arrives in 4 seconds. What application rate is observed?",
+      "options": [
+        "5 Mb/s",
+        "80 Mb/s",
+        "40 Mb/s",
+        "20 Mb/s"
+      ],
+      "correct": 2,
+      "explanation": "20 times 8 divided by 4 equals 40."
+    },
+    {
+      "question": "Which statement about UDP is accurate?",
+      "options": [
+        "It always guarantees ordered delivery",
+        "It does not provide TCP's built-in ordered delivery service",
+        "It is a cable",
+        "It identifies human users"
+      ],
+      "correct": 1,
+      "explanation": "Applications using UDP choose their own additional delivery mechanisms where needed."
+    },
+    {
+      "question": "What is a sound first troubleshooting action?",
+      "options": [
+        "Establish symptoms and affected scope before changing configuration",
+        "Reset every router immediately",
+        "Publish credentials",
+        "Disable security controls"
+      ],
+      "correct": 0,
+      "explanation": "Investigation and authorization reduce unnecessary disruption."
+    }
+  ],
+  "summary": [
+    "Networking involves connected endpoints, communication media, protocols and infrastructure roles.",
+    "Addressing, routing and naming solve different communication problems; capacity, achieved transfer and delay are different measurements.",
+    "Safe troubleshooting moves from evidence and scope toward authorized tests and documented changes."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Following a request across a network",
+      "lang": "en-US",
+      "transcript": "Imagine you're in the classroom and want to open a file on a local server. Your laptop is connected to a wireless access point. That's the radio part of the journey. If the server and laptop share the appropriate local network, traffic might pass through a switch without needing to travel across the public internet. Now suppose you want to reach a service on another network. How does your laptop know where to send that request? It uses its address configuration and routing information. For a destination outside its local subnet, a typical choice is its default gateway. The router helps move the packet toward another network. Let's pause for a question. If your laptop shows a strong wireless signal, does that prove you can open a webpage? No. It tells you something about the wireless link, but the computer still needs appropriate addressing, a usable route, and a working application connection. Name resolution may also be necessary. That's why it helps to test one part at a time instead of resetting everything. Here's another useful distinction. If a forty megabyte file transfers in eight seconds, multiply forty by eight to get three hundred and twenty megabits. Divide by eight seconds, and you get forty megabits per second of application data. That isn't automatically the maximum link capacity. Other traffic and processing can affect the result. Remember: switches help with local communication, routers connect networks, protocols define how data is exchanged, and careful measurement tells us which part of the system deserves attention. Only test and change equipment you're authorized to manage.",
+      "src": "audio/information-technology-013-01.mp3"
+    }
+  ]
+}
