@@ -1,0 +1,399 @@
+{
+  "title": "Data Structures — Core Concepts and Terminology",
+  "subtitle": "Describe collections, operations, invariants and implementation trade-offs precisely",
+  "objectives": [
+    "Distinguish an abstract data type from its concrete implementation.",
+    "Interpret size, capacity, invariants, keys, references and traversal.",
+    "Compare operation costs using explicit assumptions about the data structure.",
+    "Select and test suitable structures for small computational problems."
+  ],
+  "sections": [
+    {
+      "heading": "Abstraction and representation",
+      "paragraphs": [
+        "A data structure organizes values so that a program can store, retrieve, update or process them. The choice of organization affects what operations are convenient, how much memory is required and how the work grows when the input becomes larger. A program managing pending support requests has different requirements from one looking up a product by a unique identifier. The first may need a clear arrival order, while the second needs a fast way to associate a key with a record.",
+        "An abstract data type, often abbreviated ADT, describes values and operations according to their externally observable behavior without specifying how they must be represented. For example, a stack supports adding an item to its top and removing the most recently added item that remains. An array-backed stack and a linked stack are two possible implementations. Both must follow the same last-in, first-out behavior, even though their storage organization differs. An interface describes the operations available to callers and their expectations. The implementation contains the actual logic and representation that provide those operations.",
+        "An invariant is a condition that should remain true whenever the data structure is in a valid observable state. In a sorted sequence, each element should be no greater than the next, assuming ascending order. In a queue, earlier items should be removed before later items under the ordinary first-in, first-out rule. A hash table may have internal relationships between keys and slots that its implementation must maintain. An invariant guides reasoning about operations: before inserting an element, identify what conditions already hold; afterwards, verify that the insertion has preserved them.",
+        "A precondition describes a requirement that must hold before an operation can be performed as specified. A postcondition describes an expected property after a successful operation. For instance, removing an item from a nonempty stack has the precondition that at least one item is present, and the postcondition that the returned value was previously at the top and the size has decreased by one. Some interfaces define a safe result or exception when the stack is empty instead of requiring callers to check first. The documented contract determines the expected behavior."
+      ]
+    },
+    {
+      "heading": "Vocabulary for sequence structures",
+      "paragraphs": [
+        "A static array has a fixed number of positions in its representation. A dynamic array can change its logical size and may allocate a larger underlying array as needed. Its capacity can exceed its size. For example, five active elements might occupy the first five positions of an eight-slot buffer. Reading an element using its index is typically constant time under the conventional random-access model, provided the index is valid. Inserting an item at the beginning generally requires shifting existing active elements to preserve order.",
+        "A linked list stores nodes that refer to other nodes. Each singly linked node contains a value and a reference to its successor, or a marker indicating the end. In a doubly linked list, nodes also have references to predecessors. Reaching the item at an arbitrary logical index generally requires following links from a known location. Insertion after a known node can require a constant number of link updates, but finding the node in the first place can require traversal.",
+        "When a structure changes, distinguish altering a stored value from replacing a reference or copying an entire collection. If two variables refer to the same mutable list, an update made through one may be observed through the other. A shallow copy typically creates a separate outer collection while retaining references to nested objects. The precise behavior depends on language and library. Understanding aliasing prevents errors where a program modifies a shared record unintentionally. An immutable representation cannot be changed in place; operations may instead return new values."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Term",
+            "Meaning",
+            "Illustration"
+          ],
+          "rows": [
+            [
+              "Element",
+              "A stored value or record",
+              "A pending support request."
+            ],
+            [
+              "Index",
+              "Position identifier in an indexed sequence",
+              "Index zero denotes the first element in many languages."
+            ],
+            [
+              "Size",
+              "Number of elements currently stored",
+              "Three requests waiting in a queue."
+            ],
+            [
+              "Capacity",
+              "Amount of storage currently available, where relevant",
+              "A dynamic array may hold five values in eight allocated slots."
+            ],
+            [
+              "Reference",
+              "A way to refer to another object or storage location",
+              "A linked node refers to the next node."
+            ],
+            [
+              "Node",
+              "Structural unit containing data and possibly links",
+              "A tree node stores a key and child references."
+            ],
+            [
+              "Traversal",
+              "Systematic visit to elements or nodes",
+              "Visit each item to calculate a total."
+            ],
+            [
+              "Invariant",
+              "Condition required for a valid representation or behavior",
+              "All entries after the logical end are not part of an array's active sequence."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Stacks, queues, maps and sets",
+      "paragraphs": [
+        "A stack follows last-in, first-out ordering, often abbreviated LIFO. If a program pushes Alpha, Beta and Gamma in that order, and then pops twice, Gamma is returned first followed by Beta. Alpha remains. Peek, where provided, observes the top without removing it. A stack can support undo history, nested computation or exploration, but the application may need more than a simple stack to preserve alternate histories or redo operations.",
+        "A conventional queue follows first-in, first-out ordering, abbreviated FIFO. Enqueue appends an element to the back and dequeue removes an element from the front. If three requests arrive in order A, B and C, dequeuing twice returns A and B, leaving C. A double-ended queue, often called a deque, permits adding or removing at either end. A circular array can implement a queue by wrapping logical positions around the storage buffer rather than moving every entry on each removal.",
+        "A priority queue returns elements according to a specified priority rule rather than their arrival order alone. If the lowest numerical priority should be returned first, a request with priority one precedes one with priority three. Equal-priority ordering depends on the implementation or additional rule. A binary heap is one common priority queue implementation; the heap property requires each parent key to be ordered appropriately relative to its children. It does not guarantee that all elements are stored in fully sorted order.",
+        "A map associates keys with values. A dictionary that associates product identifiers with descriptions is an example. A key identifies the association, and a value is the associated information. Map interfaces commonly specify unique keys; inserting a key already present may replace the old value or fail, depending on the operation. A set represents membership rather than key-to-value associations. Adding an existing element to a mathematical set leaves its membership unchanged. These distinctions matter when deduplication, frequency counting or record lookup is required.",
+        "A hash function converts a key into a numerical hash value used by a hash-based implementation to locate candidates. Distinct keys can produce the same hash or share a storage position. This is called a collision, and the implementation must resolve it while still comparing keys appropriately. A hash function used for a collection is not necessarily suitable for cryptographic purposes. A key that changes in a way affecting equality or hashing while it is stored can violate lookup assumptions in some languages. Prefer stable keys and follow the collection library contract."
+      ]
+    },
+    {
+      "heading": "Trees, graphs and traversal vocabulary",
+      "paragraphs": [
+        "A tree organizes nodes in a hierarchical structure. In a rooted tree, the root provides the starting reference; parent and child relationships connect nodes, and a leaf has no children. Depth is the number of edges from the root to a node under a common convention. Height is often measured as the longest path in edges from a node to a leaf, though some texts count nodes instead. State the convention before comparing heights.",
+        "A binary tree permits at most two children per node. A binary search tree additionally maintains an ordering rule between keys in subtrees. A common rule places smaller keys in the left subtree and larger keys in the right, with an explicit policy for duplicates. Searching starts at the root, compares the desired key, and chooses the appropriate subtree until the key or an empty child is found. An unbalanced tree can become a long chain, losing the expected benefit of hierarchical search. A balanced tree implementation constrains shape through specified rules and updates.",
+        "A graph consists of vertices and edges. A directed graph has edges whose orientation matters; an undirected graph represents mutual connections. In a weighted graph, edges can carry values such as distance or cost. A path follows connections from vertex to vertex. A cycle returns to a vertex along edges in an appropriate sense. Graphs can represent routes, dependencies and knowledge relationships. Unlike a tree, a general graph may have cycles and several connections between regions, so a traversal usually needs tracking of visited vertices to avoid repeatedly exploring the same nodes.",
+        "Breadth-first search explores vertices in increasing distance by number of edges from a start vertex in an unweighted graph, using a queue and marking discovered vertices. Depth-first search instead follows a branch before exploring alternatives, using a stack or recursion. Suppose A connects to B and C, B connects to D, and C connects to E, and no other edges exist. If neighbors are considered alphabetically, breadth-first traversal from A produces A, B, C, D, E. A depth-first traversal may produce A, B, D, C, E. The sequence depends on the chosen start and neighbor order."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Concept",
+            "Distinguishing property",
+            "Suitable example"
+          ],
+          "rows": [
+            [
+              "Rooted tree",
+              "Hierarchical parent-child organization",
+              "Hierarchy of course categories."
+            ],
+            [
+              "Binary search tree",
+              "Ordering invariant",
+              "Maintain searchable ordered identifiers."
+            ],
+            [
+              "Heap",
+              "Parent-child priority relationship",
+              "Retrieve highest-priority work item."
+            ],
+            [
+              "Graph",
+              "General vertex-edge relationship",
+              "Connections among transport stops."
+            ],
+            [
+              "Queue traversal",
+              "Process discovered vertices in arrival order",
+              "Breadth-first exploration."
+            ],
+            [
+              "Stack traversal",
+              "Follow the most recently pending branch",
+              "Depth-first exploration."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Complexity and choice of implementation",
+      "paragraphs": [
+        "Time complexity describes how the number of computational operations grows with input size under stated assumptions. Big O notation provides an asymptotic upper bound. A constant-time operation is commonly written O(1), a linear traversal O(n), and a balanced binary search tree lookup O(log n) when its height is logarithmic. These expressions do not give exact elapsed seconds. Small inputs, allocation costs, memory locality, language implementation and hardware can influence real measurements.",
+        "Worst-case analysis considers the most demanding input of a chosen size. Average-case analysis depends on a stated distribution of inputs. Amortized analysis bounds the cost of a sequence of operations rather than claiming that every operation has the same cost. For a dynamic array growing geometrically, appending typically has amortized constant cost even though an occasional resize needs to copy many values. A hash map may offer expected constant-time lookup with suitable hashing and load management, but collisions can produce less favorable performance. Avoid saying that every map lookup always takes exactly one step.",
+        "Space complexity describes how memory use grows. Storing an adjacency matrix for a graph with V vertices commonly uses space proportional to V squared, while adjacency lists generally use space proportional to V plus E, subject to representation details. When a graph has relatively few edges, lists can be much more compact. When checking arbitrary edge existence repeatedly in a dense graph, a matrix may offer direct access. Choose a representation based on actual operations rather than assuming one structure is universally superior."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Operation",
+            "Typical cost with assumptions",
+            "Important qualification"
+          ],
+          "rows": [
+            [
+              "Random access to an array element",
+              "O(1)",
+              "Valid index and conventional random-access model."
+            ],
+            [
+              "Search unsorted list for an arbitrary value",
+              "O(n) worst case",
+              "May inspect every item."
+            ],
+            [
+              "Insert at start of ordered dynamic array",
+              "O(n)",
+              "Shift existing items to preserve positions."
+            ],
+            [
+              "Insert after known linked node",
+              "O(1)",
+              "Access to that node already available."
+            ],
+            [
+              "Append to geometrically growing array",
+              "O(1) amortized",
+              "Individual resize can be linear."
+            ],
+            [
+              "Lookup in well-managed hash map",
+              "Expected O(1)",
+              "Depends on hashing, collisions and load."
+            ],
+            [
+              "Search height-balanced binary search tree",
+              "O(log n)",
+              "Ordering and logarithmic height maintained."
+            ],
+            [
+              "Traverse graph with adjacency lists",
+              "O(V + E)",
+              "Visit vertices and inspect edges in reachable region."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Worked design and verification",
+      "paragraphs": [
+        "A small task manager needs to receive requests, retrieve them by identifier and process urgent tasks before routine ones. A queue alone maintains arrival order but cannot directly identify an arbitrary record without searching or an additional index. A map supports retrieval by identifier but does not necessarily provide priority order. A priority queue can select the next task by priority but may need an additional strategy to update priorities efficiently. A program can combine structures, provided changes are coordinated so that they do not represent conflicting states.",
+        "Start with three records: R1 has priority three, R2 has priority one, and R3 has priority two. The map contains three distinct associations from identifiers to records. The priority queue should yield R2, then R3, then R1 if lower numbers indicate greater urgency. When R2 is processed, remove or mark the corresponding active item consistently. If the same identifier is accidentally added twice, a map might replace its record while a priority queue retains two pending entries. Define the duplicate policy and verify the invariant that each active request is represented exactly once or that stale entries are recognized and safely ignored.",
+        "Test typical sequences and boundaries. For a stack, push two known values, observe the top, pop twice, then test the documented empty behavior. For a map, insert distinct keys, retrieve both, test a missing key, then apply the defined duplicate policy. For ordered traversal, use a known small graph and verify both the visited set and the expected order under a specified neighbor convention. In a mutable structure, check that modifying a copy has the intended effect on any shared elements. Complexity assumptions should be verified separately from functional correctness."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Distinguish an ADT from its implementation.",
+          "answer": "The ADT specifies permitted operations and behavior; the implementation determines representation and internal logic."
+        },
+        {
+          "question": "State the postcondition of a successful pop.",
+          "answer": "The returned item was at the top and size decreases by one."
+        },
+        {
+          "question": "A dynamic array stores six items in ten slots. Identify size and capacity.",
+          "answer": "Size six; capacity ten."
+        },
+        {
+          "question": "Push A, B, C, then pop twice. Which items are returned?",
+          "answer": "C followed by B."
+        },
+        {
+          "question": "Enqueue A, B, C, then dequeue twice.",
+          "answer": "A followed by B."
+        },
+        {
+          "question": "What does a deque permit?",
+          "answer": "Adding and removing elements at both ends."
+        },
+        {
+          "question": "Explain why a map is suitable for lookup by identifier.",
+          "answer": "A key identifies an associated value or record."
+        },
+        {
+          "question": "How does a set treat a repeated member?",
+          "answer": "Membership does not gain another distinct element."
+        },
+        {
+          "question": "What is a hash collision?",
+          "answer": "Distinct keys map to the same hash or candidate storage position and must be distinguished correctly."
+        },
+        {
+          "question": "State the height convention for a tree with only its root.",
+          "answer": "Under edge-count convention the height is zero."
+        },
+        {
+          "question": "In a graph A connects to B and C, B to D. Give breadth-first order with alphabetical neighbors.",
+          "answer": "A, B, C, D."
+        },
+        {
+          "question": "Explain why a graph traversal may need a visited set.",
+          "answer": "To avoid redundant exploration and repeated cycling."
+        },
+        {
+          "question": "Why is insertion after a known linked node different from insertion at an arbitrary index?",
+          "answer": "Relinking may be constant time, but locating the node may require traversal."
+        },
+        {
+          "question": "Explain amortized constant append cost.",
+          "answer": "Some appends resize and copy elements, but geometric growth bounds total work across many appends."
+        },
+        {
+          "question": "Select structures to process urgent work and look it up by identifier.",
+          "answer": "A priority queue for selection and a map for lookup, with coordinated updates."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What describes the behavior of an abstract data type?",
+      "options": [
+        "Its operation contract",
+        "Its screen color",
+        "A network password",
+        "A particular memory address only"
+      ],
+      "correct": 0,
+      "explanation": "An ADT specifies observable operations."
+    },
+    {
+      "question": "What is the logical size of an array with four active elements and eight slots?",
+      "options": [
+        "Eight",
+        "Four",
+        "Twelve",
+        "Zero"
+      ],
+      "correct": 1,
+      "explanation": "Size counts active elements."
+    },
+    {
+      "question": "Which operation observes a stack's top without removing it?",
+      "options": [
+        "Dequeue",
+        "Traverse",
+        "Peek",
+        "Rehash"
+      ],
+      "correct": 2,
+      "explanation": "Peek reads the top value."
+    },
+    {
+      "question": "Which rule defines a conventional queue?",
+      "options": [
+        "Last-in, first-out",
+        "Smallest key always first",
+        "Arbitrary order",
+        "First-in, first-out"
+      ],
+      "correct": 3,
+      "explanation": "Ordinary queues preserve arrival order."
+    },
+    {
+      "question": "What structure associates keys with values?",
+      "options": [
+        "Map",
+        "Plain scalar",
+        "Unweighted edge",
+        "Stack alone"
+      ],
+      "correct": 0,
+      "explanation": "Maps maintain key-value associations."
+    },
+    {
+      "question": "What does a hash collision require?",
+      "options": [
+        "Immediate deletion of all keys",
+        "Resolution and correct key comparison",
+        "Guaranteed constant elapsed time",
+        "A sorted tree always"
+      ],
+      "correct": 1,
+      "explanation": "Collision handling preserves distinct associations."
+    },
+    {
+      "question": "Which structure is natural for breadth-first traversal?",
+      "options": [
+        "Single scalar",
+        "Unrelated report",
+        "Queue",
+        "Sorted invoice"
+      ],
+      "correct": 2,
+      "explanation": "It processes discovered vertices in order."
+    },
+    {
+      "question": "What does an invariant describe?",
+      "options": [
+        "A randomly selected input",
+        "A hardware brand",
+        "An unrelated output",
+        "A condition maintained in valid states"
+      ],
+      "correct": 3,
+      "explanation": "Invariants express structural correctness."
+    },
+    {
+      "question": "What is common worst-case cost of unsorted sequential search?",
+      "options": [
+        "O(n)",
+        "O(1) always",
+        "O(0)",
+        "O(log n) always"
+      ],
+      "correct": 0,
+      "explanation": "Every item may need inspection."
+    },
+    {
+      "question": "Why distinguish amortized from worst-case append cost?",
+      "options": [
+        "Every append must copy the same number",
+        "Occasional resize may be costly despite low overall sequence cost",
+        "They measure identical guarantees",
+        "Capacity never changes"
+      ],
+      "correct": 1,
+      "explanation": "Amortized analysis accounts for the sequence."
+    }
+  ],
+  "summary": [
+    "An ADT expresses behavior, while an implementation determines representation and trade-offs.",
+    "Invariants, contracts and precise terminology support reliable operation analysis.",
+    "Choose representations using expected operations, complexity assumptions and boundary tests."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Choose a structure by its operations",
+      "lang": "en-US",
+      "transcript": "Hello! Imagine a program receives three support requests, named A, B and C. If you want the earliest request first, which structure would you select? A normal queue. Enqueue the requests in arrival order and dequeue A first. Now imagine a different problem: undoing the most recent editing action. A stack fits because the latest action should be removed first. Push A, B and C, then pop C. Same values, different required behavior. That is the idea behind an abstract data type: it describes the operations and their meaning without insisting on one internal representation. Here's a question. If a request has a unique identifier and you need to find its details quickly, should you necessarily search the entire queue from the beginning? Pause. A map can associate each identifier with its record. You may still use a queue to preserve processing order, provided you coordinate changes in the two collections. A common mistake is treating the words array and stack as interchangeable. An array can implement a stack, but an array itself does not automatically enforce stack behavior. Also, cost claims require assumptions: finding a linked node is not the same as inserting after one you already have. Remember to define the operation, choose a representation, write down the invariant and test both ordinary and boundary cases.",
+      "src": "audio/computer-science-013-01.mp3"
+    }
+  ]
+}

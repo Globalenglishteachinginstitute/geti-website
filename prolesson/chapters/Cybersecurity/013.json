@@ -1,0 +1,385 @@
+{
+  "title": "Network Security — Core Concepts and Terminology",
+  "subtitle": "A defensive vocabulary for understanding network boundaries, access, protection and visibility",
+  "objectives": [
+    "Distinguish network assets, protocols, endpoints, zones, flows and trust boundaries.",
+    "Explain the roles and limitations of firewalls, segmentation, encryption and access decisions.",
+    "Interpret basic defensive telemetry without confusing an alert with a confirmed incident.",
+    "Evaluate a hypothetical network design using least privilege, verification and safe change procedures."
+  ],
+  "sections": [
+    {
+      "heading": "Networks and the defensive problem",
+      "paragraphs": [
+        "A computer network connects devices and services so that they can exchange information. A school, office or public service might use a network to access learning materials, printers, shared applications and external websites. Useful communication also creates security responsibilities: information should reach the intended service, only authorized parties should perform restricted actions, and essential systems should remain available for legitimate use. Network security concerns the coordinated practices and controls that protect these communications and resources.",
+        "An endpoint is a device or system involved at an end of communication, such as a workstation, server or managed mobile device. A network interface enables a device to connect to a network. A protocol defines rules for exchanging information; different protocols serve different functions. A packet carries a portion of network communication with information needed for delivery and processing. A flow describes related traffic between communicating endpoints under a defined observation scheme. These terms help teams describe permitted and observed communication without relying on vague statements such as the internet is secure.",
+        "An asset is something of value that warrants protection. A service may expose a resource for authorized use, such as a learning portal. Exposure describes the extent to which a resource can be reached or interacted with. Exposure is not necessarily a vulnerability: a public website is intentionally reachable, but its administrative functions should not become public simply because its learning pages are accessible. A vulnerability is a weakness that can contribute to an adverse outcome; a threat describes a circumstance or actor with potential to cause harm. Risk considers possible consequences and likelihood under the actual conditions. Controls reduce or manage risk but do not eliminate every uncertainty."
+      ]
+    },
+    {
+      "heading": "Network terms and relationships",
+      "paragraphs": [
+        "A network address is not an authenticated identity. Devices can move between networks, be reassigned addresses or share addresses through intermediary mechanisms. A port is not proof of the application or its legitimacy. A permitted connection is evidence only that a relevant traffic policy allowed it, not that the request is authorized at the application level. Defenders should combine network controls with device security, service authentication and authorization.",
+        "A topology describes the arrangement and relationships of network components. A logical diagram can show which groups communicate, while a physical diagram may describe connections, equipment and locations. A data flow diagram emphasizes where information moves and crosses boundaries. For security review, identify resources, legitimate communication needs and applicable restrictions rather than assuming the visible layout alone defines protection."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Term",
+            "Defensive meaning",
+            "Application"
+          ],
+          "rows": [
+            [
+              "Endpoint",
+              "System that participates in communication",
+              "A managed teacher workstation."
+            ],
+            [
+              "Service",
+              "Function offered by a system",
+              "Online document library."
+            ],
+            [
+              "Protocol",
+              "Agreed communication rules",
+              "HTTPS provides web communication using TLS."
+            ],
+            [
+              "Network address",
+              "Identifier used for delivery within a networking scheme",
+              "An IP address used to reach a service."
+            ],
+            [
+              "Port",
+              "Transport-level service identifier in protocols such as TCP or UDP",
+              "A destination port is one factor in a traffic policy."
+            ],
+            [
+              "Subnet",
+              "Address range used for network organization and routing",
+              "A staff device address group."
+            ],
+            [
+              "Zone",
+              "Group of systems with related security requirements",
+              "Public service zone and restricted records zone."
+            ],
+            [
+              "Trust boundary",
+              "Point where assumptions or access restrictions change",
+              "Connection from guest access to staff services."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Segmentation and policy enforcement",
+      "paragraphs": [
+        "Segmentation separates a network into zones or groups and controls communication between them. Its purpose is to reduce unnecessary reachability, contain adverse effects and organize policy enforcement. A guest network should not automatically be able to reach sensitive staff systems just because both are connected to the same organization. Separate address ranges or virtual local area networks can support segmentation, but separation alone does not guarantee that communication is blocked or controlled. Routing and enforcement policies determine whether traffic can cross the boundary.",
+        "A firewall applies traffic rules according to its capabilities and configuration. A stateless packet-filtering control can evaluate packet attributes such as addresses, protocol and port. A stateful firewall also tracks relevant connection state, allowing decisions based on whether traffic is related to an established or permitted connection. An application-aware control may consider additional information about application traffic, subject to its design and visibility. No firewall automatically guarantees that every allowed request is harmless. A permitted service can still contain a weakness or misuse valid credentials.",
+        "An access control list, or ACL, is an ordered or otherwise structured set of permissions or restrictions, depending on the system. Rules should reflect documented needs rather than merely making all communication possible. A default-deny policy rejects traffic not explicitly permitted by the applicable rule set. This approach supports least privilege, but changes require careful planning to avoid disrupting legitimate services. Administrators should verify dependencies and have an approved recovery procedure before modifying production access.",
+        "A perimeter is a boundary around part of an environment. Traditionally, network controls often concentrated on the distinction between internal and external traffic. Modern environments can include remote work, cloud services, service-to-service communication and devices with different trust levels. Security cannot rely solely on a location being inside a perimeter. Zero trust is a set of design principles that avoids automatically trusting a request solely because of network location or ownership, and instead makes access decisions based on appropriate evidence and policy. It does not mean that organizations eliminate all trust relationships or purchase one product that solves every access problem.",
+        "Defense in depth uses multiple complementary controls. In a learning portal, encrypted communication can help protect data in transit; authentication establishes the relevant subject; authorization restricts which content and actions are available; segmentation limits unnecessary network paths; monitoring provides evidence of selected events; and tested recovery helps restore service after disruption. Each component addresses different aspects of risk. Combining them reduces dependence on one perfect barrier."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Control",
+            "Primary purpose",
+            "What it does not establish by itself"
+          ],
+          "rows": [
+            [
+              "Segmentation",
+              "Restrict unnecessary communication among groups",
+              "That every permitted application request is safe."
+            ],
+            [
+              "Firewall",
+              "Enforce network traffic policy",
+              "That the user is authorized to perform all actions."
+            ],
+            [
+              "ACL",
+              "Define permitted or prohibited operations or traffic",
+              "That the policy is complete or correctly implemented."
+            ],
+            [
+              "Service authorization",
+              "Determine allowed actions for a subject",
+              "That the endpoint is free from compromise."
+            ],
+            [
+              "Secure configuration",
+              "Reduce avoidable exposure and unsafe defaults",
+              "That no future vulnerability will arise."
+            ],
+            [
+              "Redundancy and recovery",
+              "Reduce disruption and enable restoration",
+              "That data confidentiality is automatically protected."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Authentication, authorization and protection in transit",
+      "paragraphs": [
+        "Authentication is the process of establishing a claim about identity using appropriate evidence. Authorization determines what an authenticated subject, or other relevant entity, is permitted to do. These decisions should be distinguished. A student authorized to read course material should not necessarily be authorized to modify another student's record. An authenticated administrator may need different privileges for routine work and specialized maintenance. The principle of least privilege grants only the access needed for legitimate responsibilities, subject to appropriate review.",
+        "Multi-factor authentication uses evidence from more than one authentication factor category, such as something known and something possessed. Two passwords are not necessarily two distinct factor categories. Multi-factor methods differ in their resistance to phishing and other threats, so selection should follow current organizational standards. The goal is to strengthen identity assurance, not to transfer secrets to an agent or expose temporary verification information. Legitimate support should use approved procedures and should never encourage disclosure of account passwords or authentication codes.",
+        "Encryption transforms readable data into protected form using cryptographic methods and keys. Transport Layer Security, or TLS, can protect confidentiality and integrity of communication and provide authentication as configured. HTTPS uses TLS for web traffic. If certificate validation fails, the correct defensive practice is to follow the approved resolution process rather than instruct users to ignore warnings. Encryption protects traffic within its actual security boundaries. It does not guarantee the truth of information sent by an authorized service or protect plaintext after it has been received by a compromised device.",
+        "A virtual private network, or VPN, provides protected connectivity over another network under its design and configuration. It can be useful for approved remote access, but connecting through a VPN should not automatically authorize unrestricted access to internal resources. Devices, identities and allowed services still need appropriate controls. Likewise, a private IP address is not proof of safety. Assess the actual access architecture and data flow."
+      ]
+    },
+    {
+      "heading": "Observation, monitoring and response terminology",
+      "paragraphs": [
+        "A log records an event or observation produced by a system. Telemetry is information collected about system operation or communication, which may include counters, logs, health indicators and flow summaries. Monitoring observes relevant signals over time. An alert is a notification that a rule, threshold or other detection mechanism identified an event requiring attention. A confirmed incident is a security event or series of events assessed according to the organization's criteria as requiring incident handling. The distinction matters because alerts may be inaccurate, incomplete or harmless.",
+        "Intrusion detection systems can identify selected patterns requiring investigation, while intrusion prevention systems may also take configured actions to block certain traffic. Their behavior depends on visibility, rules, configuration and the environment. Even a highly capable detection system can miss events or produce false positives. A false positive is an observation incorrectly classified as a relevant event; a false negative occurs when the detection mechanism fails to identify an event it was intended to detect. Analysts should consider the evidence and context before drawing conclusions.",
+        "Consider an approved service receiving more connection attempts than usual after a public announcement. A monitoring system might raise an alert because the traffic exceeds its normal range. The increase could reflect legitimate demand or an adverse event. Analysts can compare service health indicators, approved event schedules and relevant telemetry using authorized tools and privacy safeguards. They should not classify all users as malicious on the basis of volume alone. Escalate evidence through the established incident response process when appropriate.",
+        "Monitoring itself requires responsible design. Collect information for defined security purposes, limit access according to roles, follow retention requirements, and avoid unnecessary secret or personal data collection. Logs can contain sensitive identifiers, so use approved access and storage procedures. Tests in an educational context should use fictional observations or an explicitly authorized isolated environment. Do not investigate third-party networks or intercept actual users' communications without authority."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Signal or term",
+            "What it tells the defender",
+            "Caution"
+          ],
+          "rows": [
+            [
+              "Traffic flow summary",
+              "Which communication was observed under defined collection conditions",
+              "It may not show the contents or legitimacy of a request."
+            ],
+            [
+              "Authentication event",
+              "An identity-related attempt or outcome as recorded",
+              "A successful login does not authorize every action."
+            ],
+            [
+              "Firewall denial",
+              "A traffic policy rejected a particular communication",
+              "A denial is not automatically evidence of an attack."
+            ],
+            [
+              "Alert",
+              "A detection condition matched",
+              "Investigate before declaring a confirmed incident."
+            ],
+            [
+              "Availability indicator",
+              "Whether a service appears reachable or responsive",
+              "Reachability does not prove confidentiality or correctness."
+            ],
+            [
+              "Incident record",
+              "Documented assessment and response status",
+              "Preserve evidence and avoid unsupported attributions."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Worked defensive design review",
+      "paragraphs": [
+        "Imagine a small training center operating four groups of resources: public lesson pages, staff workstations, restricted administration systems and guest internet access. The center wants people to read public lessons without providing unrestricted access to staff data. Begin with a simple conceptual policy rather than configuration commands. Guests may reach approved public services and external sites subject to the organization's policy; they do not need direct access to restricted administration systems. Staff may use approved applications according to their roles. Management functions should be restricted to authorized administrators using approved devices and access procedures.",
+        "The public lesson application may need to obtain published content from a supporting service. Determine the exact authorized dependency, restrict communication accordingly, and establish application-level authorization. Do not assume that the supporting service should be reachable from all network zones. If the organization introduces remote access, review what resources remote workers actually need and apply appropriate verification. A connection arising from an approved remote access system is not a reason to remove all internal restrictions.",
+        "The design review should include recovery and availability. A policy that blocks an essential service dependency may create disruption even when it appears restrictive. List permitted flows and their business reasons, identify responsible owners, test changes in a suitable environment and plan a rollback. Verify both permitted and prohibited communication using approved methods. A successful public-page access test alone cannot demonstrate that administration data remains protected; a separate access restriction check is needed.",
+        "After deploying an authorized change, compare observations to intended policy. If many denied events appear from a legitimate application, investigate whether a dependency was omitted rather than immediately granting unrestricted access. Confirm the necessary flow, document the reason and adjust through the defined change process. If a suspicious pattern emerges, preserve relevant evidence and involve the appropriate response team. Good defensive practice is a cycle of documenting, controlling, verifying and improving."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Distinguish an endpoint from a protocol.",
+          "answer": "An endpoint participates in communication; a protocol defines rules for exchange."
+        },
+        {
+          "question": "Why is a network address not an identity proof?",
+          "answer": "Addresses can be reassigned, shared or otherwise unrelated to an authenticated subject."
+        },
+        {
+          "question": "Explain the purpose of segmentation.",
+          "answer": "Restrict unnecessary communication between groups and reduce the spread of adverse effects."
+        },
+        {
+          "question": "A guest network has a separate address range. Does it necessarily block staff access?",
+          "answer": "No; routing and enforcement policies also matter."
+        },
+        {
+          "question": "What is the difference between stateless and stateful filtering?",
+          "answer": "Stateful filtering tracks relevant connection state in addition to packet attributes."
+        },
+        {
+          "question": "Describe default deny.",
+          "answer": "Traffic not explicitly permitted by the applicable policy is rejected."
+        },
+        {
+          "question": "Distinguish authentication from authorization.",
+          "answer": "Authentication establishes identity-related claims; authorization determines allowed actions."
+        },
+        {
+          "question": "Why does a permitted firewall connection not guarantee safety?",
+          "answer": "Application vulnerabilities, misuse and unauthorized actions may still occur."
+        },
+        {
+          "question": "Give one limitation of encryption in transit.",
+          "answer": "It does not automatically protect plaintext on a compromised endpoint."
+        },
+        {
+          "question": "Explain why VPN connectivity should not grant universal access.",
+          "answer": "Identities, devices, resources and actions need appropriate restrictions."
+        },
+        {
+          "question": "A traffic alert appears during a planned public announcement. What is the appropriate interpretation?",
+          "answer": "Investigate context and relevant telemetry; the alert alone does not confirm an incident."
+        },
+        {
+          "question": "Define a false negative.",
+          "answer": "A detection mechanism fails to identify an event it was intended to detect."
+        },
+        {
+          "question": "Suggest two checks for a new learning portal policy.",
+          "answer": "Confirm permitted public access and verify that restricted administrative resources are not available to unauthorized users."
+        },
+        {
+          "question": "Why document permitted flows and their reasons?",
+          "answer": "To support least privilege, maintenance, accountability and safe change review."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What does a trust boundary describe?",
+      "options": [
+        "A point where access assumptions or restrictions change",
+        "A secret password",
+        "A storage capacity",
+        "A guaranteed safe computer"
+      ],
+      "correct": 0,
+      "explanation": "It identifies a transition requiring security consideration."
+    },
+    {
+      "question": "What is network segmentation intended to do?",
+      "options": [
+        "Make all services public",
+        "Limit unnecessary connectivity between groups",
+        "Remove authorization",
+        "Guarantee no disruption"
+      ],
+      "correct": 1,
+      "explanation": "Segmentation organizes and restricts reachability."
+    },
+    {
+      "question": "Which control tracks relevant connection state?",
+      "options": [
+        "Printed policy alone",
+        "Static list of employee names",
+        "Stateful firewall",
+        "Text editor"
+      ],
+      "correct": 2,
+      "explanation": "Stateful filtering considers established communication state."
+    },
+    {
+      "question": "What does default deny mean?",
+      "options": [
+        "Grant all access",
+        "Approve all updates automatically",
+        "Ignore network policy",
+        "Reject traffic not explicitly allowed"
+      ],
+      "correct": 3,
+      "explanation": "Permitted communication should reflect documented needs."
+    },
+    {
+      "question": "What does authorization determine?",
+      "options": [
+        "Which actions a subject may perform",
+        "The color of a router",
+        "Whether a date is correct",
+        "An exact traffic count"
+      ],
+      "correct": 0,
+      "explanation": "Authorization restricts operations."
+    },
+    {
+      "question": "Which is a limitation of TLS?",
+      "options": [
+        "It can never protect data",
+        "It does not ensure endpoint safety after receipt",
+        "It necessarily makes every message public",
+        "It removes passwords automatically"
+      ],
+      "correct": 1,
+      "explanation": "Transport protection has defined boundaries."
+    },
+    {
+      "question": "What is a security alert?",
+      "options": [
+        "Proof of the identity of an attacker",
+        "A guaranteed service failure",
+        "A notification of a detected condition",
+        "Authorization to investigate unrelated systems"
+      ],
+      "correct": 2,
+      "explanation": "Additional assessment is required."
+    },
+    {
+      "question": "Which describes zero trust design?",
+      "options": [
+        "Trust all internal devices permanently",
+        "Remove every business service",
+        "Use a VPN as sole authorization",
+        "Avoid implicit access based only on network location"
+      ],
+      "correct": 3,
+      "explanation": "Decisions use relevant verification and policy."
+    },
+    {
+      "question": "What is a false positive?",
+      "options": [
+        "An event incorrectly classified as a target event",
+        "A missed target event",
+        "An approved change",
+        "A confirmed backup"
+      ],
+      "correct": 0,
+      "explanation": "The detection produces an incorrect positive classification."
+    },
+    {
+      "question": "Which is an appropriate defensive change practice?",
+      "options": [
+        "Open every path to avoid any troubleshooting",
+        "Document needs, test authorized changes and prepare recovery",
+        "Ignore service dependencies",
+        "Collect unrelated secrets"
+      ],
+      "correct": 1,
+      "explanation": "Controlled change supports availability and security."
+    }
+  ],
+  "summary": [
+    "Network security protects communication and resources through coordinated, complementary controls.",
+    "Describe assets, zones, legitimate flows and access decisions before selecting enforcement.",
+    "Evaluate telemetry cautiously and use authorized testing, change control and recovery procedures."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Separate reachability from authorization",
+      "lang": "en-US",
+      "transcript": "Hello! Picture a training center with a public lesson service and a restricted staff records service. Both are connected to a network, but visitors only need the lesson pages. We need to decide which communication is necessary. Segmentation can separate the public and restricted resources, while traffic rules limit connections between them. Now here's the key distinction. Suppose a visitor can connect to the lesson website. Does that mean they should be allowed to edit staff records? Pause and think. No. Network reachability describes whether communication can occur; authorization determines what actions an identity is allowed to perform. We also need secure application behavior and appropriate identity checks. Encryption protects communication in transit within its intended boundaries, but it cannot guarantee that an endpoint is trustworthy. Another common mistake is seeing a monitoring alert and immediately declaring an incident. An increase in traffic might be expected during a public announcement. Check the context and relevant evidence through authorized procedures. When a policy change is proposed, document the legitimate flow, test its intended behavior and plan how to restore service if something goes wrong. Remember that a restrictive rule is only useful if it protects the intended resources while still permitting necessary activity. Use multiple complementary controls, clear responsibilities and careful verification instead of assuming that one firewall or one login solves every problem.",
+      "src": "audio/cybersecurity-013-01.mp3"
+    }
+  ]
+}

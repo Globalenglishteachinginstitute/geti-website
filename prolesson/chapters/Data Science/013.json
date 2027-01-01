@@ -1,0 +1,450 @@
+{
+  "title": "Data Cleaning — Core Concepts and Terminology",
+  "subtitle": "Identifying, correcting and documenting data quality issues before analysis",
+  "objectives": [
+    "Distinguish data profiling, validation, correction, transformation and imputation.",
+    "Interpret missing values, duplicates, inconsistent formats and outliers in context.",
+    "Apply documented cleaning rules to a small fictional dataset and reconcile row counts.",
+    "Prevent data leakage and preserve reproducibility, privacy and original evidence."
+  ],
+  "sections": [
+    {
+      "heading": "Cleaning starts with meaning",
+      "paragraphs": [
+        "Data cleaning is the process of identifying and addressing problems that prevent data from being used appropriately for a defined purpose. A dataset may contain values that cannot be interpreted, duplicate representations of the same entity, inconsistent units or entries that violate expected relationships. The goal is not to make the data look tidy at any cost. It is to improve fitness for a specific analysis while preserving valid variation, uncertainty and traceability of decisions.",
+        "Consider a dataset used to estimate average delivery duration. One row records fifteen minutes, another records one hour, and a third contains a missing value. A naïve calculation might treat the recorded numbers fifteen and one as comparable, producing an incorrect average. The analyst must first understand units and convert the valid values into a common unit. One hour becomes sixty minutes. The average of the two available comparable measurements is then thirty-seven and a half minutes. The missing measurement is not automatically zero; its treatment depends on what it means and how the result will be used.",
+        "A dataset can be syntactically tidy but substantively incorrect. A date in an accepted format can still refer to the wrong event. An email-like string can be well formed but may not belong to the relevant person. Data cleaning should distinguish checks of representation from checks of real-world validity. When the source cannot establish what a value should be, record uncertainty rather than inventing a replacement."
+      ]
+    },
+    {
+      "heading": "Quality dimensions and working vocabulary",
+      "paragraphs": [
+        "These dimensions are related but not interchangeable. A nonmissing field is complete for that item, yet it can still be inaccurate. A fully populated table may contain many duplicated records. A consistent format improves interpretation but does not prove that entries are correct. Define rules with relevant domain experts, documentation or reliable reference sources. Avoid applying constraints that exclude genuine cases solely because they are unfamiliar.",
+        "A schema identifies the expected structure of the data, including column names, types, permitted values or relationships where relevant. A validation rule checks whether a record satisfies a specified condition. For instance, a shipment-level table might require a shipment identifier, an expected date and a valid status value. A constraint may be explicit in a database, or it may be implemented in a processing pipeline. Data profiling observes patterns before deciding how to treat them; validation compares those patterns and values against stated expectations."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Term",
+            "Working meaning",
+            "Example"
+          ],
+          "rows": [
+            [
+              "Completeness",
+              "Extent to which required values or records are present",
+              "Some delivery durations were not recorded."
+            ],
+            [
+              "Validity",
+              "Whether values satisfy specified rules or constraints",
+              "Duration is a nonnegative numerical quantity."
+            ],
+            [
+              "Consistency",
+              "Compatibility among related values or representations",
+              "All durations are expressed in minutes."
+            ],
+            [
+              "Uniqueness",
+              "Whether designated entities or event records are represented appropriately",
+              "Each shipment identifier should appear once in a shipment-level table."
+            ],
+            [
+              "Accuracy",
+              "Correspondence with actual or trusted reference information",
+              "Recorded completion date matches verified operational record."
+            ],
+            [
+              "Timeliness",
+              "Suitability of data currency for its intended purpose",
+              "Current status report uses the latest authorized update."
+            ],
+            [
+              "Provenance",
+              "Information about origin and processing history",
+              "File source, collection date and transformation version."
+            ],
+            [
+              "Data profile",
+              "A summary of observed characteristics",
+              "Counts, ranges, formats, missingness and distinct values by column."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Missing values and incomplete records",
+      "paragraphs": [
+        "Missingness occurs when an expected value is unavailable. Distinguish absence from zero, not applicable, unknown, censored and deliberately withheld. For example, zero packages returned is an observed count, whereas no recorded return count is missing information. A delivery completion time may be not applicable when delivery has not yet occurred. If a dataset represents these states with identical blank cells, the analyst may need a status field or a documented convention to interpret them correctly.",
+        "Missing values may be marked with empty strings, special symbols, null objects or other sentinels. Do not automatically treat a numerical value such as minus one as missing unless the data specification establishes that meaning. Converting all empty cells to zero can produce biased summaries or misleading model inputs. Ensure that special values are recognized consistently and preserved as appropriate.",
+        "Imputation replaces missing values using a specified method, such as a median calculated from relevant available data or a model-based estimate. An imputed value is not an observed measurement. Whether imputation is appropriate depends on the purpose, the missingness process and the analytical method. For example, replacing all missing delivery durations with the overall median may underestimate variability and obscure problems in a group where durations are often missing. Report the number of imputations and consider their impact on the conclusions.",
+        "The terms missing completely at random, missing at random and missing not at random describe theoretical relationships between missingness and available or unavailable information. They are not labels that can always be proven from an incomplete table. Missing completely at random means the missingness process does not depend on the relevant observed or unobserved values under the model. Missing at random means the dependence can be accounted for by observed information under the assumed model. Missing not at random means that dependence on unobserved information remains after considering observed variables. These distinctions help evaluate whether particular methods are reasonable; they do not automatically determine a universal correction."
+      ]
+    },
+    {
+      "heading": "Duplicate records, formats and identity",
+      "paragraphs": [
+        "A duplicate row is a repeated representation under a chosen comparison rule. An exact duplicate contains identical relevant fields. A logical duplicate may represent the same entity or event despite differences in spelling, formatting or recorded attributes. Deduplication depends on the unit of analysis. A customer may legitimately appear in several transaction records if each row represents a different purchase. Removing records merely because they share a customer identifier would destroy valid transaction information.",
+        "A primary key is a column or combination of columns designated to uniquely identify a record in a table. A shipment table might use a unique shipment identifier, while a shipment event table might require shipment identifier plus event sequence. Before deleting duplicates, confirm the intended key and distinguish repeated submissions from valid repeated activity. Where conflicting records share a key, use documented source priorities, version information or appropriate review to resolve the issue. Do not silently keep the row that happens to appear first when that choice changes substantive meaning.",
+        "Standardization makes representations consistent, such as converting equivalent durations into minutes or normalizing a permitted category to its canonical spelling. Parsing interprets text or another representation as a structured value. For example, a date string may be parsed into a date type when its format is known. A value written as 03/04/2026 is ambiguous without knowing whether the source follows day-month or month-day order. Never silently guess the intended date when both interpretations are possible. Refer to source metadata or mark the value for review.",
+        "Type conversion changes a value's representation, such as converting a numerical string to a number. Some identifiers should remain strings even when composed of digits. A product identifier 0042 may be distinct in the business system and should not necessarily become 42. Category mapping translates labels according to defined equivalences. Unrecognized categories should be investigated rather than forced into an existing class. Distinguish consistent correction from inappropriate simplification of genuine variation."
+      ]
+    },
+    {
+      "heading": "Outliers, anomalies and range checks",
+      "paragraphs": [
+        "An outlier is an observation unusually distant from other observations under a stated method or distribution. An anomaly may refer to an unexpected or unusual pattern that warrants investigation. Neither term automatically means an error. A delivery lasting one hundred eighty minutes might be unusually long but entirely genuine. A duration of negative twenty minutes is more likely to violate the intended definition unless the field represents a signed deviation rather than elapsed time.",
+        "A range check tests whether a value lies within a justified permitted interval. A domain check verifies that a categorical value belongs to an expected set. A cross-field check tests logical relationships among fields, such as ensuring a completion date does not precede a start date in an ordinary event timeline. These checks flag records requiring review. The response may be correction using source evidence, exclusion for a particular analysis, retaining a verified unusual observation, or marking the value unresolved.",
+        "For an illustrative sample of five valid delivery durations, ten, twelve, fifteen, eighteen and ninety minutes, the mean is twenty-nine minutes because the sum is one hundred forty-five divided by five. The median is fifteen minutes. The large observation affects the mean considerably. Removing ninety solely to make the mean closer to the median would be unjustified if the observation is genuine. A responsible analysis may report both measures, review the unusual record and explain whether and why any sensitivity analysis excludes it."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Issue type",
+            "Diagnostic question",
+            "Possible action"
+          ],
+          "rows": [
+            [
+              "Missing",
+              "Is the value absent, unknown or not applicable?",
+              "Preserve the distinction and decide how to analyze it."
+            ],
+            [
+              "Duplicate",
+              "Does this row represent the same event or another valid event?",
+              "Verify the key and deduplicate only when justified."
+            ],
+            [
+              "Inconsistent unit",
+              "Are quantities recorded in comparable units?",
+              "Convert using the documented unit relationship."
+            ],
+            [
+              "Invalid category",
+              "Is the value an allowed label or an unrecognized genuine case?",
+              "Map documented equivalents or review."
+            ],
+            [
+              "Ambiguous date",
+              "Is the source's date convention known?",
+              "Parse under the confirmed convention or flag."
+            ],
+            [
+              "Outlier",
+              "Is the unusual value valid or an error?",
+              "Investigate evidence, retain valid observations and record decisions."
+            ],
+            [
+              "Cross-field conflict",
+              "Do related values agree logically?",
+              "Review the source and correct only when supported."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Worked cleaning example",
+      "paragraphs": [
+        "A fictional organization records completed shipment durations for internal planning. The table below represents six raw rows, where identifier is intended to be unique per completed shipment. The source team confirms that the repeated S02 row is a duplicate submission, that hour values may be converted to minutes, and that the negative duration has no valid interpretation. It cannot establish the missing or invalid durations from other records.",
+        "First, retain the raw data as a protected source snapshot. Define the target output: one row per shipment, standard duration in minutes, status category Complete, and a quality flag. Normalize documented equivalent status labels, convert one hour to sixty minutes, then identify the repeated submission according to the confirmed identifier and matching details. Remove the redundant row from the analysis view while retaining a record of the decision. The row count decreases from six to five.",
+        "Next, distinguish the invalid negative duration from the missing duration. Mark both as unavailable for the duration calculation, with different flags. Retain the shipment identifiers because the shipments themselves are still valid records. No replacement measurement is fabricated. The resulting table contains five shipment rows and three usable durations.",
+        "The available-case mean for duration is (30 + 60 + 45) divided by three, or forty-five minutes. The denominator is three usable measurements, not five unique shipments and not six raw rows. The analyst should report that two of five distinct shipments have no usable duration, or forty percent. The calculated mean describes only the observed usable durations and may not represent all shipments if missingness or invalid records are systematically related to actual duration.",
+        "A quality report should reconcile counts and document effects: six raw rows, one confirmed duplicate removed, five unique shipment rows, one originally missing duration, one invalid unresolved duration and three usable measurements. A separate record of the original negative value and reason for flagging supports later verification, with access limited to appropriate users. If the source subsequently supplies verified measurements, a documented update may change the analysis view and its statistics."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Raw row",
+            "Shipment ID",
+            "Recorded duration",
+            "Unit",
+            "Status"
+          ],
+          "rows": [
+            [
+              "1",
+              "S01",
+              "30",
+              "minutes",
+              "Complete"
+            ],
+            [
+              "2",
+              "S02",
+              "1",
+              "hour",
+              "complete"
+            ],
+            [
+              "3",
+              "S02",
+              "1",
+              "hour",
+              "complete"
+            ],
+            [
+              "4",
+              "S03",
+              "blank",
+              "minutes",
+              "Complete"
+            ],
+            [
+              "5",
+              "S04",
+              "-5",
+              "minutes",
+              "Complete"
+            ],
+            [
+              "6",
+              "S05",
+              "45",
+              "minutes",
+              "Complete"
+            ]
+          ]
+        },
+        {
+          "headers": [
+            "Shipment ID",
+            "Duration in minutes",
+            "Quality flag"
+          ],
+          "rows": [
+            [
+              "S01",
+              "30",
+              "Valid observed"
+            ],
+            [
+              "S02",
+              "60",
+              "Converted from hours; duplicate submission removed"
+            ],
+            [
+              "S03",
+              "unavailable",
+              "Missing measurement"
+            ],
+            [
+              "S04",
+              "unavailable",
+              "Invalid negative duration; source unresolved"
+            ],
+            [
+              "S05",
+              "45",
+              "Valid observed"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Reproducibility and leakage prevention",
+      "paragraphs": [
+        "Reproducibility means that a documented transformation process can produce consistent results from the same inputs and conditions. Instead of repeatedly editing a spreadsheet by hand without recording changes, use a traceable set of operations or a well-documented workflow. Preserve input versions, validation rules, counts before and after transformations, assumptions and any unresolved exceptions. Where reference data is required, record which version was used. Restrict access and avoid retaining personal information beyond legitimate requirements.",
+        "Data leakage occurs when information that would not actually be available at the intended prediction time enters model training or evaluation. Cleaning and preprocessing can create leakage when parameters are learned from all observations before a train-test split. For instance, a median used to impute missing predictor values should generally be fitted using the training partition and applied unchanged to the evaluation partition, rather than calculated from the combined data. This preserves the intended independence of evaluation. The same principle applies to scaling and many other learned transformations.",
+        "Splitting must reflect the data structure and prediction task. If repeated rows from the same transaction appear in both training and evaluation sets, apparently high performance may reflect near-duplicate information rather than generalization. When observations are related by entity or time, an appropriate grouped or temporal split may be needed. Decide the unit and boundary of evaluation before creating potentially leaky features or estimating preprocessing parameters. Deterministic parsing rules based on known source documentation can be applied consistently, but learned parameters must respect the chosen evaluation boundaries.",
+        "Data cleaning decisions can influence who is represented in a dataset and which errors are visible. Dropping every incomplete record may disproportionately exclude a group with less reliable data collection. Inspect quality issue rates across relevant groups when appropriate without disclosing individual information unnecessarily. Report uncertainties and limitations rather than claiming that a cleaned dataset is perfectly accurate. A valid cleaning pipeline can improve usability while still leaving meaningful limitations for later analysis."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Distinguish completeness and accuracy.",
+          "answer": "Completeness concerns presence of expected data; accuracy concerns correspondence to a trusted or actual value."
+        },
+        {
+          "question": "Why is a blank count not necessarily zero?",
+          "answer": "It may represent absence of measurement rather than an observed count of zero."
+        },
+        {
+          "question": "Define a schema.",
+          "answer": "A description of expected data structure, types and relevant constraints."
+        },
+        {
+          "question": "Convert two hours to minutes.",
+          "answer": "One hundred twenty minutes."
+        },
+        {
+          "question": "Explain why identifier 0042 might remain text.",
+          "answer": "Leading zeros may be meaningful in the identifier specification."
+        },
+        {
+          "question": "A customer has three legitimate purchases. Should two rows be removed as duplicates?",
+          "answer": "No, if the table represents purchases rather than unique customers."
+        },
+        {
+          "question": "What could justify removing an exact repeated shipment record?",
+          "answer": "Evidence that it represents the same shipment event, with a defined unique key."
+        },
+        {
+          "question": "Explain why an unusual eighty-minute delivery might be retained.",
+          "answer": "It may be a valid real-world observation rather than an error."
+        },
+        {
+          "question": "What check tests whether a completion date precedes a start date?",
+          "answer": "A cross-field validation check."
+        },
+        {
+          "question": "Calculate the available mean of thirty, sixty and forty-five.",
+          "answer": "135 divided by 3 equals 45 minutes."
+        },
+        {
+          "question": "Five unique shipments have two unusable durations. What proportion is unusable?",
+          "answer": "Two divided by five equals forty percent."
+        },
+        {
+          "question": "Why preserve a raw snapshot?",
+          "answer": "To support traceability, verification and repeatable processing."
+        },
+        {
+          "question": "Distinguish imputation from observed measurement.",
+          "answer": "Imputation estimates a missing value; it is not original observation."
+        },
+        {
+          "question": "Which partition should determine a model's median imputation parameter?",
+          "answer": "The training partition under the defined evaluation scheme."
+        },
+        {
+          "question": "Explain why a perfectly formatted dataset may still be incorrect.",
+          "answer": "Formatting does not establish accuracy or whether values represent the intended events."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What is the primary purpose of cleaning data?",
+      "options": [
+        "Improve fitness for a defined use while preserving evidence",
+        "Remove every unusual observation",
+        "Fill all blanks with zero",
+        "Hide every limitation"
+      ],
+      "correct": 0,
+      "explanation": "Cleaning addresses identified quality issues."
+    },
+    {
+      "question": "What does data profiling do?",
+      "options": [
+        "Authorizes every correction",
+        "Summarizes observed characteristics and patterns",
+        "Guarantees perfect accuracy",
+        "Deletes all original records"
+      ],
+      "correct": 1,
+      "explanation": "Profiling supports diagnosis."
+    },
+    {
+      "question": "Which is not equivalent to a missing count?",
+      "options": [
+        "Unavailable record",
+        "Unknown value",
+        "Observed zero",
+        "Unrecorded measurement"
+      ],
+      "correct": 2,
+      "explanation": "Zero can be a genuine observation."
+    },
+    {
+      "question": "What defines appropriate deduplication?",
+      "options": [
+        "Remove any shared surname",
+        "Keep the first row always",
+        "Delete every repeated identifier in every table",
+        "Identify the intended observation unit and duplicate rule"
+      ],
+      "correct": 3,
+      "explanation": "Duplicate treatment depends on record meaning."
+    },
+    {
+      "question": "Which is a suitable unit conversion?",
+      "options": [
+        "One hour to sixty minutes",
+        "One identifier to one date",
+        "Every category to zero",
+        "A blank cell to a guaranteed number"
+      ],
+      "correct": 0,
+      "explanation": "Comparable units support valid calculations."
+    },
+    {
+      "question": "What should be done with an ambiguously formatted date?",
+      "options": [
+        "Guess automatically",
+        "Confirm the source convention or flag it",
+        "Remove the entire dataset",
+        "Assume all countries use one format"
+      ],
+      "correct": 1,
+      "explanation": "Ambiguity needs evidence or explicit uncertainty."
+    },
+    {
+      "question": "What does an outlier necessarily establish?",
+      "options": [
+        "The source is fraudulent",
+        "The row is incorrect",
+        "The value is unusual under a defined method, not necessarily wrong",
+        "The observation must be deleted"
+      ],
+      "correct": 2,
+      "explanation": "Unusual values can be genuine."
+    },
+    {
+      "question": "What is the mean of 30, 60 and 45?",
+      "options": [
+        "30",
+        "60",
+        "135",
+        "45"
+      ],
+      "correct": 3,
+      "explanation": "Divide the total of 135 by three."
+    },
+    {
+      "question": "What is a reproducible cleaning practice?",
+      "options": [
+        "Version inputs and document transformations",
+        "Silently overwrite source evidence",
+        "Change rules for each review without recording them",
+        "Remove quality flags"
+      ],
+      "correct": 0,
+      "explanation": "Traceable steps enable verification."
+    },
+    {
+      "question": "Which prevents leakage from learned imputation?",
+      "options": [
+        "Learn the median from the test set alone",
+        "Fit the median on training data and apply it to evaluation data",
+        "Compute using all test targets",
+        "Merge every split before evaluation"
+      ],
+      "correct": 1,
+      "explanation": "Evaluation information must not determine training preprocessing."
+    }
+  ],
+  "summary": [
+    "Cleaning begins with understanding the data's meaning and intended purpose.",
+    "Distinguish missingness, duplicates, inconsistent representations and genuine unusual values.",
+    "Reconcile records, document decisions and protect evaluation independence, privacy and provenance."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Clean data without inventing facts",
+      "lang": "en-US",
+      "transcript": "Hello! Let's imagine a shipment table with three recorded delivery durations: thirty minutes, one hour and forty-five minutes. Before calculating an average, what should we check? The units. Convert one hour to sixty minutes. Now the total is one hundred thirty-five minutes and the average is forty-five minutes. Suppose another row has a blank duration. Should we enter zero because it is convenient? Take a moment to think. No. Zero is a measured value, while the blank may mean that no measurement was recorded. Mark the value as missing and explain how you handle it. Next, suppose you see the same shipment identifier twice. Don't delete it automatically. Ask whether the rows represent duplicate submissions or two different events. The unit of analysis determines the correct rule. A common mistake is making the data look complete by inventing replacements or removing unusual but genuine observations. If you use an estimate to fill a missing value, label it as an estimate. And if you are preparing a prediction model, learn preprocessing parameters on the training data, not on the evaluation observations. Finally, keep a documented record of the source, the rules and the counts before and after cleaning. Remember that a neat table is not our main goal. We want a trustworthy, traceable representation that supports the intended analysis.",
+      "src": "audio/data-science-013-01.mp3"
+    }
+  ]
+}
