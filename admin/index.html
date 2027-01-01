@@ -1787,7 +1787,7 @@ function manualRowsHtml(){
    '<div><label>NATIONALITY</label><input class="manualNationality" maxlength="100" placeholder="Nationality" oninput="manualUpdateCount()"></div>'+
    '<div><label>PROGRAMME</label><select class="manualProgramme" onchange="manualSelectProgramme(this.closest(\'.manual-assessment-row\'))"><option value="">Select programme</option>'+manualProgrammes.map(p=>'<option value="'+esc(p.name)+'">'+esc(p.name)+'</option>').join('')+'</select></div>'+
    '<div class="manualHoursWrap"><label>TRAINING HOURS</label><select class="manualHours" onchange="manualUpdateCount()" disabled><option value="">Select hours</option></select></div>'+
-   '</div><div class="manualSubjects" style="margin:12px 0"></div><div class="form-grid"><div><label>ASSESSMENT RECORD / EVIDENCE REFERENCE</label><input class="manualReference" maxlength="240" placeholder="Reference of verified assessment" oninput="manualUpdateCount()"></div><div style="display:flex;align-items:end;padding-bottom:5px"><label style="display:flex;align-items:center;gap:8px"><input class="manualVerified" type="checkbox" style="width:auto" onchange="manualUpdateCount()"> Confirm verified assessment and authorize issuance</label></div></div>'+
+   '</div><div class="manualSubjects" style="margin:12px 0"></div><div class="form-grid"><div style="display:flex;align-items:end;padding-bottom:5px"><label style="display:flex;align-items:center;gap:8px"><input class="manualVerified" type="checkbox" style="width:auto" onchange="manualUpdateCount()"> Confirm verified assessment and authorize issuance</label></div></div>'+
    '<div class="manualScore" aria-live="polite" style="margin-top:8px;font-weight:700"></div></details>').join('');
 }
 function manualSelectProgramme(row){
@@ -1799,11 +1799,11 @@ function manualSelectProgramme(row){
 }
 function manualGetRow(row){
  const get=c=>row.querySelector('.'+c),p=manualProgrammes.find(x=>x.name===get('manualProgramme').value),percentInputs=[...row.querySelectorAll('.manualPercent')];
- const data={name:get('manualName').value.trim(),email:get('manualEmail').value.trim(),country:get('manualCountry').value.trim(),nationality:get('manualNationality').value.trim(),programme:get('manualProgramme').value,hours:Number(get('manualHours').value),evidence_reference:get('manualReference').value.trim(),verified:get('manualVerified').checked,request_id:row.dataset.requestId,percentages:percentInputs.map(x=>x.value===''?null:Number(x.value))};
- const touched=!!(data.name||data.email||data.country||data.nationality||data.programme||data.evidence_reference||data.verified);
+ const data={name:get('manualName').value.trim(),email:get('manualEmail').value.trim(),country:get('manualCountry').value.trim(),nationality:get('manualNationality').value.trim(),programme:get('manualProgramme').value,hours:Number(get('manualHours').value),verified:get('manualVerified').checked,request_id:row.dataset.requestId,percentages:percentInputs.map(x=>x.value===''?null:Number(x.value))};
+ const touched=!!(data.name||data.email||data.country||data.nationality||data.programme||data.verified);
  const validPct=!!p&&data.percentages.length===p.subjects.length&&data.percentages.every(n=>Number.isInteger(n)&&n>=0&&n<=100);
  const score=validPct?(p.dedicated||p.flat_hours?.includes(data.hours)?Math.floor:Math.round)(data.percentages.reduce((a,b)=>a+b,0)/data.percentages.length):null;
- const ready=!!(touched&&data.name&&get('manualEmail').validity.valid&&data.email&&data.country&&data.nationality&&p&&p.hours.includes(data.hours)&&data.evidence_reference.length>=3&&data.verified&&validPct&&score>=p.pass_mark);
+ const ready=!!(touched&&data.name&&get('manualEmail').validity.valid&&data.email&&data.country&&data.nationality&&p&&p.hours.includes(data.hours)&&data.verified&&validPct&&score>=p.pass_mark);
  return {data,touched,ready,score,p};
 }
 function manualUpdateCount(){
