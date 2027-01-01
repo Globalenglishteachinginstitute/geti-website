@@ -1,0 +1,373 @@
+{
+  "title": "Identity and Access Management — Core Concepts and Terminology",
+  "subtitle": "Cybersecurity | Module 14",
+  "objectives": [
+    "Distinguish identity, identity proofing, authentication, authorization and accountability.",
+    "Design least-privilege access policies for people and service identities.",
+    "Explain account lifecycle, multifactor authentication and secure recovery.",
+    "Evaluate access controls and monitoring in an authorized fictional environment."
+  ],
+  "sections": [
+    {
+      "heading": "Identity is not the same as permission",
+      "paragraphs": [
+        "Identity and access management, often shortened to IAM, is the set of processes and technical controls that help an organization establish digital identities and manage what those identities can do. Access management is concerned with decisions about the use of systems, information and functions. Identity management includes creating, maintaining and eventually retiring accounts and their associated attributes. The combined discipline is important because a system that can identify its users but does not restrict their actions cannot adequately protect private resources.",
+        "Consider a fictional research library with an online catalog, staff inventory records and restricted membership information. Any visitor may read the public catalog. A registered member may see their own borrowing history. A catalog worker may edit descriptive entries about books but should not automatically have access to full membership files. A membership administrator may have additional responsibilities, and an authorized security reviewer may inspect certain access records. The individuals involved can be genuine employees or members without being entitled to perform every available action.",
+        "A digital identity is a representation of a subject within a system. A subject may be a person, a service, a device or another entity that interacts with protected resources. An identifier distinguishes an identity in a particular context. Some identifiers are intended to be public or discoverable, such as a username, and knowing an identifier does not establish control of the associated account. Identity attributes describe relevant characteristics or relationships, for example an assigned department or a membership status. Attributes used in access decisions need a trustworthy source and a process for keeping them accurate.",
+        "Identity proofing involves establishing a relationship between a claimed identity and the evidence required for a particular service's assurance needs. It is distinct from identification, which presents or refers to an identity. Authentication establishes that the claimant controls appropriate authenticators associated with an account. Authorization determines whether the resulting identity is permitted to perform the requested action on the relevant resource under applicable conditions. These steps address different questions, and not every service requires all of them. A public opening-hours page may require neither individual identity proofing nor account authentication."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Term",
+            "Question answered",
+            "Illustrative library example"
+          ],
+          "rows": [
+            [
+              "Identification",
+              "Which account or subject is claimed?",
+              "A member supplies a username"
+            ],
+            [
+              "Identity proofing",
+              "What evidence supports the claimed identity where required?",
+              "Membership office follows its approved enrollment process"
+            ],
+            [
+              "Authentication",
+              "Does the claimant control approved authenticators?",
+              "The member signs in through the service"
+            ],
+            [
+              "Authorization",
+              "Is this subject allowed to perform this action?",
+              "Member can view their own borrowing record"
+            ],
+            [
+              "Accountability",
+              "Can authorized reviewers establish relevant actions?",
+              "Approved audit records identify account and action"
+            ],
+            [
+              "Resource",
+              "What is being requested or protected?",
+              "A catalog record or borrowing history"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Authenticators and account sessions",
+      "paragraphs": [
+        "An authenticator is a mechanism or credential associated with a digital identity and used to establish control during authentication. Authentication factors are often classified as something a person knows, something they have and something they are. A password is a knowledge factor. Possession of an appropriately configured security key can be a possession factor. Biometrics can act as an inherence factor in suitable systems, typically with device or authenticator protections. The categories are not a guarantee that every implementation is equally strong.",
+        "Multifactor authentication uses more than one distinct factor. Two passwords are still knowledge-based and do not constitute two different factors simply because there are two prompts. An appropriately configured security key combined with a local verification method can provide multifactor authentication. Some cryptographic public-key authenticators can provide phishing-resistant authentication when implemented with origin binding and other necessary safeguards. Not all two-factor methods have that property. Users should follow approved sign-in flows and avoid sharing authentication codes, passwords or recovery secrets with another party.",
+        "Authentication can establish a session so that users need not repeat the entire ceremony for every ordinary request. Session management must protect the association between a request and the authenticated subject. Systems may expire sessions, revoke them after relevant account changes, and require additional authentication for sensitive actions as appropriate. A user leaving a shared workstation should sign out or lock it according to the environment's policy. A system must not assume that a browser tab displaying an authenticated interface proves that every subsequent action is permitted.",
+        "Account recovery restores access when an authenticator becomes unavailable or unusable. Poor recovery design can undermine strong routine authentication. Recovery should use an approved process proportionate to the service's risk, avoid unnecessary disclosure, and help legitimate users recover without constructing informal exceptions. Support personnel should not request someone else's password or one-time authentication code. Where appropriate, approved recovery methods, notifications, and revocation of lost authenticators help reduce account exposure."
+      ]
+    },
+    {
+      "heading": "Authorization and least privilege",
+      "paragraphs": [
+        "Authorization answers whether the subject may take a particular action on a particular resource. A subject, action and resource form a useful starting point for policy design. Context may also matter, such as whether a request originates from an approved system or whether a time-limited assignment is still valid. In the library scenario, a member can read their own history but not another member's history; the action is the same and only the resource ownership changes. A permission that says merely \"read history\" without defining scope may be too broad.",
+        "Least privilege means granting the access necessary for the assigned function, rather than every permission that might someday be useful. A catalog editor who needs to revise book descriptions does not therefore need permission to export membership records or modify security settings. A temporary support worker who needs a limited administrative task can receive authorized, scoped access for the period required. Access should subsequently be reviewed or removed when the task ends.",
+        "A default-deny approach means that a request is denied unless an applicable policy permits it. This is particularly important for new protected resources and unfamiliar actions. A policy must deliberately identify public resources; deny by default is not an argument for making public information inaccessible. Every relevant request should undergo a trusted authorization decision. Hiding a button in a user interface improves usability but is not an access-control decision on its own, because the protected operation still needs enforcement on the system responsible for it.",
+        "This example is a simplified policy matrix, not a complete access design. The last column deliberately includes a condition rather than indiscriminate permission because a business role may not require inspection of every record at every time. A system must express such conditions precisely enough to test them. Consider also what happens if one person legitimately has two roles. Their permissions may combine according to policy, but conflicts, separation-of-duties rules and incompatible assignments require deliberate handling rather than assuming that all permissions should automatically accumulate.",
+        "Role-based access control associates permissions with defined roles and assigns identities to those roles. It can make permissions easier to manage when jobs have similar responsibilities. Attribute-based access control uses attributes of the subject, resource, action or environment to evaluate rules. A policy may permit a member to read a record when its owner identifier matches the member's authenticated identifier. Modern systems often combine approaches. The important question is whether the resulting policy accurately reflects the permitted business action and can be maintained as responsibilities change."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Role",
+            "Read public catalog",
+            "Edit book descriptions",
+            "Read own member history",
+            "Read another member's history"
+          ],
+          "rows": [
+            [
+              "Public visitor",
+              "Allow",
+              "Deny",
+              "Deny",
+              "Deny"
+            ],
+            [
+              "Member",
+              "Allow",
+              "Deny",
+              "Allow",
+              "Deny"
+            ],
+            [
+              "Catalog editor without membership role",
+              "Allow",
+              "Allow",
+              "Deny",
+              "Deny"
+            ],
+            [
+              "Membership administrator",
+              "Allow",
+              "Deny unless assigned",
+              "Allow if also member",
+              "Allow only for approved case duties"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Identity lifecycle and service accounts",
+      "paragraphs": [
+        "The identity lifecycle includes enrollment, provisioning, modification, periodic review, deprovisioning and retention or deletion according to policy. Enrollment establishes the account relationship. Provisioning creates required access based on verified responsibilities. Modification adjusts permissions when the subject's role changes. Review checks whether existing access remains justified. Deprovisioning removes access when an employment relationship, service assignment or other eligibility ends.",
+        "Imagine an inventory assistant transfers to a training role. Their former permissions permit editing equipment records, while the new role requires viewing training materials. If access is simply added without removing obsolete permissions, the assistant may accumulate unnecessary privileges. A controlled transfer reviews old and new responsibilities together. Keep a record of who approved the adjustment, what changed and when it became effective. Remove temporary permissions at the end of the relevant assignment.",
+        "Machine identities include service accounts and automated workloads. A backup process may need to read selected data and write to an approved backup destination without a human being present at every execution. It should have its own appropriately scoped identity rather than reuse an employee's personal account. The responsible team should understand what the service can access, how its credentials are protected, how permissions are reviewed, and how secrets or authenticators are replaced or revoked when needed. Avoid embedding reusable secrets in public code, documentation or training examples.",
+        "Federation allows one system to rely on identity or authentication information from a trusted identity provider under an agreed relationship. Single sign-on can reduce the number of separate sign-in experiences for users. Neither concept eliminates the need for each application to make appropriate authorization decisions. The fact that a staff member can authenticate through the organization's identity provider does not establish permission to modify all connected resources. Trust relationships and supplied attributes need suitable validation, protection and governance."
+      ]
+    },
+    {
+      "heading": "Testing and reviewing policies",
+      "paragraphs": [
+        "Access policies should be validated in systems and environments where testing is explicitly authorized. Start with a written specification describing roles, resources, relevant attributes and expected actions. Construct fictional test identities and resources within a controlled test environment. For every intended permission, include a positive case that should be allowed and appropriate negative cases that should be denied. Test different resource owners and changed roles, not only a successful administrator path. A failure is important evidence to investigate, not a reason to bypass the security control.",
+        "Access logs can help authorized reviewers investigate unexpected actions and evaluate policy operation. Useful audit information may include a timestamp, subject reference, requested action, resource reference, policy result and relevant correlation identifier. Logs should themselves be protected from unauthorized modification and disclosure. Do not log passwords, authentication secrets or unnecessary personal content. Retention and monitoring must follow applicable organizational and legal obligations. A denial in a log is not automatically evidence of malicious behavior; an ordinary employee may request a resource accidentally or possess outdated instructions. Investigate patterns using context.",
+        "Periodic access reviews should compare the current inventory of accounts and privileges against actual responsibilities. A useful review checks dormant accounts, expired temporary assignments, service identities with broad privileges and permissions that no longer correspond to business needs. Reviewers should have a clear path to request correction and record decisions. Strong authentication, careful authorization and accurate lifecycle management work together; none of them alone establishes complete security.",
+        "Separation of duties is a policy technique intended to reduce risk when one person otherwise controls several stages of a sensitive process. Imagine a fictional internal equipment ordering application. A purchasing assistant prepares a request, a budget holder approves the authorized amount, and a warehouse reviewer records delivered quantities. The permission to draft a request is different from the permission to approve it. If the same user can create and approve every request without oversight, the workflow loses an independent check. In a small organization where roles cannot be completely separated, an authorized independent review of transactions and permissions may provide a compensating control. The specific design must follow the organization's operational and risk requirements.",
+        "Privileged access requires particular care because administrative actions can affect many identities and resources. Ordinary work and high-impact administration can be separated through appropriately managed accounts or restricted elevation. Temporary access should have a defined purpose, approval and expiration. An emergency access process may be necessary when routine administration is unavailable, but it must not be an informal shortcut that everyone knows and uses. Document responsibility, protect the authenticators and review relevant actions after emergency use according to policy. Recovery planning should enable authorized business continuity while preserving accountability.",
+        "An access review can use a simple three-part decision for each permission: retain, modify or remove. First establish which account and resource are involved. Second ask the responsible owner whether the permission still corresponds to an assigned duty. Third record the decision and check that the system reflects it. Reviewing account names alone is inadequate because an account that appears ordinary may possess broad rights through inherited group memberships. Reviewing a list of roles without checking the permissions attached to them can be similarly misleading. Both assignment and role definition need attention.",
+        "Finally, consider the user experience of secure access. A person may require an accessible authenticator or a supported alternative recovery method. A policy that blocks legitimate users without a feasible authorized route can disrupt necessary work. However, removing authentication or permitting informal sharing of accounts creates a different problem. Engage appropriate security and accessibility specialists when designing enrollment and recovery so that people have suitable approved options. Communicate requirements clearly and avoid collecting identity evidence that the service does not need. The objective is to support legitimate access in a reliable, proportionate and auditable manner."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Test identity",
+            "Requested action",
+            "Expected outcome",
+            "Reason"
+          ],
+          "rows": [
+            [
+              "Member Lina",
+              "Read Lina's fictional history",
+              "Allow",
+              "Own-record rule"
+            ],
+            [
+              "Member Lina",
+              "Read fictional member Omar's record",
+              "Deny",
+              "Different resource owner"
+            ],
+            [
+              "Catalog editor",
+              "Edit an approved book entry",
+              "Allow",
+              "Catalog duty"
+            ],
+            [
+              "Public visitor",
+              "Edit a book entry",
+              "Deny",
+              "No assigned editor permission"
+            ],
+            [
+              "Former catalog editor",
+              "Edit a book entry after removal",
+              "Deny",
+              "Obsolete permission revoked"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Which process verifies control of a registered authenticator?",
+          "answer": "Authentication."
+        },
+        {
+          "question": "Which process decides whether a member may view another person's record?",
+          "answer": "Authorization, based on the resource and applicable policy."
+        },
+        {
+          "question": "Is entering a username proof that the claimant controls the account?",
+          "answer": "No. A username identifies a claim; it does not establish control of an approved authenticator."
+        },
+        {
+          "question": "A service requests two different passwords. Is this multifactor authentication?",
+          "answer": "No. Both are knowledge factors."
+        },
+        {
+          "question": "Give an example of least privilege for a catalog worker.",
+          "answer": "Permit editing descriptions in the catalog, without granting membership export or security configuration rights."
+        },
+        {
+          "question": "Why is a hidden administrative button insufficient protection?",
+          "answer": "The operation must be checked by the trusted authorization mechanism regardless of interface visibility."
+        },
+        {
+          "question": "What is the expected result for a newly created protected operation with no allowing policy?",
+          "answer": "Deny it until suitable permissions are explicitly established."
+        },
+        {
+          "question": "A staff member changes departments. What should happen to old permissions?",
+          "answer": "Review and remove those no longer justified while granting appropriate new permissions."
+        },
+        {
+          "question": "Give one appropriate property of a backup service identity.",
+          "answer": "Unique scoped identity with only necessary read and destination write permissions and managed credentials."
+        },
+        {
+          "question": "Does organizational single sign-on imply all connected applications grant edit access?",
+          "answer": "No. Each application needs suitable authorization for protected resources and actions."
+        },
+        {
+          "question": "Give a negative test for the member-history example.",
+          "answer": "Authenticate a fictional member and verify that reading another fictional member's restricted history is denied."
+        },
+        {
+          "question": "Why should logs avoid authentication secrets?",
+          "answer": "Logs are often accessed by reviewers and retained; secrets should not be exposed through them."
+        },
+        {
+          "question": "A denied operation appears in an audit record. Does that establish malicious intent?",
+          "answer": "No. Examine context and patterns before drawing conclusions."
+        },
+        {
+          "question": "What should happen when a temporary role expires?",
+          "answer": "Remove its permissions and verify that relevant access no longer succeeds."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What is authorization?",
+      "options": [
+        "Verifying permission for a requested action",
+        "Creating any username",
+        "Writing audit logs only",
+        "Guessing a password"
+      ],
+      "correct": 0,
+      "explanation": "Authorization evaluates whether a subject may perform an action."
+    },
+    {
+      "question": "Which describes least privilege?",
+      "options": [
+        "Give everyone all rights",
+        "Grant access necessary for assigned responsibilities",
+        "Disable all public resources",
+        "Keep temporary roles forever"
+      ],
+      "correct": 1,
+      "explanation": "Access should be limited to justified operational needs."
+    },
+    {
+      "question": "Which example uses separate authentication factor types?",
+      "options": [
+        "Two password prompts",
+        "Two memorized phrases",
+        "Appropriate possession authenticator and knowledge verification",
+        "Two usernames"
+      ],
+      "correct": 2,
+      "explanation": "Possession and knowledge are distinct factor categories."
+    },
+    {
+      "question": "What is the expected default for unapproved protected access?",
+      "options": [
+        "Always allow",
+        "Ignore the request",
+        "Randomly choose",
+        "Deny"
+      ],
+      "correct": 3,
+      "explanation": "Default denial requires a deliberate allowing rule."
+    },
+    {
+      "question": "Why test resource ownership?",
+      "options": [
+        "Permissions may depend on whose resource is requested",
+        "All owners always share permissions",
+        "Ownership removes authentication",
+        "It replaces policy documentation"
+      ],
+      "correct": 0,
+      "explanation": "The same action can have different outcomes for different resources."
+    },
+    {
+      "question": "What does deprovisioning achieve?",
+      "options": [
+        "Adds permanent administrator privileges",
+        "Removes access no longer justified",
+        "Guarantees no cyber incident",
+        "Publishes recovery codes"
+      ],
+      "correct": 1,
+      "explanation": "Lifecycle controls should revoke obsolete access."
+    },
+    {
+      "question": "What does RBAC associate with permissions?",
+      "options": [
+        "Random device colors",
+        "Password length only",
+        "Defined roles",
+        "Public messages"
+      ],
+      "correct": 2,
+      "explanation": "Role-based control groups permissions by responsibilities."
+    },
+    {
+      "question": "Which statement concerning single sign-on is accurate?",
+      "options": [
+        "It grants every possible permission",
+        "No application needs policy",
+        "It removes all identity risks",
+        "Authentication and authorization remain separate decisions"
+      ],
+      "correct": 3,
+      "explanation": "Connected services still need relevant access checks."
+    },
+    {
+      "question": "Which is safe audit information?",
+      "options": [
+        "Timestamp and action outcome without secrets",
+        "Passwords",
+        "Recovery secret",
+        "Entire private message by default"
+      ],
+      "correct": 0,
+      "explanation": "Relevant non-secret event information supports review."
+    },
+    {
+      "question": "Which access test is most useful?",
+      "options": [
+        "Only one successful administrator request",
+        "Allowed and denied cases across roles and resources",
+        "No negative tests",
+        "Skip changed-role cases"
+      ],
+      "correct": 1,
+      "explanation": "Both success and refusal are important policy evidence."
+    }
+  ],
+  "summary": [
+    "IAM separates identity claims, authentication and permission decisions.",
+    "Apply explicit least-privilege and default-deny policies, protecting both people and service identities.",
+    "Maintain accounts through their lifecycle, test allowed and denied behavior in authorized environments and protect audit information."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Identity and access management",
+      "lang": "en-US",
+      "transcript": "Imagine you enter a library and show a valid membership card. That may establish that you are an authorized member, but does it mean you can enter the room containing everyone's borrowing records? Of course not. In computer systems we make the same distinction. Authentication establishes that a claimant controls the appropriate authenticator. Authorization decides what that subject is allowed to do. Here is a worked example. A fictional member called Lina signs in and requests her own borrowing history. The policy permits that action. Now she requests the history of another member. She is still authenticated, but the resource is different. The policy must deny that request unless there is a separate approved reason. Take a moment and think: if the website simply hides the second history button, have we implemented sufficient protection? No. The trusted system needs to check permission when the operation is requested. That is what enforcement means. Another common mistake is to keep old permissions when someone transfers jobs. A catalog editor who becomes a trainer may need new access, but their former editing permission should be reviewed and removed if it is no longer justified. We call this lifecycle management. Strong sign-in, including appropriate multifactor authentication, can help protect the account, but it does not replace authorization. And an account recovery procedure must also be secure. Keep the principles separate: identify the subject, authenticate where needed, authorize the action using the appropriate policy, and maintain access as responsibilities change. Finally, test both permitted and denied actions using fictional identities in an authorized environment. The denied tests are just as important as successful ones.",
+      "src": "audio/cybersecurity-014-01.mp3"
+    }
+  ]
+}

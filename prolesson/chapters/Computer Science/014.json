@@ -1,0 +1,365 @@
+{
+  "title": "Algorithms — Core Concepts and Terminology",
+  "subtitle": "Computer Science | Module 14",
+  "objectives": [
+    "Define algorithms, inputs, outputs, preconditions and postconditions.",
+    "Trace iterative and conditional steps using concrete examples.",
+    "Compare correctness, termination, time complexity and auxiliary space.",
+    "Select appropriate searching and sorting strategies for stated requirements."
+  ],
+  "sections": [
+    {
+      "heading": "What makes a procedure an algorithm?",
+      "paragraphs": [
+        "An algorithm is a precise method for solving a defined computational problem. Its steps describe what must happen to transform acceptable inputs into a result. An algorithm can be expressed through pseudocode, mathematical equations, structured diagrams or executable code. A programming language is a means of implementing the method, whereas an algorithm is the method itself. Two implementations in different languages can therefore embody essentially the same algorithm while differing greatly in syntax, runtime overhead and available libraries.",
+        "Consider a library desk that receives a list of book identifiers and a requested identifier. The computational problem is to establish whether that identifier occurs in the list and, if it does, return a location. A simple method examines each entry in order. When an entry matches the requested identifier, the method reports its position. If the list ends without a match, the method reports that the item is not present. This procedure is precise enough to implement in many languages. It also illustrates the distinction between a problem and an algorithm: the problem does not require sequential scanning, and another method might solve it more efficiently under different assumptions.",
+        "Inputs are the values supplied to the procedure. Outputs are the results it promises to return. A precondition establishes assumptions that must hold for the method to operate as specified. A postcondition describes what must be true of a result when the method finishes successfully. For a search procedure, a precondition might be that the input is a finite list of comparable identifiers. A postcondition might require either returning the index of an entry equal to the requested value or returning a clearly defined absent result when there is no matching entry. If duplicates are allowed, decide whether the algorithm must return the earliest match, any matching position or every matching position.",
+        "Well-defined instructions do not automatically guarantee a correct result. A procedure can execute precisely and consistently while solving the wrong problem. For example, returning the index of the first item greater than the search key does not necessarily establish that the key occurs in the list. Similarly, an algorithm that returns a negative index for absent values must not allow callers to mistake that index for a valid location. Clear contracts help implementers and testers identify these differences. In some systems an optional result or a pair consisting of a found flag and an index may be less ambiguous than an integer sentinel."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Concept",
+            "Explanation",
+            "Example for list search"
+          ],
+          "rows": [
+            [
+              "Input",
+              "Values supplied to a procedure",
+              "A list and target identifier"
+            ],
+            [
+              "Output",
+              "Result returned by the procedure",
+              "A matching position or absent indicator"
+            ],
+            [
+              "Precondition",
+              "Required assumption",
+              "List is finite and comparable"
+            ],
+            [
+              "Postcondition",
+              "Guaranteed result under the assumptions",
+              "Reported index contains the target"
+            ],
+            [
+              "Termination",
+              "Procedure finishes for valid input",
+              "Search examines only finitely many entries"
+            ],
+            [
+              "Deterministic",
+              "Same inputs and defined state produce the same behavior",
+              "Always return first matching position"
+            ],
+            [
+              "Correctness",
+              "Result satisfies the specification",
+              "No false match and no missed existing target"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Control flow and tracing",
+      "paragraphs": [
+        "Sequence means executing instructions in a defined order. Selection chooses among alternatives according to a condition. Iteration repeats instructions while a condition remains true or for a specified collection of items. These three ideas are enough to express many introductory procedures. A trace records selected variable values and decisions at each step. It is especially useful when an algorithm appears correct on one example but fails on unusual inputs.",
+        "Suppose we want to find the largest number in the list containing negative eight, negative three and negative eleven. A tempting but incorrect procedure starts a variable called largest at zero, then replaces it whenever a larger list value appears. None of the three values exceeds zero, so the procedure reports zero even though zero was never supplied. A correct version for a nonempty list initializes largest to the first item. It then compares every remaining item with largest and updates the stored maximum when a larger item appears. The procedure returns negative three.",
+        "The invariant is a property that remains true across repetitions of a loop. In the revised maximum procedure, after the first k entries have been examined, largest is the greatest value among those k entries. It holds after initialization because the first entry is the largest of the one examined element. At every next step, the larger of the previous maximum and the new element becomes the maximum of the expanded prefix. When all entries have been examined, the invariant establishes that largest is the maximum of the entire list. Termination follows because each repetition consumes one unexamined entry from a finite collection.",
+        "The empty list requires a separate design choice. A maximum over an empty list is not an ordinary list element. A contract may reject empty lists as invalid input or return an explicit absent result. Returning zero without a documented reason would conflate an exceptional case with a genuine maximum of zero. The same principle applies to other algorithms: define boundary cases before writing the loop, rather than treating them as accidental implementation details."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Step",
+            "New element",
+            "Previous largest",
+            "Largest after comparison"
+          ],
+          "rows": [
+            [
+              "Initialization",
+              "-8",
+              "Not assigned",
+              "-8"
+            ],
+            [
+              "Second entry",
+              "-3",
+              "-8",
+              "-3"
+            ],
+            [
+              "Third entry",
+              "-11",
+              "-3",
+              "-3"
+            ],
+            [
+              "End",
+              "No remaining entry",
+              "-3",
+              "Return -3"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Searching and the significance of order",
+      "paragraphs": [
+        "Linear search starts at one end and inspects candidates until it finds a match or exhausts the collection. It works on unsorted input and can stop early when only one matching location is required. For a list of n entries, its worst case requires n comparisons with the target. Its best case for a nonempty list can be a single equality check. If the required output is every matching position, an early return after the first match does not fulfill the specification, and the whole list generally must be examined.",
+        "Binary search is an alternative when the data has an ordering compatible with the comparisons and the implementation supports efficient access to middle positions. Imagine a sorted array holding 4, 9, 15, 21, 33, 42 and 58. Search for 33 by examining the central value 21. Because 33 is greater, all entries at or below that position can be eliminated. The remaining interval holds 33, 42 and 58. Examine its middle value 42. Because 33 is lower, the interval contracts to 33, which matches. Three comparisons establish the location in this example.",
+        "The correctness of the method depends on maintaining an interval that contains a matching value whenever a match exists in the original array. If the midpoint value is less than the target, the sorted property establishes that earlier values cannot be the target. The other direction follows similarly. If the target equals the midpoint, the search can return that position under an any-match contract. If the candidate interval becomes empty, no match remains. Every unsuccessful comparison removes at least one position, so the search terminates.",
+        "A program must implement interval boundaries consistently. With inclusive endpoints, the interval begins at zero and ends at n minus one, and a midpoint is removed by setting the lower endpoint to midpoint plus one or the upper endpoint to midpoint minus one. With an exclusive upper bound, the details differ. Mixing these conventions can cause skipped entries or an interval that never shrinks. A test suite should include a one-element array, a target below the minimum, a target above the maximum, a missing interior value and repeated values. Test the contract for duplicates as well as the usual success cases."
+      ]
+    },
+    {
+      "heading": "Comparing costs and choosing an approach",
+      "paragraphs": [
+        "Time complexity describes how the computational work associated with an algorithm changes as the input grows. It is not the elapsed number of seconds for every computer. Big O notation gives an asymptotic upper bound on growth, disregarding constant factors and lower-order terms under a specified cost model. Linear searching an array has worst-case linear comparison complexity, written O(n). Binary searching a sorted array has logarithmic worst-case comparison growth, O(log n), because each unsuccessful step reduces the candidate interval to roughly half its earlier size.",
+        "When n doubles, linear work can roughly double in the worst case, while logarithmic comparison counts grow by approximately one. This difference is valuable for very large collections and repeated queries. It does not imply that binary search is always faster in actual use. Sorting an initially unsorted list solely to answer one query may take more work than scanning it once. Data storage matters too: reaching the middle of a linked list may require traversing many nodes, even when its values are ordered. The familiar logarithmic runtime for binary search on an array assumes efficient indexed access, not merely sorted contents.",
+        "Auxiliary space concerns storage used beyond the input and output, depending on the chosen convention. Iterative linear search can maintain a current index and target comparison without copying the list. An iterative binary search maintains two boundaries and a midpoint. Both can use constant auxiliary space under a simple array model. A recursive binary search that places each unfinished invocation on a call stack may require logarithmic stack space unless an implementation eliminates that overhead. Define whether a returned array of matches is counted as auxiliary storage or output storage when comparing methods.",
+        "These categories help distinguish scaling patterns. A quadratic procedure that compares every unordered pair of n items examines n times n minus one divided by two pairs. For ten items this is forty-five; for twenty items it is one hundred ninety. Doubling the input has more than quadrupled the exact small-input pair count, approaching a factor of four as the input grows. An algorithm with a better asymptotic bound may still have an overhead that matters at small sizes. Benchmark representative tasks rather than relying exclusively on abstract operation counts."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Algorithm or operation",
+            "Typical worst-case time",
+            "Relevant assumption"
+          ],
+          "rows": [
+            [
+              "Scan one array once",
+              "O(n)",
+              "Constant-cost comparison"
+            ],
+            [
+              "Binary search",
+              "O(log n)",
+              "Sorted random-access array"
+            ],
+            [
+              "Examine all unordered pairs",
+              "O(n squared)",
+              "Every distinct pair is processed"
+            ],
+            [
+              "Merge sort",
+              "O(n log n)",
+              "Standard comparison-based implementation"
+            ],
+            [
+              "Read one known array index",
+              "O(1)",
+              "Valid index and random access"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Sorting and validating results",
+      "paragraphs": [
+        "Sorting rearranges items into an order according to a comparison rule. A sort must both establish the intended order and preserve the input elements, including duplicates. If records contain a date and an identifier, define which field determines the primary order and which, if any, acts as a tie breaker. A stable sorting algorithm preserves the original relative order of records with equal sort keys. Stability can matter when records have already been placed in a meaningful secondary order.",
+        "Insertion sort maintains an ordered prefix. At each stage it takes the next element and shifts larger elements of the prefix to make space for it. For a small list such as 7, 2, 5, the first prefix contains 7. Insert 2 before 7, creating 2, 7. Then insert 5 between them, creating 2, 5, 7. A straightforward implementation is quadratic in the worst case because each insertion may shift a number of elements proportional to the prefix length. It can perform favorably on small or nearly ordered collections. Merge sort divides a collection, orders each portion and merges the sorted portions. A conventional implementation on arrays has O(n log n) worst-case comparison time and uses additional storage for merging. These examples demonstrate how a strategy's structure determines its cost.",
+        "Testing should derive from the specification, not simply confirm a single demonstration. Test ordinary inputs, minimum valid inputs, repeated values, extreme values appropriate to the data type and cases that might violate an assumption. For a sort, verify that the output is ordered and contains the same multiset of values as the input. A multiset records how many times each value occurs. Checking only order would accept the empty output for every input, because no out-of-order pair exists. Checking only membership would miss a loss of duplicates. Both conditions are required.",
+        "A further useful distinction is between exact and approximate solutions. The search examples require an exact answer: a returned location either contains the requested value or does not. Other computational problems involve selecting a good option from a very large set of alternatives. For instance, a workshop has ten jobs with different durations and wants to assign them among three identical workstations to finish as early as possible. A simple greedy strategy places the next job at the station with the smallest currently assigned workload. The result can be computed readily but may not be optimal for every ordering of jobs. A specification should say whether the method must find the best possible assignment or merely a feasible assignment with a defined quality target.",
+        "Greedy strategies make locally attractive choices as the method proceeds. Some problems have properties that justify this strategy, while others require reconsideration of earlier decisions. Imagine using available package sizes of one, three and four units to make a total of six. Choosing the greatest possible size at each step selects four, then one, then one, requiring three packages. Choosing three and three requires only two. The locally largest choice was not globally best. This small counterexample establishes that the simple greedy rule fails to minimize package count for this collection of sizes.",
+        "An exhaustive search could enumerate feasible combinations and retain the best result. That can be a useful reference method on small instances, even if its cost becomes prohibitive as input grows. Comparing a proposed faster algorithm to a trusted small-instance baseline is a practical testing technique. State the allowed solution space, the optimization criterion and whether ties matter. A method that works on several demonstrations still needs reasoning or additional evidence about the full specification."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Distinguish a problem from an algorithm for checking attendance.",
+          "answer": "The problem specifies whether a name appears in a roster; the algorithm defines the steps used to locate it."
+        },
+        {
+          "question": "Explain why starting a maximum at zero fails for [-4,-9,-2].",
+          "answer": "No value exceeds zero, so the result would not be an input element. Initialize with the first element and obtain -2."
+        },
+        {
+          "question": "State the maximum-loop invariant.",
+          "answer": "After each examined prefix, the stored value is the largest element of that prefix."
+        },
+        {
+          "question": "What must be defined before finding a maximum of an empty list?",
+          "answer": "A precondition excluding empty input or a specified absent/error result."
+        },
+        {
+          "question": "Trace linear search for 8 in [2,4,8,10].",
+          "answer": "Compare 2, then 4, then 8. Return zero-based index 2."
+        },
+        {
+          "question": "Trace binary search for 16 in [2,6,11,16,19].",
+          "answer": "Compare midpoint 11, restrict to 16 and 19, compare 16, return index 3."
+        },
+        {
+          "question": "Why is binary search unsuitable for the unsorted array [9,1,8,3]?",
+          "answer": "Comparisons at the midpoint cannot establish that discarded values are on one side of the target."
+        },
+        {
+          "question": "Count unordered pairs among 8 items.",
+          "answer": "Eight times seven divided by two equals 28."
+        },
+        {
+          "question": "If binary search returns any match in [1,4,4,4,9], is returning index 2 valid?",
+          "answer": "Yes under an any-match contract; it is wrong if the specification requires the earliest match at index 1."
+        },
+        {
+          "question": "Insertion sort [6,3,4]. Give intermediate ordered prefixes.",
+          "answer": "First [6], then [3,6], then [3,4,6]."
+        },
+        {
+          "question": "Why test multiset preservation after sorting [5,5,2]?",
+          "answer": "A result [2,5] is ordered but loses one occurrence of 5."
+        },
+        {
+          "question": "When might linear search beat sorting then binary search?",
+          "answer": "A single query over unsorted input may cost less with a direct scan than with an entire sorting operation."
+        },
+        {
+          "question": "Explain why linked-list binary search may not be logarithmic in elapsed work.",
+          "answer": "Accessing midpoint nodes may take many traversal steps even though comparisons are logarithmic."
+        },
+        {
+          "question": "A loop moves the lower endpoint to midpoint rather than midpoint plus one. What can happen?",
+          "answer": "With a single remaining candidate and no match, the interval may never shrink; termination fails."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "Which statement defines a precondition?",
+      "options": [
+        "Something that must hold before executing the method",
+        "A random output",
+        "A runtime in seconds",
+        "A variable name"
+      ],
+      "correct": 0,
+      "explanation": "Preconditions establish the valid input assumptions."
+    },
+    {
+      "question": "What establishes correctness of a maximum algorithm?",
+      "options": [
+        "A colorful diagram",
+        "An invariant that links the stored maximum to every examined prefix",
+        "An arbitrary constant",
+        "A long code file"
+      ],
+      "correct": 1,
+      "explanation": "The invariant and termination link the method to its promised result."
+    },
+    {
+      "question": "What is the necessary ordering assumption for ordinary binary search?",
+      "options": [
+        "The list has no duplicates",
+        "The array must be very large",
+        "Values are sorted compatibly with comparisons",
+        "Every value is positive"
+      ],
+      "correct": 2,
+      "explanation": "The order permits safe elimination of candidate ranges."
+    },
+    {
+      "question": "An unsuccessful binary-search step should do what?",
+      "options": [
+        "Increase both endpoints",
+        "Repeat forever",
+        "Change the target",
+        "Strictly shrink the candidate interval"
+      ],
+      "correct": 3,
+      "explanation": "Shrinking preserves progress toward termination."
+    },
+    {
+      "question": "Worst-case comparison count for linear search of n items?",
+      "options": [
+        "O(n)",
+        "O(1) in all cases",
+        "O(log n) always",
+        "O(n cubed)"
+      ],
+      "correct": 0,
+      "explanation": "At most n entries are compared, and absence can require all n."
+    },
+    {
+      "question": "Which statement about Big O is accurate?",
+      "options": [
+        "It gives exact wall-clock time",
+        "It describes an asymptotic growth bound under a cost model",
+        "It measures network speed only",
+        "It ignores input size"
+      ],
+      "correct": 1,
+      "explanation": "Complexity describes growth, not an exact device runtime."
+    },
+    {
+      "question": "What is an example of auxiliary storage?",
+      "options": [
+        "The original input array",
+        "The requested result only",
+        "Extra temporary merge storage",
+        "The mathematical problem"
+      ],
+      "correct": 2,
+      "explanation": "Auxiliary storage is additional working space under the stated convention."
+    },
+    {
+      "question": "Stability in sorting preserves what?",
+      "options": [
+        "All unequal values in original order",
+        "The first input only",
+        "CPU clock speed",
+        "Relative order of equal-key records"
+      ],
+      "correct": 3,
+      "explanation": "Stable sorting keeps ties in their original relative order."
+    },
+    {
+      "question": "Which test demonstrates a loss of duplicates?",
+      "options": [
+        "Comparing value counts before and after sorting",
+        "Counting only comparisons",
+        "Inspecting only the first item",
+        "Measuring screen brightness"
+      ],
+      "correct": 0,
+      "explanation": "A multiset comparison checks occurrences."
+    },
+    {
+      "question": "Which is most appropriate for one query over an unsorted array?",
+      "options": [
+        "Always use binary search with no sort",
+        "Consider linear search rather than imposing sorting overhead",
+        "Return the first array element",
+        "Assume every key exists"
+      ],
+      "correct": 1,
+      "explanation": "A direct scan solves the problem without unnecessary preparation."
+    }
+  ],
+  "summary": [
+    "An algorithm specifies precise steps, valid input assumptions and a promised result.",
+    "Trace invariants and boundary cases to reason about correctness and termination.",
+    "Analyze complexity and storage under explicit assumptions, then test the method against the actual contract."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Algorithms",
+      "lang": "en-US",
+      "transcript": "Think of an algorithm as a recipe with a precise promise. Suppose I hand you a list of numbers and ask you for the greatest one. Should we start our answer at zero? Try the list negative six, negative two, and negative nine. Pause and work it out. Zero is larger than all three, but it wasn't in the list. So zero cannot be the maximum of these inputs. Instead, start with negative six, then compare negative two. Replace the stored value with negative two because it is greater. Compare negative nine, keep negative two, and stop. At every stage, your stored value is the greatest number you have examined. That is an invariant. It gives us a reason the answer is correct, rather than merely hoping the calculation works. Now consider a search. If I give you an unordered list, you may need to examine every item. If I give you a sorted array, you can compare with its middle and discard one half when the target is not there. This works because order tells you about every eliminated position. A common mistake is to use binary search on any list without checking that condition. Another is to change boundaries without removing the midpoint, which can leave the same search interval forever. Remember to define what the procedure accepts, what it returns, why each step preserves correctness, and why it eventually stops. Then compare how the work grows for larger inputs. A faster-looking technique is only useful when its assumptions match your task.",
+      "src": "audio/computer-science-014-01.mp3"
+    }
+  ]
+}
