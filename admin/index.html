@@ -1232,7 +1232,7 @@ async function certificates(){
     const byEmail=Object.fromEntries(users.map(u=>[String(u.email||"").toLowerCase(),u]));
     const rows=res.filter(r=>String(r.status||"").trim().toUpperCase()==="PASSED").sort((a,b)=>new Date(a.created_at||0)-new Date(b.created_at||0));
     window._certRows=rows;window._userByEmail=byEmail;
-    content(pageHead("Certificate Queue","All passed students — pending and recorded certificate IDs.",'<button class="btn" onclick="certificates()">REFRESH</button>')+
+    content(pageHead("Certificate Queue","All passed students — pending and recorded certificate IDs.",'<button class="btn" onclick="getiCertificateDeliveryAudit()">DELIVERY AUDIT</button> <button class="btn" onclick="certificates()">REFRESH</button>')+
       '<div class="search-row"><input class="search" id="certQ" placeholder="Search student, exam or Candidate ID..." oninput="renderCerts()"><select id="certFilter" onchange="renderCerts()"><option value="all">All passed</option><option value="pending">Awaiting ID</option><option value="issued">ID recorded</option></select><span class="count" id="certQueueCount"></span></div>'+
       '<div class="table-wrap"><table><thead><tr><th>Candidate ID</th><th>Student</th><th>Exam</th><th>Score</th><th>Date</th><th>Status</th><th>Action</th></tr></thead><tbody id="certRows"></tbody></table></div>');
     renderCerts()
@@ -1253,6 +1253,63 @@ function renderCerts(){
         (String(r.certificate_id||'').trim()?'<button class="btn" onclick="getiShowCertQR('+jsArg(r.certificate_id)+')">VERIFY ID</button>':'')+'<button class="btn" onclick="openPage(\'academicrecords\')">ACADEMIC RECORDS</button>'+ 
       '</div></td></tr>';
   }).join(""):'<tr><td colspan="7" class="empty">No matching passed students.</td></tr>';
+}
+
+
+/* Certificate delivery audit: separate from results, register, and certificate layout. */
+function getiCertificateDeliveryAudit(){
+ setActive("certificates");
+ content(pageHead("Certificate Delivery Audit","Track provider acceptance, confirmed delivery, missing PDF records and historical recovery.",'<button class="btn" onclick="certificates()">BACK TO CERTIFICATE QUEUE</button>')+'<section id="getiDeliveryAuditPanel"></section>');
+ const panel=document.getElementById("getiDeliveryAuditPanel");
+ if(getiApplicationAdminClient&&getiApplicationAdminSession?.access_token&&Number(getiApplicationAdminSession.expires_at||0)*1000>Date.now()+30000){getiLoadDeliveryAudit();return;}
+ panel.innerHTML='<div class="notice">Verified administrator sign-in is required for private student delivery records.</div><form class="card" id="getiDeliveryAuditLogin" style="padding:16px"><label>Administrator email<input type="email" value="admin@getienglish.com" readonly></label><label>Password<input type="password" autocomplete="current-password" required></label><button class="btn primary" type="submit">SIGN IN</button><p role="status"></p></form>';
+ panel.querySelector("form").onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,btn=form.querySelector("button"),pw=form.querySelector("[type=password]"),st=form.querySelector("[role=status]");btn.disabled=true;st.textContent="Signing in…";try{
+  if(!window.supabase)throw Error("Secure login library unavailable.");
+  getiApplicationAdminClient??=window.supabase.createClient("https://"+PROJECT+".supabase.co",APIKEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:"geti-certificate-application-admin"}});
+  const {data,error}=await getiApplicationAdminClient.auth.signInWithPassword({email:"admin@getienglish.com",password:pw.value});pw.value="";
+  if(error||!data.session)throw Error(error?.message||"Sign-in failed.");
+  getiApplicationAdminSession=data.session;if(panel.isConnected)getiLoadDeliveryAudit();
+ }catch(err){st.textContent=err.message;}finally{btn.disabled=false;}};
+}
+async function getiLoadDeliveryAudit(){
+ const panel=document.getElementById("getiDeliveryAuditPanel");if(!panel)return;
+ panel.innerHTML='<p role="status">Checking certificate and email records…</p>';
+ try{
+  const {data,error}=await getiApplicationAdminClient.rpc("geti_admin_certificate_delivery_audit");
+  if(error||!Array.isArray(data?.rows))throw Error(error?.message||"Audit unavailable.");
+  if(!panel.isConnected)return;
+  const all=data.rows,expected=r=>/\b(?:TEFL|TESOL)\b/i.test(r.program||"")?4:3;
+  const missing=all.filter(r=>r.certificate_id&&r.send_status==="NO_LOG").length,delivered=all.filter(r=>r.delivery_status==="DELIVERED").length;
+  panel.innerHTML='<div class="notice">SENT / ACCEPTED means Brevo accepted the email; only DELIVERED represents a provider delivery event. Historical NO_LOG does not prove non-delivery. Confirm with the student before queuing recovery.</div>'+
+    '<div class="search-row"><input class="search" placeholder="Search candidate, certificate, name or email" data-delivery-search><select data-delivery-filter><option value="review">Needs review</option><option value="all">All passed</option><option value="delivered">Delivered</option><option value="missing">Historical — no email record</option></select><button class="btn" data-delivery-refresh>REFRESH</button><span class="count">'+all.length+' passed · '+missing+' no email record · '+delivered+' delivery confirmed</span></div>'+
+    '<p role="status" data-delivery-status></p><div class="table-wrap"><table><thead><tr><th>Student / recipient</th><th>Candidate / Certificate</th><th>Programme</th><th>PDF types</th><th>Email / Delivery</th><th>Action</th></tr></thead><tbody data-delivery-rows></tbody></table></div>';
+  const body=panel.querySelector("[data-delivery-rows]"),search=panel.querySelector("[data-delivery-search]"),filter=panel.querySelector("[data-delivery-filter]"),status=panel.querySelector("[data-delivery-status]");
+  let busy=false;
+  function render(){
+   const q=search.value.trim().toLowerCase(),f=filter.value;
+   const rows=all.map((r,i)=>({r,i})).filter(({r})=>(!q||[r.candidate_id,r.certificate_id,r.name,r.email,r.program].join(" ").toLowerCase().includes(q))&&(f==="all"||f==="missing"&&r.certificate_id&&r.send_status==="NO_LOG"||f==="delivered"&&r.delivery_status==="DELIVERED"||f==="review"&&(r.delivery_status!=="DELIVERED"||r.pdf_types<expected(r)||r.name_count>1)));
+   body.innerHTML=rows.length?rows.map(({r,i})=>{
+    const shared=Number(r.name_count)>1,eligible=!!r.certificate_id&&r.send_status==="NO_LOG"&&!shared;
+    return '<tr><td><b>'+esc(r.name)+'</b><br>'+esc(r.email)+(shared?'<br><span class="badge pending">SHARED EMAIL — REVIEW</span>':'')+'</td><td>'+esc(r.candidate_id)+'<br>'+esc(r.certificate_id||"Awaiting ID")+'</td><td>'+esc(r.program)+'</td><td>'+Number(r.pdf_types||0)+' / '+expected(r)+'</td><td><span class="badge '+(r.delivery_status==="DELIVERED"?"pass":"pending")+'">'+esc(r.delivery_status)+'</span><br>'+esc(r.sent_at?d(r.sent_at):"")+(r.error?'<br>'+esc(r.error):'')+'</td><td>'+(eligible?'<button class="btn" data-recover="'+i+'">REVIEW &amp; QUEUE</button>':shared?'Verify recipient identity':r.send_status==="NO_LOG"?'Awaiting official certificate':'Review provider status')+'</td></tr>';
+   }).join(""):'<tr><td colspan="6" class="empty">No matching records.</td></tr>';
+   body.querySelectorAll("[data-recover]").forEach(btn=>{btn.disabled=busy;btn.onclick=()=>recover(all[Number(btn.dataset.recover)],btn);});
+  }
+  async function recover(r,btn){
+   if(busy||!r||r.send_status!=="NO_LOG"||r.name_count>1)return;
+   const address=prompt("Confirm the student has reported missing documents. Enter the verified recipient email for "+r.candidate_id+":");
+   if(address===null)return;
+   if(address.trim().toLowerCase()!==String(r.email).trim().toLowerCase()){status.textContent="Address does not match; nothing queued.";return;}
+   if(!confirm("Queue official documents for "+r.certificate_id+" to "+r.email+"? The official register will be verified before email delivery. No exam result or certificate ID is changed."))return;
+   busy=true;render();status.textContent="Submitting verified recovery request…";
+   try{
+    const {data,error}=await getiApplicationAdminClient.rpc("geti_admin_queue_certificate_recovery",{p_candidate_id:r.candidate_id,p_expected_email:address});
+    if(error||data?.queued!==true)throw Error(error?.message||"Recovery not confirmed; refresh before retrying.");
+    r.send_status="PREPARING";r.delivery_status="PREPARING";status.textContent="Recovery queued. Refresh later to check actual delivery status.";
+   }catch(err){status.textContent=err.message;}
+   finally{busy=false;if(panel.isConnected)render();}
+  }
+  search.oninput=render;filter.onchange=render;panel.querySelector("[data-delivery-refresh]").onclick=getiLoadDeliveryAudit;render();
+ }catch(err){if(panel.isConnected){panel.innerHTML=notice(err.message,"error")+'<button class="btn" data-audit-login>TRY AGAIN / SIGN IN</button>';panel.querySelector("button").onclick=()=>{getiApplicationAdminSession=null;getiCertificateDeliveryAudit()}}}
 }
 
 async function registrations(){
