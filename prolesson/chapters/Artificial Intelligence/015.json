@@ -1,0 +1,339 @@
+{
+  "title": "Feature Engineering",
+  "subtitle": "Artificial Intelligence | Module 15",
+  "objectives": [
+    "Distinguish raw observations, labels, features and learned representations in a predictive modeling workflow.",
+    "Design and calculate useful numeric, categorical, temporal and text features from fictional examples.",
+    "Identify information leakage and ensure preprocessing is learned only from appropriate training data.",
+    "Evaluate feature usefulness, maintain reproducibility and examine trade-offs involving complexity, fairness and deployment."
+  ],
+  "sections": [
+    {
+      "heading": "Choosing representations of a problem",
+      "paragraphs": [
+        "A machine learning model receives data in a representation suited to its learning algorithm. Raw records may contain dates, categories, measured quantities, messages and identifiers, while the model may need numeric values, encoded categories or structured sequences. Feature engineering is the process of constructing, transforming and selecting input variables to represent information that is useful for a specified modeling task. It is not simply the addition of as many columns as possible. A useful feature has a clear relationship to the task, is available at the correct time, and can be computed consistently when the model receives new observations.",
+        "A feature is an input used for prediction or another learning objective. A label is the target outcome for supervised learning. Consider a fictional model predicting whether a reserved meeting room will be occupied at its scheduled start time. Possible features available before the meeting include duration, reservation lead time and whether a booking reminder has been sent. The outcome label could be whether the room was actually occupied. Including a field containing the actual attendance count collected after the meeting would produce a misleading evaluation because it directly reflects information unavailable at the earlier prediction point.",
+        "Some methods learn useful representations internally. Neural networks may learn transformations of raw pixel arrays, audio or text during training, while other approaches use manually designed features. The distinction is not absolute: a system may combine engineered variables such as time of day with learned text embeddings. Feature choice should be guided by the task, data quality, model family, resources and evidence from evaluation. A complex representation is worthwhile only when it contributes useful information without creating unacceptable costs or risks."
+      ]
+    },
+    {
+      "heading": "Numerical features and transformations",
+      "paragraphs": [
+        "Numerical features represent quantities. Raw values may be sufficient for some models, but transformations can make particular relationships easier to learn. A rate combines two measurements into a quantity with meaningful units. For example, a fictional activity tracker records minutes spent reading and the number of pages completed in each session. Pages per minute might be useful for a task about estimating the time to finish a short text, provided the numerator and denominator are available at prediction time and the denominator is not zero. A raw count can also remain useful because a rate derived from a tiny sample may be unstable.",
+        "Scaling changes numerical magnitude without changing the underlying ordering when the scale factor is positive. A distance-based algorithm may otherwise treat a feature measured in thousands as more influential than a feature measured in fractions simply because of the units. Standardization commonly subtracts a training-set mean and divides by a training-set standard deviation. Suppose training values have mean 40 and standard deviation 10. The standardized value for a new observation of 55 is (55 - 40) / 10, or 1.5. A value of 30 becomes -1. Scaling is not automatically beneficial to every algorithm; decision trees that split on feature thresholds generally do not need standardization for the same reason as distance-based methods do.",
+        "A missing value is not necessarily zero. If a measurement is unavailable, inserting zero may create a false observation. Depending on the context, a model may support missing values directly, or the pipeline may impute a value derived from training data. A missingness indicator can explicitly mark whether the original value was absent. For example, an imputed duration of ten minutes and a missingness flag of one tells the model that ten is a substitute rather than an observed duration. Investigate why values are missing, since missingness may reflect systematic differences in collection or access."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Transformation",
+            "Raw example",
+            "Engineered example",
+            "Caution"
+          ],
+          "rows": [
+            [
+              "Rate",
+              "60 pages during 120 minutes",
+              "0.5 pages per minute",
+              "Handle zero time and define units."
+            ],
+            [
+              "Difference",
+              "Booking starts at 15:00; requested at 12:00",
+              "Lead time is three hours",
+              "Use timestamps available before prediction."
+            ],
+            [
+              "Standardization",
+              "Value 55, training mean 40 and standard deviation 10",
+              "1.5",
+              "Fit the transformation using training observations."
+            ],
+            [
+              "Log transformation",
+              "Positive count 100",
+              "Natural logarithm of 100, approximately 4.61",
+              "Check the valid domain and interpretation."
+            ],
+            [
+              "Missing indicator",
+              "Duration unavailable",
+              "Missing flag equals one",
+              "Do not confuse missing with an observed zero."
+            ],
+            [
+              "Aggregation",
+              "Prior weekly counts 3, 5 and 4",
+              "Mean equals 4",
+              "Restrict the window to records already available."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Representing categories, time and text",
+      "paragraphs": [
+        "Categorical features represent membership in groups rather than measured quantities. One-hot encoding creates indicator columns for categories. If the training categories for a fictional room type are small, medium and large, a medium room can be represented by the vector zero, one, zero using that column order. Mapping unrelated categories to arbitrary numbers may imply a numerical order that does not exist. For genuinely ordered categories, an ordinal representation can be appropriate, although the distances between encoded levels may not correspond to equal changes in the real world.",
+        "Plan for categories that were not present during training. A new room type introduced after deployment should not cause the pipeline to silently change the order of input columns. Define an explicit treatment for unknown categories, and record how the encoder was fitted. A feature with thousands of distinct categories can create a very large sparse representation. Grouping rare categories or using suitable alternative representations may reduce complexity, but such choices require evaluation rather than blanket rules. An identifier such as an individual ticket number generally has little intrinsic meaning; it may encourage memorization rather than transferable patterns.",
+        "Time variables can express recurring patterns, elapsed time and changes over a historical window. Hour of day is cyclic: hour twenty-three is close to hour zero across midnight, even though their raw numerical difference is large. A cyclic representation can use sine and cosine of the angle two pi times the hour divided by twenty-four. At hour zero the pair is zero and one; at hour twelve it is zero and negative one, apart from tiny numerical rounding errors. This represents midnight and noon as opposite positions on a daily cycle. Such a representation should be based on a consistent and relevant time convention.",
+        "Text may be represented through counts of words, phrases or subword units, weighted counts, or learned vector embeddings. A bag-of-words representation records token occurrences without retaining full word order. For a fictional message classification task, the messages Room booked today and Room booked tomorrow share two important terms but differ in the time reference. A simple token representation can distinguish today from tomorrow, but may miss more complex relationships such as which action a negation modifies. Learned sequence representations may capture richer patterns at greater computational and data cost."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Raw kind",
+            "Possible representation",
+            "Key design question"
+          ],
+          "rows": [
+            [
+              "Unordered category",
+              "One-hot indicators",
+              "Is there a meaningful order, or only distinct membership?"
+            ],
+            [
+              "Ordered level",
+              "Explicit ordered codes",
+              "Does numerical spacing misrepresent the levels?"
+            ],
+            [
+              "Timestamp",
+              "Hour, weekday, elapsed duration or cyclic encoding",
+              "Is the feature computed using the correct time and cutoff?"
+            ],
+            [
+              "Text",
+              "Token counts or learned embedding",
+              "Which distinctions must the model preserve?"
+            ],
+            [
+              "Historical records",
+              "Count, mean or recent change over a past window",
+              "Is every included observation available before prediction?"
+            ],
+            [
+              "Unique identifier",
+              "Usually omit or derive documented nonidentifying properties",
+              "Does it encourage memorization or expose private data?"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "A worked feature construction example",
+      "paragraphs": [
+        "Suppose the fictional booking dataset contains reservation time, meeting start time, expected attendees, room capacity and counts of previous completed bookings for the same department. The target is whether a future reservation will be used. For one reservation, the start is at sixteen hundred and the request was made at ten hundred on the same date. Capacity is twenty and expected attendance is twelve. Three previous, already completed bookings are known, with actual attendance counts eight, twelve and ten. The feature engineer constructs reservation lead time of six hours, expected occupancy fraction of twelve divided by twenty or 0.6, and prior mean attendance of ten.",
+        "The prior mean should not include the actual attendance of the meeting being predicted, or any later booking. A department with no completed historical examples needs an explicit cold-start treatment. One option is a missing prior mean imputed from the training population with an indicator that no historical records were available. Computing that population statistic requires appropriate training data. If the training period itself is chronological, features for earlier examples must not rely on later outcomes in that period when the deployed system would not have access to them.",
+        "The occupancy fraction also has assumptions. A capacity value of zero or missing cannot be divided into expected attendance. A fraction above one may represent an overbooked room or an erroneous data entry. It should be investigated or handled using a documented rule rather than automatically clipped to one without understanding what the original value means. The expected attendance field may itself be uncertain. A model can learn associations from such estimates but cannot treat them as guaranteed actual headcounts.",
+        "Suppose the raw records include department names and employee identifiers. The engineer should ask whether each field is necessary, authorized and appropriate for the task. A feature derived from department-level historical patterns may be useful in a fictional educational example, but its use in practice requires attention to privacy, fairness, changes in organizational structure and differences in available historical data. Avoid using sensitive or irrelevant identifiers merely because a model can fit them. Feature engineering must not turn an available column into an unjustified basis for consequential decisions."
+      ]
+    },
+    {
+      "heading": "Leakage and preprocessing pipelines",
+      "paragraphs": [
+        "Data leakage occurs when model development uses information that would not legitimately be available at prediction time, or when evaluation data improperly influences the learning process. Scikit-learn's common pitfalls guidance explains why preprocessing should be fitted using training data rather than the held-out evaluation set. For example, using the mean and standard deviation of all observations to scale the training and test data lets information from the test set influence training. The same problem can occur with imputation, vocabulary construction, feature selection and learned dimensionality reduction.",
+        "A preprocessing pipeline records transformations in the order they are applied and separates fitting from transformation. First establish a suitable data split for the task, such as a chronological split for forecasting future activity. Fit the missing-value treatment, scaler and categorical encoder on the training data. Apply the fitted transformations to validation and test observations without relearning them from those observations. When tuning a model with cross-validation, transformations that learn from data must be fitted separately inside each training fold rather than fitted once on the entire dataset before splitting.",
+        "The final evaluation should simulate the actual prediction situation as closely as practical. If multiple records belong to the same entity, a random row split may place near-duplicate records in training and evaluation. Depending on the intended use, a group-based split that holds out entire entities may be more informative. For predicting future bookings, chronological separation may be essential. Neither a time split nor a group split automatically guarantees good evaluation: select a design based on which generalization problem the model must solve."
+      ]
+    },
+    {
+      "heading": "Evaluating features and maintaining a reliable workflow",
+      "paragraphs": [
+        "Start with a baseline using a modest set of well-understood variables. Add or modify features in controlled comparisons using consistent evaluation data and metrics. For a binary prediction task with a clear cost model, accuracy may not be sufficient when classes are imbalanced; choose metrics that reflect the intended decision. A comparison between two feature sets should not repeatedly use the final test set to select whichever transformation produces the best result. Use validation appropriately for model and feature selection and reserve independent evaluation for the final estimate.",
+        "An ablation experiment removes or modifies a feature or feature group and measures the resulting performance change under a comparable procedure. If removing a historical count barely affects accuracy but reduces memory use substantially, the simpler feature set may be preferable. A feature importance measure can help investigate how a particular fitted model uses inputs, but it does not establish a causal relationship. Correlated variables may share or substitute for one another. A feature associated with an outcome may be a proxy for a context difference rather than a mechanism causing it.",
+        "Document names, definitions, units, data sources, missing-value rules, time cutoffs, fitting data, encoder mappings and version changes. Test the transformation on boundary cases. A model trained with a duration in minutes may behave unpredictably if deployment supplies seconds instead. A pipeline that interprets an absent category as a new column can produce mismatched inputs. Monitor whether newly observed data has changed in range, category frequency or missingness. If the real process changes significantly, review whether the original features and model remain suitable. Consistency between training and deployment is as important as an impressive score during development."
+      ]
+    },
+    {
+      "heading": "Guided Practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "A model predicts tomorrow's room use. Is the actual attendance tomorrow a legitimate input at prediction time?",
+          "answer": "No. It is future outcome information and would cause leakage."
+        },
+        {
+          "question": "Calculate expected occupancy when 18 attendees are expected in a room with capacity 30.",
+          "answer": "18 / 30 = 0.6, or sixty percent expected occupancy."
+        },
+        {
+          "question": "Compute a mean for prior counts 6, 9 and 12.",
+          "answer": "(6 + 9 + 12) / 3 = 9."
+        },
+        {
+          "question": "Standardize 72 using training mean 60 and standard deviation 8.",
+          "answer": "(72 - 60) / 8 = 1.5."
+        },
+        {
+          "question": "Standardize 44 using the same training statistics.",
+          "answer": "(44 - 60) / 8 = -2."
+        },
+        {
+          "question": "Encode green using the one-hot column order red, green, blue.",
+          "answer": "Zero, one, zero."
+        },
+        {
+          "question": "Explain why converting apple, orange and pear into 1, 2 and 3 may be misleading.",
+          "answer": "The numeric codes imply an order and distance that the unordered categories do not inherently possess."
+        },
+        {
+          "question": "Define how to handle an unknown categorical value at deployment.",
+          "answer": "Use a predefined unknown-category policy consistent with the fitted encoder and stable column order."
+        },
+        {
+          "question": "A feature is clicks per session minute and duration is zero. What should happen?",
+          "answer": "Do not divide by zero; investigate the record and use a documented missing or invalid-value rule."
+        },
+        {
+          "question": "Why is fitting an imputer to both training and test observations inappropriate?",
+          "answer": "It permits evaluation data to influence a learned preprocessing transformation."
+        },
+        {
+          "question": "Choose a split for forecasting future weekly counts.",
+          "answer": "A chronological split that trains on earlier observations and evaluates on later ones, consistent with the intended forecasting setup."
+        },
+        {
+          "question": "Describe an ablation test for a historical count feature.",
+          "answer": "Compare the same model procedure with and without that feature using appropriate validation splits and metrics."
+        },
+        {
+          "question": "A production feature changes from minutes to seconds. What is the risk?",
+          "answer": "The scale and meaning differ from training, potentially producing unreliable predictions; validate and align units."
+        },
+        {
+          "question": "Why does feature importance not establish causality?",
+          "answer": "It describes reliance or association in a model, which may reflect correlations or proxies rather than a causal effect."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "What is an engineered feature?",
+      "options": [
+        "The outcome label exposed before prediction",
+        "An input representation constructed or transformed for the modeling task",
+        "Any random column regardless of availability",
+        "A guaranteed causal variable"
+      ],
+      "correct": 1,
+      "explanation": "Features represent information supplied to the model."
+    },
+    {
+      "question": "Which feature is leakage when predicting meeting attendance before the meeting?",
+      "options": [
+        "Room capacity",
+        "Reservation lead time",
+        "The actual attendance recorded after the meeting",
+        "Expected number of attendees"
+      ],
+      "correct": 2,
+      "explanation": "The actual count is unavailable at the specified prediction time."
+    },
+    {
+      "question": "What is the standardized value of 90 using mean 80 and standard deviation 5?",
+      "options": [
+        "10",
+        "18",
+        "-2",
+        "2"
+      ],
+      "correct": 3,
+      "explanation": "(90 - 80) / 5 = 2."
+    },
+    {
+      "question": "What is the one-hot representation of category B for ordered columns A, B, C?",
+      "options": [
+        "0, 1, 0",
+        "1, 1, 1",
+        "2, 0, 0",
+        "0, 0, 1"
+      ],
+      "correct": 0,
+      "explanation": "Only the B indicator equals one."
+    },
+    {
+      "question": "Why is an unavailable value not automatically zero?",
+      "options": [
+        "Zero always causes leakage.",
+        "Zero may be a real measurement and would misrepresent missing information.",
+        "Missing values must never be handled.",
+        "Every feature must be removed."
+      ],
+      "correct": 1,
+      "explanation": "Absence and a measured zero are different states."
+    },
+    {
+      "question": "When should a learned scaler be fitted in cross-validation?",
+      "options": [
+        "Once using all test records",
+        "After viewing all final evaluation results",
+        "On the training portion within each fold",
+        "Separately on each validation observation to optimize its value"
+      ],
+      "correct": 2,
+      "explanation": "Fitting inside training folds avoids information leakage."
+    },
+    {
+      "question": "Which representation can express the closeness of midnight and late evening?",
+      "options": [
+        "Arbitrarily numbered employee identifiers",
+        "A high-cardinality text field",
+        "Future attendance labels",
+        "A cyclic hour encoding"
+      ],
+      "correct": 3,
+      "explanation": "Sine and cosine represent position in a daily cycle."
+    },
+    {
+      "question": "What does an ablation study examine?",
+      "options": [
+        "The impact of removing or altering a feature or feature group",
+        "The guaranteed causal effect of every variable",
+        "The number of features that can be invented",
+        "A method for exposing test labels"
+      ],
+      "correct": 0,
+      "explanation": "Controlled comparisons assess contribution under an evaluation procedure."
+    },
+    {
+      "question": "Why document feature units?",
+      "options": [
+        "To make all values have identical magnitudes",
+        "To ensure training and deployment interpret measurements consistently",
+        "To prevent every missing value",
+        "To prove every feature is fair"
+      ],
+      "correct": 1,
+      "explanation": "A unit mismatch can significantly alter the model's inputs."
+    },
+    {
+      "question": "Which treatment is appropriate for a new category at deployment?",
+      "options": [
+        "Change all existing column positions silently.",
+        "Fit the encoder using the final evaluation set.",
+        "Apply a documented unknown-category rule with consistent feature structure.",
+        "Replace it with the target label."
+      ],
+      "correct": 2,
+      "explanation": "The pipeline must preserve a compatible, documented representation."
+    }
+  ],
+  "summary": [
+    "Feature engineering represents raw information in meaningful, reproducible inputs suited to the model and prediction task.",
+    "Transformations must respect data availability, training boundaries, valid units and missing-value semantics to prevent leakage and unreliable deployment.",
+    "Compare feature sets with appropriate validation, document assumptions and monitor changes rather than assuming more features are always better."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Feature Engineering",
+      "lang": "en-US",
+      "transcript": "Hello, let's think like a feature engineer for a moment. Imagine we're building a model to estimate whether a meeting room will be used. The record has a capacity of twenty people, an expected attendance of twelve and a meeting time. What might we create from the first two numbers? Twelve divided by twenty gives zero point six. That represents sixty percent expected occupancy. It may describe the booking more usefully than either number alone, although we could keep the original values too. Now here's a very important question. Could we add the actual attendance count collected after the meeting to predict whether the room will be used? Pause and think. No, not for a prediction made before the meeting. That would give the model information it won't have in real use. This is a form of leakage. Let's try another example. Suppose we standardize a feature using a training mean of thirty and a standard deviation of five. A new value of forty becomes two, because forty minus thirty, divided by five, is two. We must use the training statistics, not recalculate them from the evaluation data just to make the result look better. A common mistake is creating dozens of features before asking what the model can legitimately know. Start with the prediction time and the meaning of each input. Compare a simple baseline with your new feature, check missing and unexpected values, and document the transformation. A useful feature should be meaningful, available, consistent and tested.",
+      "src": "audio/artificial-intelligence-015-01.mp3"
+    }
+  ]
+}
