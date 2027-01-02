@@ -34,8 +34,8 @@ async function deliver(row:any){
  const claim=await db.from(tab).update({status:valid?"SENDING":"CANCELLED",attempts:Number(row.attempts)+1,updated_at:stamp,error:valid?"Provider outcome not yet confirmed":"Application no longer awaiting issuance",provider:valid?"brevo":null}).eq("id",row.id).eq("status","PENDING").eq("attempts",row.attempts).eq("updated_at",row.updated_at).is("sent_at",null).select("id,attempts").maybeSingle();
  if(claim.error)throw claim.error;
  if(!claim.data||!valid)return "SKIPPED";
- const finish=async(status:string,error:string|null,sent_at:string|null=null)=>{
-  const {error:e}=await db.from(tab).update({status,error,sent_at,updated_at:new Date().toISOString()}).eq("id",row.id).eq("status","SENDING").eq("attempts",claim.data.attempts).is("sent_at",null);
+ const finish=async(status:string,error:string|null,sent_at:string|null=null,message_id:string|null=null)=>{
+  const {error:e}=await db.from(tab).update({status,error,sent_at,updated_at:new Date().toISOString(),...(status==="SENT"?{provider_message_id:message_id,delivery_status:message_id?"ACCEPTED":"ACCEPTED_UNTRACKED",delivery_checked_at:null}:{})}).eq("id",row.id).eq("status","SENDING").eq("attempts",claim.data.attempts).is("sent_at",null);
   if(e)throw e;
  };
  try{
@@ -43,7 +43,7 @@ async function deliver(row:any){
   if(!apiKey){await finish("PENDING","Mail provider unavailable");return "RETRY";}
   const message=buildMessage(r);
   const response=await fetch("https://api.brevo.com/v3/smtp/email",{method:"POST",headers:{"api-key":apiKey,"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({sender,to:[{email:r.email,name:r.name}],replyTo:sender,headers:{idempotencyKey:row.id},...message}),signal:AbortSignal.timeout(20000)});
-  if(response.ok){await finish("SENT",null,new Date().toISOString());return "SENT";}
+  if(response.ok){const receipt=await response.json().catch(()=>null);const message_id=typeof receipt?.messageId==="string"&&receipt.messageId.trim()?receipt.messageId.trim().slice(0,500):null;await finish("SENT",null,new Date().toISOString(),message_id);return "SENT";}
   if(response.status===429){await finish("PENDING","Provider rate limited");return "RETRY";}
   if(response.status>=400&&response.status<500){await finish("FAILED","Provider HTTP "+response.status);return "FAILED";}
   // Do not retry an ambiguous provider outcome automatically.
