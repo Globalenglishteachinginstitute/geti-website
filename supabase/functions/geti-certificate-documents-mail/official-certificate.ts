@@ -229,9 +229,37 @@ export async function makeOfficialCertificatePdf(r,official){
  const clean=s=>String(s??'').replace(/\s+/g,' ').trim();
  const wrap=(s,f,size,width)=>{let lines=[],row='';for(const word of clean(s).split(' ')){const next=row?row+' '+word:word;if(row&&f.widthOfTextAtSize(next,size)>width){lines.push(row);row=word;}else row=next;while(row&&f.widthOfTextAtSize(row,size)>width){let k=1;while(k<row.length&&f.widthOfTextAtSize(row.slice(0,k+1),size)<=width)k++;lines.push(row.slice(0,k));row=row.slice(k);}}if(row)lines.push(row);return lines;};
  const text=(s,x,y,width,size,f,align='left',leading=1.2)=>{for(const row of wrap(s,f,size,width)){const w=f.widthOfTextAtSize(row,size);page.drawText(row,{x:x+(align==='center'?(width-w)/2:0),y:H-y-size,size,font:f,color:black});y+=size*leading;}return y;};
- let y=mm(15), headY=y, headX=X+mm(28),headW=B-mm(55);
- for(const [str,font,size] of [['GLOBAL ENGLISH TEACHING INSTITUTE (GETI)',bold,14],[c.first,italic,12],[c.officialTitle,bold,12],[c.subtitle,sans,12],[c.last,italic,12],['www.getienglish.com',bold,12]])headY=text(str,headX,headY,headW,size,font,'center',1.15)+mm(.7);
- const headH=Math.max(mm(26),headY-y-mm(.7));drawImage(logo,X,y+(headH-mm(26))/2,mm(25),mm(26));drawImage(aec,R-mm(24),y+(headH-mm(26))/2,mm(24),mm(26));y+=headH+mm(4);rule(X,y,B);y+=mm(4);
+ // Match the official A4 HTML header: 22 mm logos, 4 mm gutters, 110 mm text, 38 mm content height.
+ let y=mm(15), headX=X+mm(26),headW=B-mm(52),headH=mm(38);
+ const headerEntries=[
+  ['GLOBAL ENGLISH TEACHING INSTITUTE (GETI)',bold,12,1],
+  [c.first,italic,10,1],
+  [c.officialTitle,bold,13,2],
+  [c.subtitle,sans,10.5,2],
+  [c.last,italic,9.5,2],
+  ['www.getienglish.com',bold,9.5,1]
+ ].map(([str,font,base,maxLines])=>{
+  let size=base,rows=wrap(str,font,size,headW-mm(1.5));
+  while(rows.length>maxLines&&size>5){size-=.25;rows=wrap(str,font,size,headW-mm(1.5));}
+  return {font,size,rows};
+ });
+ const gap=mm(.5),gaps=(headerEntries.length-1)*gap;
+ const naturalHeight=headerEntries.reduce((n,e)=>n+e.rows.length*e.size*1.15,0);
+ const headScale=Math.min(1,(mm(37)-gaps)/Math.max(1,naturalHeight));
+ const actualHeight=naturalHeight*headScale+gaps;
+ let headY=y+(headH-actualHeight)/2;
+ for(const e of headerEntries){
+  const size=e.size*headScale;
+  for(const row of e.rows){
+   const w=e.font.widthOfTextAtSize(row,size);
+   page.drawText(row,{x:headX+(headW-w)/2,y:H-headY-size,size,font:e.font,color:black});
+   headY+=size*1.15;
+  }
+  headY+=gap;
+ }
+ drawImage(logo,X,y+(headH-mm(24))/2,mm(22),mm(24));
+ drawImage(aec,R-mm(22),y+(headH-mm(24))/2,mm(22),mm(24));
+ y+=headH+mm(4);rule(X,y,B);y+=mm(4);
  // Keep all content within the original one-page A4 proportions. Shrink only
  // unusually long content, never stretch the artwork or overlap the signatures.
  const student=clean(official.name||r.name).toUpperCase();
