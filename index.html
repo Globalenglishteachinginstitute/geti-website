@@ -17,6 +17,108 @@
 
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<script id="geti-early-register-stats">
+var API_URL =
+"https://script.google.com/macros/s/AKfycbzQ_YczGnSdh4GJZ73XTt8LfrUtdjJFAlUZGUx3Chhlk-0Es3rskQkun5LgrZYhkKRF/exec";
+/* Start the official register lookup while the rest of index.html is still loading. */
+(function(){
+    'use strict';
+    var key='geti-public-register-counts-v2',snapshot=null,request=null,phase='loading',counters=new WeakMap();
+    function validStats(v){
+        return v&&Number.isSafeInteger(v.records)&&v.records>=0&&Number.isSafeInteger(v.nationalities)&&v.nationalities>=0&&Number.isFinite(v.retrievedAt);
+    }
+    try{
+        var saved=JSON.parse(localStorage.getItem(key)||'null'),age=saved?Date.now()-saved.retrievedAt:Infinity;
+        if(validStats(saved)&&age>=0&&age<86400000)snapshot=saved;
+    }catch(e){}
+    function format(n){return Number(n).toLocaleString('en-US');}
+    function animate(el,target){
+        if(!el)return;
+        var s=counters.get(el);
+        if(!s){s={current:0,target:null,frame:null};counters.set(el,s);}
+        if(s.target===target)return;
+        if(s.frame!==null)cancelAnimationFrame(s.frame);
+        var from=s.current,start=null,duration=s.target===null?950:650;
+        s.target=target;
+        function finish(){
+            s.current=target;s.frame=null;el.textContent=format(target);el.removeAttribute('aria-busy');
+        }
+        if(from===target||(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)){finish();return;}
+        el.textContent=format(from);el.setAttribute('aria-busy','true');
+        function tick(now){
+            if(start===null)start=now;
+            var p=Math.min(1,(now-start)/duration),eased=1-Math.pow(1-p,3);
+            s.current=Math.round(from+(target-from)*eased);
+            el.textContent=format(s.current);
+            if(p<1)s.frame=requestAnimationFrame(tick);else finish();
+        }
+        s.frame=requestAnimationFrame(tick);
+    }
+    function getiCalculateRegisterStats(records){
+    var ids=new Set(),nationalities=new Set();
+    records.forEach(function(record){
+        if(!record||typeof record!=='object')return;
+        var id=String(record.id||record.certificate_id||'').trim().toUpperCase();
+        if(!id)return;
+        ids.add(id);
+        var value=String(record.nationality||'').trim().replace(/\s+/g,' ').toLocaleLowerCase();
+        if(value&&!/^(?:-|—|n\/?a|none|unknown|null|undefined|not specified)$/i.test(value))nationalities.add(value);
+    });
+    return {records:ids.size,nationalities:nationalities.size};
+}
+
+
+    function render(){
+        var grid=document.getElementById('getiLiveCertificateStats'),status=document.getElementById('getiLiveStatsStatus');
+        if(!grid)return;
+        grid.classList.toggle('loading',phase==='loading'&&!snapshot);
+        if(snapshot){
+            animate(document.getElementById('getiLiveHolderCount'),snapshot.records);
+            animate(document.getElementById('getiLiveCountryCount'),snapshot.nationalities);
+            grid.dataset.sheetRecords=String(snapshot.records);
+            grid.dataset.sheetNationalities=String(snapshot.nationalities);
+        }
+        if(status){
+            status.textContent=phase==='live'?'Based on certificate IDs and nationalities recorded in the GETI register.':
+                phase==='error'?(snapshot?'Last retrieved register figures; refresh currently unavailable.':'Register statistics currently unavailable.'):
+                snapshot?'Last retrieved register figures · updating…':'Loading certificate register statistics…';
+        }
+    }
+    function readRegister(){
+        return new Promise(function(resolve,reject){
+            var name='getiEarlyRegister_'+Date.now()+'_'+Math.random().toString(36).slice(2),script=document.createElement('script'),done=false;
+            var timer=setTimeout(function(){finish(new Error('Register request timed out.'));},22000);
+            function finish(err,data){
+                if(done)return;done=true;clearTimeout(timer);
+                delete window[name];script.remove();
+                if(err)reject(err);else resolve(data);
+            }
+            window[name]=function(data){finish(null,data);};
+            script.async=true;script.onerror=function(){finish(new Error('Register unavailable.'));};
+            script.src=API_URL+'?action=list_certificates&code=global&callback='+encodeURIComponent(name)+'&_='+Date.now();
+            document.head.appendChild(script);
+        });
+    }
+    function refresh(){
+        if(request)return request;
+        phase='loading';render();
+        request=readRegister().then(function(data){
+            if(!data||data.success===false||!Array.isArray(data.records))throw new Error('Invalid register response.');
+            var stats=getiCalculateRegisterStats(data.records);
+            snapshot={records:stats.records,nationalities:stats.nationalities,retrievedAt:Date.now()};phase='live';
+            try{localStorage.setItem(key,JSON.stringify(snapshot));}catch(e){}
+        }).catch(function(err){phase='error';console.warn('GETI public certificate statistics unavailable:',err);})
+        .finally(function(){request=null;render();});
+        return request;
+    }
+    window.loadGetiPublicCertificateStats=refresh;
+    window.getiMountPublicCertificateStats=render;
+    // No dependency on DOMContentLoaded, scroll visibility, Supabase or other feature scripts.
+    refresh();
+    document.addEventListener('visibilitychange',function(){if(!document.hidden)refresh();});
+    setInterval(function(){if(!document.hidden)refresh();},60000);
+})();
+</script>
 <script src="/geti-action-progress.js?v=20261231"></script>
 
 <script src="/geti-page-zoom-lock.js?v=20261220" defer></script>
@@ -8146,6 +8248,7 @@ button[aria-busy="true"],a[aria-busy="true"]{cursor:progress!important}
           <small>Recorded Nationalities</small>
         </article>
       </div>
+      <script>window.getiMountPublicCertificateStats&&window.getiMountPublicCertificateStats();</script>
       <div class="geti-home-v2-account-form-shell">
         <button type="button" class="geti-precreate-action" onclick="getiToggleSocialShare()" aria-expanded="false" aria-controls="getiSocialSharePanel" aria-label="Show social sharing options">
           <span class="geti-precreate-action-icon" aria-hidden="true">+</span>
@@ -9717,8 +9820,7 @@ All rights reserved.
    GOOGLE APPS SCRIPT - CERTIFICATE VERIFICATION
 ========================================================= */
 
-var API_URL =
-"https://script.google.com/macros/s/AKfycbzQ_YczGnSdh4GJZ73XTt8LfrUtdjJFAlUZGUx3Chhlk-0Es3rskQkun5LgrZYhkKRF/exec";
+/* API_URL is initialized by the early register statistics script in the head. */
 
 /* Google Sheets is the sole official certificate register and Certificate ID source.
    This Supabase Edge Function only forwards each live verification request to Google Sheets; it never verifies from Supabase database records. */
@@ -19477,143 +19579,7 @@ function baamCertificateJsonp(action,payload){
 }
 
 
-/* =========================================================
-   PUBLIC GETI CERTIFICATE STATISTICS — GOOGLE SHEET REGISTER
-   A certificate ID is counted once; nationalities are distinct recorded values.
-   No fabricated fallback figures, sequence-number estimates or centre counts.
-========================================================= */
-var getiPublicStatsTimer=null;
-var getiPublicStatsBusy=false;
-var getiPublicStatsLoaded=false;
-
-function getiFormatStatNumber(value){
-    try{return Number(value).toLocaleString('en-US');}catch(e){return String(value);}
-}
-
-/* Wait for real data and visibility before animating; keep actual figures on refresh. */
-var getiStatCounters=new WeakMap();
-function getiGetStatCounter(el){
-    var state=getiStatCounters.get(el);
-    if(!state){
-        state={target:null,current:null,visible:false,started:false,frame:null};
-        getiStatCounters.set(el,state);
-    }
-    return state;
-}
-
-function getiAnimateStatCounter(el,state,duration){
-    if(state.target===null)return;
-    if(state.frame!==null){cancelAnimationFrame(state.frame);state.frame=null;}
-    var from=state.current===null?0:state.current,target=state.target;
-    var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    function finish(){
-        state.current=target;
-        el.textContent=getiFormatStatNumber(target);
-        state.frame=null;
-        el.removeAttribute('aria-busy');
-    }
-    if(reduce||from===target){finish();return;}
-    var start=null;
-    el.setAttribute('aria-busy','true');
-    el.textContent=getiFormatStatNumber(from);
-    function tick(now){
-        if(start===null)start=now;
-        var progress=Math.min(1,(now-start)/duration);
-        var eased=1-Math.pow(1-progress,3);
-        state.current=Math.round(from+(target-from)*eased);
-        el.textContent=getiFormatStatNumber(state.current);
-        if(progress<1)state.frame=requestAnimationFrame(tick);
-        else finish();
-    }
-    state.frame=requestAnimationFrame(tick);
-}
-
-function getiStartStatIfReady(el,state){
-    if(!state.visible||state.started||state.target===null)return;
-    state.started=true;
-    state.current=0;
-    getiAnimateStatCounter(el,state,950);
-}
-
-function getiSetStatCounter(el,value){
-    if(!el||!Number.isSafeInteger(value)||value<0)return;
-    var state=getiGetStatCounter(el);
-    if(state.target===value)return;
-    state.target=value;
-    if(!state.started){
-        if(state.visible)getiStartStatIfReady(el,state);
-        else el.textContent=getiFormatStatNumber(value);
-        return;
-    }
-    getiAnimateStatCounter(el,state,650);
-}
-
-function getiInitStatCounters(){
-    var els=['getiLiveHolderCount','getiLiveCountryCount'].map(function(id){return document.getElementById(id);}).filter(Boolean);
-    function begin(el){
-        var state=getiGetStatCounter(el);
-        state.visible=true;
-        getiStartStatIfReady(el,state);
-    }
-    if('IntersectionObserver' in window){
-        var observer=new IntersectionObserver(function(entries){
-            entries.forEach(function(entry){
-                if(entry.isIntersecting){observer.unobserve(entry.target);begin(entry.target);}
-            });
-        },{threshold:0.15});
-        els.forEach(function(el){getiGetStatCounter(el);observer.observe(el);});
-    }else els.forEach(begin);
-}
-
-function getiCalculateRegisterStats(records){
-    var ids=new Set(),nationalities=new Set();
-    records.forEach(function(record){
-        if(!record||typeof record!=='object')return;
-        var id=String(record.id||record.certificate_id||'').trim().toUpperCase();
-        if(!id)return;
-        ids.add(id);
-        var value=String(record.nationality||'').trim().replace(/\s+/g,' ').toLocaleLowerCase();
-        if(value&&!/^(?:-|—|n\/?a|none|unknown|null|undefined|not specified)$/i.test(value))nationalities.add(value);
-    });
-    return {records:ids.size,nationalities:nationalities.size};
-}
-
-async function loadGetiPublicCertificateStats(){
-    var holder=document.getElementById('getiLiveHolderCount');
-    var country=document.getElementById('getiLiveCountryCount');
-    var grid=document.getElementById('getiLiveCertificateStats');
-    var status=document.getElementById('getiLiveStatsStatus');
-    if((!holder&&!country)||getiPublicStatsBusy)return;
-    getiPublicStatsBusy=true;
-    if(grid&&!getiPublicStatsLoaded)grid.classList.add('loading');
-    try{
-        var data=await baamCertificateJsonp('list_certificates',{code:'global'});
-        if(!data||data.success===false||!Array.isArray(data.records))throw new Error('Unable to read certificate register statistics.');
-        var stats=getiCalculateRegisterStats(data.records);
-        getiSetStatCounter(holder,stats.records);
-        getiSetStatCounter(country,stats.nationalities);
-        if(grid){
-            grid.dataset.sheetRecords=String(stats.records);
-            grid.dataset.sheetNationalities=String(stats.nationalities);
-        }
-        getiPublicStatsLoaded=true;
-        if(status)status.textContent='Based on certificate IDs and nationalities recorded in the GETI register.';
-    }catch(err){
-        console.warn('GETI public certificate statistics unavailable:',err);
-        if(status)status.textContent=getiPublicStatsLoaded?'Last retrieved register figures; refresh currently unavailable.':'Register statistics currently unavailable.';
-    }finally{
-        getiPublicStatsBusy=false;
-        if(grid)grid.classList.remove('loading');
-    }
-}
-
-document.addEventListener('DOMContentLoaded',function(){
-    getiInitStatCounters();
-    loadGetiPublicCertificateStats();
-    document.addEventListener('visibilitychange',function(){if(!document.hidden)loadGetiPublicCertificateStats();});
-    if(getiPublicStatsTimer)clearInterval(getiPublicStatsTimer);
-    getiPublicStatsTimer=setInterval(loadGetiPublicCertificateStats,60000);
-});
+/* Public register statistics are initiated in the head, before other page scripts. */
 
 function baamCertificateExamDatalistHTML(){
     var exams=[
