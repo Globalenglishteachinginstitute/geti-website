@@ -24,7 +24,9 @@ async function deliver(exam:any,admin:boolean,id:string){
   headers:{idempotencyKey:id},sender:{name:FROM_NAME,email:FROM},to:[{email:admin?ADMIN:String(exam.email),name:admin?"GETI Administration":name}],subject,htmlContent:body,textContent:text,...(paymentNotice?{attachment:paymentNotice.attachment}:{})
  })});
  if(!res.ok){const detail=(await res.text()).slice(0,500);if(duplicate(detail))return {sent:true};return {sent:false,error:"Brevo "+res.status};}
- return {sent:true};
+ const receipt=await res.json().catch(()=>null);
+ const message_id=typeof receipt?.messageId==="string"&&receipt.messageId.trim()?receipt.messageId.trim().slice(0,500):null;
+ return {sent:true,message_id};
 }
 // Use the existing exam notification ledger. Student's original official-exam
 // sender remains responsible for immediate notification; this worker is its delayed fallback.
@@ -63,7 +65,8 @@ async function tracked(exam:any,admin:boolean,queuedAt:string):Promise<any>{
  let outcome:any;
  try{outcome=await deliver(exam,admin,claim.id);}catch{return {sent:false,pending:true};}
  const {error:saveError}=await db.from("exam_email_notifications").update({
-  status:outcome.sent?"SENT":"FAILED",provider:"brevo",error:outcome.error||null,sent_at:outcome.sent?new Date().toISOString():null,updated_at:new Date().toISOString()
+  status:outcome.sent?"SENT":"FAILED",provider:"brevo",error:outcome.error||null,sent_at:outcome.sent?new Date().toISOString():null,updated_at:new Date().toISOString(),
+  ...(outcome.sent?{provider_message_id:outcome.message_id||null,delivery_status:outcome.message_id?"ACCEPTED":"ACCEPTED_UNTRACKED",delivery_checked_at:null}:{} )
  }).eq("id",claim.id).eq("status","SENDING").eq("attempts",claim.attempts);
  if(saveError)return {sent:false,pending:true};
  return outcome;
