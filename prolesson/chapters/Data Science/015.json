@@ -1,0 +1,344 @@
+{
+  "title": "Probability — Core Concepts and Terminology",
+  "subtitle": "Data Science | Module 15",
+  "objectives": [
+    "Define sample spaces, events and probabilities using finite examples and empirical data.",
+    "Calculate complements, unions, intersections and conditional probabilities.",
+    "Distinguish mutually exclusive and independent events, and interpret base rates.",
+    "Compute expected values and explain the limitations of a probability model."
+  ],
+  "sections": [
+    {
+      "heading": "Reasoning about uncertainty",
+      "paragraphs": [
+        "Data science uses probability to express uncertainty about outcomes that have not been observed or are not fully predictable from available information. A transportation planner may estimate the chance that a delivery arrives before a deadline. A quality analyst may estimate the chance that an inspected product has a defect. A researcher may reason about whether a sample is likely to contain a certain combination of observations. In each case, probability provides a numerical framework for describing possible outcomes and reasoning consistently about them. It does not remove uncertainty or make a prediction certain.",
+        "A probability is a number between zero and one, inclusive. A probability of zero represents an impossible event in the model in a finite setting; a probability of one represents an event that must occur in that finite model. With continuous distributions, particular possible outcomes may individually have probability zero, so those endpoints require mathematical care. An event with probability one half is neither guaranteed nor ruled out. It may occur multiple times in succession even when another outcome is equally likely. Probability is about the structure of uncertainty, not a rule requiring short observations to balance perfectly.",
+        "An experiment or trial is a process with specified possible outcomes. A sample space is the collection of all outcomes considered by the model. An event is a collection of outcomes satisfying a condition. Suppose a fair six-sided die is rolled once. The sample space consists of the six faces numbered one through six. The event “number greater than four” contains five and six. If all six faces are equally likely, the probability of that event is two divided by six, or one third. Counting favorable outcomes and dividing by all outcomes works in this example because the outcomes are equally likely. Counting alone is not sufficient when outcomes have unequal probabilities.",
+        "A model must make its population and conditions clear. Consider a sample of completed delivery orders from a particular warehouse during a month. A late-delivery proportion from those records describes that sample. It is not necessarily the probability that a future order at every warehouse will arrive late. Order type, season, route and data collection rules may differ. Probability calculations are internally consistent only after we specify which observations or outcomes are being modeled."
+      ]
+    },
+    {
+      "heading": "Complements and combinations",
+      "paragraphs": [
+        "The complement of an event is the set of outcomes in which the event does not occur. If a service request has a modeled probability of 0.82 of being completed on the same day, and every request either is or is not completed that day, the probability of not completing it the same day is 1 minus 0.82, or 0.18. This does not say why the request remains incomplete. The complement contains all alternatives to the stated event, not only the alternative a person happens to imagine.",
+        "The union of events A and B contains outcomes belonging to either event, including outcomes belonging to both. Their intersection contains outcomes belonging to both. In everyday English, “or” sometimes suggests a choice of exactly one alternative. In probability, the union normally includes overlap. A common mistake is adding the probabilities of two events without accounting for outcomes counted twice. The general addition rule is P(A or B) equals P(A) plus P(B) minus P(A and B). If the two events cannot occur together, the intersection has probability zero and the subtraction contributes nothing.",
+        "Suppose a warehouse checks 100 cartons. Twenty have damaged labels, fifteen have damp packaging, and five have both observations. The probability of a damaged label for a uniformly selected carton in this recorded group is 0.20. The probability of damp packaging is 0.15. Five cartons belong to both categories. Adding twenty and fifteen counts those five cartons twice, so the number with at least one of the two observations is thirty. The empirical probability of at least one observation is therefore 0.30. The number with neither is seventy, corresponding to a probability of 0.70.",
+        "This two-way table makes the overlap visible. The cell containing five represents the intersection. The row totals and column totals describe marginal counts. Dividing individual cells or appropriate totals by 100 produces probabilities for the uniformly selected carton. For example, the probability of a damp carton without a damaged label is ten divided by one hundred. The numbers must sum consistently across rows and columns. If an analyst accidentally records the fifteen damaged-only cartons as the total damaged label count, several resulting probabilities will be wrong."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Category",
+            "Damp packaging",
+            "Not damp",
+            "Total"
+          ],
+          "rows": [
+            [
+              "Damaged label",
+              "5",
+              "15",
+              "20"
+            ],
+            [
+              "Label not damaged",
+              "10",
+              "70",
+              "80"
+            ],
+            [
+              "Total",
+              "15",
+              "85",
+              "100"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Conditional probability and dependence",
+      "paragraphs": [
+        "Conditional probability measures the probability of an event after restricting attention to outcomes satisfying another event. For P(A given B), divide the joint probability of the two events by the probability of the conditioning event B. This calculation requires a nonzero probability for B. The denominator changes because the condition defines a smaller reference set. In the carton example, suppose a selected carton is known to have damp packaging. There are fifteen damp cartons, of which five have damaged labels. The probability of a damaged label given damp packaging is five divided by fifteen, or one third. If instead we know the carton has a damaged label, the probability of damp packaging given label damage is five divided by twenty, or one quarter. The numerator is the same but the denominator differs.",
+        "The multiplication rule can be obtained by rearranging the conditional formula: the probability of A and B equals P(B) multiplied by P(A given B). This rule does not require independence. For the cartons, the probability of damp packaging is 0.15, and among damp cartons the probability of a damaged label is one third. Multiplication gives 0.05, matching the intersection count. When communicating a conditional probability, always state which condition determines the denominator.",
+        "Two events are independent when knowledge that one occurs does not change the probability of the other in the model, equivalently when their joint probability is the product of their individual probabilities. For events with positive probabilities, the conditional probability of A given B then equals the marginal probability of A. Independence is not the same as mutual exclusivity. Mutually exclusive events cannot both happen. Two events with positive probabilities that are mutually exclusive cannot be independent, because knowing that one occurred rules out the other.",
+        "Imagine two independently generated fair coin tosses. The probability of heads on the first toss is one half, and the chance of heads on the second toss remains one half even when the first result is known. The probability of two heads is one quarter. Contrast this with drawing two tokens from a bag without replacement. Suppose the bag contains three red and two green tokens. Before the first draw, the chance of red is three fifths. If the first token is red and is not returned, two red tokens remain among four total tokens. The chance of red on the second draw given red on the first is one half. The joint probability of two red draws is three fifths times one half, or three tenths. The changing composition makes these outcomes dependent."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Situation",
+            "Probability description",
+            "Consequence"
+          ],
+          "rows": [
+            [
+              "One die roll is both even and odd",
+              "Mutually exclusive",
+              "Joint probability is zero"
+            ],
+            [
+              "Heads on two independent fair tosses",
+              "Independent",
+              "Joint probability is one quarter"
+            ],
+            [
+              "Two red tokens drawn without replacement",
+              "Dependent",
+              "Second probability depends on first result"
+            ],
+            [
+              "Damp packaging and damaged label in the recorded group",
+              "Not independent in the empirical model",
+              "One third is different from the marginal one fifth"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Base rates and reversing a condition",
+      "paragraphs": [
+        "Conditional probabilities can be misleading when presented without their base rates. Imagine a sorting system evaluating 1,000 fictional electronic components. Quality staff later confirm that fifty components are defective and 950 are acceptable. A screening indicator flags forty of the fifty defective items. It also flags 95 acceptable items. The indicator identifies eighty percent of defective components, but the chance that a flagged component is defective is not eighty percent. The flagged group contains forty defective and ninety-five acceptable components. Out of 135 flagged items, forty are defective, giving roughly 29.6 percent.",
+        "This example illustrates the difference between the chance of a flag given a defect and the chance of a defect given a flag. The former is forty divided by fifty. The latter is forty divided by 135. False positives arise when acceptable items are flagged, while false negatives occur when defective items are not flagged. Both groups matter when planning inspection capacity and managing decisions. A screening process does not automatically prove a defect; the significance of a flag depends on the prevalence of defects and the behavior of the indicator.",
+        "Bayes' rule relates a conditional probability in one direction to the reverse direction. P(A given B) equals P(B given A) times P(A), divided by P(B), when the denominator is positive. For the components, let A mean defective and B mean flagged. The modeled P(B given A) is 0.8 and P(A) is 0.05. Their product is 0.04. The overall probability of a flag is 0.135, so dividing yields approximately 0.2963. Using the counts first makes the formula more intuitive. It also helps analysts avoid applying a probability from one population to a different population with a different prevalence."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Confirmed condition",
+            "Flagged",
+            "Not flagged",
+            "Total"
+          ],
+          "rows": [
+            [
+              "Defective",
+              "40",
+              "10",
+              "50"
+            ],
+            [
+              "Acceptable",
+              "95",
+              "855",
+              "950"
+            ],
+            [
+              "Total",
+              "135",
+              "865",
+              "1000"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Random variables and expected values",
+      "paragraphs": [
+        "A random variable assigns a numerical value to an outcome. For example, a quality analyst may define X as the number of damaged items in a small package. Possible values might be zero, one or two. A probability distribution specifies how probability is assigned to the possible values. In a discrete distribution, the probabilities must be nonnegative and sum to one. For a continuous variable, probabilities are associated with ranges or more general sets of values; a single exact value often has probability zero.",
+        "Suppose a fictional package contains either zero, one or two damaged items with probabilities 0.80, 0.15 and 0.05. The expected number damaged is the weighted average of possible outcomes: zero times 0.80 plus one times 0.15 plus two times 0.05. The result is 0.25 damaged items per package. No individual package can contain exactly one quarter of a damaged item. The expected value is a long-run average under repeated observations governed by the model, not a guaranteed individual outcome. Over a hundred packages with the same expected count, the expected total is 25 damaged items, although the actual total can vary.",
+        "Variability describes how widely outcomes tend to differ from their average. Consider two delivery processes with equal expected duration of four hours. In model A every delivery takes four hours. In model B half take two hours and half take six hours. The expected duration is also four hours, but the second process has more variation. A customer requiring delivery within five hours would experience different success probabilities in these models: model A always satisfies the deadline, while model B satisfies it only half the time. Averages alone cannot capture the consequences of uncertainty for all decisions."
+      ]
+    },
+    {
+      "heading": "Observations, models and communication",
+      "paragraphs": [
+        "An empirical probability is a proportion computed from observed data, such as twenty label-damaged cartons among one hundred recorded cartons. A theoretical probability derives from assumptions about a model, such as equally likely faces on a fair die. Empirical estimates may help evaluate whether a model fits, but sampling variability means that observed proportions need not equal underlying probabilities. Ten independent fair tosses might produce seven heads rather than five. A deviation from the expected proportion in a small group does not automatically establish a biased mechanism.",
+        "Data quality affects estimated probabilities. Suppose the warehouse records damaged labels only when a customer complains but records damp packaging during inspection of every carton. Then the two categories are detected through different mechanisms, and a table containing both may not accurately describe their joint occurrence in the entire carton population. Missing observations must not automatically be treated as negative findings. Analysts should define the measurement procedure, inspect missingness and identify selection effects before interpreting calculated proportions.",
+        "When reporting probability results, identify the reference population, event, denominator, source data, modeling assumptions and precision appropriate to the information. “Thirty percent of the 100 inspected cartons had at least one of the two observations” is more informative than “The damage probability is thirty percent.” The first sentence identifies the sample and exact event. It avoids claiming that a sample result is universally true. If a model is later used for forecasting, check how its estimates perform against genuinely new observations and examine differences across relevant groups. A calculation may be correct but poorly suited to the decision if population or conditions have changed.",
+        "Another important distinction concerns the unit selected at random. Imagine a warehouse with two batches, one containing ten cartons and the other containing ninety. A damaged-label proportion of fifty percent in the small batch and ten percent in the large batch would imply five plus nine damaged labels across the two batches. The overall carton-level proportion is fourteen percent, not the unweighted average of the two batch percentages, which would be thirty percent. Choosing a batch uniformly and then choosing a carton within the chosen batch creates a different sampling distribution from choosing uniformly among all one hundred cartons. When computing proportions, describe both the sampling unit and the relative weight of each group."
+      ]
+    },
+    {
+      "heading": "Guided practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "A uniformly selected card is one of ten numbered cards, 1 through 10. Find the probability of a number greater than seven.",
+          "answer": "Cards 8, 9 and 10 qualify. Probability is 3/10 or 0.30."
+        },
+        {
+          "question": "A model assigns probability 0.64 to meeting a deadline. Find the complement.",
+          "answer": "1 minus 0.64 equals 0.36 for not meeting the deadline."
+        },
+        {
+          "question": "Among 200 packages, 30 have label damage, 25 have damp packaging and 10 have both. Find the count with either.",
+          "answer": "30 plus 25 minus 10 equals 45, corresponding to 0.225."
+        },
+        {
+          "question": "In that group, how many have neither of the observations?",
+          "answer": "200 minus 45 equals 155; the empirical probability is 0.775."
+        },
+        {
+          "question": "Use the 100-carton table to compute P(damp given label damaged).",
+          "answer": "5/20 equals 0.25 because the condition restricts the denominator to twenty cartons."
+        },
+        {
+          "question": "Calculate P(label damaged given not damp) in the same table.",
+          "answer": "Fifteen out of 85 not-damp cartons have damaged labels; 15/85 is about 0.1765."
+        },
+        {
+          "question": "Are the positive-probability events even and odd on one die roll independent?",
+          "answer": "No. They are mutually exclusive, and their joint probability zero differs from the product one quarter."
+        },
+        {
+          "question": "A bag has four blue and six orange tokens. Two draws are made without replacement. Find the probability of two blue.",
+          "answer": "4/10 times 3/9 equals 12/90, or 2/15, about 0.1333."
+        },
+        {
+          "question": "For the component table, find the probability of a flag given an acceptable component.",
+          "answer": "95/950 equals 0.10; this is the false positive proportion among acceptable items."
+        },
+        {
+          "question": "Find the probability of an acceptable component given a flag.",
+          "answer": "95/135 equals 19/27, about 0.7037. The denominator is the flagged group."
+        },
+        {
+          "question": "A variable takes 0, 2 and 5 with probabilities 0.2, 0.5 and 0.3. Calculate its expectation.",
+          "answer": "0 times 0.2 plus 2 times 0.5 plus 5 times 0.3 equals 2.5."
+        },
+        {
+          "question": "Compare model A always taking four hours with model B taking either two or six hours equally often. Which has greater chance of delivery within five hours?",
+          "answer": "Model A has probability one and model B one half, although both have expected time four hours."
+        },
+        {
+          "question": "Explain why seven heads in ten tosses cannot by itself establish that the coin is unfair.",
+          "answer": "Random variation can produce seven heads under a fair-coin model; additional evidence and a suitable statistical procedure are needed."
+        },
+        {
+          "question": "Rewrite “The chance of defect is five percent everywhere” using the fictional screening records.",
+          "answer": "“Among these 1,000 inspected components, fifty were confirmed defective, or five percent.” Generalizing requires further evidence."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "When can favorable outcomes divided by total outcomes directly produce a probability?",
+      "options": [
+        "When the outcomes are equally likely",
+        "Whenever the outcomes have different probabilities",
+        "Only for continuous distributions",
+        "Only with no possible outcomes"
+      ],
+      "correct": 0,
+      "explanation": "The simple counting formula depends on equally likely outcomes."
+    },
+    {
+      "question": "The chance of event A is 0.37. What is the chance of its complement?",
+      "options": [
+        "0.37",
+        "0.63",
+        "1.37",
+        "0"
+      ],
+      "correct": 1,
+      "explanation": "Complement probabilities sum to one."
+    },
+    {
+      "question": "P(A)=0.40, P(B)=0.30 and P(A and B)=0.10. Find P(A or B).",
+      "options": [
+        "0.80",
+        "0.70",
+        "0.60",
+        "0.12"
+      ],
+      "correct": 2,
+      "explanation": "Add the marginals and subtract the overlap once."
+    },
+    {
+      "question": "Which denominator is used for P(A given B) in a count table?",
+      "options": [
+        "The entire population regardless of condition",
+        "The count of A only",
+        "The count of the complement of B",
+        "The count satisfying B"
+      ],
+      "correct": 3,
+      "explanation": "The condition defines the reference set."
+    },
+    {
+      "question": "Two independent events each have probability 0.20. What is their joint probability?",
+      "options": [
+        "0.04",
+        "0.20",
+        "0.40",
+        "0"
+      ],
+      "correct": 0,
+      "explanation": "Independence gives the product of the marginal probabilities."
+    },
+    {
+      "question": "What distinguishes drawing without replacement from drawing with replacement in the token example?",
+      "options": [
+        "All outcomes become impossible",
+        "The composition of the bag changes after each draw",
+        "The first draw changes the total number of trials",
+        "The probability of every color becomes one"
+      ],
+      "correct": 1,
+      "explanation": "Removing a token alters conditional probabilities for later draws."
+    },
+    {
+      "question": "Forty defective and ninety-five acceptable items are flagged. What is P(defective given flagged)?",
+      "options": [
+        "40/50",
+        "95/135",
+        "40/135",
+        "40/1000"
+      ],
+      "correct": 2,
+      "explanation": "The flagged group of 135 provides the denominator."
+    },
+    {
+      "question": "Which describes the expected number 0.25 damaged items per package?",
+      "options": [
+        "Every package contains a fraction of an item",
+        "Damage occurs in exactly one of every four consecutive packages",
+        "No package can contain damage",
+        "A model-based average count per package"
+      ],
+      "correct": 3,
+      "explanation": "Expectations need not correspond to any single possible observed count."
+    },
+    {
+      "question": "Two delivery models share an expected time but differ in variability. Which conclusion follows?",
+      "options": [
+        "Their chances of meeting a particular deadline may differ",
+        "They must produce identical results every day",
+        "Both always equal their mean",
+        "Their probabilities cannot be calculated"
+      ],
+      "correct": 0,
+      "explanation": "Different distributions can have the same expectation."
+    },
+    {
+      "question": "Why specify population and measurement method with an empirical probability?",
+      "options": [
+        "To avoid calculating the denominator",
+        "To clarify what the observed proportion describes and whether generalization is reasonable",
+        "To make every value certain",
+        "To guarantee independence"
+      ],
+      "correct": 1,
+      "explanation": "Estimates depend on where and how the data were collected."
+    }
+  ],
+  "summary": [
+    "Probability represents uncertainty through specified outcomes, events and models.",
+    "Complement, union and conditional rules require accurate reference sets and overlap handling.",
+    "Independence, mutual exclusivity and reversed conditional probabilities are distinct ideas.",
+    "Expectations summarize averages, while variability and measurement quality affect their interpretation."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Probability",
+      "lang": "en-US",
+      "transcript": "Hello! Let's work with a small set of real-looking numbers. Imagine a shelf with one hundred cartons. Fifteen have damp packaging. Five of those damp cartons also have damaged labels. I pick a carton and tell you that it is damp. What is the chance its label is damaged? Before doing any arithmetic, ask yourself which cartons are still possible. Because I told you it is damp, we only look at the fifteen damp cartons. Five of those have damaged labels, so the answer is five divided by fifteen, or one third. Now change the question. What is the chance that a carton picked from the whole shelf has both problems? Think for a moment. There are still five cartons with both problems, but now we choose from all one hundred. The answer is five percent. See what changed? The numerator stayed the same and the denominator changed. A common error is to forget the group named by the condition. Try saying out loud, among which items? That question will help you interpret a lot of data science results. Finally, remember that one third in our damp group describes this recorded set. It might be a useful estimate elsewhere, but it is not a promise about another warehouse. In probability, define your event, identify the reference group, then calculate. Your interpretation is just as important as the arithmetic.",
+      "src": "audio/data-science-015-01.mp3"
+    }
+  ]
+}

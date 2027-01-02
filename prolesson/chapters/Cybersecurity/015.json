@@ -1,0 +1,311 @@
+{
+  "title": "Cryptography — Core Concepts and Terminology",
+  "subtitle": "Cybersecurity | Module 15",
+  "objectives": [
+    "Distinguish confidentiality, integrity and authenticity in a protected information system.",
+    "Explain encryption, hashing, message authentication and digital signatures at a conceptual level.",
+    "Describe why secret-key handling, trusted public keys and protocol context matter.",
+    "Select an appropriate cryptographic concept for a fictional defensive scenario and identify its limitations."
+  ],
+  "sections": [
+    {
+      "heading": "What cryptography can and cannot do",
+      "paragraphs": [
+        "Cryptography is the study and use of mathematical methods for protecting information and authenticating data. Imagine a design team preparing a confidential prototype description. They want only intended recipients to understand its content, and they want recipients to know whether the document has changed since it was approved. These are separate needs. Keeping the design unreadable to an unauthorized observer is a confidentiality goal. Detecting an unexpected change is an integrity goal. Establishing that an appropriate party approved the specific description is an authenticity goal. A protected system may need all three, but they are not interchangeable.",
+        "Cryptography operates on representations of information. A message could consist of characters, pixels or a structured binary document. The message must be represented in a form suitable for the chosen algorithm. A plaintext is the information supplied to an encryption operation. Ciphertext is the resulting protected representation. The word plaintext does not mean that the original was necessarily readable English text: it may be any supported data. Encryption is designed to make recovering the original from ciphertext infeasible for an unauthorized party lacking the necessary secret information, under relevant assumptions. Decryption recovers the original using the corresponding method and key when legitimate conditions are satisfied.",
+        "A cryptographic algorithm defines a procedure. A key is a separate value used by that procedure to control the operation. Knowing which established algorithm is used should not in itself reveal a protected message. Effective protection depends on validated designs, suitable parameters, correct implementation and safe key handling. A system can have excellent underlying mathematics and still fail because an authorized device exposes a decrypted document, a recipient is misidentified or a secret key is mishandled. Cryptography is therefore one component of security architecture rather than a replacement for access control, privacy practices, reliable backups and operational oversight."
+      ]
+    },
+    {
+      "heading": "Symmetric and public-key methods",
+      "paragraphs": [
+        "Symmetric encryption uses a shared secret key for encryption and the corresponding decryption operation. If a team has already established an appropriate shared secret and both authorized systems possess it, symmetric protection can be useful for transferring substantial amounts of data. But sharing the necessary secret with another legitimate party creates a key management problem: how will each party obtain and protect the right key, and what happens when permission changes? A key should not be treated like an ordinary public document. Its disclosure may undermine information protected with it.",
+        "Public-key or asymmetric cryptography relies on pairs of mathematically related keys. In a public-key encryption scheme, the sender can use an intended recipient's authenticated public key to support encryption or establishment of protective keying material. The corresponding private key must remain protected. Not every asymmetric algorithm supports the same operations, and public-key encryption, key establishment and signing must not be assumed to be equivalent. The designer must use a suitable algorithm and an established protocol for the exact task.",
+        "The identity associated with a public key matters. Imagine two published notices that both claim to contain the key of the same organization. The presence of a key in a notice does not establish who created the notice. A system needs an appropriate mechanism for authenticating the binding between identity and key. Certificates used in public-key infrastructure can support that task within an established trust model, provided their validity and applicable constraints are checked. A certificate is not proof that every statement made by the associated organization is true, and it is not a course credential. The certificate in this chapter is a technical concept used to describe public-key identity binding.",
+        "Many established communication protocols combine asymmetric techniques with symmetric protection. The asymmetric part may help authenticate parties and establish session keying material, while the symmetric part protects application data. This is often called a hybrid design in broad terms. It does not mean that every message is encrypted twice. It means that different cryptographic mechanisms are chosen for distinct functions. Users should rely on maintained, reviewed implementations and protocols rather than inventing their own combinations."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Method",
+            "Key relationship",
+            "Main illustrative role"
+          ],
+          "rows": [
+            [
+              "Symmetric encryption",
+              "Shared secret key",
+              "Protect a confidential file or communication payload"
+            ],
+            [
+              "Public-key encryption or establishment",
+              "Authenticated public information and protected private information",
+              "Support protection between parties without a preexisting shared secret"
+            ],
+            [
+              "Digital signature",
+              "Private signing key and corresponding verification key",
+              "Provide evidence that protected signing authority signed specific data"
+            ],
+            [
+              "Message authentication code",
+              "Shared secret key",
+              "Check authenticity and integrity among parties holding that secret"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Hash functions and integrity evidence",
+      "paragraphs": [
+        "A cryptographic hash function produces a digest of its input. A digest is a compact representation of the input under a specified function. For a typical fixed-output hash function, different input sizes produce digests of the same size. The same sequence of bytes supplied to the same function produces the same digest. An important design goal is that finding different inputs with identical digests should be computationally difficult. Because many possible inputs map to a finite output space, collisions must nevertheless exist mathematically. Collision resistance means that finding such a pair is infeasible under the intended security assumptions, not that a collision is impossible.",
+        "Consider a fictional classroom checksum that adds the digits of a three-digit label. The label 174 produces the value 12, because one plus seven plus four equals twelve. The different label 471 also produces twelve. This simple rule can illustrate deterministic computation and collisions, but it is not a cryptographic hash and must never be used as security protection. Genuine cryptographic functions are designed against much stronger requirements than ordinary classroom checksums. If someone changes a document while preserving a classroom checksum, the checksum cannot reliably indicate that the original remains unchanged.",
+        "A digest by itself does not establish who supplied the original document. Suppose an archive publishes a file and its digest. If a trusted source supplies the expected digest, a recipient can compute the digest of the received bytes and compare them. If the digest differs, the two byte sequences cannot be identical under this deterministic comparison. If it matches, the confidence in integrity depends on the function and the trustworthiness of the reference. If the file and the displayed digest were both supplied by an untrusted source, matching them does not prove that the file came from the publisher.",
+        "Encoding is distinct from hashing and encryption. A reversible encoding may help represent data using a set of characters accepted by a communication system. Encoding changes presentation rather than intentionally enforcing secrecy. Anyone with the encoding convention may decode the representation. Hashing is not encryption because a digest is not designed as a recoverable representation of the original. A digest alone should not be described as an encrypted copy of a message."
+      ]
+    },
+    {
+      "heading": "Authentication and signatures",
+      "paragraphs": [
+        "A message authentication code, often abbreviated MAC, is computed from a message and a secret key according to a suitable cryptographic method. An authorized verifier who holds the appropriate shared secret can perform the corresponding verification. The mechanism can provide evidence of integrity and authentication within the group authorized to possess that key. Because more than one party may be able to produce a valid code, it does not necessarily identify which individual holder created a particular message. This matters when an organization needs an attribution model that separates different roles.",
+        "A digital signature uses asymmetric cryptography. An appropriate signing operation uses the private signing key to produce a signature associated with specified data. The corresponding verification operation uses the public verification key to determine whether that signature is valid for the data. Altering the signed data normally invalidates the original signature under the security assumptions of the scheme. A signature does not hide what was signed: a publicly readable notice may carry a signature. Nor does verification prove that the content of the notice is correct. It gives cryptographic evidence about the signed representation and signing key, interpreted through a trustworthy key binding and policy.",
+        "Suppose a design review committee releases a public schedule. The team wants community members to detect whether the schedule differs from the approved version. Confidentiality is unnecessary because the schedule is public. A trusted distribution arrangement and a digital signature can support verification of the approved data. The original PDF bytes must be the bytes covered by the signature or represented by the applicable signature format. A photograph of the schedule or a copied text excerpt may contain the same visible words but is not automatically the original signed representation. Verification should use the appropriate software and expected document format."
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Operation",
+            "Typical question it helps answer",
+            "Limitation"
+          ],
+          "rows": [
+            [
+              "Encryption",
+              "Can an unauthorized reader understand this protected data?",
+              "Does not necessarily establish sender identity by itself"
+            ],
+            [
+              "Hash comparison",
+              "Does this received representation match a trusted digest?",
+              "The expected digest requires a trustworthy source"
+            ],
+            [
+              "MAC verification",
+              "Is the data valid within the shared-secret trust model?",
+              "Holders of the same key may all be able to generate codes"
+            ],
+            [
+              "Signature verification",
+              "Is this signature valid for the data and verification key?",
+              "Does not establish semantic accuracy or authorization on its own"
+            ],
+            [
+              "Encoding",
+              "Can the data be represented in an acceptable form?",
+              "Not designed to provide confidentiality"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Context, freshness and key management",
+      "paragraphs": [
+        "A message can pass integrity verification and still be inappropriate to accept in a new situation. For instance, an earlier valid message authorizing a fictional laboratory delivery on Tuesday should not automatically authorize another delivery on Friday. A protocol may include a sequence number, timestamp or other context that allows a recipient to distinguish a current message from an earlier one. The appropriate design depends on the operation and coordination between parties. Cryptographic verification of isolated bytes is not the same as checking that the requested action is authorized now.",
+        "A nonce is a value used once within the scope required by a cryptographic construction. Some mechanisms require certain values to be unique, others require unpredictability, and the exact requirements are construction-specific. These values are not necessarily secrets. It would be incorrect to assume that a fixed constant satisfies a uniqueness requirement simply because the key is secret. Equally, it would be incorrect to change an established protocol's expected format on the assumption that more random fields automatically improve security. Developers should use the established interface and its documented requirements.",
+        "Key management includes creation, storage, distribution, authorized use, replacement and retirement of keying material. A key may need to be available for legitimate recovery or decryption under an organization's approved processes, but creating extra copies without controls increases exposure. The lifecycle must match the purpose: losing a decryption key may make important archived information unavailable, while disclosure of a signing key may undermine confidence in signatures attributed to it. These scenarios have different consequences and require different recovery plans. Access controls, logging and clearly assigned responsibilities are therefore part of the cryptographic system.",
+        "Encryption also has boundaries. An encrypted file can be opened by an authorized application and displayed on a screen. At that point, the authorized user may still mishandle the information. A system that protects communications in transit does not necessarily protect the endpoint or all copies at rest. Some metadata, depending on protocol and deployment, may remain observable even when message contents are protected. A meaningful assessment starts by identifying what is protected, from whom, during which stage and under which assumptions."
+      ]
+    },
+    {
+      "heading": "Applying concepts to a defensive design",
+      "paragraphs": [
+        "Imagine a fictional museum that must distribute a public opening-hours notice, retain a private inventory of loaned objects and send authorized staff an internal stock-change instruction. These three items have different requirements. For the opening-hours notice, anyone may read it, but authorized publication and integrity matter. For the loan inventory, confidentiality and appropriate authorized access are important, as are integrity and the ability to recover records when needed. For the stock-change instruction, authenticity, integrity, current authorization and prevention of unintended repetition are central.",
+        "A careful analyst would first identify the people, data and trust boundaries involved rather than immediately selecting a named algorithm. The public notice may benefit from a verifiable publication mechanism. The internal inventory may need established encryption and controlled access, with appropriate key retention and recovery practices. The stock-change instruction should be accepted only under an approved protocol that checks relevant authority and context. Cryptographic protection does not decide whether a particular employee should be authorized to change a stock record; that is a business and access policy decision.",
+        "Document these boundaries in plain language for the system owner. Ask what should happen when a key is unavailable, when a staff member changes role, when a document fails verification and when a software component reports an unexpected error. Users need an understandable process rather than being encouraged to ignore validation failures. In a legitimate organization, a failed verification is a reason to stop the affected action and follow the appropriate review procedure. It does not justify guessing at a private key, weakening security controls or experimenting against someone else's system.",
+        "A useful review artifact is a written protection requirement rather than an unexplained list of cryptographic terms. For the museum inventory, record that only authorized staff should be able to read the protected copy, that changes must be detectable through the approved system, and that recovery must be possible through controlled procedures. Next, ask the implementation team to explain where decrypted copies may exist and what evidence will show that each requirement is being met. A reviewer should also distinguish a successful laboratory test with invented data from evidence that a real deployment works as intended. The assessment remains incomplete when key ownership, operational responsibilities or relevant trust relationships are not yet established."
+      ]
+    },
+    {
+      "heading": "Guided practice",
+      "paragraphs": [],
+      "exercises": [
+        {
+          "question": "Classify the aim of making a private inventory unreadable to unauthorized observers.",
+          "answer": "Confidentiality is the primary aim; integrity and authorized access may also be required."
+        },
+        {
+          "question": "Explain why publicly documenting an encryption algorithm does not necessarily expose its secret key.",
+          "answer": "The procedure and the key are different. Appropriate cryptographic designs rely on protection of keys and suitable security assumptions, not secrecy of the published algorithm."
+        },
+        {
+          "question": "In a shared-secret encryption arrangement, what must both legitimate endpoints protect?",
+          "answer": "The relevant secret keying material and authorized access to it, together with the decrypted information."
+        },
+        {
+          "question": "Why should a sender authenticate a recipient's public key?",
+          "answer": "A public key alone does not establish the identity of its owner; the sender needs a trusted binding to the intended recipient."
+        },
+        {
+          "question": "Calculate the classroom digit checksum for 258 and 825. What does this illustrate?",
+          "answer": "Both equal 15; distinct inputs can produce the same output. This checksum offers no cryptographic security."
+        },
+        {
+          "question": "Compare a digest from a trusted archive with a digest from the same untrusted file sender.",
+          "answer": "The trusted reference can provide useful independent comparison evidence. The untrusted sender's matching digest alone establishes no publisher authenticity."
+        },
+        {
+          "question": "Is a digital signature intended to hide a public notice?",
+          "answer": "No. It can support verification of the signed data and key without making the notice confidential."
+        },
+        {
+          "question": "Why may a shared-key MAC be insufficient to attribute a message to one of several key holders?",
+          "answer": "Other authorized holders may also produce valid codes using the shared secret."
+        },
+        {
+          "question": "Explain why a valid old delivery instruction may need to be rejected today.",
+          "answer": "Authenticity does not imply freshness or current authorization; the protocol and policy must check relevant context."
+        },
+        {
+          "question": "Distinguish encoding from encryption.",
+          "answer": "Encoding changes representation for compatibility or communication. Encryption is designed to protect confidentiality using an appropriate construction and key."
+        },
+        {
+          "question": "Identify separate consequences of losing a decryption key and disclosing a private signing key.",
+          "answer": "Loss can prevent legitimate recovery of encrypted data; disclosure can undermine trust in the signing authority and the evidence of future signatures."
+        },
+        {
+          "question": "A colleague says encrypted transit guarantees that nobody can see the document on a recipient's display. Correct this.",
+          "answer": "Transit protection concerns the specified communication path; authorized endpoints may decrypt and display data, which requires additional protections."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "question": "Which goal concerns preventing unauthorized reading?",
+      "options": [
+        "Confidentiality",
+        "Availability measurement",
+        "Document formatting",
+        "File compression"
+      ],
+      "correct": 0,
+      "explanation": "Confidentiality concerns disclosure to unauthorized parties."
+    },
+    {
+      "question": "Which description best fits symmetric encryption?",
+      "options": [
+        "A method that needs no keys",
+        "Protection and corresponding reversal using shared secret keying material",
+        "A public digest comparison only",
+        "A process for renaming files"
+      ],
+      "correct": 1,
+      "explanation": "Symmetric operations use a shared secret."
+    },
+    {
+      "question": "Why establish a trusted public-key binding?",
+      "options": [
+        "To make the public key secret",
+        "To replace all identity policies",
+        "To associate verification or encryption with the intended party",
+        "To guarantee truthful document content"
+      ],
+      "correct": 2,
+      "explanation": "The key's identity association matters for meaningful trust."
+    },
+    {
+      "question": "A fixed-length hash function has more possible inputs than outputs. What follows?",
+      "options": [
+        "Every output is secret",
+        "Hashing is reversible encryption",
+        "Every input produces the same digest",
+        "Collisions must exist, even if difficult to find"
+      ],
+      "correct": 3,
+      "explanation": "The finite output space means not all inputs can have distinct digests."
+    },
+    {
+      "question": "What does a digest from an unknown sender fail to establish by itself?",
+      "options": [
+        "The sender's claimed identity",
+        "Whether a hash algorithm has an output",
+        "Whether bytes can be transmitted",
+        "Whether the message has length"
+      ],
+      "correct": 0,
+      "explanation": "An untrusted source can supply a matching digest without proving identity."
+    },
+    {
+      "question": "Which key is used for asymmetric signature verification?",
+      "options": [
+        "The recipient's secret password",
+        "The corresponding public verification key",
+        "A publicly shared document title",
+        "A random unrelated file"
+      ],
+      "correct": 1,
+      "explanation": "The public verification key corresponds to the private signing key."
+    },
+    {
+      "question": "What limitation applies to a MAC shared by several authorized parties?",
+      "options": [
+        "It necessarily encrypts the entire message",
+        "It has no input",
+        "It may not identify which key holder generated the code",
+        "It always produces a human-readable sentence"
+      ],
+      "correct": 2,
+      "explanation": "Several holders may have the ability to produce valid authentication codes."
+    },
+    {
+      "question": "Why does a correctly authenticated past instruction not automatically authorize a new action?",
+      "options": [
+        "It has no representation",
+        "It cannot be stored",
+        "It contains no key",
+        "Freshness and business authorization are separate checks"
+      ],
+      "correct": 3,
+      "explanation": "Valid authentication must be interpreted in context."
+    },
+    {
+      "question": "What belongs in key management?",
+      "options": [
+        "Controlled creation, use, replacement and retirement of keys",
+        "Publishing every private key",
+        "Turning off access controls",
+        "Printing all messages"
+      ],
+      "correct": 0,
+      "explanation": "Keys have lifecycles requiring suitable protection and governance."
+    },
+    {
+      "question": "Which is a correct statement about cryptography in a system?",
+      "options": [
+        "It replaces every organizational policy",
+        "Its protection depends on implementation, key handling and system context",
+        "It guarantees the truth of all signed claims",
+        "It is identical to text encoding"
+      ],
+      "correct": 1,
+      "explanation": "Cryptography addresses specific security properties within a larger system."
+    }
+  ],
+  "summary": [
+    "Cryptographic methods protect distinct properties under defined assumptions; encryption, hashes, MACs and signatures are not interchangeable.",
+    "Trust in keys, references and authorization determines the significance of verification.",
+    "Secure systems require reviewed protocols, appropriate key lifecycle management and protection beyond cryptographic operations."
+  ],
+  "audio": [
+    {
+      "type": "teacher",
+      "title": "Teacher explanation — Cryptography",
+      "lang": "en-US",
+      "transcript": "Hello! Let's work through a simple problem. Our museum has a public opening-hours notice and a private object inventory. Which one needs to be secret? The inventory, of course. We may want encryption to protect it. But the public notice needs a different kind of protection. We want readers to recognize the approved version. A digital signature can help verify that specific data was signed by the holder of a corresponding private key. It does not make the notice invisible. Now suppose someone sends you a document and a matching hash digest. Should you automatically trust the claimed author? Think about that for a few seconds. No. A matching digest tells you something about the representation, relative to the digest you received, but the source of the reference matters. If you obtained the expected digest from a trustworthy place, comparing it is more meaningful. Here is another common mistake: believing that encryption fixes everything. Suppose an authorized employee opens the inventory and leaves the display visible to a visitor. The file may have been encrypted correctly, yet the information has still been exposed. So we need access rules and responsible handling as well as cryptography. Remember the three questions: who should read the data, how do we detect changes, and what evidence connects the data to an authorized party? Different mechanisms answer different questions, and they work best inside carefully managed systems.",
+      "src": "audio/cybersecurity-015-01.mp3"
+    }
+  ]
+}
