@@ -232,6 +232,55 @@ function getiClassicTeflDocument(c,details){
  const officialBlackText=doc.createElement('style');
  officialBlackText.textContent='html body, html body *, html body *::before, html body *::after {color:#000!important;-webkit-text-fill-color:#000!important;text-shadow:none!important;}';
  doc.head.appendChild(officialBlackText);
+
+ // Official A4 header: fixed logo columns and measured, bounded text lines.
+ // All six existing labels stay intact; long programme names never enter a logo column.
+ const header=doc.querySelector('.brand');
+ const center=header?.querySelector('.header-center');
+ if(center){
+   const style=doc.createElement('style');
+   style.id='geti-official-header-v8';
+   style.textContent=`
+    .sheet .brand{display:grid;grid-template-columns:22mm minmax(0,1fr) 22mm;column-gap:4mm;align-items:center;min-height:42mm;height:42mm;padding:0 0 4mm;margin:0;box-sizing:border-box}
+    .sheet .brand .geti-logo,.sheet .brand .aec-header{width:22mm;height:24mm;max-width:100%;object-fit:contain;justify-self:center;align-self:center;margin:0}
+    .sheet .brand .header-center{display:flex;min-width:0;width:100%;flex-direction:column;align-items:stretch;justify-content:center;gap:.5mm;text-align:center;font-family:Arial,Helvetica,sans-serif;line-height:1.15}
+    .sheet .brand .header-center>*{display:block;width:100%;margin:0;padding:0;white-space:pre-line;overflow-wrap:anywhere;line-height:1.15;letter-spacing:0}
+   `;
+   doc.head.appendChild(style);
+   const ctx=document.createElement('canvas').getContext('2d');
+   const config=[[12,1,'bold'],[10,1,'italic'],[13,2,'bold'],[10.5,2,'normal'],[9.5,2,'italic'],[9.5,1,'bold']];
+   const width=110*96/25.4-5;
+   const entries=Array.from(center.children).map((el,i)=>{
+     const [base,maxLines,weight]=config[i]||[10,2,'normal'];
+     const source=el.textContent.replace(/\s+/g,' ').trim();
+     const wrap=(size)=>{
+       ctx.font=weight+' '+size+'pt Arial';
+       const rows=[];let row='';
+       for(const word of source.split(' ')){
+         const next=row?row+' '+word:word;
+         if(row&&ctx.measureText(next).width>width){rows.push(row);row=word;}else row=next;
+         while(row&&ctx.measureText(row).width>width){
+           let n=1;while(n<row.length&&ctx.measureText(row.slice(0,n+1)).width<=width)n++;
+           rows.push(row.slice(0,n));row=row.slice(n);
+         }
+       }
+       if(row)rows.push(row);
+       return rows;
+     };
+     let size=base,rows=wrap(size);
+     while(rows.length>maxLines&&size>5){size-=.25;rows=wrap(size);}
+     return {el,weight,size,rows};
+   });
+   const budget=37*72/25.4-(entries.length-1)*.5*72/25.4;
+   const height=entries.reduce((n,e)=>n+e.rows.length*e.size*1.15,0);
+   const scale=Math.min(1,budget/Math.max(1,height));
+   for(const e of entries){
+     e.el.textContent=e.rows.join('\n');
+     e.el.style.setProperty('font-size',(e.size*scale).toFixed(2)+'pt','important');
+     e.el.style.setProperty('font-weight',e.weight==='bold'?'700':'400','important');
+     e.el.style.setProperty('font-style',e.weight==='italic'?'italic':'normal','important');
+   }
+ }
  return '<!doctype html>'+doc.documentElement.outerHTML;
 }
 function getiExamCertificateFamily(value){
