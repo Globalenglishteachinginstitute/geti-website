@@ -1,4 +1,5 @@
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2.112.4";
+import {needsMalagasyNotice,malagasyNotice} from "./malagasy-payment-notice.ts";
 const db=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const ADMIN="admin@getienglish.com";
 const FROM="certificate@getienglish.com";
@@ -14,12 +15,13 @@ async function deliver(exam:any,admin:boolean,id:string){
  const lines=admin?[
  ["Student",name],["Email",String(exam.email)],["Examination",program],["Final score",score],["Result","PASSED"],["Candidate ID",String(exam.candidate_id)],["Certificate ID",certificate]
  ]:[["Examination",program],["Final score",score],["Result","PASSED"],["Candidate ID",String(exam.candidate_id)],["Certificate ID",certificate]];
+ const paymentNotice=!admin&&await needsMalagasyNotice(db,{candidateId:exam.candidate_id,email:exam.email,nationality:exam.nationality,country:exam.country,certificateId:exam.certificate_id})?malagasyNotice():null;
  const body=(admin?"<h2>GETI — New PASSED examination</h2><p>A student has passed an official GETI examination.</p>":"<h2>Congratulations!</h2><p>Dear "+html(name)+", you have successfully passed your GETI examination.</p>")+
- "<table>"+lines.map(([k,v])=>"<tr><th align='left'>"+html(k)+"</th><td>"+html(v)+"</td></tr>").join("")+"</table>"+
+ "<table>"+lines.map(([k,v])=>"<tr><th align='left'>"+html(k)+"</th><td>"+html(v)+"</td></tr>").join("")+"</table>"+(paymentNotice?paymentNotice.html:"")+
  (admin?"<p>Review the saved result in GETI Administration.</p>":"<p>Your result is available in My Result. If you have not yet received a Certificate ID, complete Take My Certificate. The GETI team will review your application; your official documents will be available no earlier than 3 hours after submission, provided you meet the requirements. For certificate assistance, contact certificate@getienglish.com.</p><p>Best regards,<br>GETI Administration Team</p>");
- const text=(admin?"GETI — New PASSED examination":"Dear "+name+", congratulations! You passed your GETI examination.")+"\n"+lines.map(([k,v])=>k+": "+v).join("\n")+(admin?"":"\nIf you do not yet have a Certificate ID, complete Take My Certificate. The GETI team will review your application. Official documents are released after at least 3 hours if all requirements are met.");
+ const text=(admin?"GETI — New PASSED examination":"Dear "+name+", congratulations! You passed your GETI examination.")+"\n"+lines.map(([k,v])=>k+": "+v).join("\n")+(admin?"":"\nIf you do not yet have a Certificate ID, complete Take My Certificate. The GETI team will review your application. Official documents are released after at least 3 hours if all requirements are met.")+(paymentNotice?"\n\n"+paymentNotice.text:"");
  const res=await fetch("https://api.brevo.com/v3/smtp/email",{method:"POST",signal:AbortSignal.timeout(10000),headers:{"api-key":Deno.env.get("BREVO_API_KEY")||Deno.env.get("SENDINBLUE_API_KEY")||"","Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({
-  headers:{idempotencyKey:id},sender:{name:FROM_NAME,email:FROM},to:[{email:admin?ADMIN:String(exam.email),name:admin?"GETI Administration":name}],subject,htmlContent:body,textContent:text
+  headers:{idempotencyKey:id},sender:{name:FROM_NAME,email:FROM},to:[{email:admin?ADMIN:String(exam.email),name:admin?"GETI Administration":name}],subject,htmlContent:body,textContent:text,...(paymentNotice?{attachment:paymentNotice.attachment}:{})
  })});
  if(!res.ok){const detail=(await res.text()).slice(0,500);if(duplicate(detail))return {sent:true};return {sent:false,error:"Brevo "+res.status};}
  return {sent:true};
@@ -78,7 +80,7 @@ Deno.serve(async req=>{
  if(error)return Response.json({error:"Queue unavailable"},{status:503});
  let sent=0,failed=0,pending=0,skipped=0;
  for(const item of items||[]){
-  const {data:e,error:examError}=await db.from("exam_results").select("candidate_id,name,email,program,status,percentage,certificate_id").eq("id",item.result_id).maybeSingle();
+  const {data:e,error:examError}=await db.from("exam_results").select("candidate_id,name,email,program,status,percentage,certificate_id,nationality,country").eq("id",item.result_id).maybeSingle();
   if(examError){pending++;continue;}
   if(!e||e.status!=="PASSED"||!e.email||!Number.isFinite(Number(e.percentage))){
    await db.from("geti_exam_result_mail_queue").update({state:"ERROR",attempts:MAX,last_attempt:new Date().toISOString(),error_summary:"No current PASSED result"}).eq("result_id",item.result_id).neq("state","SENT");

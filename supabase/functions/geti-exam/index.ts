@@ -1,4 +1,5 @@
 import postgres from "npm:postgres@3.4.7";
+import {needsMalagasyNotice,malagasyNotice} from "./malagasy-payment-notice.ts";
 import {manualCatalog,validateManualAssessment} from "./manual-assessment.ts";
 import {flatQuestions,publicFlatQuestions,scoreFlatSubject,validFlatAnswer} from "./flat-bank.ts";
 import {teachingKindFromKey,teachingInfo,validateTeachingBank,TEACHING_STEPS} from "./teaching-config.ts";
@@ -391,6 +392,8 @@ async function sendBrevoPassEmail(input: {
   percentage: number;
   candidateId: string;
   certificateId?: string | null;
+  nationality?: string | null;
+  country?: string | null;
   subjects?: any[];
 }) {
   const apiKey =
@@ -551,7 +554,8 @@ async function sendBrevoPassEmail(input: {
 
   // ------------------- CERTIFICATE PREVIEW -------------------
 
-  const certificatePreview = `
+  const paymentNotice=await needsMalagasyNotice(sb,input)?malagasyNotice():null;
+  const certificatePreview = paymentNotice ? paymentNotice.html : `
     <table role="presentation" width="100%"
       cellpadding="0" cellspacing="0"
       style="background:#fffaf0;
@@ -1059,7 +1063,7 @@ Certificate ID: ${input.certificateId || "Pending issuance"}
 SUBJECT RESULTS:
 ${textSubjects}
 
-To request your official documents, sign in at GETI, open My Result, select TAKE MY CERTIFICATE and complete the application.
+${paymentNotice?paymentNotice.text+"\n\n":""}To request your official documents, sign in at GETI, open My Result, select TAKE MY CERTIFICATE and complete the application.
 After official issuance is verified, your certificate, academic transcript and letter of recommendation will be emailed as PDF attachments.
 For assistance: certificate@getienglish.com
 
@@ -1091,7 +1095,8 @@ Global English Teaching Institute
         }],
         subject,
         htmlContent: html,
-        textContent
+        textContent,
+        ...(paymentNotice?{attachment:paymentNotice.attachment}:{})
       })
     }
   );
@@ -1136,6 +1141,8 @@ async function notifyPassedStudent(input: {
   candidateId: string;
   userId: string | null;
   certificateId?: string | null;
+  nationality?: string | null;
+  country?: string | null;
   subjects?: any[];
 }) {
   const subject =
@@ -2115,6 +2122,8 @@ Deno.serve(async (req) => {
           candidateId,
           userId: profile?.id || null,
           certificateId,
+          nationality: data.nationality,
+          country: data.country,
           subjects
         }); } catch (err:any) { console.error("GETI notification failed after result saved",err?.code||err?.name); emailNotification={sent:false,error:"Email notification failed; result saved"}; }
     }
@@ -2211,7 +2220,7 @@ Deno.serve(async (req) => {
     } = await sb
       .from("exam_results")
       .select(
-        "candidate_id,user_id,email,name,program,percentage,status,certificate_id,subjects"
+        "candidate_id,user_id,email,name,program,percentage,status,certificate_id,subjects,nationality,country"
       )
       .eq("candidate_id", candidateId)
       .maybeSingle();
@@ -2294,6 +2303,8 @@ Deno.serve(async (req) => {
       candidateId: String(record.candidate_id),
       userId: record.user_id || user.id,
       certificateId: record.certificate_id || null,
+      nationality: record.nationality,
+      country: record.country,
       subjects: record.subjects || []
     });
 
