@@ -114,7 +114,7 @@ function tile(ctx,id,name,stream,local=false){
 function showCall(ctx){
  $('ggGrid').replaceChildren();$('ggCallName').textContent='GETI Group · '+(ctx.kind==='video'?'Video':'Audio');$('ggCallClock').textContent='00:00';$('ggMute').textContent='Mute';$('ggMute').setAttribute('aria-pressed','false');$('ggCamera').hidden=ctx.kind!=='video';$('ggCamera').textContent='Camera off';$('ggCamera').setAttribute('aria-pressed','false');
  ctx.selfTile=tile(ctx,ctx.join_id,ctx.display_name,ctx.stream,true);callInfo(ctx,'Waiting for other students…');modal(callWindow);
- ctx.clock=setInterval(()=>{if(active!==ctx)return;const t=Math.floor((Date.now()-ctx.started)/1000);$('ggCallClock').textContent=String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');},1000);
+ ctx.clock=setInterval(()=>{if(active!==ctx)return;const t=Math.max(0,Math.floor((performance.now()-ctx.started)/1000)),h=Math.floor(t/3600),m=Math.floor(t/60)%60,p=v=>String(v).padStart(2,'0');$('ggCallClock').textContent=(h?p(h)+':':'')+p(m)+':'+p(t%60);},1000);
 }
 async function sendSignal(ctx,to,kind,payload){
  if(active!==ctx)return false;try{const {data,error}=await ctx.client.rpc('geti_group_signal',{p_from:ctx.join_id,p_to:to,p_kind:kind,p_payload:payload});return !error&&data===true;}catch{return false;}
@@ -150,7 +150,7 @@ async function syncCall(ctx){
  ctx.pendingSignals=ctx.pendingSignals.filter(s=>!handleSignal(ctx,s)).slice(-500);updateCallCount(ctx);
  }catch{if(active===ctx)callInfo(ctx,'Reconnecting to group…');}finally{ctx.syncing=false;}
 }
-async function heartbeat(ctx){if(active!==ctx||ctx.heartbeatBusy)return;ctx.heartbeatBusy=true;try{const {data,error}=await ctx.client.rpc('geti_group_heartbeat',{p_join:ctx.join_id});if(!error&&data===true)ctx.lastHeartbeat=Date.now();else if(!error&&data===false)void leaveCall('Group call ended.');}catch{}finally{ctx.heartbeatBusy=false;if(active===ctx&&Date.now()-ctx.lastHeartbeat>70000)void leaveCall('Group call connection lost.');}}
+async function heartbeat(ctx){if(active!==ctx||ctx.heartbeatBusy)return;ctx.heartbeatBusy=true;try{const {data,error}=await ctx.client.rpc('geti_group_heartbeat',{p_join:ctx.join_id});if(!error&&data===true)ctx.lastHeartbeat=performance.now();else if(!error&&data===false)void leaveCall('Group call ended.');}catch{}finally{ctx.heartbeatBusy=false;if(active===ctx&&performance.now()-ctx.lastHeartbeat>70000)void leaveCall('Group call connection lost.');}}
 async function joinCall(kind,callId){
  if(!owner||joining||active)return;if(hooks.busy?.()){say('Finish your private call first.');return;}
  if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){say('Audio and video calls require a secure, supported browser.');return;}
@@ -160,7 +160,7 @@ async function joinCall(kind,callId){
  if(epoch!==token||joinEpoch!==jt||hooks.busy?.())throw Error('Another call is active.');
  const {data,error}=await client.rpc('geti_group_join',{p_kind:kind,p_call_id:callId});if(error)throw error;joined=Array.isArray(data)?data[0]:data;if(!joined?.join_id)throw Error('Unable to join call.');
  if(epoch!==token||joinEpoch!==jt||hooks.busy?.())throw Error('Another call is active.');
- const ctx={...joined,client,stream,peers:new Map(),pendingSignals:[],cursor:'0',syncing:false,started:Date.now(),heartbeatBusy:false,lastHeartbeat:Date.now()};active=ctx;showCall(ctx);
+ const ctx={...joined,client,stream,peers:new Map(),pendingSignals:[],cursor:'0',syncing:false,started:performance.now(),heartbeatBusy:false,lastHeartbeat:performance.now()};active=ctx;showCall(ctx);
  ctx.poll=setInterval(()=>void syncCall(ctx),1800);ctx.beat=setInterval(()=>void heartbeat(ctx),20000);void syncCall(ctx);void refreshCurrent();
  }catch(e){stopTracks(stream);if(active?.join_id===joined?.join_id)await leaveCall();else if(joined?.join_id)void client.rpc('geti_group_leave',{p_join:joined.join_id}).catch(()=>{});if(epoch===token&&joinEpoch===jt){const detail=String(e?.message||'');const reason=/full|already in|already active|already connected|Finish your private|wait before|has ended|No active group|Another call/i.test(detail)?detail:e?.name==='NotAllowedError'?'Microphone or camera permission was denied.':'Unable to join group call. Check your connection and device.';say(reason);if(!group?.open)alert(reason);void refreshCurrent();}}
  finally{if(epoch===token&&joinEpoch===jt){joining=false;renderInvite();}}
