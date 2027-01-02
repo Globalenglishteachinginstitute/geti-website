@@ -97,6 +97,8 @@
   let modalOrder = [];
   const ignored = el => /^(SCRIPT|STYLE|LINK|TEMPLATE|NOSCRIPT|META)$/.test(el.tagName);
   const persistentControl = (root,el) =>
+    // Calls are independently modal. Never hide or inert them while another view is isolated.
+    el.id==='gtCall' ||
     (el.id==='getiRobotLaunch' && root.id!=='getiRobotPanel' && !document.body.hasAttribute('data-geti-exam-in-progress')) ||
     (el.id==='geti-cloud-bell' && root.id==='getiSecondArea');
   const modalSelector = 'dialog[open],#myResultOverlay.show,#getCertOverlay.show,#baamOverlay.show,#getiCertificateRequestOverlay.open,#getiStudentToolsOverlay.open,#getiPartnerModal,#getiAccreditationAdminModal,#geti-edit-reg-backdrop,.geti-qr-modal,[role="dialog"][aria-modal="true"]';
@@ -185,7 +187,7 @@
     return el;
   }
   function findModal(){
-    const found=[...new Set(Array.from(document.querySelectorAll(modalSelector)).map(modalRoot).filter(visibleState))];
+    const found=[...new Set(Array.from(document.querySelectorAll(modalSelector)).map(modalRoot).filter(el=>el.id!=='gtCall'&&visibleState(el)))];
     modalOrder=modalOrder.filter(el=>found.includes(el));
     found.forEach(el=>{if(!modalOrder.includes(el))modalOrder.push(el);});
     // Native dialogs are in the top layer and must take precedence over regular overlays.

@@ -33,7 +33,7 @@ function setBadge(){const b=$('getiTalkBadge');if(!b)return;const total=[...unre
 function safeError(e,fallback){const text=String(e?.message||'');if(/already in a call/i.test(text))return 'This learner is currently in another call.';if(/wait a moment|wait before sending/i.test(text))return text;if(/row-level security|permission denied|violates|JWT|not allowed/i.test(text))return 'This action is unavailable. Check your account and contact preferences.';return fallback;}
 function showDialog(d){if(!d.open){try{d.showModal();}catch{d.setAttribute('open','');}}}
 function closeDialog(d){if(!d?.open)return;try{d.close();}catch{d.removeAttribute('open');}}
-function ensureCallVisible(promote=false){if(!user||(!incoming&&!active)||!callDialog)return;if(!callDialog.isConnected)document.body.append(callDialog);if(ownFullscreen())return;if(promote&&callDialog.open)closeDialog(callDialog);showDialog(callDialog);}
+function ensureCallVisible(promote=false){if(!user||(!incoming&&!active)||!callDialog)return;if(callDialog.parentElement!==document.body)document.body.append(callDialog);/* A call cannot inherit the isolated screen's hidden/inert state. */callDialog.removeAttribute('data-geti-fs-away');callDialog.removeAttribute('inert');callDialog.removeAttribute('aria-hidden');if(ownFullscreen())return;if(promote&&callDialog.open)closeDialog(callDialog);showDialog(callDialog);}
 function makeUI(){
  if(root)return;
  const style=el('style');style.id='geti-talk-style';style.textContent=
@@ -126,7 +126,7 @@ function makeUI(){
  callDialog.innerHTML='<div class="gt-call-body" id="gtCallBody"><div class="gt-call-info"><p class="gt-call-title" id="gtCallTitle">GETI TALK</p><div class="gt-call-avatar" id="gtCallAvatar" aria-hidden="true">GT</div><div class="gt-call-name" id="gtCallName"></div><div class="gt-call-status" id="gtCallStatus" aria-live="polite"></div><span class="gt-call-timer" id="gtCallTimer" hidden>00:00</span></div><div class="gt-video-box" id="gtVideos" hidden><video id="gtRemoteVideo" autoplay playsinline></video><div class="gt-video-placeholder" aria-hidden="true"><span class="gt-remote-initials" id="gtRemoteInitials">GT</span><span id="gtVideoWait">Waiting for video…</span></div><video id="gtLocalVideo" class="gt-local" autoplay muted playsinline aria-label="Your video"></video></div><audio id="gtRemoteAudio" autoplay></audio><div class="gt-call-control">'+callControl('gtAccept','gt-accept','accept','Accept')+callControl('gtDecline','gt-end','end','Decline')+callControl('gtMute','','mic','Mute')+callControl('gtCamera','','video','Camera off')+callControl('gtExpand','','expand','Full screen')+callControl('gtEnd','gt-end','end','End call')+callControl('gtDismiss','','close','Close')+'</div><p class="gt-call-note">Microphone and camera are used only with permission. Any active examination timer continues during a call.</p></div>';
  document.body.append(callDialog);
  // The call stays in the browser top layer even if an exam or another dialog opens.
- if(typeof MutationObserver==='function'){const observer=new MutationObserver(records=>{if(records.some(r=>r.target!==callDialog&&r.target.tagName==='DIALOG'&&r.target.open))ensureCallVisible(true);});observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});}
+ if(typeof MutationObserver==='function'){const otherOpen=n=>n!==callDialog&&n.nodeType===1&&((n.tagName==='DIALOG'&&n.open)||Array.from(n.querySelectorAll?.('dialog[open]')||[]).some(d=>d!==callDialog));const observer=new MutationObserver(records=>{if(!incoming&&!active)return;if(records.some(r=>r.type==='attributes'?r.target!==callDialog&&r.target.tagName==='DIALOG'&&r.target.open:Array.from(r.addedNodes).some(otherOpen)))ensureCallVisible(true);else if(!callDialog.isConnected||!callDialog.open||callDialog.inert||callDialog.hasAttribute('data-geti-fs-away'))ensureCallVisible();});observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open','inert','data-geti-fs-away']});}
  callDialog.addEventListener('close',()=>{if(!callDialog.open)ensureCallVisible();});
  $('gtClose').onclick=()=>closeDialog(root);
  $('gtBack').onclick=()=>{$('gtShell').dataset.mobile='list';};
@@ -145,7 +145,7 @@ function makeUI(){
  $('gtEnd').onclick=()=>finishCall('local');
  $('gtDismiss').onclick=()=>{exitCallFullscreen();closeDialog(callDialog);};
  $('gtExpand').onclick=toggleCallFullscreen;
- document.addEventListener('fullscreenchange',syncFullscreenControl);
+ document.addEventListener('fullscreenchange',()=>{syncFullscreenControl();if(!ownFullscreen())ensureCallVisible(true);});
  $('gtMute').onclick=()=>{if(!active?.local)return;const tracks=active.local.getAudioTracks(),on=tracks.some(t=>t.enabled);tracks.forEach(t=>t.enabled=!on);setControl('gtMute',on?'micOff':'mic',on?'Unmute':'Mute',on);};
  $('gtCamera').onclick=()=>{if(!active?.local)return;const tracks=active.local.getVideoTracks(),on=tracks.some(t=>t.enabled);tracks.forEach(t=>t.enabled=!on);setControl('gtCamera',on?'videoOff':'video',on?'Camera on':'Camera off',on);callDialog.dataset.localVideo=String(!on);};
  callDialog.addEventListener('cancel',e=>{e.preventDefault();if(!incoming&&!active)closeDialog(callDialog);});
@@ -228,7 +228,7 @@ function paintCall(row,name,mode){
  $('gtAccept').hidden=mode!=='incoming';setControl('gtAccept',row.kind==='video'?'video':'accept','Accept');
  $('gtDecline').hidden=mode!=='incoming';$('gtEnd').hidden=mode==='incoming';$('gtMute').hidden=true;$('gtCamera').hidden=true;$('gtExpand').hidden=true;$('gtDismiss').hidden=true;
  $('gtAccept').disabled=false;$('gtDecline').disabled=false;$('gtEnd').disabled=false;
- callStatus(mode==='incoming'?'Incoming '+(row.kind==='video'?'video':'audio')+' call':mode==='outgoing'?'Calling…':'Connecting…');showDialog(callDialog);
+ callStatus(mode==='incoming'?'Incoming '+(row.kind==='video'?'video':'audio')+' call':mode==='outgoing'?'Calling…':'Connecting…');ensureCallVisible(true);
 }
 function showMedia(){if(!active)return;const ctx=active;$('gtMute').hidden=false;setControl('gtMute','mic','Mute',false);const video=ctx.row.kind==='video';$('gtCamera').hidden=!video;setControl('gtCamera','video','Camera off',false);$('gtExpand').hidden=!video||typeof $('gtCallBody').requestFullscreen!=='function'||document.fullscreenEnabled===false;syncFullscreenControl();if(video){callDialog.dataset.layout='video';callDialog.dataset.localVideo=String(ctx.local.getVideoTracks().some(t=>t.enabled));$('gtVideos').hidden=false;$('gtVideoWait').textContent='Waiting for video…';$('gtLocalVideo').srcObject=ctx.local;$('gtLocalVideo').play().catch(()=>{});}}
 function refreshRemoteVideo(ctx){if(active!==ctx||ctx.row.kind!=='video')return;const on=ctx.remote.getVideoTracks().some(t=>t.readyState!=='ended'&&!t.muted);callDialog.dataset.remoteVideo=String(on);$('gtVideoWait').textContent=ctx.connected?'Waiting for camera…':'Waiting for video…';}
@@ -287,7 +287,7 @@ async function useSession(session){if(!session?.user?.id||!session.user.email_co
 async function init(){if(booting)return false;sb=window.GETI_SB;if(!sb?.auth)return false;booting=true;try{if(!authSub){authSub=sb.auth.onAuthStateChange((event,session)=>{setTimeout(()=>{if(event==='SIGNED_OUT')void teardown(true);else if(session)void useSession(session);},0);}).data?.subscription;}
  const r=typeof window.getiReadSession==='function'?await window.getiReadSession():await sb.auth.getSession();const sess=r?.data?.session;if(r?.error||!sess)return false;return await useSession(sess);
  }catch{return false;}finally{booting=false;}}
-window.getiTalkOpen=async function(){if(!user&&!(await init())){alert('Please sign in to your verified GETI student account before using TALK.');return;}makeUI();showDialog(root);$('gtShell').dataset.mobile='list';msg('','');switchList('chats');if(selected)void fetchChat();ensureCallVisible();};
+window.getiTalkOpen=async function(){if(!user&&!(await init())){alert('Please sign in to your verified GETI student account before using TALK.');return;}makeUI();showDialog(root);$('gtShell').dataset.mobile='list';msg('','');switchList('chats');if(selected)void fetchChat();ensureCallVisible(true);};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(user){ensureCallVisible();void heartbeat();void poll();if(root?.open)void loadCurrentList(true);}else void init();}});
 window.addEventListener('online',()=>{if(user){void heartbeat();void poll();}else void init();});
 function quietPatch(table,filter,body){
