@@ -74,7 +74,7 @@ function renderHistory(prepend=false){
  if(!group?.open)return;const host=$('ggThread'),height=host.scrollHeight,top=host.scrollTop,near=height-top-host.clientHeight<120;host.replaceChildren();
  const rows=[...history.values()].sort(compare);
  if(!rows.length)host.append(el('div','gg-empty','Start the conversation with GETI students.'));
- for(const m of rows){const b=el('div','gg-bubble'+(m.sender_id===owner?' mine':''));b.append(el('b','',m.sender_id===owner?'You':m.sender_name),el('span','',m.body),el('time','',formatTime(m.created_at)));host.append(b);}
+ for(const m of rows){const b=el('div','gg-bubble'+(m.sender_id===owner?' mine':''));const author=el('b','gt-group-author'),pic=el('span','gt-group-photo',initial(m.sender_name));window.GETIPhotos?.decorate(pic,m.sender_id);author.append(pic,el('span','',m.sender_id===owner?'You':m.sender_name));b.append(author,el('span','',m.body),el('time','',formatTime(m.created_at)));host.append(b);}
  if(prepend)host.scrollTop=top+Math.max(0,host.scrollHeight-height);else if(near||rows.length<80)host.scrollTop=host.scrollHeight;
  $('ggOlder').hidden=!older;
 }
@@ -106,15 +106,15 @@ function joinCurrent(){if(current)void joinCall(current.kind,current.id);}
 function stopTracks(stream){stream?.getTracks().forEach(t=>t.stop());}
 const iceServers=()=>Array.isArray(window.GETI_TALK_ICE_SERVERS)&&window.GETI_TALK_ICE_SERVERS.length?window.GETI_TALK_ICE_SERVERS:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}];
 function callInfo(ctx,text){if(active===ctx)$('ggCallInfo').textContent=text;}
-function tile(ctx,id,name,stream,local=false){
+function tile(ctx,id,name,stream,local=false,userId=null){
  const box=el('article','gg-tile'),a=el('span','gg-avatar',initial(name)),label=el('span','gg-person',name+(local?' · You':'')),video=el('video'),audio=el('audio');
- video.autoplay=true;video.playsInline=true;video.muted=local;video.hidden=true;audio.autoplay=true;audio.hidden=true;box.append(a,video,audio,label);$('ggGrid').append(box);
+ window.GETIPhotos?.decorate(a,userId);video.autoplay=true;video.playsInline=true;video.muted=local;video.hidden=true;audio.autoplay=true;audio.hidden=true;box.append(a,video,audio,label);$('ggGrid').append(box);
  function refresh(){const on=ctx.kind==='video'&&stream.getVideoTracks().some(t=>t.enabled&&!t.muted&&t.readyState==='live');video.hidden=!on;if(on){if(video.srcObject!==stream)video.srcObject=stream;if(!local)audio.srcObject=null;void video.play().catch(()=>{});}else if(!local){video.srcObject=null;if(audio.srcObject!==stream)audio.srcObject=stream;void audio.play().catch(()=>{});}}
  refresh();return {box,refresh,remove(){video.srcObject=null;audio.srcObject=null;box.remove();}};
 }
 function showCall(ctx){
  $('ggGrid').replaceChildren();$('ggCallName').textContent='GETI Group · '+(ctx.kind==='video'?'Video':'Audio');$('ggCallClock').textContent='00:00';$('ggMute').textContent='Mute';$('ggMute').setAttribute('aria-pressed','false');$('ggCamera').hidden=ctx.kind!=='video';$('ggCamera').textContent='Camera off';$('ggCamera').setAttribute('aria-pressed','false');
- ctx.selfTile=tile(ctx,ctx.join_id,ctx.display_name,ctx.stream,true);callInfo(ctx,'Waiting for other students…');modal(callWindow);
+ ctx.selfTile=tile(ctx,ctx.join_id,ctx.display_name,ctx.stream,true,owner);callInfo(ctx,'Waiting for other students…');modal(callWindow);
  ctx.clock=setInterval(()=>{if(active!==ctx)return;const t=Math.max(0,Math.floor((performance.now()-ctx.started)/1000)),h=Math.floor(t/3600),m=Math.floor(t/60)%60,p=v=>String(v).padStart(2,'0');$('ggCallClock').textContent=(h?p(h)+':':'')+p(m)+':'+p(t%60);},1000);
 }
 async function sendSignal(ctx,to,kind,payload){
@@ -122,7 +122,7 @@ async function sendSignal(ctx,to,kind,payload){
 }
 function newPeer(ctx,m){
  if(ctx.peers.has(m.id))return ctx.peers.get(m.id);
- const pc=new RTCPeerConnection({iceServers:iceServers()}),stream=new MediaStream(),part={pc,member:m,stream,pending:[],chain:Promise.resolve(),tile:tile(ctx,m.id,m.display_name,stream),offerMade:false};
+ const pc=new RTCPeerConnection({iceServers:iceServers()}),stream=new MediaStream(),part={pc,member:m,stream,pending:[],chain:Promise.resolve(),tile:tile(ctx,m.id,m.display_name,stream,false,m.user_id),offerMade:false};
  ctx.peers.set(m.id,part);for(const track of ctx.stream.getTracks())pc.addTrack(track,ctx.stream);
  pc.onicecandidate=e=>{if(e.candidate&&active===ctx)void sendSignal(ctx,m.id,'ice',e.candidate.toJSON());};
  pc.ontrack=e=>{if(active!==ctx)return;if(!stream.getTracks().some(t=>t.id===e.track.id))stream.addTrack(e.track);for(const name of ['mute','unmute','ended'])e.track.addEventListener(name,part.tile.refresh);part.tile.refresh();};
