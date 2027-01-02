@@ -8,19 +8,20 @@ const initial=name=>String(name||'GETI learner').trim().split(/\s+/).slice(0,2).
 const compare=(a,b)=>BigInt(a.id)<BigInt(b.id)?-1:BigInt(a.id)>BigInt(b.id)?1:0;
 const rowsOf=data=>Array.isArray(data)?data:data?[data]:[];
 let sb=null,owner=null,hooks={},channel=null,group=null,callWindow=null,invite=null,pin=null,epoch=0,current=null,ignored=null,unread=0,history=new Map(),seen=new Set(),older=false,loading=false,sending=false,joining=false,joinEpoch=0,active=null,refreshTimer=null,refreshing=false;
-function notifyBadge(){if(pin){$('ggPinCount').hidden=!unread;$('ggPinCount').textContent=unread>99?'99+':String(unread);$('ggPinHint').textContent=current?'Group call in progress · Join':'All GETI students';}hooks.badge?.();}
+function notifyBadge(){if(pin){$('ggPinCount').hidden=!unread;$('ggPinCount').textContent=unread>99?'99+':String(unread);$('ggPinHint').textContent=current?(Number(current.participants)>=8?'Group call in progress · Full':'Group call in progress'):'All GETI students';}hooks.badge?.();}
 function say(t=''){if($('ggStatus'))$('ggStatus').textContent=t;}
 function modal(d){if(!d.open){try{d.showModal();}catch{d.setAttribute('open','');}}}
 function close(d){if(d?.open){try{d.close();}catch{d.removeAttribute('open');}}}
 function groupViewed(){return !!group?.open&&!active&&!document.hidden;}
-function joinButtons(){if(!$('ggAudio'))return;$('ggAudio').disabled=joining||!!active||!!current;$('ggVideo').disabled=joining||!!active||!!current;$('ggJoin').disabled=joining||!!active||Number(current?.participants||0)>=8;$('ggJoin').hidden=!current;$('ggJoin').textContent=current?'Join '+current.kind+' call · '+current.participants+'/8':'';$('ggInviteJoin').disabled=joining||!!active||Number(current?.participants||0)>=8;}
+function joinButtons(){if(!$('ggAudio'))return;const full=Number(current?.participants||0)>=8,blocked=joining||!!active||!!hooks.busy?.()||full,label=current?(joining?'Joining…':full?'Call full · 8/8':'Join '+current.kind+' call · '+current.participants+'/8'):'';$('ggAudio').disabled=joining||!!active||!!current;$('ggVideo').disabled=joining||!!active||!!current;$('ggJoin').disabled=blocked;$('ggJoin').hidden=!current||!!active;$('ggJoin').textContent=label;$('ggInviteJoin').disabled=blocked;$('ggInviteJoin').textContent=full?'Call full':'Join call';const quick=$('ggPinJoin');if(quick){quick.hidden=!owner||!current||!!active;quick.disabled=blocked;quick.textContent=label;}}
 function renderInvite(){if(!invite)return;invite.hidden=!owner||!current||!!active||joining||ignored===current?.id||!!hooks.busy?.();if(current){$('ggInviteText').textContent='GETI Group · '+(current.kind==='video'?'Video':'Audio')+' call';$('ggInviteDetail').textContent=current.starter_name+' · '+current.participants+'/8 participants';}joinButtons();notifyBadge();}
 function makeUI(){
  if(group)return;
  const style=el('style');style.id='geti-group-style';style.textContent=`
 #ggPin{display:flex!important;align-items:center!important;gap:10px!important;width:calc(100% - 20px)!important;margin:4px 10px 6px!important;padding:11px!important;text-align:left!important;background:#e1eefb!important;color:#0b386a!important;border:1px solid #cbdef1!important;border-radius:12px!important}
 #ggPin .gg-pin-icon{display:grid;place-items:center;border-radius:50%;width:42px;height:42px;flex:0 0 42px;background:#0b4a83;color:white;font-weight:800;font-size:13px}
-#ggPin .gg-pin-copy{flex:1;min-width:0}#ggPin strong,#ggPin small{display:block}#ggPin small{font-size:11px;color:#486987;margin-top:3px}#ggPinCount{border-radius:20px;background:#bd2b43;color:white;padding:3px 7px;font-size:11px}#ggPinCount[hidden],#ggPin[hidden]{display:none!important}
+#ggPin .gg-pin-copy{flex:1;min-width:0}#ggPin strong,#ggPin small{display:block}#ggPin small{font-size:11px;color:#486987;margin-top:3px}#ggPinCount{border-radius:20px;background:#bd2b43;color:white;padding:3px 7px;font-size:11px}#ggPinCount[hidden],#ggPin[hidden],#ggPinJoin[hidden]{display:none!important}
+#ggPinJoin{display:flex!important;align-items:center!important;justify-content:center!important;width:calc(100% - 20px)!important;margin:0 10px 9px!important;padding:10px!important;min-height:40px!important;border:0!important;border-radius:9px!important;background:#087d70!important;color:#fff!important;font-size:13px!important;font-weight:700!important;cursor:pointer!important}#ggPinJoin:disabled{opacity:.6;cursor:default!important}
 #gtGroupRoot,#gtGroupCall{box-sizing:border-box!important;border:0!important;padding:0!important;margin:auto!important;font:15px/1.45 Arial,sans-serif!important;color:#173452;background:white;max-width:100vw!important;max-height:100dvh!important;z-index:2147483647!important}
 #gtGroupRoot:not([open]),#gtGroupCall:not([open]){display:none!important}
 #gtGroupRoot::backdrop,#gtGroupCall::backdrop{background:#051b32bb}
@@ -64,10 +65,10 @@ body:has(#gtGroupRoot[open],#gtGroupCall[open]) #gtTalkBubble{display:none!impor
  callWindow.addEventListener('cancel',e=>e.preventDefault());callWindow.addEventListener('close',()=>{if(active)modal(callWindow);});
 }
 function makePin(){
- if(pin?.isConnected){pin.hidden=false;notifyBadge();return;}
+ if(pin?.isConnected){pin.hidden=false;joinButtons();notifyBadge();return;}
  const list=$('gtRoot')?.querySelector('.gt-list');if(!list)return;
  pin=el('button');pin.id='ggPin';pin.type='button';pin.innerHTML='<span class="gg-pin-icon" aria-hidden="true">GETI</span><span class="gg-pin-copy"><strong>GETI Group</strong><small id="ggPinHint">All GETI students</small></span><span id="ggPinCount" hidden></span>';
- const people=$('gtPeople');list.insertBefore(pin,people||null);pin.onclick=openGroup;notifyBadge();
+ const people=$('gtPeople');list.insertBefore(pin,people||null);pin.onclick=openGroup;const quick=el('button');quick.id='ggPinJoin';quick.type='button';quick.hidden=true;quick.onclick=joinCurrent;list.insertBefore(quick,people||null);joinButtons();notifyBadge();
 }
 function renderHistory(prepend=false){
  if(!group?.open)return;const host=$('ggThread'),height=host.scrollHeight,top=host.scrollTop,near=height-top-host.clientHeight<120;host.replaceChildren();
@@ -183,10 +184,10 @@ function attach(client,uid,callbacks){
   .on('postgres_changes',{event:'*',schema:'public',table:'geti_group_calls'},()=>{if(epoch===token)void refreshCurrent();})
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'geti_group_signals',filter:'recipient_id=eq.'+uid},()=>{if(epoch===token&&active)void syncCall(active);})
   .subscribe(()=>{if(epoch===token)void refreshCurrent();});
- refreshTimer=setInterval(()=>{if(!document.hidden){void refreshCurrent();if(group?.open&&!active)void loadHistory();}},20000);void refreshCurrent();
+ let ticks=0;refreshTimer=setInterval(()=>{if(document.hidden)return;const listOpen=!!$('gtRoot')?.open;const regular=++ticks%5===0;if(listOpen||group?.open||regular)void refreshCurrent();if(regular&&group?.open&&!active)void loadHistory();},4000);void refreshCurrent();
 }
 function detach(){
- ++epoch;const oldClient=sb,oldChannel=channel;channel=null;owner=null;void leaveCall();clearInterval(refreshTimer);refreshTimer=null;if(oldChannel&&oldClient)void oldClient.removeChannel(oldChannel).catch(()=>{});sb=null;current=null;ignored=null;history.clear();seen.clear();unread=0;loading=refreshing=sending=false;close(group);if(invite)invite.hidden=true;if(pin)pin.hidden=true;if($('ggThread'))$('ggThread').replaceChildren();if($('ggMessage'))$('ggMessage').value='';if($('ggSend'))$('ggSend').disabled=false;notifyBadge();
+ ++epoch;const oldClient=sb,oldChannel=channel;channel=null;owner=null;void leaveCall();clearInterval(refreshTimer);refreshTimer=null;if(oldChannel&&oldClient)void oldClient.removeChannel(oldChannel).catch(()=>{});sb=null;current=null;ignored=null;history.clear();seen.clear();unread=0;loading=refreshing=sending=false;close(group);if(invite)invite.hidden=true;if(pin)pin.hidden=true;if($('ggPinJoin'))$('ggPinJoin').hidden=true;if($('ggThread'))$('ggThread').replaceChildren();if($('ggMessage'))$('ggMessage').value='';if($('ggSend'))$('ggSend').disabled=false;notifyBadge();
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&owner){void refreshCurrent();if(group?.open)void loadHistory();if(active){void heartbeat(active);void syncCall(active);}}});
 window.addEventListener('online',()=>{if(owner){void refreshCurrent();if(active){void heartbeat(active);void syncCall(active);}}});
