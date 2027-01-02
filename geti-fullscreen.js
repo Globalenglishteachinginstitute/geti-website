@@ -98,7 +98,7 @@
   const ignored = el => /^(SCRIPT|STYLE|LINK|TEMPLATE|NOSCRIPT|META)$/.test(el.tagName);
   const persistentControl = (root,el) =>
     // Calls are independently modal. Never hide or inert them while another view is isolated.
-    el.id==='gtCall' ||
+    (el.id==='gtCall'||el.id==='gtTalkBubble') ||
     (el.id==='getiRobotLaunch' && root.id!=='getiRobotPanel' && !document.body.hasAttribute('data-geti-exam-in-progress')) ||
     (el.id==='geti-cloud-bell' && root.id==='getiSecondArea');
   const modalSelector = 'dialog[open],#myResultOverlay.show,#getCertOverlay.show,#baamOverlay.show,#getiCertificateRequestOverlay.open,#getiStudentToolsOverlay.open,#getiPartnerModal,#getiAccreditationAdminModal,#geti-edit-reg-backdrop,.geti-qr-modal,[role="dialog"][aria-modal="true"]';
