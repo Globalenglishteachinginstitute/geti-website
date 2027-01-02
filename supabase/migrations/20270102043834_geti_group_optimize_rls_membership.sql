@@ -1,0 +1,4 @@
+alter policy geti_group_messages_read on public.geti_group_messages using ((select geti_talk_private.is_member((select auth.uid()))));
+alter policy geti_group_calls_read on public.geti_group_calls using ((select geti_talk_private.is_member((select auth.uid()))));
+alter policy geti_group_members_read on public.geti_group_members using ((select geti_talk_private.is_member((select auth.uid()))) and left_at is null and last_seen>now()-interval '75 seconds');
+alter policy geti_group_signals_read on public.geti_group_signals using (recipient_id=(select auth.uid()) and (select geti_talk_private.is_member((select auth.uid()))) and exists(select 1 from public.geti_group_members m join public.geti_group_calls c on c.id=m.call_id where m.id=recipient_join and m.user_id=(select auth.uid()) and m.call_id=geti_group_signals.call_id and c.ended_at is null and c.created_at>now()-interval '3 hours'));
